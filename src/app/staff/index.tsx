@@ -1,0 +1,771 @@
+import React, { useEffect, useState, useMemo, useCallback } from 'react';
+import {
+  ScrollView,
+  StyleSheet,
+  SafeAreaView,
+  Platform,
+  RefreshControl,
+  View,
+  ActivityIndicator,
+} from 'react-native';
+import { useRouter } from 'expo-router';
+import { useAuth } from '../../context/AuthContext';
+import { useTheme } from '../../hooks/useTheme';
+import { Brand } from '../../constants/theme';
+import { getCurrentLocation } from '../../utils/locationHelper';
+import {
+  EnhancedFmsTask,
+  TaskStats,
+  normalizeEvent,
+} from '../../staff/utils/staffHelpers';
+import {
+  Header,
+  StaffAttendanceClock,
+  UrgentTaskBanner,
+  ActivePenaltiesBanner,
+  StaffMetricTiles,
+  StaffWorkflowExecution,
+  StaffTimelineEvents,
+  StaffDesignatedAccess,
+  StaffQuickShortcuts,
+} from '../../components/staff/home';
+
+export default function StaffHomeScreen() {
+  const { token, user, apiUrl, hasCapability } = useAuth();
+  const { theme, isDark } = useTheme();
+  const router = useRouter();
+
+  const [isLoading, setIsLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [actionLoading, setActionLoading] = useState(false);
+  const [ipAddress, setIpAddress] = useState('Detecting...');
+
+  const [selectedMarkMode, setSelectedMarkMode] = useState<string>('NOT_SELECTED');
+  const [showCheckoutConfirm, setShowCheckoutConfirm] = useState(false);
+  const [attendanceConfig, setAttendanceConfig] = useState<any>(null);
+
+  const [fmsTasks, setFmsTasks] = useState<EnhancedFmsTask[]>([]);
+  const [delegationTasks, setDelegationTasks] = useState<any[]>([]);
+  const [checklistTasks, setChecklistTasks] = useState<any[]>([]);
+  const [helpTasks, setHelpTasks] = useState<any[]>([]);
+  const [grievanceTasks, setGrievanceTasks] = useState<any[]>([]);
+
+  const [attendanceError, setAttendanceError] = useState<string | null>(null);
+
+  const currentDateDisplay = new Date().toLocaleDateString('en-US', {
+    weekday: 'short',
+    month: 'short',
+    day: 'numeric',
+  });
+
+  const [data, setData] = useState({
+    attendanceHistory: [] as any[],
+    todaysAttendance: null as any,
+    leaveBalances: [] as any[],
+    leaveBreakdown: [] as any[],
+    claimAmount: 0,
+    penalties: 0,
+    activePenaltiesList: [] as any[],
+    upcomingEvents: [] as any[],
+    allowedIps: [] as any[],
+    officeLocations: [] as any[],
+  });
+
+  const getHeaders = useCallback(
+    () => ({
+      Authorization: `Bearer ${token || ''}`,
+      'Content-Type': 'application/json',
+    }),
+    [token]
+  );
+
+  const safeFetch = useCallback(
+    async (url: string) => {
+      try {
+        const res = await fetch(url, { headers: getHeaders() });
+        if (res.ok) {
+          const json = await res.json();
+          return json;
+        }
+        return { data: [] };
+      } catch {
+        return { data: [] };
+      }
+    },
+    [getHeaders]
+  );
+
+  // Fetch Attendance Policy / Config for the employee
+  const fetchAttendanceConfig = useCallback(async () => {
+    if (!token) return;
+    try {
+      const authUser: any = user;
+      const employeeId = authUser?.employee?.id || authUser?.employeeId;
+      if (!employeeId) {
+        setAttendanceConfig(null);
+        return;
+      }
+      const res = await safeFetch(`${apiUrl}/attendance/config/employees/${employeeId}`);
+      const raw = res?.data || res;
+      if (raw) {
+        const allowed: string[] = [];
+        if (raw.allowIpBased) allowed.push('IP_BASED');
+        if (raw.allowGeoFence) allowed.push('GEO_FENCE');
+        if (raw.allowFieldLocation) allowed.push('FIELD_LOCATION');
+
+        const configObj = {
+          ...raw,
+          allowedModes: allowed.length > 0 ? allowed : ['IP_BASED', 'GEO_FENCE', 'FIELD_LOCATION'],
+        };
+        setAttendanceConfig(configObj);
+      }
+    } catch {
+      setAttendanceConfig(null);
+    }
+  }, [token, user, apiUrl, safeFetch]);
+
+  // Synchronize attendance mark mode selection with loaded config
+  useEffect(() => {
+    if (attendanceConfig) {
+      if (
+        attendanceConfig.defaultMode &&
+        attendanceConfig.allowedModes?.includes(attendanceConfig.defaultMode)
+      ) {
+        setSelectedMarkMode(attendanceConfig.defaultMode);
+      } else if (attendanceConfig.allowedModes && attendanceConfig.allowedModes.length > 0) {
+        setSelectedMarkMode(attendanceConfig.allowedModes[0]);
+      } else {
+        setSelectedMarkMode('NOT_SELECTED');
+      }
+    } else {
+      setSelectedMarkMode('IP_BASED');
+    }
+  }, [attendanceConfig]);
+
+  // Main comprehensive data fetcher (mirroring EmployeeDashboard.tsx)
+  const fetchData = useCallback(async () => {
+    if (!token) return;
+
+    try {
+      const startDate = new Date();
+      const endDate = new Date();
+      endDate.setMonth(endDate.getMonth() + 3);
+
+      const empId = (user as any)?.employee?.id || (user as any)?.employeeId;
+      const attUrl = empId
+        ? `${apiUrl}/attendance?employeeId=${empId}`
+        : `${apiUrl}/attendance`;
+
+      const [
+        attData,
+        balData,
+        typeData,
+        claimData,
+        penData,
+        calData,
+        ipsData,
+        locsData,
+        fmsRes,
+        delegationRes,
+        checklistRes,
+        helpRes,
+        grievanceOwnRes,
+        grievanceAssignedRes,
+      ] = await Promise.allSettled([
+        safeFetch(attUrl),
+        safeFetch(`${apiUrl}/leave-balances`),
+        safeFetch(`${apiUrl}/leave-types`),
+        safeFetch(`${apiUrl}/reimbursements/mine?status=PENDING`),
+        safeFetch(`${apiUrl}/penalties/my-penalties`),
+        safeFetch(
+          `${apiUrl}/calendar?start=${startDate.toISOString()}&end=${endDate.toISOString()}`
+        ),
+        safeFetch(`${apiUrl}/allowed-ips`),
+        safeFetch(`${apiUrl}/attendance/policy/locations`),
+        safeFetch(`${apiUrl}/fms/instances/my-tasks`),
+        safeFetch(`${apiUrl}/delegation/received`),
+        safeFetch(
+          `${apiUrl}/checklist/my-tasks?date=${new Date().toLocaleDateString('en-CA')}`
+        ),
+        safeFetch(`${apiUrl}/help/dashboard`),
+        safeFetch(`${apiUrl}/grievances/mine`),
+        safeFetch(`${apiUrl}/grievances/assigned`),
+      ]);
+
+      // Process FMS Tasks
+      if (fmsRes.status === 'fulfilled') {
+        const val: any = fmsRes.value;
+        const rawData = Array.isArray(val) ? val : val?.data || [];
+        const processedFms: EnhancedFmsTask[] = rawData.map((task: any) => {
+          const steps = task.instance?.template?.steps || [];
+          const stepDef = steps.find(
+            (s: any) => String(s.tempId) === String(task.stepTempId)
+          );
+          const activityName =
+            stepDef?.what || task.name || stepDef?.name || 'Pending Task';
+          let contextInfo = '';
+          if (
+            task.instance?.headerData &&
+            typeof task.instance.headerData === 'object'
+          ) {
+            const values = Object.values(task.instance.headerData).filter(
+              (v) => v && typeof v === 'string'
+            );
+            if (values.length > 0) contextInfo = values.slice(0, 1).join(', ');
+          }
+          const workflowName = task.instance?.template?.name || 'Workflow';
+          const stepOrder = stepDef?.order ? `Step ${stepDef.order}` : '';
+          let subtitle = workflowName;
+          if (stepOrder) subtitle += ` • ${stepOrder}`;
+          if (contextInfo) subtitle += ` • ${contextInfo}`;
+          return { ...task, uiTitle: activityName, uiSubtitle: subtitle };
+        });
+        setFmsTasks(
+          processedFms.filter(
+            (t: any) => t.status !== 'COMPLETED' && t.status !== 'DONE'
+          )
+        );
+      } else {
+        setFmsTasks([]);
+      }
+
+      // Process Delegation Tasks
+      if (delegationRes.status === 'fulfilled') {
+        const val: any = delegationRes.value;
+        const rawDelegation = Array.isArray(val) ? val : val?.data || [];
+        setDelegationTasks(
+          rawDelegation.filter(
+            (t: any) =>
+              t.status !== 'COMPLETED' &&
+              t.status !== 'DONE' &&
+              t.status !== 'APPROVED' &&
+              t.status !== 'CANCELLED' &&
+              t.status !== 'SUBMITTED'
+          )
+        );
+      } else {
+        setDelegationTasks([]);
+      }
+
+      // Process Checklist Tasks
+      if (checklistRes.status === 'fulfilled') {
+        const val: any = checklistRes.value;
+        const raw = Array.isArray(val) ? val : val?.data || [];
+        setChecklistTasks(
+          raw.filter(
+            (t: any) => t.status !== 'COMPLETED' && t.status !== 'MISSED'
+          )
+        );
+      } else {
+        setChecklistTasks([]);
+      }
+
+      // Process Help Tasks
+      if (helpRes.status === 'fulfilled') {
+        const val: any = helpRes.value;
+        const todo = Array.isArray(val?.todo)
+          ? val.todo
+          : Array.isArray(val?.data?.todo)
+          ? val.data.todo
+          : [];
+        setHelpTasks(
+          todo.filter((t: any) => {
+            const st = String(t.status || '').toUpperCase();
+            return (
+              st === 'PENDING' ||
+              st === 'IN_PROGRESS' ||
+              st === 'OPEN' ||
+              st === 'TODO'
+            );
+          })
+        );
+      } else {
+        setHelpTasks([]);
+      }
+
+      // Process Grievance Tasks
+      const ownGrievances =
+        grievanceOwnRes.status === 'fulfilled'
+          ? Array.isArray(grievanceOwnRes.value)
+            ? grievanceOwnRes.value
+            : (grievanceOwnRes.value as any)?.data || []
+          : [];
+      const assignedGrievances =
+        grievanceAssignedRes.status === 'fulfilled'
+          ? Array.isArray(grievanceAssignedRes.value)
+            ? grievanceAssignedRes.value
+            : (grievanceAssignedRes.value as any)?.data || []
+          : [];
+      const combinedGrievances = [...ownGrievances, ...assignedGrievances];
+      const uniqueGrievances = Array.from(
+        new Map(combinedGrievances.map((item: any) => [item.id, item])).values()
+      );
+      setGrievanceTasks(
+        uniqueGrievances.filter(
+          (t: any) => t.status !== 'RESOLVED' && t.status !== 'CLOSED'
+        )
+      );
+
+      // Process Calendar Events
+      const calVal: any =
+        calData.status === 'fulfilled' ? calData.value : { data: [] };
+      const rawEvents =
+        calVal?.data || (Array.isArray(calVal) ? calVal : []) || [];
+      const now = new Date();
+      now.setHours(0, 0, 0, 0);
+      const processedEvents = rawEvents
+        .map(normalizeEvent)
+        .filter((e: any) => {
+          if (!e.parsedDate || isNaN(e.parsedDate.getTime())) return false;
+          return e.parsedDate >= now;
+        })
+        .sort((a: any, b: any) => a.parsedDate.getTime() - b.parsedDate.getTime())
+        .slice(0, 10);
+
+      // Process Metrics & Attendance
+      const attVal: any =
+        attData.status === 'fulfilled' ? attData.value : { data: [] };
+      const balVal: any =
+        balData.status === 'fulfilled' ? balData.value : { data: [] };
+      const typeVal: any =
+        typeData.status === 'fulfilled' ? typeData.value : { data: [] };
+      const claimVal: any =
+        claimData.status === 'fulfilled' ? claimData.value : { data: [] };
+      const penVal: any =
+        penData.status === 'fulfilled' ? penData.value : { data: [] };
+      const ipsVal: any =
+        ipsData.status === 'fulfilled' ? ipsData.value : { data: [] };
+      const locsVal: any =
+        locsData.status === 'fulfilled' ? locsData.value : { data: [] };
+
+      const records = attVal.data || (Array.isArray(attVal) ? attVal : []);
+      const balances = balVal.data || (Array.isArray(balVal) ? balVal : []);
+      const types = typeVal.data || (Array.isArray(typeVal) ? typeVal : []);
+      const claims = claimVal.data || (Array.isArray(claimVal) ? claimVal : []);
+      const pens = penVal.data || (Array.isArray(penVal) ? penVal : []);
+      const activePens = pens.filter((p: any) => p.status === 'ISSUED');
+
+      const todayStr = new Date().toLocaleDateString('en-CA');
+      const todayRecord = records.find((r: any) => {
+        if (empId && r.employeeId && r.employeeId !== empId) return false;
+        return (r.date.includes('T') ? r.date.split('T')[0] : r.date) === todayStr;
+      });
+
+      const activeTypes = Array.isArray(types)
+        ? types.filter((t: any) => t.isActive && !t.isArchived)
+        : [];
+      const currentUserId = user?.userId || user?.id;
+
+      const mergedLeaves = activeTypes.map((type: any) => {
+        const existing = balances.find((b: any) => {
+          const belongsToUser = currentUserId
+            ? String(b.employeeId) === String(currentUserId)
+            : true;
+          return b.leaveTypeId === type.id && belongsToUser;
+        });
+        if (existing) return existing;
+        return {
+          leaveType: type,
+          balance: type.annualEntitlement || 0,
+          available: type.annualEntitlement || 0,
+          virtual: true,
+        };
+      });
+
+      const validLeaves = mergedLeaves.filter((b: any) => {
+        const name = b.leaveType?.name?.toLowerCase() || '';
+        return !(
+          name.includes('unpaid') ||
+          name.includes('lwp') ||
+          name.includes('loss of pay')
+        );
+      });
+
+      const fetchedIps = Array.isArray(ipsVal)
+        ? ipsVal
+        : ipsVal.data || (Array.isArray(ipsVal.ips) ? ipsVal.ips : []);
+      const fetchedLocs = Array.isArray(locsVal)
+        ? locsVal
+        : locsVal.data || [];
+
+      setData({
+        attendanceHistory: records,
+        todaysAttendance: todayRecord || null,
+        leaveBalances: balances,
+        leaveBreakdown: validLeaves.map((b: any) => ({
+          name: b.leaveType?.name || 'Leave',
+          count: Number(b.balance ?? b.available ?? 0),
+        })),
+        claimAmount: claims.reduce(
+          (acc: number, c: any) => acc + (Number(c.amount) || 0),
+          0
+        ),
+        penalties: activePens.length,
+        activePenaltiesList: activePens,
+        upcomingEvents: processedEvents,
+        allowedIps: fetchedIps,
+        officeLocations: fetchedLocs,
+      });
+
+      await fetchAttendanceConfig();
+    } catch {
+      // Keep existing state
+    } finally {
+      setIsLoading(false);
+      setRefreshing(false);
+    }
+  }, [token, user, apiUrl, safeFetch, fetchAttendanceConfig]);
+
+  // Initial load, IP address fetch, and periodic 60s refresh
+  useEffect(() => {
+    fetch('https://api.ipify.org?format=json')
+      .then((res) => res.json())
+      .then((d) => setIpAddress(d.ip))
+      .catch(() => setIpAddress('Offline'));
+
+    if (token) fetchData();
+
+    const interval = setInterval(() => {
+      if (token) fetchData();
+    }, 60000);
+
+    return () => clearInterval(interval);
+  }, [token, fetchData]);
+
+  const onRefresh = useCallback(() => {
+    setRefreshing(true);
+    fetchData();
+  }, [fetchData]);
+
+  // Calculate Urgent Approaching Deadline Task
+  const urgentTask = useMemo(() => {
+    const all = [
+      ...fmsTasks.map((t) => ({
+        ...t,
+        _type: 'FMS Workflow',
+        _date: t.plannedDate || t.createdAt,
+        _title: t.uiTitle || 'Pending Step',
+        _url: '/staff/tasks',
+      })),
+      ...delegationTasks.map((t) => ({
+        ...t,
+        _type: 'Delegation',
+        _date: t.dueDate || t.createdAt,
+        _title: t.title || 'Delegation Task',
+        _url: '/staff/tasks',
+      })),
+      ...checklistTasks.map((t) => ({
+        ...t,
+        _type: 'Checklist',
+        _date: t.scheduledAt || t.createdAt,
+        _title: t.master?.taskName || 'Checklist Execution',
+        _url: '/staff/tasks',
+      })),
+      ...helpTasks.map((t) => ({
+        ...t,
+        _type: 'Help Ticket',
+        _date: t.dueDate || t.createdAt,
+        _title: t.title || t.ticketNumber || 'Help Request',
+        _url: '/staff/chat',
+      })),
+      ...grievanceTasks.map((t) => ({
+        ...t,
+        _type: 'Grievance',
+        _date: t.createdAt,
+        _title: t.subject || t.title || t.issue || 'Grievance Ticket',
+        _url: '/staff/tasks',
+      })),
+    ];
+
+    const now = Date.now();
+    const upcomingTasks = all
+      .filter((t) => t._date)
+      .map((t) => ({ ...t, _ts: new Date(t._date).getTime() }))
+      .filter((t) => t._ts > now);
+
+    if (upcomingTasks.length === 0) return null;
+    upcomingTasks.sort((a, b) => a._ts - b._ts);
+    return upcomingTasks[0];
+  }, [fmsTasks, delegationTasks, checklistTasks, helpTasks, grievanceTasks]);
+
+  // Attendance Clock Action Handlers
+  const todaysAttendance = data.todaysAttendance;
+  const hasCheckedIn = !!todaysAttendance?.checkInTime;
+  const hasCheckedOut = !!todaysAttendance?.checkOutTime;
+  const isAttendanceClosedForToday = hasCheckedIn && hasCheckedOut;
+  const isCheckoutPending = hasCheckedIn && !hasCheckedOut;
+
+  const requiresFaceVerification = useMemo(() => {
+    if (!selectedMarkMode || selectedMarkMode === 'NOT_SELECTED') return false;
+    const normalized = String(selectedMarkMode).toUpperCase();
+    return (
+      normalized.includes('FACE') ||
+      normalized === 'FACE_RECOGNITION' ||
+      normalized === 'FACE_VERIFICATION'
+    );
+  }, [selectedMarkMode]);
+
+  const triggerClockAction = () => {
+    if (isCheckoutPending) {
+      setShowCheckoutConfirm(true);
+    } else {
+      executeClockAction();
+    }
+  };
+
+  const executeClockAction = async () => {
+    setShowCheckoutConfirm(false);
+    if (!token) return;
+    if (isAttendanceClosedForToday) {
+      return setAttendanceError('Attendance already completed for today.');
+    }
+    if (!selectedMarkMode || selectedMarkMode === 'NOT_SELECTED') {
+      return setAttendanceError('Please select a valid attendance mode first.');
+    }
+    if (requiresFaceVerification) {
+      return setAttendanceError(
+        'Face verification is required. Please use web attendance.'
+      );
+    }
+
+    const isOut = isCheckoutPending;
+    setActionLoading(true);
+    setAttendanceError(null);
+
+    const url = isOut
+      ? `${apiUrl}/attendance/${todaysAttendance.id}/checkout`
+      : `${apiUrl}/attendance`;
+
+    try {
+      let locationPayload: any = {};
+      if (
+        selectedMarkMode === 'GEO_FENCE' ||
+        selectedMarkMode === 'FIELD_LOCATION'
+      ) {
+        const loc = await getCurrentLocation();
+        locationPayload = {
+          latitude: Number(loc.latitude),
+          longitude: Number(loc.longitude),
+          accuracy: loc.accuracy !== null ? Number(loc.accuracy) : null,
+          address: loc.address?.trim() || '',
+        };
+        if (
+          locationPayload.latitude === undefined ||
+          Number.isNaN(locationPayload.latitude) ||
+          locationPayload.longitude === undefined ||
+          Number.isNaN(locationPayload.longitude)
+        ) {
+          throw new Error('Latitude and longitude are required.');
+        }
+      }
+
+      const requestBody = isOut
+        ? {
+            checkOutTime: new Date().toISOString(),
+            markMode: selectedMarkMode,
+            clientIp: ipAddress,
+            ...locationPayload,
+          }
+        : {
+            checkInTime: new Date().toISOString(),
+            markMode: selectedMarkMode,
+            clientIp: ipAddress,
+            status: 'PRESENT',
+            ...locationPayload,
+          };
+
+      const response = await fetch(url, {
+        method: isOut ? 'PATCH' : 'POST',
+        headers: getHeaders(),
+        body: JSON.stringify(requestBody),
+      });
+
+      const resData = await response.json();
+      if (!response.ok) {
+        throw new Error(
+          resData?.error || resData?.message || 'Attendance update failed.'
+        );
+      }
+
+      await fetchData();
+    } catch (e: any) {
+      setAttendanceError(e.message || 'Connection Error');
+    } finally {
+      setActionLoading(false);
+    }
+  };
+
+  const totalPendingTasks =
+    fmsTasks.length +
+    delegationTasks.length +
+    checklistTasks.length +
+    helpTasks.length +
+    grievanceTasks.length;
+
+  const taskStats: TaskStats = {
+    fms: fmsTasks.length,
+    delegation: delegationTasks.length,
+    checklist: checklistTasks.length,
+    help: helpTasks.length,
+    grievance: grievanceTasks.length,
+  };
+
+  const handleTaskAction = (type: string, task: any) => {
+    switch (type) {
+      case 'FMS':
+      case 'DELEGATION':
+      case 'CHECKLIST':
+      case 'GRIEVANCE':
+        router.push('/staff/tasks');
+        break;
+      case 'HELP':
+        router.push('/staff/chat');
+        break;
+      default:
+        router.push('/staff/tasks');
+    }
+  };
+
+  const handleViewAllWorkflow = () => {
+    router.push('/staff/tasks');
+  };
+
+  const handleNavigate = (route: string) => {
+    router.push(route as any);
+  };
+
+  return (
+    <SafeAreaView
+      style={[styles.safeArea, { backgroundColor: theme.headerBg }]}
+    >
+      <Header />
+
+      {isLoading ? (
+        <View style={styles.loadingContainer}>
+          <ActivityIndicator size="large" color={Brand.orange} />
+        </View>
+      ) : (
+        <ScrollView
+          style={[styles.container, { backgroundColor: theme.background }]}
+          contentContainerStyle={styles.content}
+          showsVerticalScrollIndicator={false}
+          refreshControl={
+            <RefreshControl
+              refreshing={refreshing}
+              onRefresh={onRefresh}
+              tintColor={Brand.orange}
+              colors={[Brand.orange]}
+            />
+          }
+        >
+          {/* 1. Attendance Command & Greeting Card */}
+          <StaffAttendanceClock
+            userName={user?.firstName || 'Agent'}
+            totalPendingTasks={totalPendingTasks}
+            ipAddress={ipAddress}
+            currentDateDisplay={currentDateDisplay}
+            selectedMarkMode={selectedMarkMode}
+            allowedModes={
+              attendanceConfig?.allowedModes || [
+                'IP_BASED',
+                'GEO_FENCE',
+                'FIELD_LOCATION',
+              ]
+            }
+            onSelectMode={(mode) => setSelectedMarkMode(mode)}
+            todaysAttendance={todaysAttendance}
+            actionLoading={actionLoading}
+            attendanceError={attendanceError}
+            onClockAction={triggerClockAction}
+            showCheckoutConfirm={showCheckoutConfirm}
+            onCancelCheckout={() => setShowCheckoutConfirm(false)}
+            onConfirmCheckout={executeClockAction}
+          />
+
+          {/* 2. Urgent Approaching Deadline Task Card */}
+          {urgentTask && (
+            <UrgentTaskBanner
+              task={urgentTask}
+              onPress={() => router.push('/staff/tasks')}
+            />
+          )}
+
+          {/* 3. Active Penalties Alert Banner */}
+          {hasCapability('view_own_penalties') &&
+            data.activePenaltiesList.length > 0 && (
+              <ActivePenaltiesBanner
+                penalties={data.activePenaltiesList}
+                onViewDetails={() => router.push('/staff/tasks')}
+              />
+            )}
+
+          {/* 4. Metric Tiles (Leaves, Claims, Penalty) */}
+          <StaffMetricTiles
+            availableLeaves={data.leaveBreakdown.reduce(
+              (acc: number, curr: any) => acc + curr.count,
+              0
+            )}
+            leaveBreakdown={data.leaveBreakdown}
+            claimsAmount={data.claimAmount}
+            penaltiesCount={data.penalties}
+          />
+
+          {/* 5. Workflow Execution with 5 Interactive Tabs & Analytics */}
+          <StaffWorkflowExecution
+            stats={taskStats}
+            fmsTasks={fmsTasks}
+            delegationTasks={delegationTasks}
+            checklistTasks={checklistTasks}
+            helpTasks={helpTasks}
+            grievanceTasks={grievanceTasks}
+            onTaskAction={handleTaskAction}
+            onViewAll={handleViewAllWorkflow}
+          />
+
+          {/* 6. Upcoming Events Timeline */}
+          <StaffTimelineEvents
+            events={data.upcomingEvents}
+            onViewCalendar={() => router.push('/staff/calendar')}
+          />
+
+          {/* 7. Designated Access & Security Section */}
+          <StaffDesignatedAccess
+            allowedModes={
+              attendanceConfig?.allowedModes || [
+                'IP_BASED',
+                'GEO_FENCE',
+                'FIELD_LOCATION',
+              ]
+            }
+            selectedMarkMode={selectedMarkMode}
+            allowedIps={data.allowedIps}
+            officeLocations={data.officeLocations}
+          />
+
+          {/* 8. Quick Shortcuts Dock */}
+          <StaffQuickShortcuts onNavigate={handleNavigate} />
+        </ScrollView>
+      )}
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  safeArea: {
+    flex: 1,
+    paddingTop: Platform.OS === 'android' ? 25 : 0,
+  },
+  container: {
+    flex: 1,
+  },
+  content: {
+    paddingHorizontal: 16,
+    paddingTop: 12,
+    paddingBottom: 40,
+  },
+  loadingContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+});

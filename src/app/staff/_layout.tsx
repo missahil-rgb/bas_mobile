@@ -1,0 +1,129 @@
+import React from 'react';
+import { Tabs, Redirect } from 'expo-router';
+import { Feather } from '@expo/vector-icons';
+import { Platform } from 'react-native';
+import { useAuth } from '../../context/AuthContext';
+import { useTheme } from '../../context/ThemeContext';
+import { useChat } from '../../context/ChatContext';
+import { Brand } from '../../constants/theme';
+
+export default function StaffTabLayout() {
+  const { isAuthenticated, isLoading, portal } = useAuth();
+  const { theme, isDark } = useTheme();
+  const { totalUnreadCount } = useChat();
+
+  if (!isLoading && !isAuthenticated) {
+    return <Redirect href="/" />;
+  }
+
+  // Redirect if logged in as a different role
+  if (!isLoading && portal && portal !== 'staff') {
+    if (portal === 'admin') return <Redirect href={'/admin' as any} />;
+    if (portal === 'client') return <Redirect href={'/client' as any} />;
+  }
+
+  return (
+    <Tabs
+      screenOptions={{
+        headerShown: false,
+        tabBarActiveTintColor: theme.primary,
+        tabBarInactiveTintColor: theme.textMuted,
+        tabBarStyle: {
+          backgroundColor: theme.tabBarBg,
+          borderTopColor: theme.tabBarBorder,
+          borderTopWidth: 1,
+          height: Platform.OS === 'ios' ? 88 : 64,
+          paddingBottom: Platform.OS === 'ios' ? 28 : 10,
+          paddingTop: 8,
+          ...Platform.select({
+            ios: {
+              shadowColor: '#000',
+              shadowOffset: { width: 0, height: -2 },
+              shadowOpacity: isDark ? 0.35 : 0.05,
+              shadowRadius: 8,
+            },
+            android: {
+              elevation: 8,
+            },
+            web: {
+              boxShadow: isDark
+                ? '0 -2px 10px rgba(0,0,0,0.4)'
+                : '0 -2px 10px rgba(0,0,0,0.04)',
+            },
+          }),
+        },
+        tabBarLabelStyle: {
+          fontSize: 10,
+          fontWeight: '700',
+          letterSpacing: 0.2,
+        },
+      }}
+    >
+      <Tabs.Screen
+        name="index"
+        options={{
+          title: 'Home',
+          tabBarIcon: ({ color }) => (
+            <Feather name="home" size={20} color={color as string} />
+          ),
+        }}
+      />
+      <Tabs.Screen
+        name="tasks"
+        options={{
+          title: 'Tasks',
+          tabBarIcon: ({ color }) => (
+            <Feather name="check-square" size={20} color={color as string} />
+          ),
+        }}
+      />
+      <Tabs.Screen
+        name="calendar"
+        options={{
+          title: 'Calendar',
+          tabBarIcon: ({ color }) => (
+            <Feather name="calendar" size={20} color={color as string} />
+          ),
+        }}
+      />
+      <Tabs.Screen
+        name="chat"
+        options={{
+          title: 'Chat',
+          tabBarBadge:
+            totalUnreadCount > 0
+              ? totalUnreadCount > 99
+                ? '99+'
+                : totalUnreadCount
+              : undefined,
+          tabBarBadgeStyle: {
+            backgroundColor: Brand.orange,
+            color: '#ffffff',
+            fontSize: 10,
+            fontWeight: '800',
+          },
+          tabBarIcon: ({ color }) => (
+            <Feather name="message-square" size={20} color={color as string} />
+          ),
+        }}
+      />
+      <Tabs.Screen
+        name="settings"
+        options={{
+          title: 'Settings',
+          tabBarIcon: ({ color }) => (
+            <Feather name="settings" size={20} color={color as string} />
+          ),
+        }}
+      />
+      <Tabs.Screen
+        name="profile"
+        options={{
+          tabBarItemStyle: { display: 'none' },
+          tabBarButton: () => null,
+          tabBarStyle: { display: 'none' },
+        }}
+      />
+    </Tabs>
+  );
+}

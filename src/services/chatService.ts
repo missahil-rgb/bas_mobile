@@ -1,0 +1,315 @@
+import { Platform } from 'react-native';
+
+export interface ChatUser {
+  id: string;
+  username: string;
+  employee?: {
+    firstName: string;
+    lastName: string;
+    profilePicture?: string;
+  };
+}
+
+export interface Participant {
+  userId: string;
+  username: string;
+  firstName?: string;
+  lastName?: string;
+  profilePicture?: string;
+  isAdmin?: boolean;
+  lastSeen?: string | Date;
+  lastReadSequence?: number;
+}
+
+export interface Message {
+  id: string;
+  content: string;
+  senderId: string;
+  sender: ChatUser;
+  conversationId: string;
+  filePath?: string;
+  fileName?: string;
+  fileType?: string;
+  fileSize?: number;
+  createdAt: string;
+  deletedAt?: string;
+  isEdited?: boolean;
+  sequence: number;
+  isSystem?: boolean;
+  parentMessage?: {
+    id: string;
+    content: string;
+    sender?: ChatUser;
+  };
+}
+
+export interface Conversation {
+  id: string;
+  name?: string;
+  type: 'DIRECT' | 'GROUP';
+  unreadCount: number;
+  lastMessage?: Message;
+  isExternal?: boolean;
+  updatedAt: string;
+  hasLeft?: boolean;
+  participants: Participant[];
+}
+
+export interface GroupDetails {
+  id: string;
+  name: string;
+  description?: string;
+  type: string;
+  participants: Participant[];
+  createdAt: string;
+}
+
+export interface SelectedFile {
+  uri: string;
+  name: string;
+  type?: string;
+  size?: number;
+}
+
+const getHeaders = (token: string, contentType = 'application/json') => {
+  const headers: Record<string, string> = {
+    Authorization: `Bearer ${token}`,
+  };
+  if (contentType) {
+    headers['Content-Type'] = contentType;
+  }
+  return headers;
+};
+
+export const chatService = {
+  getConversations: async (apiUrl: string, token: string): Promise<Conversation[]> => {
+    const res = await fetch(`${apiUrl}/chat/conversations`, {
+      headers: getHeaders(token),
+    });
+    if (!res.ok) {
+      throw new Error(`Failed to fetch conversations: ${res.status}`);
+    }
+    const data = await res.json();
+    return Array.isArray(data) ? data : data.data || [];
+  },
+
+  getHistory: async (
+    apiUrl: string,
+    token: string,
+    conversationId: string,
+    limit = 50,
+    cursor?: string,
+    startDate?: string
+  ): Promise<Message[]> => {
+    let query = `?limit=${limit}`;
+    if (cursor) query += `&cursor=${encodeURIComponent(cursor)}`;
+    if (startDate) query += `&startDate=${encodeURIComponent(startDate)}`;
+
+    const res = await fetch(`${apiUrl}/chat/history/${conversationId}${query}`, {
+      headers: getHeaders(token),
+    });
+    if (!res.ok) {
+      throw new Error(`Failed to fetch history: ${res.status}`);
+    }
+    const data = await res.json();
+    return Array.isArray(data) ? data : data.data || [];
+  },
+
+  sendMessage: async (
+    apiUrl: string,
+    token: string,
+    data: {
+      conversationId: string;
+      content?: string;
+      file?: SelectedFile | null;
+      parentMessageId?: string;
+    }
+  ): Promise<Message> => {
+    const formData = new FormData();
+    formData.append('conversationId', data.conversationId);
+    if (data.content) formData.append('content', data.content);
+    if (data.parentMessageId) formData.append('parentMessageId', data.parentMessageId);
+
+    if (data.file) {
+      if (Platform.OS === 'web') {
+        try {
+          const blobRes = await fetch(data.file.uri);
+          const blob = await blobRes.blob();
+          formData.append('file', blob, data.file.name);
+        } catch {
+          formData.append('file', {
+            uri: data.file.uri,
+            name: data.file.name,
+            type: data.file.type || 'application/octet-stream',
+          } as any);
+        }
+      } else {
+        formData.append('file', {
+          uri: data.file.uri,
+          name: data.file.name,
+          type: data.file.type || 'application/octet-stream',
+        } as any);
+      }
+    }
+
+    const res = await fetch(`${apiUrl}/chat/message`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${token}`,
+      },
+      body: formData,
+    });
+
+    if (!res.ok) {
+      const errJson = await res.json().catch(() => ({}));
+      throw new Error(errJson.error || errJson.message || 'Failed to send message');
+    }
+
+    return res.json();
+  },
+
+  startDM: async (apiUrl: string, token: string, targetUserId: string): Promise<Conversation> => {
+    const res = await fetch(`${apiUrl}/chat/dm`, {
+      method: 'POST',
+      headers: getHeaders(token),
+      body: JSON.stringify({ targetUserId }),
+    });
+
+    if (!res.ok) {
+      const errJson = await res.json().catch(() => ({}));
+      throw new Error(errJson.error || errJson.message || 'Failed to start direct message');
+    }
+
+    return res.json();
+  },
+
+  createGroup: async (
+    apiUrl: string,
+    token: string,
+    name: string,
+    description: string,
+    participants: string[]
+  ): Promise<Conversation> => {
+    const res = await fetch(`${apiUrl}/chat/group`, {
+      method: 'POST',
+      headers: getHeaders(token),
+      body: JSON.stringify({ name, description, participants }),
+    });
+
+    if (!res.ok) {
+      const errJson = await res.json().catch(() => ({}));
+      throw new Error(errJson.error || errJson.message || 'Failed to create group');
+    }
+
+    return res.json();
+  },
+
+  markRead: async (apiUrl: string, token: string, conversationId: string): Promise<void> => {
+    try {
+      await fetch(`${apiUrl}/chat/read`, {
+        method: 'POST',
+        headers: getHeaders(token),
+        body: JSON.stringify({ conversationId }),
+      });
+    } catch {}
+  },
+
+  deleteMessage: async (apiUrl: string, token: string, messageId: string): Promise<void> => {
+    const res = await fetch(`${apiUrl}/chat/message/${messageId}`, {
+      method: 'DELETE',
+      headers: getHeaders(token),
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.error || 'Failed to delete message');
+    }
+  },
+
+  editMessage: async (
+    apiUrl: string,
+    token: string,
+    messageId: string,
+    content: string
+  ): Promise<void> => {
+    const res = await fetch(`${apiUrl}/chat/message/${messageId}`, {
+      method: 'PATCH',
+      headers: getHeaders(token),
+      body: JSON.stringify({ content }),
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.error || 'Failed to edit message');
+    }
+  },
+
+  getDirectory: async (apiUrl: string, token: string): Promise<any[]> => {
+    const res = await fetch(`${apiUrl}/users/chat-directory`, {
+      headers: getHeaders(token),
+    });
+    if (!res.ok) {
+      throw new Error(`Failed to fetch chat directory: ${res.status}`);
+    }
+    const data = await res.json();
+    return Array.isArray(data) ? data : data.data || [];
+  },
+
+  getGroupDetails: async (
+    apiUrl: string,
+    token: string,
+    conversationId: string
+  ): Promise<GroupDetails> => {
+    const res = await fetch(`${apiUrl}/chat/group/${conversationId}`, {
+      headers: getHeaders(token),
+    });
+    if (!res.ok) {
+      throw new Error(`Failed to fetch group details: ${res.status}`);
+    }
+    return res.json();
+  },
+
+  leaveGroup: async (apiUrl: string, token: string, conversationId: string): Promise<void> => {
+    const res = await fetch(`${apiUrl}/chat/group/leave`, {
+      method: 'POST',
+      headers: getHeaders(token),
+      body: JSON.stringify({ conversationId }),
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.error || 'Failed to leave group');
+    }
+  },
+
+  addMember: async (
+    apiUrl: string,
+    token: string,
+    conversationId: string,
+    userId: string
+  ): Promise<void> => {
+    const res = await fetch(`${apiUrl}/chat/group/member`, {
+      method: 'POST',
+      headers: getHeaders(token),
+      body: JSON.stringify({ conversationId, userId }),
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.error || 'Failed to add member');
+    }
+  },
+
+  removeMember: async (
+    apiUrl: string,
+    token: string,
+    conversationId: string,
+    userId: string
+  ): Promise<void> => {
+    const res = await fetch(`${apiUrl}/chat/group/member`, {
+      method: 'DELETE',
+      headers: getHeaders(token),
+      body: JSON.stringify({ conversationId, userId }),
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.error || 'Failed to remove member');
+    }
+  },
+};
