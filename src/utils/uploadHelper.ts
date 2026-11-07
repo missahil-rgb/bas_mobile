@@ -1,0 +1,111 @@
+import { Platform } from 'react-native';
+
+export interface FileAttachment {
+  uri: string;
+  name: string;
+  type?: string;
+  size?: number;
+}
+
+export interface UploadMultipartOptions {
+  url: string;
+  token?: string | null;
+  fileFieldName?: string;
+  file?: FileAttachment | null;
+  fields?: Record<string, string | number | boolean | null | undefined>;
+}
+
+/**
+ * Robust cross-platform multipart file uploader for React Native & Web.
+ *
+ * Uses XMLHttpRequest directly instead of global fetch to completely avoid
+ * Expo 52+ WinterCG fetch's "Unsupported FormDataPart implementation" error
+ * when appending { uri, name, type } on native platforms (Android & iOS).
+ */
+export function uploadMultipart<T = any>(options: UploadMultipartOptions): Promise<T> {
+  const {
+    url,
+    token,
+    fileFieldName = 'file',
+    file,
+    fields = {},
+  } = options;
+
+  return new Promise(async (resolve, reject) => {
+    try {
+      const formData = new FormData();
+
+      // Append text fields
+      Object.entries(fields).forEach(([key, val]) => {
+        if (val !== undefined && val !== null && val !== '') {
+          formData.append(key, String(val));
+        }
+      });
+
+      // Append file
+      if (file) {
+        if (Platform.OS === 'web') {
+          try {
+            const resBlob = await fetch(file.uri);
+            const blob = await resBlob.blob();
+            formData.append(fileFieldName, blob, file.name);
+          } catch {
+            formData.append(fileFieldName, {
+              uri: file.uri,
+              name: file.name,
+              type: file.type || 'application/octet-stream',
+            } as any);
+          }
+        } else {
+          formData.append(fileFieldName, {
+            uri: file.uri,
+            name: file.name,
+            type: file.type || 'application/octet-stream',
+          } as any);
+        }
+      }
+
+      const xhr = new XMLHttpRequest();
+      xhr.open('POST', url);
+
+      if (token) {
+        xhr.setRequestHeader('Authorization', `Bearer ${token}`);
+      }
+
+      // Do NOT set Content-Type header so the networking layer
+      // can automatically inject multipart boundary information.
+
+      xhr.onload = () => {
+        let resJson: any = null;
+        try {
+          resJson = JSON.parse(xhr.responseText);
+        } catch {
+          resJson = { message: xhr.responseText || `HTTP ${xhr.status}` };
+        }
+
+        if (xhr.status >= 200 && xhr.status < 300) {
+          resolve(resJson);
+        } else {
+          const errMsg =
+            resJson?.message ||
+            resJson?.error ||
+            `Upload failed (Status ${xhr.status})`;
+          reject(new Error(errMsg));
+        }
+      };
+
+      xhr.onerror = () => {
+        reject(new Error('Network error during file upload. Please check your connection.'));
+      };
+
+      xhr.ontimeout = () => {
+        reject(new Error('Upload request timed out. Please try again.'));
+      };
+
+      xhr.send(formData);
+    } catch (err) {
+      reject(err);
+    }
+  });
+}
+

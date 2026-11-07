@@ -1,4 +1,5 @@
 import { Platform } from 'react-native';
+import { uploadMultipart } from '../utils/uploadHelper';
 
 export interface ChatUser {
   id: string;
@@ -87,6 +88,9 @@ export const chatService = {
       headers: getHeaders(token),
     });
     if (!res.ok) {
+      if (res.status === 429) {
+        return [];
+      }
       throw new Error(`Failed to fetch conversations: ${res.status}`);
     }
     const data = await res.json();
@@ -109,6 +113,9 @@ export const chatService = {
       headers: getHeaders(token),
     });
     if (!res.ok) {
+      if (res.status === 429) {
+        return [];
+      }
       throw new Error(`Failed to fetch history: ${res.status}`);
     }
     const data = await res.json();
@@ -125,47 +132,17 @@ export const chatService = {
       parentMessageId?: string;
     }
   ): Promise<Message> => {
-    const formData = new FormData();
-    formData.append('conversationId', data.conversationId);
-    if (data.content) formData.append('content', data.content);
-    if (data.parentMessageId) formData.append('parentMessageId', data.parentMessageId);
-
-    if (data.file) {
-      if (Platform.OS === 'web') {
-        try {
-          const blobRes = await fetch(data.file.uri);
-          const blob = await blobRes.blob();
-          formData.append('file', blob, data.file.name);
-        } catch {
-          formData.append('file', {
-            uri: data.file.uri,
-            name: data.file.name,
-            type: data.file.type || 'application/octet-stream',
-          } as any);
-        }
-      } else {
-        formData.append('file', {
-          uri: data.file.uri,
-          name: data.file.name,
-          type: data.file.type || 'application/octet-stream',
-        } as any);
-      }
-    }
-
-    const res = await fetch(`${apiUrl}/chat/message`, {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${token}`,
+    return uploadMultipart<Message>({
+      url: `${apiUrl}/chat/message`,
+      token,
+      fileFieldName: 'file',
+      file: data.file,
+      fields: {
+        conversationId: data.conversationId,
+        content: data.content,
+        parentMessageId: data.parentMessageId,
       },
-      body: formData,
     });
-
-    if (!res.ok) {
-      const errJson = await res.json().catch(() => ({}));
-      throw new Error(errJson.error || errJson.message || 'Failed to send message');
-    }
-
-    return res.json();
   },
 
   startDM: async (apiUrl: string, token: string, targetUserId: string): Promise<Conversation> => {
@@ -211,7 +188,7 @@ export const chatService = {
         headers: getHeaders(token),
         body: JSON.stringify({ conversationId }),
       });
-    } catch {}
+    } catch { }
   },
 
   deleteMessage: async (apiUrl: string, token: string, messageId: string): Promise<void> => {

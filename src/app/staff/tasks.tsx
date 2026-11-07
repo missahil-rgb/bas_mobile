@@ -31,6 +31,7 @@ export default function StaffTasksScreen() {
   const [checklistCounts, setChecklistCounts] = useState({
     total: 0,
     pending: 0,
+    review: 0,
     inProgress: 0,
     completed: 0,
   });

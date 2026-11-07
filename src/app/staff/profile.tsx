@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useCallback } from 'react';
+import React, { useEffect, useState, useCallback, useMemo } from 'react';
 import {
   View,
   Text,
@@ -23,7 +23,8 @@ import * as WebBrowser from 'expo-web-browser';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../hooks/useTheme';
 import { Brand } from '../../constants/theme';
-import { buildFileUrl } from '../../utils/fileHelper';
+import { buildFileUrl, getProductionFileUrl } from '../../utils/fileHelper';
+import { uploadMultipart } from '../../utils/uploadHelper';
 
 export interface StaffDocument {
   id: string;
@@ -49,6 +50,7 @@ export default function StaffProfileScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const [saving, setSaving] = useState(false);
   const [avatarError, setAvatarError] = useState(false);
+  const [triedProdFallback, setTriedProdFallback] = useState(false);
 
   // Modals
   const [showEditModal, setShowEditModal] = useState(false);
@@ -229,6 +231,8 @@ export default function StaffProfileScreen() {
 
   const onRefresh = () => {
     setRefreshing(true);
+    setAvatarError(false);
+    setTriedProdFallback(false);
     fetchProfile();
     fetchDocuments();
   };
@@ -302,6 +306,27 @@ export default function StaffProfileScreen() {
     return { icon: 'file' as const, color: Brand.orange, bg: isDark ? 'rgba(249,115,22,0.15)' : '#ffedd5' };
   };
 
+  const getCleanMimeType = (filename: string, rawMime?: string | null) => {
+    if (rawMime && rawMime !== '*/*' && rawMime !== 'application/octet-stream') {
+      return rawMime;
+    }
+    const ext = filename.split('.').pop()?.toLowerCase();
+    switch (ext) {
+      case 'pdf': return 'application/pdf';
+      case 'png': return 'image/png';
+      case 'jpg':
+      case 'jpeg': return 'image/jpeg';
+      case 'webp': return 'image/webp';
+      case 'doc': return 'application/msword';
+      case 'docx': return 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+      case 'xls': return 'application/vnd.ms-excel';
+      case 'xlsx': return 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+      case 'txt': return 'text/plain';
+      case 'csv': return 'text/csv';
+      default: return rawMime || 'application/octet-stream';
+    }
+  };
+
   const handlePickFile = async () => {
     try {
       const result = await DocumentPicker.getDocumentAsync({
@@ -311,10 +336,12 @@ export default function StaffProfileScreen() {
 
       if (!result.canceled && result.assets && result.assets.length > 0) {
         const asset = result.assets[0];
+        const filename = asset.name || 'document.pdf';
+        const mimeType = getCleanMimeType(filename, asset.mimeType);
         setSelectedFile({
           uri: asset.uri,
-          name: asset.name || 'document.pdf',
-          mimeType: asset.mimeType || 'application/octet-stream',
+          name: filename,
+          mimeType,
           size: asset.size,
         });
       }
@@ -335,63 +362,22 @@ export default function StaffProfileScreen() {
 
     setUploadingDoc(true);
     try {
-      if (Platform.OS === 'web') {
-        const formData = new FormData();
-        const resBlob = await fetch(selectedFile.uri);
-        const blob = await resBlob.blob();
-        formData.append('file', blob, selectedFile.name);
-        formData.append('documentType', selectedDocType);
-        if (docExpiryDate.trim()) {
-          formData.append('expiryDate', docExpiryDate.trim());
-        }
-        if (docNotes.trim()) {
-          formData.append('notes', docNotes.trim());
-        }
-        if (profile.employeeId) {
-          formData.append('employeeId', profile.employeeId);
-        }
+      const empId =
+        (user as any)?.employeeId ||
+        (profile.employeeId && profile.employeeId !== 'EMP-2026' ? profile.employeeId : '');
 
-        const res = await fetch(`${apiUrl}/documents`, {
-          method: 'POST',
-          headers: {
-            Authorization: `Bearer ${token}`,
-          },
-          body: formData,
-        });
-
-        const resJson = await res.json();
-        if (!res.ok) {
-          throw new Error(resJson.message || resJson.error || 'Upload failed');
-        }
-      } else {
-        // Native Android & iOS: use FileSystem.uploadAsync for high-performance direct streaming
-        // This completely bypasses React Native JS FormData multipart/boundary limitations
-        const uploadRes = await FileSystem.uploadAsync(`${apiUrl}/documents`, selectedFile.uri, {
-          httpMethod: 'POST',
-          uploadType: FileSystem.FileSystemUploadType.MULTIPART,
-          fieldName: 'file',
-          headers: {
-            Authorization: `Bearer ${token}`,
-          },
-          parameters: {
-            documentType: selectedDocType,
-            ...(docExpiryDate.trim() ? { expiryDate: docExpiryDate.trim() } : {}),
-            ...(docNotes.trim() ? { notes: docNotes.trim() } : {}),
-            ...(profile.employeeId ? { employeeId: profile.employeeId } : {}),
-          },
-        });
-
-        if (uploadRes.status < 200 || uploadRes.status >= 300) {
-          let errMsg = `Upload failed (Status ${uploadRes.status})`;
-          try {
-            const parsed = JSON.parse(uploadRes.body);
-            errMsg = parsed.message || parsed.error || errMsg;
-          } catch {
-            // ignore parse error
-          }
-          throw new Error(errMsg);
-        }
-      }
+      await uploadMultipart({
+        url: `${apiUrl}/documents`,
+        token,
+        fileFieldName: 'file',
+        file: selectedFile,
+        fields: {
+          documentType: selectedDocType,
+          expiryDate: docExpiryDate.trim() || undefined,
+          notes: docNotes.trim() || undefined,
+          employeeId: empId || undefined,
+        },
+      });
 
       Alert.alert('Success', 'Document uploaded successfully!');
       setShowUploadModal(false);
@@ -627,10 +613,22 @@ export default function StaffProfileScreen() {
     ((profile.firstName?.[0] || '') + (profile.lastName?.[0] || '')).toUpperCase() ||
     (profile.username?.[0] || 'U').toUpperCase();
 
-  const avatarUri =
-    !avatarError && profile.profilePicture
-      ? buildFileUrl(profile.profilePicture, apiUrl)
-      : null;
+  const avatarUri = useMemo(() => {
+    if (!profile.profilePicture || avatarError) return null;
+    if (triedProdFallback) {
+      return getProductionFileUrl(profile.profilePicture);
+    }
+    return buildFileUrl(profile.profilePicture, apiUrl);
+  }, [profile.profilePicture, apiUrl, avatarError, triedProdFallback]);
+
+  const handleAvatarError = () => {
+    if (!triedProdFallback) {
+      // If local server doesn't have the image file, smoothly fallback to production storage
+      setTriedProdFallback(true);
+    } else {
+      setAvatarError(true);
+    }
+  };
 
   // Refined Color System: Professional & Non-Irritating Orange Harmony
   const bg = isDark ? '#000000' : '#ffffff';
@@ -688,9 +686,10 @@ export default function StaffProfileScreen() {
             <View style={styles.avatarWrap}>
               {avatarUri ? (
                 <Image
+                  key={avatarUri}
                   source={{ uri: avatarUri }}
                   style={[styles.avatarImg, { borderColor: avatarBorderColor }]}
-                  onError={() => setAvatarError(true)}
+                  onError={handleAvatarError}
                 />
               ) : (
                 <View style={[styles.avatarFallback, { backgroundColor: avatarFallbackBg, borderColor: avatarBorderColor }]}>

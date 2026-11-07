@@ -234,8 +234,10 @@ export const ChatProvider: React.FC<{ children: ReactNode }> = ({
         }
 
         setConversations(list);
-      } catch (e) {
-        console.warn('Error fetching conversations in ChatContext:', e);
+      } catch (e: any) {
+        if (!e?.message?.includes('429')) {
+          console.warn('Error fetching conversations in ChatContext:', e);
+        }
       } finally {
         setLoading(false);
         if (isManualRefresh) setRefreshing(false);

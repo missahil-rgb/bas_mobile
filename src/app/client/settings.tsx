@@ -272,13 +272,13 @@ const styles = StyleSheet.create({
     paddingBottom: 8,
   },
   pageTitle: {
-    fontSize: 24,
+    fontSize: 26,
     fontWeight: '900',
     color: '#0f172a',
     letterSpacing: -0.5,
   },
   subtitle: {
-    fontSize: 12,
+    fontSize: 14,
     fontWeight: '500',
     marginTop: 2,
   },
@@ -315,33 +315,33 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   profileName: {
-    fontSize: 16,
+    fontSize: 18,
     fontWeight: '800',
   },
   badge: {
     paddingHorizontal: 8,
-    paddingVertical: 2,
+    paddingVertical: 3,
     borderRadius: 6,
   },
   badgeText: {
-    fontSize: 10,
+    fontSize: 12,
     fontWeight: '800',
     color: '#6366f1',
   },
   profileEmail: {
-    fontSize: 12,
+    fontSize: 14,
     marginTop: 3,
   },
   profileEmpId: {
-    fontSize: 11,
-    marginTop: 2,
+    fontSize: 13,
+    marginTop: 3,
     fontWeight: '600',
   },
   section: {
     marginBottom: 18,
   },
   sectionHeading: {
-    fontSize: 11,
+    fontSize: 13,
     fontWeight: '800',
     letterSpacing: 0.8,
     marginBottom: 8,
@@ -361,14 +361,14 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 10,
-    paddingVertical: 14,
+    paddingVertical: 15,
     borderRadius: 16,
     borderWidth: 1,
     marginTop: 6,
   },
   logoutBtnText: {
     color: '#ef4444',
-    fontSize: 14,
+    fontSize: 16,
     fontWeight: '800',
   },
   modalOverlay: {
@@ -391,7 +391,7 @@ const styles = StyleSheet.create({
     marginBottom: 14,
   },
   modalTitle: {
-    fontSize: 16,
+    fontSize: 18,
     fontWeight: '800',
   },
   themeOptionsList: {
@@ -401,12 +401,12 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    padding: 14,
+    padding: 15,
     borderRadius: 14,
     borderWidth: 1,
   },
   themeOptionTitle: {
-    fontSize: 14,
+    fontSize: 16,
     fontWeight: '700',
   },
   modalInput: {
@@ -414,7 +414,7 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     paddingHorizontal: 12,
     paddingVertical: 10,
-    fontSize: 13,
+    fontSize: 15,
     marginBottom: 16,
   },
   modalActions: {
@@ -428,7 +428,7 @@ const styles = StyleSheet.create({
   },
   modalCancelText: {
     fontWeight: '700',
-    fontSize: 13,
+    fontSize: 14,
   },
   modalSaveBtn: {
     backgroundColor: Brand.orange,
@@ -439,6 +439,6 @@ const styles = StyleSheet.create({
   modalSaveText: {
     color: '#ffffff',
     fontWeight: '800',
-    fontSize: 13,
+    fontSize: 15,
   },
 });

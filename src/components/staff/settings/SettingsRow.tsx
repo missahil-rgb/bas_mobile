@@ -36,7 +36,7 @@ export const SettingsRow: React.FC<SettingsRowProps> = ({
       onPress={onPress}
     >
       <View style={[styles.iconBox, { backgroundColor: defaultIconBg }]}>
-        <Feather name={icon as any} size={16} color={defaultIconColor} />
+        <Feather name={icon as any} size={18} color={defaultIconColor} />
       </View>
 
       <View style={styles.textCol}>
@@ -48,7 +48,7 @@ export const SettingsRow: React.FC<SettingsRowProps> = ({
 
       <View style={styles.rightCol}>
         {rightValue && <Text style={[styles.rightValue, { color: theme.textMuted }]}>{rightValue}</Text>}
-        <Feather name="chevron-right" size={16} color={theme.textMuted} />
+        <Feather name="chevron-right" size={18} color={theme.textMuted} />
       </View>
     </TouchableOpacity>
   );
@@ -58,14 +58,14 @@ const styles = StyleSheet.create({
   row: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingVertical: 12,
+    paddingVertical: 14,
     paddingHorizontal: 16,
     backgroundColor: '#ffffff',
   },
   iconBox: {
-    width: 36,
-    height: 36,
-    borderRadius: 10,
+    width: 40,
+    height: 40,
+    borderRadius: 12,
     alignItems: 'center',
     justifyContent: 'center',
     marginRight: 14,
@@ -74,7 +74,7 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   title: {
-    fontSize: 14,
+    fontSize: 16,
     fontWeight: '700',
     color: '#0f172a',
   },
@@ -82,7 +82,7 @@ const styles = StyleSheet.create({
     color: '#ef4444',
   },
   subtitle: {
-    fontSize: 11,
+    fontSize: 13,
     color: Brand.slate,
     marginTop: 2,
   },
@@ -92,8 +92,8 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   rightValue: {
-    fontSize: 12,
+    fontSize: 14,
     color: Brand.slate,
-    fontWeight: '500',
+    fontWeight: '600',
   },
 });
