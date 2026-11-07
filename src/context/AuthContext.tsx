@@ -1,8 +1,8 @@
-import React, { createContext, useContext, useState, useEffect, useCallback, useMemo } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { Platform } from 'react-native';
 import { storage } from '../utils/storage';
 import { decodeJwt, JwtPayload } from '../utils/jwt';
-import { loginApi, logoutApi } from '../services/authService';
+import { loginApi, logoutApi, fetchPermissionsApi } from '../services/authService';
 import { API_BASE, isLocalNetworkUrl, extractHostname } from '../config/api';
 
 export interface User {
@@ -39,6 +39,7 @@ interface AuthContextType {
   updateApiUrl: (url: string) => Promise<void>;
   updateUser: (userData: Partial<User>) => Promise<void>;
   refreshUser: () => Promise<void>;
+  refreshPermissions: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -49,6 +50,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [portal, setPortal] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [apiUrl, setApiUrl] = useState<string>(API_BASE);
+  const lastPermsFetchTime = useRef<number>(0);
 
   const determinePortal = useCallback((decoded: JwtPayload | null, userData?: any): string => {
     const groups = (decoded?.portalGroups || []).map((g) => g.toLowerCase());
@@ -114,6 +116,24 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
             setToken(savedToken);
             setUser(savedUser);
             setPortal(savedPortal || determinePortal(decoded, savedUser));
+
+            // Sync latest permissions from database in background
+            fetchPermissionsApi(savedToken)
+              .then((permData) => {
+                const perms = permData?.data || permData?.portals || permData;
+                if (perms && typeof perms === 'object' && isMounted) {
+                  setUser((prev) => {
+                    if (!prev) return prev;
+                    const oldPerms = JSON.stringify(prev.portals || {});
+                    const newPerms = JSON.stringify(perms);
+                    if (oldPerms === newPerms) return prev;
+                    const updated = { ...prev, portals: perms };
+                    storage.setUser(updated);
+                    return updated;
+                  });
+                }
+              })
+              .catch(() => {});
           }
         }
       } catch (e) {
@@ -172,9 +192,40 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const hasCapability = useCallback(
     (cap: string): boolean => {
-      if (!user) return false;
-      const caps = user.capabilities || [];
-      return caps.includes(cap);
+      if (!user) return true;
+
+      const target = cap.toLowerCase().trim();
+      const capsSet = new Set<string>();
+
+      // 1. Direct capabilities array if provided
+      if (Array.isArray(user.capabilities) && user.capabilities.length > 0) {
+        user.capabilities.forEach((c) => {
+          if (typeof c === 'string') capsSet.add(c.toLowerCase().trim());
+        });
+      }
+
+      // 2. Capabilities nested inside portals: { [portalGroup]: { [roleName]: string[] } }
+      const portalsObj = (user as any).portals;
+      if (portalsObj && typeof portalsObj === 'object') {
+        Object.values(portalsObj).forEach((groupObj: any) => {
+          if (groupObj && typeof groupObj === 'object') {
+            Object.values(groupObj).forEach((roleCaps: any) => {
+              if (Array.isArray(roleCaps)) {
+                roleCaps.forEach((c) => {
+                  if (typeof c === 'string') capsSet.add(c.toLowerCase().trim());
+                });
+              }
+            });
+          }
+        });
+      }
+
+      // If no permissions could be extracted from local state, allow request to reach backend
+      if (capsSet.size === 0) {
+        return true;
+      }
+
+      return capsSet.has(target);
     },
     [user]
   );
@@ -187,21 +238,69 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     });
   }, []);
 
+  const refreshPermissions = useCallback(async () => {
+    if (!token) return;
+    const now = Date.now();
+    // Throttle: avoid requesting permissions more than once every 20 seconds
+    if (now - lastPermsFetchTime.current < 20000) {
+      return;
+    }
+    lastPermsFetchTime.current = now;
+
+    try {
+      const data = await fetchPermissionsApi(token);
+      const perms = data?.data || data?.portals || data;
+      if (perms && typeof perms === 'object') {
+        setUser((prev) => {
+          if (!prev) return prev;
+          const oldPerms = JSON.stringify(prev.portals || {});
+          const newPerms = JSON.stringify(perms);
+          if (oldPerms === newPerms) return prev;
+          const updated = { ...prev, portals: perms };
+          storage.setUser(updated);
+          return updated;
+        });
+      }
+    } catch {
+      // Keep existing state
+    }
+  }, [token]);
+
   const refreshUser = useCallback(async () => {
     if (!token) return;
     try {
-      const res = await fetch(`${apiUrl}/profile/me`, {
-        headers: {
-          Authorization: `Bearer ${token}`,
-          'Content-Type': 'application/json',
-        },
-      });
-      if (res.ok) {
-        const data = await res.json();
+      const [res, permRes] = await Promise.allSettled([
+        fetch(`${apiUrl}/profile/me`, {
+          headers: {
+            Authorization: `Bearer ${token}`,
+            'Content-Type': 'application/json',
+          },
+        }),
+        fetchPermissionsApi(token),
+      ]);
+
+      let newPortals: any = null;
+      if (permRes.status === 'fulfilled' && permRes.value) {
+        newPortals = permRes.value.data || permRes.value.portals || permRes.value;
+      }
+
+      if (res.status === 'fulfilled' && res.value.ok) {
+        const data = await res.value.json();
         const profileData = data.data || data;
         if (profileData) {
-          updateUser(profileData);
+          const merged = newPortals ? { ...profileData, portals: newPortals } : profileData;
+          updateUser(merged);
         }
+      } else if (newPortals) {
+        setUser((prev) => {
+          if (!prev) return prev;
+          const oldPerms = JSON.stringify(prev.portals || {});
+          const newPerms = JSON.stringify(newPortals);
+          if (oldPerms === newPerms) return prev;
+          const updated = { ...prev, portals: newPortals };
+          storage.setUser(updated);
+          return updated;
+        });
       }
     } catch {
       // Keep existing user state
@@ -313,6 +412,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         updateApiUrl,
         updateUser,
         refreshUser,
+        refreshPermissions,
       }}
     >
       {children}
