@@ -460,19 +460,7 @@ export default function StaffSettingsScreen() {
             id: 'leave',
             title: 'Leave Requests',
             icon: 'compass',
-            onPress: () =>
-              setActiveModule({
-                title: 'Leave Requests',
-                subtitle: 'Submit time off applications and view balance quotas.',
-                icon: 'compass',
-                tag: 'Self Service',
-                details: [
-                  { label: 'Casual Leave (CL)', value: '8 days available' },
-                  { label: 'Medical Leave (ML)', value: '6 days available' },
-                  { label: 'Earned Leave (EL)', value: '12 days available' },
-                ],
-                actionLabel: 'Apply for Leave',
-              }),
+            onPress: () => router.push('/staff/leave' as any),
           },
           {
             id: 'penalties',

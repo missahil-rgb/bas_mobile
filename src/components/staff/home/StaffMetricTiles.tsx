@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, Modal } from 'react-native';
 import { Feather, MaterialCommunityIcons, FontAwesome5 } from '@expo/vector-icons';
+import { useRouter } from 'expo-router';
 import { Brand } from '../../../constants/theme';
 import { useTheme } from '../../../hooks/useTheme';
 
@@ -22,6 +23,7 @@ export const StaffMetricTiles: React.FC<StaffMetricTilesProps> = ({
   claimsAmount = 0,
   penaltiesCount = 0,
 }) => {
+  const router = useRouter();
   const { theme, isDark } = useTheme();
   const [breakdownModalVisible, setBreakdownModalVisible] = useState(false);
 
@@ -181,6 +183,18 @@ export const StaffMetricTiles: React.FC<StaffMetricTilesProps> = ({
                 </View>
               ))}
             </View>
+
+            <TouchableOpacity
+              style={styles.openLeaveBtn}
+              activeOpacity={0.85}
+              onPress={() => {
+                setBreakdownModalVisible(false);
+                router.push('/staff/leave' as any);
+              }}
+            >
+              <Text style={styles.openLeaveBtnText}>Open Time Off Center</Text>
+              <Feather name="arrow-right" size={14} color="#ffffff" />
+            </TouchableOpacity>
           </View>
         </View>
       </Modal>
@@ -298,5 +312,22 @@ const styles = StyleSheet.create({
     color: Brand.orange,
     fontSize: 12,
     fontWeight: '800',
+  },
+  openLeaveBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    backgroundColor: Brand.orange,
+    paddingVertical: 12,
+    borderRadius: 12,
+    marginTop: 14,
+  },
+  openLeaveBtnText: {
+    color: '#ffffff',
+    fontSize: 12,
+    fontWeight: '800',
+    textTransform: 'uppercase',
+    letterSpacing: 0.3,
   },
 });

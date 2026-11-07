@@ -1,6 +1,6 @@
 // Breadcrumb: bas_mobile/src/components/common/NotificationModal.tsx
 
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo, useEffect, useRef, useCallback } from 'react';
 import {
   View,
   Text,
@@ -10,8 +10,10 @@ import {
   ScrollView,
   Platform,
   ActivityIndicator,
-  RefreshControl,
   Linking,
+  Animated,
+  PanResponder,
+  Dimensions,
 } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { Brand } from '../../constants/theme';
@@ -30,6 +32,9 @@ interface NotificationModalProps {
 
 type FilterTab = 'ALL' | 'UNREAD';
 
+const { height: SCREEN_HEIGHT } = Dimensions.get('window');
+const SHEET_OFFSET = Math.max(SCREEN_HEIGHT, 700);
+
 export const NotificationModal: React.FC<NotificationModalProps> = ({
   visible,
   onClose,
@@ -46,20 +51,116 @@ export const NotificationModal: React.FC<NotificationModalProps> = ({
 
   const [activeTab, setActiveTab] = useState<FilterTab>('ALL');
   const [expandedId, setExpandedId] = useState<string | null>(null);
-  const [refreshing, setRefreshing] = useState(false);
 
-  // Automatically mark all notifications as read when modal opens
+  // Synchronized animation refs
+  const slideAnim = useRef(new Animated.Value(SHEET_OFFSET)).current;
+  const fadeAnim = useRef(new Animated.Value(0)).current;
+  const isClosingRef = useRef(false);
+  const modalOpenedAtRef = useRef(0);
+
+  const closeWithAnimation = useCallback(() => {
+    if (isClosingRef.current) return;
+    isClosingRef.current = true;
+    Animated.parallel([
+      Animated.timing(fadeAnim, {
+        toValue: 0,
+        duration: 200,
+        useNativeDriver: true,
+      }),
+      Animated.timing(slideAnim, {
+        toValue: SHEET_OFFSET,
+        duration: 200,
+        useNativeDriver: true,
+      }),
+    ]).start(() => {
+      onClose();
+      isClosingRef.current = false;
+    });
+  }, [onClose, fadeAnim, slideAnim]);
+
+  const handleBackdropPress = useCallback(() => {
+    if (Date.now() - modalOpenedAtRef.current < 450) {
+      return;
+    }
+    closeWithAnimation();
+  }, [closeWithAnimation]);
+
+  const scrollOffsetRef = useRef(0);
+
+  const panResponder = useMemo(
+    () =>
+      PanResponder.create({
+        onStartShouldSetPanResponder: () => false,
+        onStartShouldSetPanResponderCapture: () => false,
+        onMoveShouldSetPanResponder: (_, gestureState) => {
+          return (
+            scrollOffsetRef.current <= 0 &&
+            gestureState.dy > 8 &&
+            gestureState.dy > Math.abs(gestureState.dx) * 1.5
+          );
+        },
+        onMoveShouldSetPanResponderCapture: (_, gestureState) => {
+          return (
+            scrollOffsetRef.current <= 0 &&
+            gestureState.dy > 8 &&
+            gestureState.dy > Math.abs(gestureState.dx) * 1.5
+          );
+        },
+        onPanResponderMove: (_, gestureState) => {
+          if (gestureState.dy > 0) {
+            slideAnim.setValue(gestureState.dy);
+          }
+        },
+        onPanResponderRelease: (_, gestureState) => {
+          if (gestureState.dy > 70 || gestureState.vy > 0.5) {
+            closeWithAnimation();
+          } else {
+            Animated.spring(slideAnim, {
+              toValue: 0,
+              bounciness: 4,
+              speed: 14,
+              useNativeDriver: true,
+            }).start();
+          }
+        },
+        onPanResponderTerminate: () => {
+          Animated.spring(slideAnim, {
+            toValue: 0,
+            bounciness: 4,
+            speed: 14,
+            useNativeDriver: true,
+          }).start();
+        },
+      }),
+    [closeWithAnimation, slideAnim]
+  );
+
+  // Animate open & mark read on mount
   useEffect(() => {
-    if (visible && unreadCount > 0) {
-      markAllAsRead();
+    if (visible) {
+      modalOpenedAtRef.current = Date.now();
+      isClosingRef.current = false;
+      slideAnim.setValue(SHEET_OFFSET);
+      fadeAnim.setValue(0);
+      Animated.parallel([
+        Animated.timing(fadeAnim, {
+          toValue: 1,
+          duration: 220,
+          useNativeDriver: true,
+        }),
+        Animated.spring(slideAnim, {
+          toValue: 0,
+          bounciness: 4,
+          speed: 14,
+          useNativeDriver: true,
+        }),
+      ]).start();
+
+      if (unreadCount > 0) {
+        markAllAsRead();
+      }
     }
   }, [visible]);
-
-  const onRefresh = async () => {
-    setRefreshing(true);
-    await fetchNotifications(false);
-    setRefreshing(false);
-  };
 
   const filteredList = useMemo(() => {
     if (activeTab === 'UNREAD') {
@@ -106,35 +207,54 @@ export const NotificationModal: React.FC<NotificationModalProps> = ({
   const handleOpenLink = (url?: string | null) => {
     if (!url) return;
     const finalUrl = url.startsWith('http') ? url : `https://${url}`;
-    Linking.openURL(finalUrl).catch(() => {});
+    Linking.openURL(finalUrl).catch(() => { });
   };
 
   return (
     <Modal
       visible={visible}
       transparent
-      animationType="slide"
-      onRequestClose={onClose}
+      animationType="none"
+      onRequestClose={closeWithAnimation}
+      statusBarTranslucent
     >
-      <View style={styles.backdrop}>
-        <TouchableOpacity
-          style={styles.touchOutside}
-          activeOpacity={1}
-          onPress={onClose}
-        />
+      <View style={styles.modalRootContainer}>
+        {/* Animated Backdrop */}
+        <Animated.View
+          style={[
+            StyleSheet.absoluteFill,
+            {
+              backgroundColor: 'rgba(0, 0, 0, 0.65)',
+              opacity: fadeAnim,
+            },
+          ]}
+        >
+          <TouchableOpacity
+            style={StyleSheet.absoluteFill}
+            activeOpacity={1}
+            onPress={handleBackdropPress}
+          />
+        </Animated.View>
 
-        <View
+        <Animated.View
           style={[
             styles.modalSheet,
             {
               backgroundColor: theme.card,
               borderTopColor: theme.border,
+              transform: [{ translateY: slideAnim }],
             },
           ]}
+          {...panResponder.panHandlers}
         >
-          {/* Drag Handle */}
+          {/* Drag Handle (Swiping/dragging down closes the sheet) */}
           <View style={styles.handleContainer}>
-            <View style={[styles.dragHandle, { backgroundColor: theme.border }]} />
+            <View
+              style={[
+                styles.dragHandle,
+                { backgroundColor: isDark ? '#4b5563' : '#cbd5e1' },
+              ]}
+            />
           </View>
 
           {/* Modal Header */}
@@ -177,12 +297,12 @@ export const NotificationModal: React.FC<NotificationModalProps> = ({
               )}
 
               <TouchableOpacity
-                onPress={onClose}
+                onPress={closeWithAnimation}
                 style={[
                   styles.closeBtn,
                   { backgroundColor: theme.headerBg },
                 ]}
-                hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+                hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
               >
                 <Feather name="x" size={18} color={theme.textSecondary} />
               </TouchableOpacity>
@@ -264,14 +384,17 @@ export const NotificationModal: React.FC<NotificationModalProps> = ({
           <ScrollView
             showsVerticalScrollIndicator={false}
             contentContainerStyle={styles.scrollList}
-            refreshControl={
-              <RefreshControl
-                refreshing={refreshing}
-                onRefresh={onRefresh}
-                colors={[Brand.orange]}
-                tintColor={Brand.orange}
-              />
-            }
+            bounces={true}
+            scrollEventThrottle={16}
+            onScroll={(e) => {
+              scrollOffsetRef.current = e.nativeEvent.contentOffset.y;
+            }}
+            onScrollEndDrag={(e) => {
+              if (Date.now() - modalOpenedAtRef.current < 500) return;
+              if (e.nativeEvent.contentOffset.y < -30) {
+                closeWithAnimation();
+              }
+            }}
           >
             {isLoading && notifications.length === 0 ? (
               <View style={styles.loadingBox}>
@@ -515,28 +638,24 @@ export const NotificationModal: React.FC<NotificationModalProps> = ({
               })
             )}
           </ScrollView>
-        </View>
+        </Animated.View>
       </View>
     </Modal>
   );
 };
 
 const styles = StyleSheet.create({
-  backdrop: {
+  modalRootContainer: {
     flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.45)',
     justifyContent: 'flex-end',
   },
-  touchOutside: {
-    flex: 1,
-  },
   modalSheet: {
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
+    borderTopLeftRadius: 26,
+    borderTopRightRadius: 26,
     borderTopWidth: 1,
     maxHeight: '85%',
     minHeight: 380,
-    paddingBottom: Platform.OS === 'ios' ? 34 : 20,
+    paddingBottom: Platform.OS === 'ios' ? 36 : 22,
     ...Platform.select({
       ios: {
         shadowColor: '#000',
@@ -551,13 +670,14 @@ const styles = StyleSheet.create({
   },
   handleContainer: {
     alignItems: 'center',
-    paddingTop: 10,
-    paddingBottom: 6,
+    paddingTop: 12,
+    paddingBottom: 8,
+    width: '100%',
   },
   dragHandle: {
-    width: 40,
-    height: 4,
-    borderRadius: 2,
+    width: 44,
+    height: 5,
+    borderRadius: 2.5,
   },
   modalHeader: {
     flexDirection: 'row',

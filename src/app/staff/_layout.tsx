@@ -2,6 +2,7 @@ import React from 'react';
 import { Tabs, Redirect } from 'expo-router';
 import { Feather } from '@expo/vector-icons';
 import { Platform } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../context/ThemeContext';
 import { useChat } from '../../context/ChatContext';
@@ -11,6 +12,7 @@ export default function StaffTabLayout() {
   const { isAuthenticated, isLoading, portal } = useAuth();
   const { theme, isDark } = useTheme();
   const { totalUnreadCount } = useChat();
+  const insets = useSafeAreaInsets();
 
   if (!isLoading && !isAuthenticated) {
     return <Redirect href="/" />;
@@ -22,6 +24,15 @@ export default function StaffTabLayout() {
     if (portal === 'client') return <Redirect href={'/client' as any} />;
   }
 
+  // Detect whether on-screen navigation buttons or system gesture/home bar are present
+  const hasBottomNav = insets.bottom > 0;
+  const bottomPadding = hasBottomNav
+    ? insets.bottom + (Platform.OS === 'android' ? 6 : 2)
+    : Platform.OS === 'ios'
+    ? 8
+    : 10;
+  const tabHeight = (Platform.OS === 'ios' ? 52 : 54) + bottomPadding;
+
   return (
     <Tabs
       screenOptions={{
@@ -32,8 +43,8 @@ export default function StaffTabLayout() {
           backgroundColor: theme.tabBarBg,
           borderTopColor: theme.tabBarBorder,
           borderTopWidth: 1,
-          height: Platform.OS === 'ios' ? 88 : 64,
-          paddingBottom: Platform.OS === 'ios' ? 28 : 10,
+          height: tabHeight,
+          paddingBottom: bottomPadding,
           paddingTop: 8,
           ...Platform.select({
             ios: {
@@ -114,6 +125,14 @@ export default function StaffTabLayout() {
           tabBarIcon: ({ color }) => (
             <Feather name="settings" size={20} color={color as string} />
           ),
+        }}
+      />
+      <Tabs.Screen
+        name="leave"
+        options={{
+          tabBarItemStyle: { display: 'none' },
+          tabBarButton: () => null,
+          tabBarStyle: { display: 'none' },
         }}
       />
       <Tabs.Screen

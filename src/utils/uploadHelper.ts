@@ -87,8 +87,9 @@ export function uploadMultipart<T = any>(options: UploadMultipartOptions): Promi
           resolve(resJson);
         } else {
           const errMsg =
-            resJson?.message ||
             resJson?.error ||
+            resJson?.message ||
+            (resJson?.errors && Array.isArray(resJson.errors) ? resJson.errors.join(', ') : null) ||
             `Upload failed (Status ${xhr.status})`;
           reject(new Error(errMsg));
         }
