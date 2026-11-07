@@ -25,10 +25,16 @@ interface ChecklistTabProps {
   search: string;
   apiUrl: string;
   token: string | null;
-  onCountsChange?: (counts: { total: number; pending: number; inProgress: number; completed: number }) => void;
+  onCountsChange?: (counts: {
+    total: number;
+    pending: number;
+    review: number;
+    inProgress: number;
+    completed: number;
+  }) => void;
 }
 
-type ChecklistFilter = 'ALL' | 'PENDING' | 'IN_PROGRESS' | 'COMPLETED' | 'MISSED';
+type ChecklistFilter = 'ALL' | 'PENDING' | 'PENDING_REVIEW' | 'COMPLETED' | 'MISSED';
 
 export const ChecklistTab: React.FC<ChecklistTabProps> = ({
   search,
@@ -41,12 +47,13 @@ export const ChecklistTab: React.FC<ChecklistTabProps> = ({
   const [tasks, setTasks] = useState<ChecklistTask[]>([]);
   const [loading, setLoading] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
-  const [activeFilter, setActiveFilter] = useState<ChecklistFilter>('ALL');
+  const [activeFilter, setActiveFilter] = useState<ChecklistFilter>('PENDING');
 
   // Modal Sheet for viewing & completing checklist task
   const [selectedTask, setSelectedTask] = useState<ChecklistTask | null>(null);
   const [remarks, setRemarks] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [completingTaskId, setCompletingTaskId] = useState<string | null>(null);
 
   // Professional Orange Accent Tokens (Settings & Profile style)
   const orangeIconColor = isDark ? '#fb923c' : '#ea580c';
@@ -79,9 +86,9 @@ export const ChecklistTab: React.FC<ChecklistTabProps> = ({
     if (onCountsChange) {
       const total = tasks.length;
       const pending = tasks.filter((t) => t.status === 'PENDING').length;
-      const inProgress = tasks.filter((t) => t.status === 'IN_PROGRESS').length;
+      const review = tasks.filter((t) => t.status === 'PENDING_REVIEW').length;
       const completed = tasks.filter((t) => t.status === 'COMPLETED').length;
-      onCountsChange({ total, pending, inProgress, completed });
+      onCountsChange({ total, pending, review, inProgress: 0, completed });
     }
   }, [tasks, onCountsChange]);
 
@@ -89,40 +96,75 @@ export const ChecklistTab: React.FC<ChecklistTabProps> = ({
     fetchTasks(true);
   }, [fetchTasks]);
 
-  // Quick complete / open detail
-  const handleToggleComplete = (task: ChecklistTask) => {
-    if (task.status === 'COMPLETED') {
-      // Completed tasks cannot be reverted
-      setSelectedTask(task);
-      return;
-    }
+  // Direct complete from row button
+  const handleDirectComplete = async (task: ChecklistTask) => {
+    if (task.status === 'COMPLETED' || task.status === 'PENDING_REVIEW' || completingTaskId === task.id) return;
 
-    // Open detail modal to complete
-    setSelectedTask(task);
-    setRemarks('');
+    setCompletingTaskId(task.id);
+    try {
+      let updatedStatus: ChecklistTask['status'] = task.master?.requiresApproval ? 'PENDING_REVIEW' : 'COMPLETED';
+      if (token && apiUrl) {
+        const res = await taskTabService.completeChecklistTask(
+          apiUrl,
+          token,
+          task.id,
+          'Completed via BAS Mobile'
+        );
+        if (res?.data?.status) {
+          updatedStatus = res.data.status;
+        }
+      }
+      // Optimistic / returned status update
+      setTasks((prev) =>
+        prev.map((t) =>
+          t.id === task.id
+            ? {
+                ...t,
+                status: updatedStatus,
+                completedAt: new Date().toISOString(),
+                remarks: t.remarks || 'Completed via BAS Mobile',
+              }
+            : t
+        )
+      );
+      if (updatedStatus === 'PENDING_REVIEW') {
+        Alert.alert('Submitted for Review', 'This task requires approval and has been submitted to your manager.');
+      }
+    } catch (err: any) {
+      Alert.alert('Error', err.message || 'Failed to complete task');
+    } finally {
+      setCompletingTaskId(null);
+    }
   };
 
   const handleConfirmComplete = async () => {
     if (!selectedTask) return;
     setSubmitting(true);
     try {
+      let updatedStatus: ChecklistTask['status'] = selectedTask.master?.requiresApproval ? 'PENDING_REVIEW' : 'COMPLETED';
       if (token && apiUrl) {
-        await taskTabService.completeChecklistTask(apiUrl, token, selectedTask.id, remarks);
+        const res = await taskTabService.completeChecklistTask(apiUrl, token, selectedTask.id, remarks);
+        if (res?.data?.status) {
+          updatedStatus = res.data.status;
+        }
       }
-      // Optimistic update
+      // Update task list
       setTasks((prev) =>
         prev.map((t) =>
           t.id === selectedTask.id
             ? {
-              ...t,
-              status: 'COMPLETED',
-              completedAt: new Date().toISOString(),
-              remarks: remarks || t.remarks,
-            }
+                ...t,
+                status: updatedStatus,
+                completedAt: new Date().toISOString(),
+                remarks: remarks || t.remarks,
+              }
             : t
         )
       );
       setSelectedTask(null);
+      if (updatedStatus === 'PENDING_REVIEW') {
+        Alert.alert('Submitted for Review', 'This task requires approval and has been submitted to your manager.');
+      }
     } catch (err: any) {
       Alert.alert('Error', err.message || 'Failed to complete task');
     } finally {
@@ -150,7 +192,7 @@ export const ChecklistTab: React.FC<ChecklistTabProps> = ({
     return {
       ALL: tasks.length,
       PENDING: tasks.filter((t) => t.status === 'PENDING').length,
-      IN_PROGRESS: tasks.filter((t) => t.status === 'IN_PROGRESS').length,
+      PENDING_REVIEW: tasks.filter((t) => t.status === 'PENDING_REVIEW').length,
       COMPLETED: tasks.filter((t) => t.status === 'COMPLETED').length,
       MISSED: tasks.filter((t) => t.status === 'MISSED').length,
     };
@@ -165,10 +207,10 @@ export const ChecklistTab: React.FC<ChecklistTabProps> = ({
       bg = isDark ? 'rgba(34, 197, 94, 0.15)' : '#dcfce7';
       color = isDark ? '#4ade80' : '#15803d';
       label = 'Completed';
-    } else if (status === 'IN_PROGRESS') {
-      bg = isDark ? 'rgba(59, 130, 246, 0.15)' : '#dbeafe';
-      color = isDark ? '#60a5fa' : '#1d4ed8';
-      label = 'In Progress';
+    } else if (status === 'PENDING_REVIEW') {
+      bg = isDark ? 'rgba(168, 85, 247, 0.15)' : '#f3e8ff';
+      color = isDark ? '#c084fc' : '#7e22ce';
+      label = 'Review';
     } else if (status === 'PENDING') {
       bg = isDark ? 'rgba(249, 115, 22, 0.12)' : '#fff7ed';
       color = isDark ? '#fb923c' : '#c2410c';
@@ -177,6 +219,10 @@ export const ChecklistTab: React.FC<ChecklistTabProps> = ({
       bg = isDark ? 'rgba(239, 68, 68, 0.15)' : '#fee2e2';
       color = isDark ? '#f87171' : '#b91c1c';
       label = 'Missed';
+    } else if (status === 'IN_PROGRESS') {
+      bg = isDark ? 'rgba(59, 130, 246, 0.15)' : '#dbeafe';
+      color = isDark ? '#60a5fa' : '#1d4ed8';
+      label = 'In Progress';
     }
 
     return (
@@ -197,11 +243,11 @@ export const ChecklistTab: React.FC<ChecklistTabProps> = ({
         >
           {(
             [
-              { id: 'ALL', label: 'All Tasks' },
               { id: 'PENDING', label: 'Pending' },
-              { id: 'IN_PROGRESS', label: 'In Progress' },
+              { id: 'PENDING_REVIEW', label: 'Review' },
               { id: 'COMPLETED', label: 'Completed' },
               { id: 'MISSED', label: 'Missed' },
+              { id: 'ALL', label: 'All Tasks' },
             ] as const
           ).map((tab) => {
             const isActive = activeFilter === tab.id;
@@ -291,6 +337,7 @@ export const ChecklistTab: React.FC<ChecklistTabProps> = ({
           <View style={[styles.cardGroup, { backgroundColor: isDark ? '#000000' : '#ffffff' }]}>
             {filteredTasks.map((task, index) => {
               const isDone = task.status === 'COMPLETED';
+              const isReview = task.status === 'PENDING_REVIEW';
               const isLast = index === filteredTasks.length - 1;
 
               return (
@@ -306,26 +353,6 @@ export const ChecklistTab: React.FC<ChecklistTabProps> = ({
                     setRemarks(task.remarks || '');
                   }}
                 >
-                  {/* Left Checkbox */}
-                  <TouchableOpacity
-                    style={[
-                      styles.checkBtn,
-                      isDone
-                        ? { backgroundColor: Brand.orange, borderColor: Brand.orange }
-                        : { borderColor: isDark ? '#404040' : '#cbd5e1' },
-                    ]}
-                    activeOpacity={isDone ? 0.9 : 0.7}
-                    onPress={() => {
-                      if (isDone) {
-                        setSelectedTask(task);
-                      } else {
-                        handleToggleComplete(task);
-                      }
-                    }}
-                  >
-                    {isDone && <Feather name="check" size={14} color="#ffffff" />}
-                  </TouchableOpacity>
-
                   {/* Middle Details */}
                   <View style={styles.itemContent}>
                     <View style={styles.itemHeaderRow}>
@@ -383,10 +410,33 @@ export const ChecklistTab: React.FC<ChecklistTabProps> = ({
                     </View>
                   </View>
 
-                  {/* Right Status Badge & Arrow */}
+                  {/* Right: Status Badge & Complete Button */}
                   <View style={styles.itemRight}>
-                    {renderStatusBadge(task.status)}
-                    <Feather name="chevron-right" size={16} color={theme.textMuted} style={styles.chevron} />
+                    {isDone || isReview ? (
+                      <View style={styles.doneRow}>
+                        {renderStatusBadge(task.status)}
+                        <Feather name="chevron-right" size={15} color={theme.textMuted} />
+                      </View>
+                    ) : (
+                      <>
+                        {renderStatusBadge(task.status)}
+                        <TouchableOpacity
+                          style={[styles.completeBtn, { backgroundColor: Brand.orange }]}
+                          activeOpacity={0.75}
+                          disabled={completingTaskId === task.id}
+                          onPress={() => handleDirectComplete(task)}
+                        >
+                          {completingTaskId === task.id ? (
+                            <ActivityIndicator size="small" color="#ffffff" style={{ transform: [{ scale: 0.7 }] }} />
+                          ) : (
+                            <>
+                              <Feather name="check" size={12} color="#ffffff" />
+                              <Text style={styles.completeBtnText}>Complete</Text>
+                            </>
+                          )}
+                        </TouchableOpacity>
+                      </>
+                    )}
                   </View>
                 </TouchableOpacity>
               );
@@ -482,6 +532,15 @@ export const ChecklistTab: React.FC<ChecklistTabProps> = ({
                     </Text>
                   </View>
 
+                  {selectedTask.master?.requiresApproval ? (
+                    <View style={[styles.infoRow, { borderBottomColor: theme.border }]}>
+                      <Text style={[styles.infoLabel, { color: theme.textSecondary }]}>Approval</Text>
+                      <Text style={[styles.infoValue, { color: isDark ? '#c084fc' : '#7e22ce' }]}>
+                        Requires Review
+                      </Text>
+                    </View>
+                  ) : null}
+
                   {selectedTask.completedAt ? (
                     <View style={[styles.infoRow, selectedTask.remarks ? { borderBottomColor: theme.border } : null]}>
                       <Text style={[styles.infoLabel, { color: theme.textSecondary }]}>Completed On</Text>
@@ -507,7 +566,7 @@ export const ChecklistTab: React.FC<ChecklistTabProps> = ({
                 </View>
 
                 {/* Remarks Input for completion */}
-                {selectedTask.status !== 'COMPLETED' && (
+                {selectedTask.status !== 'COMPLETED' && selectedTask.status !== 'PENDING_REVIEW' && (
                   <View style={styles.inputSection}>
                     <Text style={[styles.inputLabel, { color: theme.text }]}>Completion Remarks</Text>
                     <TextInput
@@ -543,6 +602,18 @@ export const ChecklistTab: React.FC<ChecklistTabProps> = ({
                         </Text>
                       </View>
                     </View>
+                  ) : selectedTask.status === 'PENDING_REVIEW' ? (
+                    <View style={[styles.completedBanner, { backgroundColor: isDark ? 'rgba(168, 85, 247, 0.12)' : '#f3e8ff' }]}>
+                      <Feather name="clock" size={20} color={isDark ? '#c084fc' : '#7e22ce'} />
+                      <View style={styles.completedBannerTextBox}>
+                        <Text style={[styles.completedBannerTitle, { color: isDark ? '#c084fc' : '#7e22ce' }]}>
+                          Under Review
+                        </Text>
+                        <Text style={[styles.completedBannerSubtitle, { color: isDark ? '#d8b4fe' : '#6b21a8' }]}>
+                          This task has been submitted and is awaiting manager verification.
+                        </Text>
+                      </View>
+                    </View>
                   ) : (
                     <TouchableOpacity
                       style={[styles.actionBtn, styles.primaryBtn, { backgroundColor: Brand.orange }]}
@@ -556,7 +627,7 @@ export const ChecklistTab: React.FC<ChecklistTabProps> = ({
                         <>
                           <Feather name="check" size={16} color="#ffffff" />
                           <Text style={[styles.actionBtnText, { color: '#ffffff' }]}>
-                            Complete Task
+                            {selectedTask.master?.requiresApproval ? 'Submit for Review' : 'Complete Task'}
                           </Text>
                         </>
                       )}
@@ -651,17 +722,29 @@ const styles = StyleSheet.create({
   itemRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingVertical: 12,
+    paddingVertical: 13,
     paddingHorizontal: 16,
     gap: 12,
   },
-  checkBtn: {
-    width: 22,
-    height: 22,
-    borderRadius: 6,
-    borderWidth: 1.5,
+  completeBtn: {
+    flexDirection: 'row',
     alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 9,
+    paddingVertical: 5,
+    borderRadius: 7,
     justifyContent: 'center',
+    minWidth: 80,
+  },
+  completeBtnText: {
+    color: '#ffffff',
+    fontSize: 11,
+    fontWeight: '600',
+  },
+  doneRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
   },
   itemContent: {
     flex: 1,
@@ -700,18 +783,21 @@ const styles = StyleSheet.create({
     fontWeight: '500',
   },
   itemRight: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    alignItems: 'flex-end',
+    justifyContent: 'center',
     gap: 6,
   },
   statusBadge: {
     paddingHorizontal: 8,
     paddingVertical: 3,
-    borderRadius: 12,
+    borderRadius: 6,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   statusBadgeText: {
-    fontSize: 11,
-    fontWeight: '600',
+    fontSize: 10,
+    fontWeight: '700',
+    letterSpacing: 0.2,
   },
   chevron: {
     marginLeft: 2,

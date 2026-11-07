@@ -28,7 +28,7 @@ import {
   Message,
   SelectedFile,
 } from '../../../services/chatService';
-import { buildFileUrl } from '../../../utils/fileHelper';
+import { buildFileUrl, getProductionFileUrl } from '../../../utils/fileHelper';
 import { getSocket } from '../../../utils/socketClient';
 import { SwipeableMessageRow } from './SwipeableMessageRow';
 import { MessageOptionsMenuModal } from './MessageOptionsMenuModal';
@@ -79,6 +79,8 @@ export const ActiveChatScreen: React.FC<ActiveChatScreenProps> = ({
 
   // Fullscreen Image preview
   const [previewImageUrl, setPreviewImageUrl] = useState<string | null>(null);
+  const [headerAvatarError, setHeaderAvatarError] = useState(false);
+  const [headerTriedProd, setHeaderTriedProd] = useState(false);
 
   // Custom Message Options & Edit states (non-default UI)
   const [selectedMessageForOptions, setSelectedMessageForOptions] =
@@ -98,6 +100,24 @@ export const ActiveChatScreen: React.FC<ActiveChatScreenProps> = ({
   }, []);
 
   const flatListRef = useRef<FlatList>(null);
+  const isUserScrolling = useRef(false);
+
+  const scrollToBottom = useCallback((animated = false) => {
+    try {
+      const responder = flatListRef.current?.getScrollResponder?.();
+      if (responder && typeof responder.scrollToEnd === 'function') {
+        responder.scrollToEnd({ animated });
+        return;
+      }
+    } catch {
+      // ignore
+    }
+    try {
+      flatListRef.current?.scrollToOffset({ offset: 999999, animated });
+    } catch {
+      flatListRef.current?.scrollToEnd({ animated });
+    }
+  }, []);
 
   const isGroup = conversation.type === 'GROUP';
 
@@ -109,7 +129,7 @@ export const ActiveChatScreen: React.FC<ActiveChatScreenProps> = ({
     const showSub = Keyboard.addListener(showEvent, () => {
       setIsKeyboardVisible(true);
       setTimeout(() => {
-        flatListRef.current?.scrollToEnd({ animated: true });
+        scrollToBottom(true);
       }, 50);
     });
 
@@ -121,7 +141,7 @@ export const ActiveChatScreen: React.FC<ActiveChatScreenProps> = ({
       showSub.remove();
       hideSub.remove();
     };
-  }, []);
+  }, [scrollToBottom]);
 
   // Handle hardware back press on Android to return to chat list smoothly
   useEffect(() => {
@@ -137,32 +157,53 @@ export const ActiveChatScreen: React.FC<ActiveChatScreenProps> = ({
   const fetchHistory = useCallback(async () => {
     try {
       const history = await chatService.getHistory(apiUrl, token, conversation.id);
-      const sorted = history.sort(
+      const list = Array.isArray(history) ? history : [];
+      const sorted = list.sort(
         (a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime()
       );
       setMessages(sorted);
-      // Mark as read
-      await chatService.markRead(apiUrl, token, conversation.id);
-      if (onRefreshConversations) {
-        onRefreshConversations();
-      }
+
+      // Mark as read in background without blocking
+      chatService.markRead(apiUrl, token, conversation.id).catch(() => { });
     } catch (e) {
       console.warn('Error fetching chat history:', e);
     } finally {
       setLoadingHistory(false);
     }
-  }, [apiUrl, token, conversation.id, onRefreshConversations]);
+  }, [apiUrl, token, conversation.id]);
 
+  // Load history when conversation changes and set up live polling
   useEffect(() => {
+    isUserScrolling.current = false;
+    setLoadingHistory(true);
+    setMessages([]);
     fetchHistory();
 
-    // 4-second live polling interval to ensure no messages are missed
     const pollInterval = setInterval(() => {
       fetchHistory();
-    }, 4000);
+    }, 15000);
 
     return () => clearInterval(pollInterval);
-  }, [fetchHistory]);
+  }, [conversation.id, fetchHistory]);
+
+  // Ensure window opens directly at the last message on initial load
+  useEffect(() => {
+    if (!loadingHistory && messages.length > 0) {
+      requestAnimationFrame(() => {
+        scrollToBottom(false);
+      });
+      const timer1 = setTimeout(() => {
+        scrollToBottom(false);
+      }, 60);
+      const timer2 = setTimeout(() => {
+        scrollToBottom(false);
+      }, 180);
+      return () => {
+        clearTimeout(timer1);
+        clearTimeout(timer2);
+      };
+    }
+  }, [loadingHistory, messages.length, scrollToBottom]);
 
   // Listen for real-time messages for this active conversation
   useEffect(() => {
@@ -179,11 +220,11 @@ export const ActiveChatScreen: React.FC<ActiveChatScreenProps> = ({
         });
 
         // Mark as read immediately
-        chatService.markRead(apiUrl, token, conversation.id).catch(() => {});
+        chatService.markRead(apiUrl, token, conversation.id).catch(() => { });
 
         setTimeout(() => {
-          flatListRef.current?.scrollToEnd({ animated: true });
-        }, 100);
+          scrollToBottom(true);
+        }, 80);
       }
     };
 
@@ -192,7 +233,7 @@ export const ActiveChatScreen: React.FC<ActiveChatScreenProps> = ({
     return () => {
       socket.off('new_message', handleIncomingMessage);
     };
-  }, [conversation.id, apiUrl, token]);
+  }, [conversation.id, apiUrl, token, scrollToBottom]);
 
   // Determine chat display info
   const chatInfo = useMemo(() => {
@@ -230,6 +271,15 @@ export const ActiveChatScreen: React.FC<ActiveChatScreenProps> = ({
       initial: 'U',
     };
   }, [conversation, currentUserId, isGroup, isOnline, apiUrl]);
+
+  const otherParticipant = conversation.participants?.find((p) => p.userId !== currentUserId);
+  const effectiveHeaderAvatar = useMemo(() => {
+    if (!chatInfo.avatarUrl || headerAvatarError) return null;
+    if (headerTriedProd && otherParticipant?.profilePicture) {
+      return getProductionFileUrl(otherParticipant.profilePicture);
+    }
+    return chatInfo.avatarUrl;
+  }, [chatInfo.avatarUrl, headerAvatarError, headerTriedProd, otherParticipant?.profilePicture]);
 
   // File pickers
   const handlePickImage = async () => {
@@ -309,9 +359,10 @@ export const ActiveChatScreen: React.FC<ActiveChatScreenProps> = ({
 
       if (sentMsg) {
         setMessages((prev) => [...prev, sentMsg]);
+        isUserScrolling.current = false;
         setTimeout(() => {
-          flatListRef.current?.scrollToEnd({ animated: true });
-        }, 100);
+          scrollToBottom(true);
+        }, 60);
       }
     } catch (err: any) {
       Alert.alert('Send Error', err.message || 'Failed to send message.');
@@ -397,205 +448,205 @@ export const ActiveChatScreen: React.FC<ActiveChatScreenProps> = ({
             isMe ? styles.messageRowMe : styles.messageRowOther,
           ]}
         >
-        {/* Incoming sender avatar for group */}
-        {!isMe && isGroup && (
-          <View style={styles.senderAvatarBox}>
-            <Text style={styles.senderAvatarText}>
-              {(item.sender?.employee?.firstName?.[0] ||
-                item.sender?.username?.[0] ||
-                'U'
-              ).toUpperCase()}
-            </Text>
-          </View>
-        )}
+          {/* Incoming sender avatar for group */}
+          {!isMe && isGroup && (
+            <View style={styles.senderAvatarBox}>
+              <Text style={styles.senderAvatarText}>
+                {(item.sender?.employee?.firstName?.[0] ||
+                  item.sender?.username?.[0] ||
+                  'U'
+                ).toUpperCase()}
+              </Text>
+            </View>
+          )}
 
-        <TouchableOpacity
-          style={[
-            styles.bubble,
-            isMe
-              ? [
+          <TouchableOpacity
+            style={[
+              styles.bubble,
+              isMe
+                ? [
                   styles.bubbleMe,
                   { backgroundColor: Brand.orange, borderColor: Brand.orange },
                 ]
-              : [
+                : [
                   styles.bubbleOther,
                   {
                     backgroundColor: isDark ? '#1a1a1a' : '#ffffff',
                     borderColor: isDark ? '#262626' : '#e2e8f0',
                   },
                 ],
-          ]}
-          activeOpacity={0.8}
-          onLongPress={() => handleMessageLongPress(item)}
-        >
-          {/* Sender Name in group */}
-          {!isMe && isGroup && (
-            <Text style={styles.groupSenderName}>
-              {item.sender?.employee?.firstName
-                ? `${item.sender.employee.firstName} ${item.sender.employee.lastName || ''}`.trim()
-                : item.sender?.username || 'Member'}
-            </Text>
-          )}
-
-          {/* Quoted parent message preview */}
-          {item.parentMessage && !isDeleted && (
-            <View
-              style={[
-                styles.replyQuoteBox,
-                {
-                  backgroundColor: isMe
-                    ? 'rgba(0,0,0,0.15)'
-                    : isDark
-                    ? '#111827'
-                    : '#f1f5f9',
-                  borderLeftColor: isMe ? '#ffffff' : Brand.orange,
-                },
-              ]}
-            >
-              <Text
-                style={[
-                  styles.replyQuoteSender,
-                  { color: isMe ? '#ffffff' : Brand.orange },
-                ]}
-              >
-                {item.parentMessage.sender?.employee?.firstName ||
-                  item.parentMessage.sender?.username ||
-                  'Replied message'}
+            ]}
+            activeOpacity={0.8}
+            onLongPress={() => handleMessageLongPress(item)}
+          >
+            {/* Sender Name in group */}
+            {!isMe && isGroup && (
+              <Text style={styles.groupSenderName}>
+                {item.sender?.employee?.firstName
+                  ? `${item.sender.employee.firstName} ${item.sender.employee.lastName || ''}`.trim()
+                  : item.sender?.username || 'Member'}
               </Text>
-              <Text
+            )}
+
+            {/* Quoted parent message preview */}
+            {item.parentMessage && !isDeleted && (
+              <View
                 style={[
-                  styles.replyQuoteContent,
-                  { color: isMe ? 'rgba(255,255,255,0.85)' : theme.textSecondary },
-                ]}
-                numberOfLines={2}
-              >
-                {item.parentMessage.content || 'Attachment'}
-              </Text>
-            </View>
-          )}
-
-          {/* Deleted state */}
-          {isDeleted ? (
-            <Text
-              style={[
-                styles.deletedText,
-                { color: isMe ? 'rgba(255,255,255,0.7)' : theme.textMuted },
-              ]}
-            >
-              🚫 This message was deleted
-            </Text>
-          ) : (
-            <>
-              {/* Image Attachment */}
-              {isImageAttachment && attachmentUrl && (
-                <TouchableOpacity
-                  onPress={() => setPreviewImageUrl(attachmentUrl)}
-                  activeOpacity={0.9}
-                  style={styles.attachmentImgWrap}
-                >
-                  <Image source={{ uri: attachmentUrl }} style={styles.attachmentImg} />
-                </TouchableOpacity>
-              )}
-
-              {/* Document / File Attachment */}
-              {attachmentUrl && !isImageAttachment && (
-                <View
-                  style={[
-                    styles.fileAttachmentCard,
-                    {
-                      backgroundColor: isMe
-                        ? 'rgba(0,0,0,0.15)'
-                        : isDark
-                        ? '#141414'
-                        : '#f8fafc',
-                      borderColor: isMe ? 'rgba(255,255,255,0.2)' : theme.border,
-                    },
-                  ]}
-                >
-                  <Feather
-                    name="file-text"
-                    size={22}
-                    color={isMe ? '#ffffff' : Brand.orange}
-                  />
-                  <View style={styles.fileAttachmentInfo}>
-                    <Text
-                      style={[
-                        styles.fileAttachmentName,
-                        { color: isMe ? '#ffffff' : theme.text },
-                      ]}
-                      numberOfLines={1}
-                    >
-                      {item.fileName || 'Attachment Document'}
-                    </Text>
-                    {item.fileSize ? (
-                      <Text
-                        style={[
-                          styles.fileAttachmentSize,
-                          {
-                            color: isMe
-                              ? 'rgba(255,255,255,0.7)'
-                              : theme.textSecondary,
-                          },
-                        ]}
-                      >
-                        {(item.fileSize / 1024).toFixed(1)} KB
-                      </Text>
-                    ) : null}
-                  </View>
-                </View>
-              )}
-
-              {/* Message text content */}
-              {item.content ? (
-                <Text
-                  style={[
-                    styles.messageText,
-                    { color: isMe ? '#ffffff' : theme.text },
-                  ]}
-                >
-                  {item.content}
-                </Text>
-              ) : null}
-            </>
-          )}
-
-          {/* Timestamp and Double Checkmark */}
-          <View style={styles.metaRow}>
-            {item.isEdited && !isDeleted && (
-              <Text
-                style={[
-                  styles.editedIndicator,
+                  styles.replyQuoteBox,
                   {
-                    color: isMe
-                      ? 'rgba(255,255,255,0.7)'
-                      : theme.textMuted,
+                    backgroundColor: isMe
+                      ? 'rgba(0,0,0,0.15)'
+                      : isDark
+                        ? '#111827'
+                        : '#f1f5f9',
+                    borderLeftColor: isMe ? '#ffffff' : Brand.orange,
                   },
                 ]}
               >
-                edited
+                <Text
+                  style={[
+                    styles.replyQuoteSender,
+                    { color: isMe ? '#ffffff' : Brand.orange },
+                  ]}
+                >
+                  {item.parentMessage.sender?.employee?.firstName ||
+                    item.parentMessage.sender?.username ||
+                    'Replied message'}
+                </Text>
+                <Text
+                  style={[
+                    styles.replyQuoteContent,
+                    { color: isMe ? 'rgba(255,255,255,0.85)' : theme.textSecondary },
+                  ]}
+                  numberOfLines={2}
+                >
+                  {item.parentMessage.content || 'Attachment'}
+                </Text>
+              </View>
+            )}
+
+            {/* Deleted state */}
+            {isDeleted ? (
+              <Text
+                style={[
+                  styles.deletedText,
+                  { color: isMe ? 'rgba(255,255,255,0.7)' : theme.textMuted },
+                ]}
+              >
+                🚫 This message was deleted
               </Text>
+            ) : (
+              <>
+                {/* Image Attachment */}
+                {isImageAttachment && attachmentUrl && (
+                  <TouchableOpacity
+                    onPress={() => setPreviewImageUrl(attachmentUrl)}
+                    activeOpacity={0.9}
+                    style={styles.attachmentImgWrap}
+                  >
+                    <Image source={{ uri: attachmentUrl }} style={styles.attachmentImg} />
+                  </TouchableOpacity>
+                )}
+
+                {/* Document / File Attachment */}
+                {attachmentUrl && !isImageAttachment && (
+                  <View
+                    style={[
+                      styles.fileAttachmentCard,
+                      {
+                        backgroundColor: isMe
+                          ? 'rgba(0,0,0,0.15)'
+                          : isDark
+                            ? '#141414'
+                            : '#f8fafc',
+                        borderColor: isMe ? 'rgba(255,255,255,0.2)' : theme.border,
+                      },
+                    ]}
+                  >
+                    <Feather
+                      name="file-text"
+                      size={22}
+                      color={isMe ? '#ffffff' : Brand.orange}
+                    />
+                    <View style={styles.fileAttachmentInfo}>
+                      <Text
+                        style={[
+                          styles.fileAttachmentName,
+                          { color: isMe ? '#ffffff' : theme.text },
+                        ]}
+                        numberOfLines={1}
+                      >
+                        {item.fileName || 'Attachment Document'}
+                      </Text>
+                      {item.fileSize ? (
+                        <Text
+                          style={[
+                            styles.fileAttachmentSize,
+                            {
+                              color: isMe
+                                ? 'rgba(255,255,255,0.7)'
+                                : theme.textSecondary,
+                            },
+                          ]}
+                        >
+                          {(item.fileSize / 1024).toFixed(1)} KB
+                        </Text>
+                      ) : null}
+                    </View>
+                  </View>
+                )}
+
+                {/* Message text content */}
+                {item.content ? (
+                  <Text
+                    style={[
+                      styles.messageText,
+                      { color: isMe ? '#ffffff' : theme.text },
+                    ]}
+                  >
+                    {item.content}
+                  </Text>
+                ) : null}
+              </>
             )}
-            <Text
-              style={[
-                styles.timeText,
-                { color: isMe ? 'rgba(255,255,255,0.75)' : theme.textMuted },
-              ]}
-            >
-              {formatMessageTime(item.createdAt)}
-            </Text>
-            {isMe && (
-              <Feather
-                name="check"
-                size={12}
-                color="rgba(255,255,255,0.85)"
-                style={styles.checkIcon}
-              />
-            )}
-          </View>
-        </TouchableOpacity>
-      </View>
-    </SwipeableMessageRow>
-  );
+
+            {/* Timestamp and Double Checkmark */}
+            <View style={styles.metaRow}>
+              {item.isEdited && !isDeleted && (
+                <Text
+                  style={[
+                    styles.editedIndicator,
+                    {
+                      color: isMe
+                        ? 'rgba(255,255,255,0.7)'
+                        : theme.textMuted,
+                    },
+                  ]}
+                >
+                  edited
+                </Text>
+              )}
+              <Text
+                style={[
+                  styles.timeText,
+                  { color: isMe ? 'rgba(255,255,255,0.75)' : theme.textMuted },
+                ]}
+              >
+                {formatMessageTime(item.createdAt)}
+              </Text>
+              {isMe && (
+                <Feather
+                  name="check"
+                  size={12}
+                  color="rgba(255,255,255,0.85)"
+                  style={styles.checkIcon}
+                />
+              )}
+            </View>
+          </TouchableOpacity>
+        </View>
+      </SwipeableMessageRow>
+    );
   };
 
   return (
@@ -627,8 +678,19 @@ export const ActiveChatScreen: React.FC<ActiveChatScreenProps> = ({
 
         {/* Profile / Group Avatar */}
         <View style={styles.headerAvatarWrap}>
-          {chatInfo.avatarUrl ? (
-            <Image source={{ uri: chatInfo.avatarUrl }} style={styles.headerAvatar} />
+          {effectiveHeaderAvatar ? (
+            <Image
+              key={effectiveHeaderAvatar}
+              source={{ uri: effectiveHeaderAvatar }}
+              style={styles.headerAvatar}
+              onError={() => {
+                if (!headerTriedProd) {
+                  setHeaderTriedProd(true);
+                } else {
+                  setHeaderAvatarError(true);
+                }
+              }}
+            />
           ) : (
             <View
               style={[
@@ -700,8 +762,8 @@ export const ActiveChatScreen: React.FC<ActiveChatScreenProps> = ({
           Platform.OS === 'ios'
             ? 'padding'
             : Platform.OS === 'android'
-            ? 'height'
-            : undefined
+              ? 'height'
+              : undefined
         }
         keyboardVerticalOffset={Platform.OS === 'ios' ? headerHeight : 0}
       >
@@ -740,12 +802,17 @@ export const ActiveChatScreen: React.FC<ActiveChatScreenProps> = ({
               contentContainerStyle={styles.flatListContent}
               keyboardShouldPersistTaps="handled"
               keyboardDismissMode="on-drag"
-              onContentSizeChange={() =>
-                flatListRef.current?.scrollToEnd({ animated: false })
-              }
-              onLayout={() =>
-                flatListRef.current?.scrollToEnd({ animated: false })
-              }
+              initialNumToRender={50}
+              maxToRenderPerBatch={50}
+              windowSize={21}
+              onScrollBeginDrag={() => {
+                isUserScrolling.current = true;
+              }}
+              onContentSizeChange={(w, h) => {
+                if (!isUserScrolling.current && h > 0) {
+                  scrollToBottom(false);
+                }
+              }}
             />
           )}
         </View>
@@ -864,8 +931,8 @@ export const ActiveChatScreen: React.FC<ActiveChatScreenProps> = ({
                   inputText.trim() || selectedFile
                     ? Brand.orange
                     : isDark
-                    ? '#262626'
-                    : '#cbd5e1',
+                      ? '#262626'
+                      : '#cbd5e1',
               },
             ]}
             disabled={(!inputText.trim() && !selectedFile) || sending}

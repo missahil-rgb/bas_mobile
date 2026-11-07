@@ -1,10 +1,10 @@
-import React from 'react';
+import React, { useState, useMemo } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, Image } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { Brand } from '../../../constants/theme';
 import { useTheme } from '../../../hooks/useTheme';
 import { Conversation } from '../../../services/chatService';
-import { buildFileUrl } from '../../../utils/fileHelper';
+import { buildFileUrl, getProductionFileUrl } from '../../../utils/fileHelper';
 
 interface ChatConversationRowProps {
   conversation: Conversation;
@@ -51,6 +51,7 @@ export const ChatConversationRow: React.FC<ChatConversationRowProps> = ({
         avatarUrl,
         initial,
         isGroup: false,
+        other,
       };
     }
 
@@ -59,10 +60,21 @@ export const ChatConversationRow: React.FC<ChatConversationRowProps> = ({
       avatarUrl: null,
       initial: 'U',
       isGroup: false,
+      other: undefined,
     };
   };
 
-  const { name, avatarUrl, initial } = getDisplayDetails();
+  const { name, avatarUrl, initial, other } = getDisplayDetails();
+  const [imgError, setImgError] = useState(false);
+  const [triedProd, setTriedProd] = useState(false);
+
+  const effectiveAvatarUrl = useMemo(() => {
+    if (!avatarUrl || imgError) return null;
+    if (triedProd && other?.profilePicture) {
+      return getProductionFileUrl(other.profilePicture);
+    }
+    return avatarUrl;
+  }, [avatarUrl, imgError, triedProd, other?.profilePicture]);
 
   const formatTime = (dateString?: string) => {
     if (!dateString) return '';
@@ -108,8 +120,19 @@ export const ChatConversationRow: React.FC<ChatConversationRowProps> = ({
     >
       {/* Avatar column */}
       <View style={styles.avatarWrap}>
-        {avatarUrl ? (
-          <Image source={{ uri: avatarUrl }} style={styles.avatarImg} />
+        {effectiveAvatarUrl ? (
+          <Image
+            key={effectiveAvatarUrl}
+            source={{ uri: effectiveAvatarUrl }}
+            style={styles.avatarImg}
+            onError={() => {
+              if (!triedProd) {
+                setTriedProd(true);
+              } else {
+                setImgError(true);
+              }
+            }}
+          />
         ) : (
           <View
             style={[

@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useRef } from 'react';
+import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import {
   View,
   Text,
@@ -202,22 +202,29 @@ export default function StaffChatScreen() {
     };
   }, [activeChat, navigation, currentTabBarStyle]);
 
+  const handleBackFromChat = useCallback(() => {
+    setActiveChatId(null);
+    fetchConversations();
+  }, [setActiveChatId, fetchConversations]);
+
+  const handleRefreshConversations = useCallback(() => {
+    fetchConversations();
+  }, [fetchConversations]);
+
   return (
     <View style={{ flex: 1, backgroundColor: theme.background }}>
       {activeChat && token ? (
         <View style={{ flex: 1, backgroundColor: theme.background }}>
           <ActiveChatScreen
+            key={activeChat.id}
             conversation={activeChat}
             currentUserId={user?.id || user?.userId}
             apiUrl={apiUrl}
             token={token}
             isOnline={isOtherUserOnline(activeChat)}
-            onBack={() => {
-              setActiveChatId(null);
-              fetchConversations();
-            }}
+            onBack={handleBackFromChat}
             onOpenDetails={() => setIsGroupDetailsOpen(true)}
-            onRefreshConversations={() => fetchConversations()}
+            onRefreshConversations={handleRefreshConversations}
           />
 
           {activeChat.type === 'GROUP' && (

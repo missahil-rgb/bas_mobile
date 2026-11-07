@@ -19,7 +19,7 @@ import { Feather } from '@expo/vector-icons';
 import { Brand } from '../../constants/theme';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme, ThemeMode } from '../../hooks/useTheme';
-import { buildFileUrl } from '../../utils/fileHelper';
+import { buildFileUrl, getProductionFileUrl } from '../../utils/fileHelper';
 import {
   extractHostname,
   APP_NAME,
@@ -80,6 +80,15 @@ export default function StaffSettingsScreen() {
   const fullName = user?.firstName
     ? `${user.firstName} ${user.lastName || ''}`.trim()
     : user?.name || user?.username || 'Staff Member';
+
+  const [avatarError, setAvatarError] = useState(false);
+  const [triedProd, setTriedProd] = useState(false);
+
+  const avatarUrl = useMemo(() => {
+    if (!user?.profilePicture || avatarError) return null;
+    if (triedProd) return getProductionFileUrl(user.profilePicture);
+    return buildFileUrl(user.profilePicture, apiUrl);
+  }, [user?.profilePicture, apiUrl, avatarError, triedProd]);
 
   const userEmail = user?.email || `${user?.username || 'user'}@bas.internal`;
   const employeeId = user?.employeeId || user?.id?.substring(0, 8).toUpperCase() || 'EMP-2026';
@@ -868,10 +877,18 @@ export default function StaffSettingsScreen() {
             >
               {/* Profile Avatar with Warm Accent Ring */}
               <View style={styles.avatarWrapper}>
-                {user?.profilePicture ? (
+                {avatarUrl ? (
                   <Image
-                    source={{ uri: buildFileUrl(user.profilePicture, apiUrl) || undefined }}
+                    key={avatarUrl}
+                    source={{ uri: avatarUrl }}
                     style={[styles.avatarImg, { borderColor: avatarBorderColor }]}
+                    onError={() => {
+                      if (!triedProd) {
+                        setTriedProd(true);
+                      } else {
+                        setAvatarError(true);
+                      }
+                    }}
                   />
                 ) : (
                   <View style={[styles.avatarFallback, { backgroundColor: avatarFallbackBg, borderColor: avatarBorderColor }]}>
@@ -931,7 +948,7 @@ export default function StaffSettingsScreen() {
                 <View style={styles.iconCol}>
                   <Feather
                     name={item.icon as any}
-                    size={20}
+                    size={22}
                     color={item.destructive ? '#ef4444' : orangeIconColor}
                   />
                 </View>
@@ -967,7 +984,7 @@ export default function StaffSettingsScreen() {
                       {item.badgeDot ? (
                         <View style={[styles.blueDot, { backgroundColor: Brand.orange }]} />
                       ) : null}
-                      <Feather name="chevron-right" size={18} color={theme.textMuted} />
+                      <Feather name="chevron-right" size={20} color={theme.textMuted} />
                     </>
                   )}
                 </View>
@@ -1217,14 +1234,14 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: 16,
-    paddingTop: 10,
-    paddingBottom: 10,
+    paddingTop: 12,
+    paddingBottom: 12,
   },
   backBtn: {
     marginRight: 16,
   },
   headerTitle: {
-    fontSize: 20,
+    fontSize: 22,
     fontWeight: '700',
     letterSpacing: -0.3,
   },
@@ -1237,16 +1254,16 @@ const styles = StyleSheet.create({
   searchBar: {
     flexDirection: 'row',
     alignItems: 'center',
-    height: 38,
-    borderRadius: 10,
-    paddingHorizontal: 10,
+    height: 42,
+    borderRadius: 12,
+    paddingHorizontal: 12,
   },
   searchIcon: {
-    marginRight: 8,
+    marginRight: 10,
   },
   searchInput: {
     flex: 1,
-    fontSize: 14,
+    fontSize: 15,
     height: '100%',
     padding: 0,
   },
@@ -1266,28 +1283,28 @@ const styles = StyleSheet.create({
   accountRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingVertical: 12,
+    paddingVertical: 14,
     paddingHorizontal: 16,
   },
   avatarWrapper: {
     marginRight: 14,
   },
   avatarImg: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
+    width: 48,
+    height: 48,
+    borderRadius: 24,
     borderWidth: 1.5,
   },
   avatarFallback: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
+    width: 48,
+    height: 48,
+    borderRadius: 24,
     borderWidth: 1.5,
     alignItems: 'center',
     justifyContent: 'center',
   },
   avatarText: {
-    fontSize: 18,
+    fontSize: 20,
     fontWeight: '700',
   },
   accountInfoCol: {
@@ -1298,69 +1315,70 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   accountFullName: {
-    fontSize: 15,
-    fontWeight: '600',
+    fontSize: 17,
+    fontWeight: '700',
   },
   accountSubText: {
-    fontSize: 12,
+    fontSize: 13.5,
     marginTop: 2,
   },
   badgeRow: {
     flexDirection: 'row',
-    marginTop: 4,
+    marginTop: 5,
   },
   tagPill: {
-    paddingHorizontal: 7,
-    paddingVertical: 2,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
     borderRadius: 10,
     borderWidth: 1,
     alignSelf: 'flex-start',
   },
   tagText: {
-    fontSize: 10,
+    fontSize: 11.5,
     fontWeight: '700',
     letterSpacing: 0.2,
   },
 
   /* Section Block */
   sectionBlock: {
-    paddingTop: 4,
+    paddingTop: 6,
   },
   sectionHeadingRow: {
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: 16,
-    paddingTop: 12,
-    paddingBottom: 4,
+    paddingTop: 14,
+    paddingBottom: 6,
   },
   headingAccentBar: {
-    width: 3,
-    height: 12,
-    borderRadius: 1.5,
+    width: 3.5,
+    height: 14,
+    borderRadius: 2,
     backgroundColor: Brand.orange,
-    marginRight: 6,
+    marginRight: 7,
   },
   sectionTitle: {
-    fontSize: 13,
-    fontWeight: '600',
+    fontSize: 14.5,
+    fontWeight: '700',
+    letterSpacing: 0.1,
   },
 
   /* Item Row - Pure Flat, No Outer Boxes */
   itemRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingVertical: 13,
+    paddingVertical: 14,
     paddingHorizontal: 16,
   },
   iconCol: {
-    width: 28,
+    width: 30,
     alignItems: 'flex-start',
     marginRight: 12,
   },
   itemTitle: {
     flex: 1,
-    fontSize: 15,
-    fontWeight: '400',
+    fontSize: 16.5,
+    fontWeight: '500',
     letterSpacing: -0.1,
   },
   rightCol: {
@@ -1369,8 +1387,9 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   itemValueText: {
-    fontSize: 13,
-    marginRight: 2,
+    fontSize: 14.5,
+    fontWeight: '500',
+    marginRight: 4,
   },
   blueDot: {
     width: 7,
@@ -1393,7 +1412,8 @@ const styles = StyleSheet.create({
     paddingVertical: 40,
   },
   emptyText: {
-    fontSize: 14,
+    fontSize: 15,
+    fontWeight: '500',
   },
 
   /* Modal Sheets */
@@ -1427,13 +1447,13 @@ const styles = StyleSheet.create({
     marginBottom: 12,
   },
   modalTitle: {
-    fontSize: 18,
+    fontSize: 20,
     fontWeight: '700',
   },
   modalDesc: {
-    fontSize: 13,
+    fontSize: 14,
     marginBottom: 16,
-    lineHeight: 18,
+    lineHeight: 20,
   },
 
   /* Theme Radio Rows */
@@ -1445,7 +1465,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingVertical: 14,
+    paddingVertical: 15,
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
   themeOptionLeft: {
@@ -1453,38 +1473,38 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   themeOptionTitle: {
-    fontSize: 15,
-    fontWeight: '500',
+    fontSize: 16,
+    fontWeight: '600',
   },
   radioCircle: {
-    width: 20,
-    height: 20,
-    borderRadius: 10,
+    width: 22,
+    height: 22,
+    borderRadius: 11,
     borderWidth: 2,
     alignItems: 'center',
     justifyContent: 'center',
   },
   radioInnerDot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
+    width: 10,
+    height: 10,
+    borderRadius: 5,
     backgroundColor: '#ffffff',
   },
 
   /* API Modal Elements */
   apiInputWrapper: {
-    height: 44,
+    height: 48,
     borderRadius: 10,
     paddingHorizontal: 12,
     justifyContent: 'center',
     marginBottom: 14,
   },
   apiInput: {
-    fontSize: 14,
+    fontSize: 15,
     height: '100%',
   },
   apiAlertBox: {
-    paddingVertical: 8,
+    paddingVertical: 9,
     paddingHorizontal: 12,
     borderRadius: 8,
     marginBottom: 10,
@@ -1496,7 +1516,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#fef2f2',
   },
   apiAlertText: {
-    fontSize: 12,
+    fontSize: 13,
     fontWeight: '600',
   },
   apiActionsRow: {
@@ -1505,19 +1525,19 @@ const styles = StyleSheet.create({
   },
   apiTestBtn: {
     flex: 1,
-    height: 44,
+    height: 46,
     borderRadius: 10,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
   },
   apiTestBtnText: {
-    fontSize: 13,
+    fontSize: 14.5,
     fontWeight: '600',
   },
   apiSaveBtn: {
     flex: 1,
-    height: 44,
+    height: 46,
     borderRadius: 10,
     backgroundColor: Brand.orange,
     alignItems: 'center',
@@ -1525,15 +1545,15 @@ const styles = StyleSheet.create({
   },
   apiSaveBtnText: {
     color: '#ffffff',
-    fontSize: 14,
+    fontSize: 15,
     fontWeight: '700',
   },
 
   /* Module Sheet Elements */
   moduleIconBox: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
+    width: 42,
+    height: 42,
+    borderRadius: 21,
     borderWidth: 1.5,
     alignItems: 'center',
     justifyContent: 'center',
@@ -1544,18 +1564,18 @@ const styles = StyleSheet.create({
   moduleDetailRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    paddingVertical: 12,
+    paddingVertical: 13,
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
   moduleDetailLabel: {
-    fontSize: 13,
+    fontSize: 14,
   },
   moduleDetailValue: {
-    fontSize: 13,
+    fontSize: 14.5,
     fontWeight: '600',
   },
   moduleActionBtn: {
-    height: 46,
+    height: 48,
     borderRadius: 10,
     backgroundColor: Brand.orange,
     alignItems: 'center',
@@ -1563,7 +1583,7 @@ const styles = StyleSheet.create({
   },
   moduleActionBtnText: {
     color: '#ffffff',
-    fontSize: 15,
+    fontSize: 16,
     fontWeight: '700',
   },
 });

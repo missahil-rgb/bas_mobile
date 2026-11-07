@@ -11,6 +11,7 @@ export interface ChecklistTask {
     plannedTime?: string;
     frequency?: string;
     requiresProof?: boolean;
+    requiresApproval?: boolean;
     allowLate?: boolean;
     group?: {
       id?: string;

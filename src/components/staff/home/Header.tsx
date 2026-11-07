@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useMemo } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, Image } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
@@ -6,7 +6,7 @@ import { Brand } from '../../../constants/theme';
 import { COMPANY_NAME, APP_NAME } from '../../../config/api';
 import { useAuth } from '../../../hooks/useAuth';
 import { useTheme } from '../../../hooks/useTheme';
-import { buildFileUrl } from '../../../utils/fileHelper';
+import { buildFileUrl, getProductionFileUrl } from '../../../utils/fileHelper';
 import { useNotifications } from '../../../context/NotificationContext';
 
 interface HeaderProps {
@@ -27,6 +27,7 @@ export const Header: React.FC<HeaderProps> = ({
   const { theme, isDark } = useTheme();
   const router = useRouter();
   const [imgError, setImgError] = useState(false);
+  const [triedProd, setTriedProd] = useState(false);
 
   useEffect(() => {
     if (refreshUser) {
@@ -69,7 +70,11 @@ export const Header: React.FC<HeaderProps> = ({
     'U'
   ).toUpperCase();
 
-  const avatarUrl = !imgError && user?.profilePicture ? buildFileUrl(user.profilePicture, apiUrl) : null;
+  const avatarUrl = useMemo(() => {
+    if (!user?.profilePicture || imgError) return null;
+    if (triedProd) return getProductionFileUrl(user.profilePicture);
+    return buildFileUrl(user.profilePicture, apiUrl);
+  }, [user?.profilePicture, apiUrl, imgError, triedProd]);
 
   const handleProfilePress = () => {
     if (onProfilePress) {
@@ -106,9 +111,16 @@ export const Header: React.FC<HeaderProps> = ({
         <View style={styles.avatarWrap}>
           {avatarUrl ? (
             <Image
+              key={avatarUrl}
               source={{ uri: avatarUrl }}
               style={styles.avatarImg}
-              onError={() => setImgError(true)}
+              onError={() => {
+                if (!triedProd) {
+                  setTriedProd(true);
+                } else {
+                  setImgError(true);
+                }
+              }}
             />
           ) : (
             <View
