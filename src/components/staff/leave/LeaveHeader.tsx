@@ -47,7 +47,7 @@ export const LeaveHeader: React.FC<LeaveHeaderProps> = ({
       {/* 1. Sleek Navigation Bar */}
       <View style={styles.navBar}>
         <TouchableOpacity
-          onPress={() => router.back()}
+          onPress={() => router.replace('/staff/settings' as any)}
           hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
           style={[
             styles.backCircle,

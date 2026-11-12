@@ -29,7 +29,7 @@ interface LoginFormProps {
 }
 
 export const LoginForm: React.FC<LoginFormProps> = ({ onLoginSuccess }) => {
-  const { login, apiUrl, updateApiUrl } = useAuth();
+  const { login, apiUrl, updateApiUrl, logoutReason, clearLogoutReason } = useAuth();
   const { theme, isDark } = useTheme();
 
   const [identifier, setIdentifier] = useState('');
@@ -75,6 +75,9 @@ export const LoginForm: React.FC<LoginFormProps> = ({ onLoginSuccess }) => {
 
     setIsLoading(true);
     setError(null);
+    if (logoutReason) {
+      clearLogoutReason();
+    }
 
     try {
       const tokenToSend = isVerificationRequired ? captchaToken : 'LOCAL_DEV_BYPASS';
@@ -144,6 +147,52 @@ export const LoginForm: React.FC<LoginFormProps> = ({ onLoginSuccess }) => {
 
         {/* Form Container */}
         <View style={styles.formContainer}>
+          {/* Forced Logout Alert Banner */}
+          {logoutReason && (
+            <View
+              style={[
+                styles.logoutBanner,
+                {
+                  backgroundColor: isDark ? '#2a0e0e' : '#fef2f2',
+                  borderColor: isDark ? '#7f1d1d' : '#fecaca',
+                },
+              ]}
+            >
+              <View style={styles.logoutBannerIconWrap}>
+                <Feather name="shield-off" size={18} color="#ef4444" />
+              </View>
+              <View style={styles.logoutBannerContent}>
+                <Text
+                  style={[
+                    styles.logoutBannerTitle,
+                    { color: isDark ? '#fca5a5' : '#991b1b' },
+                  ]}
+                >
+                  Session Terminated
+                </Text>
+                <Text
+                  style={[
+                    styles.logoutBannerText,
+                    { color: isDark ? '#f87171' : '#b91c1c' },
+                  ]}
+                >
+                  {logoutReason}
+                </Text>
+              </View>
+              <TouchableOpacity
+                onPress={clearLogoutReason}
+                hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+                style={styles.logoutBannerClose}
+              >
+                <Feather
+                  name="x"
+                  size={16}
+                  color={isDark ? '#fca5a5' : '#991b1b'}
+                />
+              </TouchableOpacity>
+            </View>
+          )}
+
           {/* Error Message Toast */}
           {error && (
             <View style={styles.errorBanner}>
@@ -506,6 +555,36 @@ const styles = StyleSheet.create({
   /* Form Container */
   formContainer: {
     flex: 1,
+  },
+  logoutBanner: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    borderWidth: 1,
+    padding: 14,
+    borderRadius: 16,
+    marginBottom: 18,
+    gap: 12,
+  },
+  logoutBannerIconWrap: {
+    marginTop: 2,
+  },
+  logoutBannerContent: {
+    flex: 1,
+  },
+  logoutBannerTitle: {
+    fontSize: 13,
+    fontWeight: '800',
+    marginBottom: 2,
+    letterSpacing: -0.2,
+  },
+  logoutBannerText: {
+    fontSize: 12,
+    lineHeight: 17,
+    fontWeight: '500',
+  },
+  logoutBannerClose: {
+    padding: 4,
+    marginTop: -2,
   },
   errorBanner: {
     flexDirection: 'row',

@@ -30,7 +30,7 @@ interface DelegationTabProps {
 }
 
 type ScopeType = 'received' | 'assigned' | 'all';
-type StatusFilter = 'ALL' | 'PENDING' | 'IN_PROGRESS' | 'SUBMITTED' | 'RETURNED' | 'COMPLETED' | 'OVERDUE';
+type StatusFilter = 'ALL' | 'PENDING' | 'IN_PROGRESS' | 'SUBMITTED' | 'RETURNED' | 'OVERDUE';
 
 export const DelegationTab: React.FC<DelegationTabProps> = ({
   search,
@@ -105,16 +105,23 @@ export const DelegationTab: React.FC<DelegationTabProps> = ({
     }
   }, [apiUrl, token]);
 
+  // Active tasks only: exclude COMPLETED and CANCELLED
+  const activeTasks = useMemo(() => {
+    return tasks.filter((t) => {
+      const s = (t.status || '').toUpperCase();
+      return s !== 'COMPLETED' && s !== 'CANCELLED';
+    });
+  }, [tasks]);
+
   // Update parent count badges
   useEffect(() => {
     if (onCountsChange) {
-      const total = tasks.length;
-      const pending = tasks.filter((t) => t.status === 'PENDING' || t.status === 'RETURNED').length;
-      const inProgress = tasks.filter((t) => t.status === 'IN_PROGRESS' || t.status === 'SUBMITTED').length;
-      const completed = tasks.filter((t) => t.status === 'COMPLETED').length;
-      onCountsChange({ total, pending, inProgress, completed });
+      const total = activeTasks.length;
+      const pending = activeTasks.filter((t) => t.status === 'PENDING' || t.status === 'RETURNED').length;
+      const inProgress = activeTasks.filter((t) => t.status === 'IN_PROGRESS' || t.status === 'SUBMITTED').length;
+      onCountsChange({ total, pending, inProgress, completed: 0 });
     }
-  }, [tasks, onCountsChange]);
+  }, [activeTasks, onCountsChange]);
 
   const onRefresh = useCallback(() => {
     fetchDelegations(true);
@@ -167,10 +174,10 @@ export const DelegationTab: React.FC<DelegationTabProps> = ({
     return !isNaN(due.getTime()) && due.getTime() < Date.now();
   };
 
-  // Filter & Search
+  // Filter & Search: Only show active tasks (exclude COMPLETED & CANCELLED)
   const filteredTasks = useMemo(() => {
     const q = search.trim().toLowerCase();
-    return tasks.filter((t) => {
+    return activeTasks.filter((t) => {
       const title = t.title?.toLowerCase() || '';
       const desc = t.description?.toLowerCase() || '';
       const assigner = `${t.assignor?.firstName || ''} ${t.assignor?.lastName || ''} ${t.assigner?.firstName || ''} ${t.assigner?.lastName || ''}`.toLowerCase();
@@ -191,20 +198,19 @@ export const DelegationTab: React.FC<DelegationTabProps> = ({
       if (statusFilter === 'OVERDUE') return checkIsOverdue(t);
       return t.status === statusFilter;
     });
-  }, [tasks, search, statusFilter]);
+  }, [activeTasks, search, statusFilter]);
 
-  // Counts for filter pills
+  // Counts for active filter pills
   const statusCounts = useMemo(() => {
     return {
-      ALL: tasks.length,
-      PENDING: tasks.filter((t) => t.status === 'PENDING').length,
-      IN_PROGRESS: tasks.filter((t) => t.status === 'IN_PROGRESS').length,
-      SUBMITTED: tasks.filter((t) => t.status === 'SUBMITTED').length,
-      RETURNED: tasks.filter((t) => t.status === 'RETURNED').length,
-      COMPLETED: tasks.filter((t) => t.status === 'COMPLETED').length,
-      OVERDUE: tasks.filter((t) => checkIsOverdue(t)).length,
+      ALL: activeTasks.length,
+      PENDING: activeTasks.filter((t) => t.status === 'PENDING').length,
+      IN_PROGRESS: activeTasks.filter((t) => t.status === 'IN_PROGRESS').length,
+      SUBMITTED: activeTasks.filter((t) => t.status === 'SUBMITTED').length,
+      RETURNED: activeTasks.filter((t) => t.status === 'RETURNED').length,
+      OVERDUE: activeTasks.filter((t) => checkIsOverdue(t)).length,
     };
-  }, [tasks]);
+  }, [activeTasks]);
 
   const formatDueDateDisplay = (task: DelegationTask) => {
     const dueStr = getEffectiveDueDate(task);
@@ -346,12 +352,11 @@ export const DelegationTab: React.FC<DelegationTabProps> = ({
         >
           {(
             [
-              { id: 'ALL', label: 'All Tasks' },
+              { id: 'ALL', label: 'All Active' },
               { id: 'PENDING', label: 'Pending' },
               { id: 'IN_PROGRESS', label: 'In Progress' },
               { id: 'SUBMITTED', label: 'Review' },
               { id: 'RETURNED', label: 'Returned' },
-              { id: 'COMPLETED', label: 'Completed' },
               { id: 'OVERDUE', label: 'Overdue' },
             ] as const
           ).map((tab) => {

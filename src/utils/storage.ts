@@ -5,6 +5,7 @@ const USER_KEY = 'bas_auth_user';
 const PORTAL_KEY = 'bas_active_portal';
 const API_URL_KEY = 'bas_custom_api_url';
 const THEME_PREF_KEY = 'bas_theme_preference';
+const LOGOUT_REASON_KEY = 'bas_logout_reason';
 
 export const storage = {
   async setToken(token: string): Promise<void> {
@@ -106,6 +107,31 @@ export const storage = {
     } catch (e) {
       console.error('Failed to get theme preference', e);
       return null;
+    }
+  },
+
+  async setLogoutReason(reason: string): Promise<void> {
+    try {
+      await AsyncStorage.setItem(LOGOUT_REASON_KEY, reason);
+    } catch (e) {
+      console.error('Failed to save logout reason', e);
+    }
+  },
+
+  async getLogoutReason(): Promise<string | null> {
+    try {
+      return await AsyncStorage.getItem(LOGOUT_REASON_KEY);
+    } catch (e) {
+      console.error('Failed to get logout reason', e);
+      return null;
+    }
+  },
+
+  async clearLogoutReason(): Promise<void> {
+    try {
+      await AsyncStorage.removeItem(LOGOUT_REASON_KEY);
+    } catch (e) {
+      console.error('Failed to clear logout reason', e);
     }
   },
 

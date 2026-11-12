@@ -11,9 +11,11 @@ import {
   Animated,
   PanResponder,
   Dimensions,
+  BackHandler,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Feather } from '@expo/vector-icons';
+import { useRouter } from 'expo-router';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../hooks/useTheme';
 import { Brand } from '../../constants/theme';
@@ -30,8 +32,19 @@ import {
 } from '../../components/staff/leave';
 
 export default function LeavePage() {
+  const router = useRouter();
   const { token, apiUrl, user, refreshPermissions } = useAuth();
   const { theme, isDark } = useTheme();
+
+  // Android hardware back handler: returns to Settings
+  useEffect(() => {
+    const onBackPress = () => {
+      router.replace('/staff/settings' as any);
+      return true;
+    };
+    const sub = BackHandler.addEventListener('hardwareBackPress', onBackPress);
+    return () => sub.remove();
+  }, [router]);
 
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);

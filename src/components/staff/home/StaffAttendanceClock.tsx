@@ -8,6 +8,7 @@ import {
   Modal,
 } from 'react-native';
 import { Feather, MaterialCommunityIcons } from '@expo/vector-icons';
+import { useRouter } from 'expo-router';
 import { Brand } from '../../../constants/theme';
 import { useTheme } from '../../../hooks/useTheme';
 
@@ -44,6 +45,7 @@ export const StaffAttendanceClock: React.FC<StaffAttendanceClockProps> = ({
   onCancelCheckout,
   onConfirmCheckout,
 }) => {
+  const router = useRouter();
   const { theme, isDark } = useTheme();
   const [modeModalVisible, setModeModalVisible] = useState(false);
 
@@ -261,6 +263,24 @@ export const StaffAttendanceClock: React.FC<StaffAttendanceClockProps> = ({
               </View>
             )}
           </View>
+
+          {/* Quick link to Attendance Ledger */}
+          <TouchableOpacity
+            style={[
+              styles.ledgerLinkBtn,
+              { borderTopColor: isDark ? 'rgba(255,255,255,0.08)' : '#e2e8f0' },
+            ]}
+            onPress={() => router.push('/staff/attendance')}
+            activeOpacity={0.75}
+          >
+            <View style={styles.ledgerLinkLeft}>
+              <Feather name="book-open" size={13} color={Brand.orange} />
+              <Text style={[styles.ledgerLinkText, { color: Brand.orange }]}>
+                View Attendance Ledger & Timeline
+              </Text>
+            </View>
+            <Feather name="chevron-right" size={14} color={Brand.orange} />
+          </TouchableOpacity>
         </View>
       </View>
 
@@ -664,5 +684,22 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: '800',
     textTransform: 'uppercase',
+  },
+  ledgerLinkBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingTop: 12,
+    marginTop: 10,
+    borderTopWidth: 1,
+  },
+  ledgerLinkLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 7,
+  },
+  ledgerLinkText: {
+    fontSize: 12,
+    fontWeight: '700',
   },
 });

@@ -34,7 +34,7 @@ interface ChecklistTabProps {
   }) => void;
 }
 
-type ChecklistFilter = 'ALL' | 'PENDING' | 'PENDING_REVIEW' | 'COMPLETED' | 'MISSED';
+type ChecklistFilter = 'ALL' | 'PENDING' | 'PENDING_REVIEW' | 'MISSED';
 
 export const ChecklistTab: React.FC<ChecklistTabProps> = ({
   search,
@@ -47,7 +47,7 @@ export const ChecklistTab: React.FC<ChecklistTabProps> = ({
   const [tasks, setTasks] = useState<ChecklistTask[]>([]);
   const [loading, setLoading] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
-  const [activeFilter, setActiveFilter] = useState<ChecklistFilter>('PENDING');
+  const [activeFilter, setActiveFilter] = useState<ChecklistFilter>('ALL');
 
   // Modal Sheet for viewing & completing checklist task
   const [selectedTask, setSelectedTask] = useState<ChecklistTask | null>(null);
@@ -81,16 +81,23 @@ export const ChecklistTab: React.FC<ChecklistTabProps> = ({
     fetchTasks();
   }, [fetchTasks]);
 
+  // Active tasks only: exclude COMPLETED and CANCELLED
+  const activeTasks = useMemo(() => {
+    return tasks.filter((t) => {
+      const s = (t.status || '').toUpperCase();
+      return s !== 'COMPLETED' && s !== 'CANCELLED';
+    });
+  }, [tasks]);
+
   // Update parent summary counts
   useEffect(() => {
     if (onCountsChange) {
-      const total = tasks.length;
-      const pending = tasks.filter((t) => t.status === 'PENDING').length;
-      const review = tasks.filter((t) => t.status === 'PENDING_REVIEW').length;
-      const completed = tasks.filter((t) => t.status === 'COMPLETED').length;
-      onCountsChange({ total, pending, review, inProgress: 0, completed });
+      const total = activeTasks.length;
+      const pending = activeTasks.filter((t) => t.status === 'PENDING').length;
+      const review = activeTasks.filter((t) => t.status === 'PENDING_REVIEW').length;
+      onCountsChange({ total, pending, review, inProgress: 0, completed: 0 });
     }
-  }, [tasks, onCountsChange]);
+  }, [activeTasks, onCountsChange]);
 
   const onRefresh = useCallback(() => {
     fetchTasks(true);
@@ -172,10 +179,10 @@ export const ChecklistTab: React.FC<ChecklistTabProps> = ({
     }
   };
 
-  // Filter & Search
+  // Filter & Search: Only show active tasks (exclude COMPLETED & CANCELLED)
   const filteredTasks = useMemo(() => {
     const q = search.trim().toLowerCase();
-    return tasks.filter((t) => {
+    return activeTasks.filter((t) => {
       const taskName = t.master?.taskName?.toLowerCase() || '';
       const desc = t.master?.description?.toLowerCase() || '';
       const groupName = t.master?.group?.name?.toLowerCase() || '';
@@ -185,18 +192,17 @@ export const ChecklistTab: React.FC<ChecklistTabProps> = ({
       if (activeFilter === 'ALL') return true;
       return t.status === activeFilter;
     });
-  }, [tasks, search, activeFilter]);
+  }, [activeTasks, search, activeFilter]);
 
-  // Count per filter chip
+  // Count per active filter chip
   const filterCounts = useMemo(() => {
     return {
-      ALL: tasks.length,
-      PENDING: tasks.filter((t) => t.status === 'PENDING').length,
-      PENDING_REVIEW: tasks.filter((t) => t.status === 'PENDING_REVIEW').length,
-      COMPLETED: tasks.filter((t) => t.status === 'COMPLETED').length,
-      MISSED: tasks.filter((t) => t.status === 'MISSED').length,
+      ALL: activeTasks.length,
+      PENDING: activeTasks.filter((t) => t.status === 'PENDING').length,
+      PENDING_REVIEW: activeTasks.filter((t) => t.status === 'PENDING_REVIEW').length,
+      MISSED: activeTasks.filter((t) => t.status === 'MISSED').length,
     };
-  }, [tasks]);
+  }, [activeTasks]);
 
   const renderStatusBadge = (status: ChecklistTask['status']) => {
     let bg = isDark ? '#262626' : '#f1f5f9';
@@ -243,11 +249,10 @@ export const ChecklistTab: React.FC<ChecklistTabProps> = ({
         >
           {(
             [
+              { id: 'ALL', label: 'All Active' },
               { id: 'PENDING', label: 'Pending' },
               { id: 'PENDING_REVIEW', label: 'Review' },
-              { id: 'COMPLETED', label: 'Completed' },
               { id: 'MISSED', label: 'Missed' },
-              { id: 'ALL', label: 'All Tasks' },
             ] as const
           ).map((tab) => {
             const isActive = activeFilter === tab.id;

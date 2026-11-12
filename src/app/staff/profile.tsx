@@ -13,6 +13,7 @@ import {
   Image,
   Modal,
   Linking,
+  BackHandler,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Feather } from '@expo/vector-icons';
@@ -647,12 +648,22 @@ export default function StaffProfileScreen() {
   const pillBorder = isDark ? 'rgba(249, 115, 22, 0.22)' : '#ffedd5';
   const pillText = isDark ? '#fb923c' : '#c2410c';
 
+  // Android hardware back handler: returns to Settings
+  useEffect(() => {
+    const onBackPress = () => {
+      router.replace('/staff/settings' as any);
+      return true;
+    };
+    const sub = BackHandler.addEventListener('hardwareBackPress', onBackPress);
+    return () => sub.remove();
+  }, [router]);
+
   return (
     <SafeAreaView style={[styles.safeArea, { backgroundColor: bg }]} edges={['top']}>
       {/* Top Header */}
       <View style={[styles.header, { backgroundColor: bg, borderBottomColor: dividerColor }]}>
         <TouchableOpacity
-          onPress={() => router.back()}
+          onPress={() => router.replace('/staff/settings' as any)}
           hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
           style={styles.backBtn}
         >

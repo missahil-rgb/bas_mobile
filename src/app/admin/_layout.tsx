@@ -32,6 +32,7 @@ export default function AdminTabLayout() {
 
   return (
     <Tabs
+      backBehavior="history"
       screenOptions={{
         headerShown: false,
         tabBarActiveTintColor: theme.primary,
@@ -110,6 +111,14 @@ export default function AdminTabLayout() {
           tabBarIcon: ({ color }) => (
             <Feather name="sliders" size={20} color={color as string} />
           ),
+        }}
+      />
+      <Tabs.Screen
+        name="penalty"
+        options={{
+          tabBarItemStyle: { display: 'none' },
+          tabBarButton: () => null,
+          tabBarStyle: { display: 'none' },
         }}
       />
     </Tabs>

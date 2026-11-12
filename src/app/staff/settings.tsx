@@ -276,18 +276,7 @@ export default function StaffSettingsScreen() {
             id: 'memos',
             title: 'Memos',
             icon: 'file-text',
-            onPress: () =>
-              setActiveModule({
-                title: 'Memos',
-                subtitle: 'Internal office memos, circulars, and executive announcements.',
-                icon: 'file-text',
-                tag: 'Internal Communications',
-                details: [
-                  { label: 'Module', value: 'Official Memos' },
-                  { label: 'Visibility', value: 'Company-wide' },
-                ],
-                actionLabel: 'Browse Memos',
-              }),
+            onPress: () => router.push('/staff/memo' as any),
           },
           {
             id: 'delegation',
@@ -326,7 +315,7 @@ export default function StaffSettingsScreen() {
         ].filter((i) => {
           if (i.id === 'checklists') return hasCap('view_own_tasks');
           if (i.id === 'fms-tasks') return hasCap('view_my_tasks');
-          if (i.id === 'memos') return hasCap('view_own_memos');
+          if (i.id === 'memos') return hasCap('view_own_memos') || hasCap('list_memos');
           if (i.id === 'delegation') return hasCap('view_assigned_delegations');
           if (i.id === 'consumer-delegation') return hasCap('get_all_consumer_delegation_sheets');
           return true;
@@ -454,7 +443,7 @@ export default function StaffSettingsScreen() {
             title: 'Attendance',
             icon: 'clock',
             value: 'Live',
-            onPress: () => router.push('/staff' as any),
+            onPress: () => router.push('/staff/attendance' as any),
           },
           {
             id: 'leave',
@@ -466,21 +455,15 @@ export default function StaffSettingsScreen() {
             id: 'penalties',
             title: 'My Penalties',
             icon: 'alert-triangle',
-            onPress: () =>
-              setActiveModule({
-                title: 'My Penalties',
-                subtitle: 'Record of policy infractions, late marks, or deductions.',
-                icon: 'alert-triangle',
-                tag: 'Compliance',
-                details: [
-                  { label: 'Infractions', value: '0 active penalties' },
-                  { label: 'Status', value: 'Good Standing' },
-                ],
-                actionLabel: 'View Penalty Log',
-              }),
+            onPress: () => router.push('/staff/penalty' as any),
           },
         ].filter((i) => {
-          if (i.id === 'attendance') return hasCap('mark_attendance');
+          if (i.id === 'attendance')
+            return (
+              hasCap('mark_attendance') ||
+              hasCap('list_attendance') ||
+              hasCap('view_own_attendance')
+            );
           if (i.id === 'leave') return hasCap('create_leave_request');
           if (i.id === 'penalties') return hasCap('view_own_penalties');
           return true;
@@ -500,73 +483,32 @@ export default function StaffSettingsScreen() {
             id: 'referral',
             title: 'Referrals',
             icon: 'share-2',
-            onPress: () =>
-              setActiveModule({
-                title: 'Referrals',
-                subtitle: 'Submit client or candidate referrals and earn incentives.',
-                icon: 'share-2',
-                tag: 'Referral Program',
-                details: [
-                  { label: 'Program', value: 'Employee Referrals' },
-                  { label: 'Incentive', value: 'Performance bonus' },
-                ],
-                actionLabel: 'Submit Referral',
-              }),
+            onPress: () => router.push('/staff/referral' as any),
           },
           {
             id: 'grievance',
             title: 'Grievances',
             icon: 'flag',
-            onPress: () =>
-              setActiveModule({
-                title: 'Grievances',
-                subtitle: 'Confidential dispute escalation and workplace concerns.',
-                icon: 'flag',
-                tag: 'Confidential HR',
-                details: [
-                  { label: 'Reporting', value: 'Direct to HR Lead' },
-                  { label: 'Confidentiality', value: 'Protected' },
-                ],
-                actionLabel: 'File Grievance',
-              }),
+            onPress: () => router.push('/staff/grievance' as any),
           },
           {
             id: 'complaints',
             title: 'Client Complaints',
             icon: 'alert-circle',
-            onPress: () =>
-              setActiveModule({
-                title: 'Client Complaints',
-                subtitle: 'Logged customer service escalations and resolution logs.',
-                icon: 'alert-circle',
-                tag: 'Client Care',
-                details: [{ label: 'SLA', value: '24 hours resolution' }],
-                actionLabel: 'View Complaints',
-              }),
+            onPress: () => router.push('/staff/complaints' as any),
           },
           {
             id: 'help',
             title: 'Help Desk',
             icon: 'life-buoy',
-            onPress: () =>
-              setActiveModule({
-                title: 'Help Desk',
-                subtitle: 'Internal IT, hardware, and administrative ticketing.',
-                icon: 'life-buoy',
-                tag: 'Internal Support',
-                details: [
-                  { label: 'Email', value: COMPANY_CONTACT_EMAIL },
-                  { label: 'Turnaround', value: '2-4 hours' },
-                ],
-                actionLabel: 'Open Ticket',
-              }),
+            onPress: () => router.push('/staff/help' as any),
           },
         ].filter((i) => {
           if (i.id === 'chat') return hasCap('list_my_conversations');
           if (i.id === 'referral') return hasCap('create_referral');
           if (i.id === 'grievance') return hasCap('create_grievance');
-          if (i.id === 'complaints') return hasCap('list_complaints');
-          if (i.id === 'help') return hasCap('create_help_request');
+          if (i.id === 'complaints') return hasCap('list_complaints') || hasCap('get_own_complaints') || hasCap('create_complaint');
+          if (i.id === 'help') return hasCap('create_help_request') || hasCap('view_help_dashboard');
           return true;
         }),
       },
@@ -578,19 +520,7 @@ export default function StaffSettingsScreen() {
             id: 'payroll',
             title: 'My Payroll',
             icon: 'credit-card',
-            onPress: () =>
-              setActiveModule({
-                title: 'My Payroll',
-                subtitle: 'Access digital pay slips and verified compliance records.',
-                icon: 'credit-card',
-                tag: 'Confidential',
-                details: [
-                  { label: 'Pay Cycle', value: '1st of every month' },
-                  { label: 'Status', value: 'Processed & Verified' },
-                  { label: 'PF / UAN', value: 'Linked & Compliant' },
-                ],
-                actionLabel: 'Request Payslip',
-              }),
+            onPress: () => router.push('/staff/payroll' as any),
           },
           {
             id: 'appointments',
@@ -610,56 +540,42 @@ export default function StaffSettingsScreen() {
             id: 'payments',
             title: 'Payments',
             icon: 'dollar-sign',
-            onPress: () =>
-              setActiveModule({
-                title: 'Payments',
-                subtitle: 'Track transaction receipts, advances, and disbursement.',
-                icon: 'dollar-sign',
-                tag: 'Accounts',
-                details: [{ label: 'Disbursement', value: 'Direct Bank Transfer' }],
-                actionLabel: 'View Payment Log',
-              }),
+            onPress: () => router.push('/staff/payments' as any),
           },
           {
             id: 'reimbursement',
             title: 'Reimbursement',
             icon: 'file-text',
-            onPress: () =>
-              setActiveModule({
-                title: 'Expenses & Reimbursement',
-                subtitle: 'Upload receipts and claim approved operational expenses.',
-                icon: 'file-text',
-                tag: 'Finance',
-                details: [
-                  { label: 'Pending Claims', value: '0 active claims' },
-                  { label: 'Turnaround Time', value: '48 business hours' },
-                ],
-                actionLabel: 'Submit Claim',
-              }),
+            onPress: () => router.push('/staff/reimbursement' as any),
           },
           {
             id: 'assets',
             title: 'My Assets',
             icon: 'box',
-            onPress: () =>
-              setActiveModule({
-                title: 'My Assets',
-                subtitle: 'Company hardware, laptops, and assigned inventory.',
-                icon: 'box',
-                tag: 'Asset Registry',
-                details: [
-                  { label: 'Assigned Equipment', value: 'Verified & Registered' },
-                  { label: 'Warranty', value: 'Enterprise covered' },
-                ],
-                actionLabel: 'View Assets',
-              }),
+            onPress: () => router.push('/staff/assets' as any),
           },
         ].filter((i) => {
-          if (i.id === 'payroll') return hasCap('view_payroll_run');
+          if (i.id === 'payroll')
+            return (
+              hasCap('view_payroll_run') ||
+              hasCap('view_salary_master') ||
+              hasCap('list_payslips')
+            );
           if (i.id === 'appointments') return hasCap('list_appointments');
-          if (i.id === 'payments') return hasCap('list_payments');
-          if (i.id === 'reimbursement') return hasCap('create_reimbursement');
-          if (i.id === 'assets') return hasCap('list_assets');
+          if (i.id === 'payments')
+            return (
+              hasCap('list_payments') ||
+              hasCap('create_payment') ||
+              hasCap('view_payment_stats')
+            );
+          if (i.id === 'reimbursement')
+            return (
+              hasCap('create_reimbursement') ||
+              hasCap('list_own_reimbursements') ||
+              hasCap('list_reimbursements')
+            );
+          if (i.id === 'assets')
+            return hasCap('list_assets') || hasCap('request_asset');
           return true;
         }),
       },
@@ -1027,8 +943,8 @@ export default function StaffSettingsScreen() {
                     mode === 'system'
                       ? 'System Default'
                       : mode === 'dark'
-                      ? 'Dark Mode'
-                      : 'Light Mode';
+                        ? 'Dark Mode'
+                        : 'Light Mode';
                   const iconName = mode === 'dark' ? 'moon' : mode === 'light' ? 'sun' : 'smartphone';
 
                   return (

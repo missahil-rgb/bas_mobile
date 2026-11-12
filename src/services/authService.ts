@@ -109,3 +109,25 @@ export async function fetchPermissionsApi(token: string): Promise<any> {
 
   return await response.json();
 }
+
+export async function revokeSessionApi(token: string, sessionId?: string): Promise<any> {
+  const baseUrl = await resolveBaseUrl();
+  const url = `${baseUrl}/auth/revoke-session`;
+
+  const response = await fetch(url, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify({ sessionId }),
+  });
+
+  const data = await response.json().catch(() => ({}));
+
+  if (!response.ok) {
+    throw new Error(data.error || data.message || 'Failed to revoke session');
+  }
+
+  return data;
+}

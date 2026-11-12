@@ -695,7 +695,7 @@ export default function StaffHomeScreen() {
             data.activePenaltiesList.length > 0 && (
               <ActivePenaltiesBanner
                 penalties={data.activePenaltiesList}
-                onViewDetails={() => router.push('/staff/tasks')}
+                onViewDetails={() => router.push('/staff/penalty' as any)}
               />
             )}
 

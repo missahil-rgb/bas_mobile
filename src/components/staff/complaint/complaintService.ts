@@ -1,0 +1,400 @@
+// Breadcrumb: bas_mobile/src/components/staff/complaint/complaintService.ts
+
+export type ComplaintStatus = 'OPEN' | 'IN_PROGRESS' | 'RESOLVED' | 'CLOSED';
+
+export interface Complaint {
+  id: string;
+  ticketNo: string;
+  clientId?: string;
+  clientName: string;
+  phoneNumber: string;
+  description: string;
+  status: ComplaintStatus;
+  fileUrl?: string;
+  targetType: 'DEPARTMENT' | 'EMPLOYEE' | string;
+  targetDeptId?: string;
+  targetEmpId?: string;
+  loggedById?: string;
+  createdAt: string;
+  updatedAt?: string;
+  client?: {
+    id?: string;
+    companyName?: string;
+    firstName?: string;
+    lastName?: string;
+    phoneNumber?: string;
+  };
+  targetDept?: {
+    id?: string;
+    name?: string;
+  };
+  targetEmp?: {
+    id?: string;
+    firstName?: string;
+    lastName?: string;
+  };
+  loggedBy?: {
+    id?: string;
+    username?: string;
+    firstName?: string;
+    lastName?: string;
+  };
+}
+
+export interface ComplaintOptionItem {
+  id: string;
+  name: string;
+}
+
+export interface ComplaintOptions {
+  departments: ComplaintOptionItem[];
+  employees: ComplaintOptionItem[];
+}
+
+export interface ClientItem {
+  id: string;
+  companyName?: string;
+  firstName?: string;
+  lastName?: string;
+  phoneNumber?: string;
+  alternatePhoneNumber?: string;
+}
+
+export interface ComplaintStats {
+  total: number;
+  open: number;
+  inProgress: number;
+  resolved: number;
+  closed: number;
+}
+
+export interface CreateComplaintPayload {
+  clientId: string;
+  clientName: string;
+  phoneNumber: string;
+  description: string;
+  targetType: 'DEPARTMENT' | 'EMPLOYEE';
+  targetDeptId?: string;
+  targetEmpId?: string;
+  fileUrl?: string;
+}
+
+const authHeaders = (token: string) => ({
+  Authorization: `Bearer ${token}`,
+});
+
+export const complaintService = {
+  // 1. Fetch complaints for staff member
+  async fetchComplaints(
+    apiUrl: string,
+    token: string,
+    options: {
+      mode: 'assigned' | 'raised';
+      status?: string;
+      search?: string;
+      page?: number;
+      limit?: number;
+    }
+  ): Promise<{
+    complaints: Complaint[];
+    total: number;
+    globalStats?: { open: number; resolved: number };
+  }> {
+    const params = new URLSearchParams();
+
+    if (options.mode === 'raised') {
+      params.append('createdById', 'true');
+    }
+
+    if (options.status && options.status !== 'ALL') {
+      params.append('status', options.status);
+    }
+
+    if (options.search && options.search.trim()) {
+      params.append('search', options.search.trim());
+    }
+
+    if (options.page) {
+      params.append('page', String(options.page));
+    }
+
+    if (options.limit) {
+      params.append('limit', String(options.limit));
+    }
+
+    const query = params.toString() ? `?${params.toString()}` : '';
+    const res = await fetch(`${apiUrl}/complaints/my${query}`, {
+      headers: {
+        ...authHeaders(token),
+        'Content-Type': 'application/json',
+      },
+    });
+
+    const data = await res.json();
+    if (!res.ok) {
+      throw new Error(data?.message || 'Failed to fetch complaints');
+    }
+
+    let list: Complaint[] = [];
+    let total = 0;
+
+    if (Array.isArray(data)) {
+      list = data;
+      total = data.length;
+    } else if (data?.data && Array.isArray(data.data)) {
+      list = data.data;
+      total = data.pagination?.total ?? data.total ?? data.data.length;
+    }
+
+    return {
+      complaints: list,
+      total,
+      globalStats: data?.globalStats,
+    };
+  },
+
+  // 2. Fetch dropdown options (Departments and Active Employees)
+  async fetchOptions(
+    apiUrl: string,
+    token: string
+  ): Promise<ComplaintOptions> {
+    try {
+      const res = await fetch(`${apiUrl}/complaints/options`, {
+        headers: {
+          ...authHeaders(token),
+          'Content-Type': 'application/json',
+        },
+      });
+
+      const data = await res.json();
+      if (res.ok && data?.data) {
+        return {
+          departments: Array.isArray(data.data.departments)
+            ? data.data.departments
+            : [],
+          employees: Array.isArray(data.data.employees)
+            ? data.data.employees
+            : [],
+        };
+      }
+      return { departments: [], employees: [] };
+    } catch {
+      return { departments: [], employees: [] };
+    }
+  },
+
+  // 3. Fetch clients list for picker
+  async fetchClients(
+    apiUrl: string,
+    token: string,
+    search?: string
+  ): Promise<ClientItem[]> {
+    try {
+      const params = new URLSearchParams({ limit: '200' });
+      if (search && search.trim()) {
+        params.append('search', search.trim());
+      }
+
+      const res = await fetch(`${apiUrl}/clients?${params.toString()}`, {
+        headers: {
+          ...authHeaders(token),
+          'Content-Type': 'application/json',
+        },
+      });
+
+      const data = await res.json();
+      if (!res.ok) return [];
+
+      if (Array.isArray(data)) return data;
+      if (data?.data && Array.isArray(data.data)) return data.data;
+      if (data?.clients && Array.isArray(data.clients)) return data.clients;
+      return [];
+    } catch {
+      return [];
+    }
+  },
+
+  // 4. Update status (e.g. IN_PROGRESS, RESOLVED, CLOSED, OPEN)
+  async updateStatus(
+    apiUrl: string,
+    token: string,
+    id: string,
+    status: ComplaintStatus
+  ): Promise<Complaint> {
+    const res = await fetch(`${apiUrl}/complaints/${id}`, {
+      method: 'PATCH',
+      headers: {
+        ...authHeaders(token),
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ status }),
+    });
+
+    const data = await res.json();
+    if (!res.ok) {
+      throw new Error(data?.message || 'Failed to update complaint status');
+    }
+    return data?.data || data;
+  },
+
+  // 5. Create new complaint
+  async createComplaint(
+    apiUrl: string,
+    token: string,
+    payload: CreateComplaintPayload
+  ): Promise<Complaint> {
+    const res = await fetch(`${apiUrl}/complaints`, {
+      method: 'POST',
+      headers: {
+        ...authHeaders(token),
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(payload),
+    });
+
+    const data = await res.json();
+    if (!res.ok) {
+      throw new Error(data?.message || 'Failed to log complaint');
+    }
+    return data?.data || data;
+  },
+
+  // 6. Universal file upload helper
+  async uploadFile(
+    apiUrl: string,
+    token: string,
+    file: { uri: string; name: string; type: string }
+  ): Promise<string> {
+    const formData = new FormData();
+    formData.append('file', {
+      uri: file.uri,
+      name: file.name || 'complaint_document.pdf',
+      type: file.type || 'application/octet-stream',
+    } as any);
+
+    const res = await fetch(`${apiUrl}/upload`, {
+      method: 'POST',
+      headers: {
+        ...authHeaders(token),
+      },
+      body: formData,
+    });
+
+    const data = await res.json();
+    if (!res.ok || !data?.url) {
+      throw new Error(data?.error || data?.message || 'Failed to upload attachment');
+    }
+    return data.url;
+  },
+
+  // Helper: Theme by Status
+  getStatusTheme(status: ComplaintStatus | string) {
+    const s = (status || '').toUpperCase();
+    switch (s) {
+      case 'OPEN':
+        return {
+          bg: 'rgba(239, 68, 68, 0.12)',
+          border: 'rgba(239, 68, 68, 0.28)',
+          text: '#ef4444',
+          label: 'Open',
+        };
+      case 'IN_PROGRESS':
+        return {
+          bg: 'rgba(245, 158, 11, 0.12)',
+          border: 'rgba(245, 158, 11, 0.28)',
+          text: '#d97706',
+          label: 'In Progress',
+        };
+      case 'RESOLVED':
+        return {
+          bg: 'rgba(16, 185, 129, 0.12)',
+          border: 'rgba(16, 185, 129, 0.28)',
+          text: '#10b981',
+          label: 'Resolved',
+        };
+      case 'CLOSED':
+        return {
+          bg: 'rgba(100, 116, 139, 0.12)',
+          border: 'rgba(100, 116, 139, 0.28)',
+          text: '#64748b',
+          label: 'Closed',
+        };
+      default:
+        return {
+          bg: 'rgba(148, 163, 184, 0.12)',
+          border: 'rgba(148, 163, 184, 0.28)',
+          text: '#64748b',
+          label: status,
+        };
+    }
+  },
+
+  // Helper: Calculate stats
+  calculateStats(complaints: Complaint[]): ComplaintStats {
+    let open = 0;
+    let inProgress = 0;
+    let resolved = 0;
+    let closed = 0;
+
+    for (const c of complaints) {
+      const s = (c.status || '').toUpperCase();
+      if (s === 'OPEN') open++;
+      else if (s === 'IN_PROGRESS') inProgress++;
+      else if (s === 'RESOLVED') resolved++;
+      else if (s === 'CLOSED') closed++;
+    }
+
+    return {
+      total: complaints.length,
+      open,
+      inProgress,
+      resolved,
+      closed,
+    };
+  },
+
+  // Helper: Relative time string
+  getRelativeTime(dateString?: string): string {
+    if (!dateString) return '';
+    try {
+      const date = new Date(dateString);
+      const now = new Date();
+      const diffMs = now.getTime() - date.getTime();
+      const diffSecs = Math.floor(diffMs / 1000);
+      const diffMins = Math.floor(diffSecs / 60);
+      const diffHours = Math.floor(diffMins / 60);
+      const diffDays = Math.floor(diffHours / 24);
+
+      if (diffSecs < 60) return 'Just now';
+      if (diffMins < 60) return `${diffMins}m ago`;
+      if (diffHours < 24) return `${diffHours}h ago`;
+      if (diffDays === 1) return 'Yesterday';
+      if (diffDays < 7) return `${diffDays}d ago`;
+
+      return date.toLocaleDateString('en-US', {
+        month: 'short',
+        day: 'numeric',
+      });
+    } catch {
+      return '';
+    }
+  },
+
+  // Helper: Format full date
+  formatDate(dateString?: string): string {
+    if (!dateString) return '';
+    try {
+      const date = new Date(dateString);
+      return date.toLocaleDateString('en-US', {
+        month: 'short',
+        day: 'numeric',
+        year: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+      });
+    } catch {
+      return dateString;
+    }
+  },
+};
+

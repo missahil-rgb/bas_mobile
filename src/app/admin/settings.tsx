@@ -90,14 +90,20 @@ export default function AdminSettingsScreen() {
   }, [search]);
 
   const handleItemPress = (item: AdminMenuItem) => {
+    if (item.id === 'attendance') {
+      router.push('/staff/attendance' as any);
+      return;
+    }
     if (item.to) {
       if (
         item.to === '/admin' ||
         item.to === '/admin/employees' ||
         item.to === '/admin/approvals' ||
-        item.to === '/admin/crm'
+        item.to === '/admin/crm' ||
+        item.to === '/admin/penalties' ||
+        item.to === '/admin/penalty'
       ) {
-        router.push(item.to as any);
+        router.push(item.to === '/admin/penalties' ? ('/admin/penalty' as any) : (item.to as any));
         return;
       }
     }

@@ -28,7 +28,7 @@ interface FmsTaskTabProps {
   onCountsChange?: (counts: { total: number; pending: number; inProgress: number; completed: number }) => void;
 }
 
-type FmsStatusFilter = 'ALL' | 'PENDING' | 'IN_PROGRESS' | 'COMPLETED';
+type FmsStatusFilter = 'ALL' | 'PENDING' | 'IN_PROGRESS';
 
 export const FmsTaskTab: React.FC<FmsTaskTabProps> = ({
   search,
@@ -80,16 +80,23 @@ export const FmsTaskTab: React.FC<FmsTaskTabProps> = ({
     fetchFmsTasks();
   }, [fetchFmsTasks]);
 
-  // Notify parent of count stats
+  // Active tasks only: exclude COMPLETED and CANCELLED
+  const activeTasks = useMemo(() => {
+    return tasks.filter((t) => {
+      const s = (t.status || '').toUpperCase();
+      return s !== 'COMPLETED' && s !== 'CANCELLED';
+    });
+  }, [tasks]);
+
+  // Notify parent of active count stats
   useEffect(() => {
     if (onCountsChange) {
-      const total = tasks.length;
-      const pending = tasks.filter((t) => t.status === 'PENDING').length;
-      const inProgress = tasks.filter((t) => t.status === 'IN_PROGRESS').length;
-      const completed = tasks.filter((t) => t.status === 'COMPLETED').length;
-      onCountsChange({ total, pending, inProgress, completed });
+      const total = activeTasks.length;
+      const pending = activeTasks.filter((t) => t.status === 'PENDING').length;
+      const inProgress = activeTasks.filter((t) => t.status === 'IN_PROGRESS').length;
+      onCountsChange({ total, pending, inProgress, completed: 0 });
     }
-  }, [tasks, onCountsChange]);
+  }, [activeTasks, onCountsChange]);
 
   const onRefresh = useCallback(() => {
     fetchFmsTasks(true);
@@ -140,10 +147,10 @@ export const FmsTaskTab: React.FC<FmsTaskTabProps> = ({
     return header.client || header.clientName || header.customer || header.Client || null;
   };
 
-  // Filter & Search
+  // Filter & Search: Only show active tasks (exclude COMPLETED & CANCELLED)
   const filteredTasks = useMemo(() => {
     const q = search.trim().toLowerCase();
-    return tasks.filter((t) => {
+    return activeTasks.filter((t) => {
       const stepName = t.name?.toLowerCase() || '';
       const templateName = t.instance?.template?.name?.toLowerCase() || '';
       const desc = t.instance?.template?.description?.toLowerCase() || '';
@@ -161,17 +168,16 @@ export const FmsTaskTab: React.FC<FmsTaskTabProps> = ({
       if (statusFilter === 'ALL') return true;
       return t.status === statusFilter;
     });
-  }, [tasks, search, statusFilter]);
+  }, [activeTasks, search, statusFilter]);
 
-  // Counts for filter pills
+  // Counts for active filter pills
   const statusCounts = useMemo(() => {
     return {
-      ALL: tasks.length,
-      PENDING: tasks.filter((t) => t.status === 'PENDING').length,
-      IN_PROGRESS: tasks.filter((t) => t.status === 'IN_PROGRESS').length,
-      COMPLETED: tasks.filter((t) => t.status === 'COMPLETED').length,
+      ALL: activeTasks.length,
+      PENDING: activeTasks.filter((t) => t.status === 'PENDING').length,
+      IN_PROGRESS: activeTasks.filter((t) => t.status === 'IN_PROGRESS').length,
     };
-  }, [tasks]);
+  }, [activeTasks]);
 
   const formatDate = (dateStr?: string | null) => {
     if (!dateStr) return null;
@@ -220,10 +226,9 @@ export const FmsTaskTab: React.FC<FmsTaskTabProps> = ({
         >
           {(
             [
-              { id: 'ALL', label: 'All Steps' },
+              { id: 'ALL', label: 'All Active' },
               { id: 'PENDING', label: 'Pending' },
               { id: 'IN_PROGRESS', label: 'In Progress' },
-              { id: 'COMPLETED', label: 'Completed' },
             ] as const
           ).map((tab) => {
             const isActive = statusFilter === tab.id;

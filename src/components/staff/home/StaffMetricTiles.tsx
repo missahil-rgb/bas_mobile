@@ -84,7 +84,7 @@ export const StaffMetricTiles: React.FC<StaffMetricTilesProps> = ({
         </View>
 
         {/* Tile 3: Penalty */}
-        <View
+        <TouchableOpacity
           style={[
             styles.tile,
             {
@@ -92,6 +92,8 @@ export const StaffMetricTiles: React.FC<StaffMetricTilesProps> = ({
               borderColor: isDark ? '#262626' : '#f1f5f9',
             },
           ]}
+          onPress={() => router.push('/staff/penalty' as any)}
+          activeOpacity={0.7}
         >
           <View
             style={[
@@ -133,7 +135,7 @@ export const StaffMetricTiles: React.FC<StaffMetricTilesProps> = ({
           >
             {penaltiesCount}
           </Text>
-        </View>
+        </TouchableOpacity>
       </View>
 
       {/* Leave Breakdown Modal */}
