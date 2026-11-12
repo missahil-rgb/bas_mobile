@@ -33,7 +33,7 @@ import { CreateGrievanceModal } from '../../components/staff/grievance/CreateGri
 export default function GrievanceScreen() {
   const router = useRouter();
   const { apiUrl, token, user } = useAuth();
-  const { isDark } = useTheme();
+  const { theme, isDark } = useTheme();
 
   // Data States
   const [loading, setLoading] = useState(true);
@@ -212,7 +212,10 @@ export default function GrievanceScreen() {
         <Text
           style={[
             styles.emptySubtitle,
-            { color: isDark ? '#8c8c8c' : '#64748b' },
+            {
+              color: isDark ? '#8c8c8c' : '#64748b',
+              marginBottom: searchTerm || statusFilter !== 'ALL' ? 16 : 0,
+            },
           ]}
         >
           {searchTerm || statusFilter !== 'ALL'
@@ -220,7 +223,7 @@ export default function GrievanceScreen() {
             : 'You have not submitted any workplace grievances. All concerns are strictly confidential and escalated directly to HR leadership.'}
         </Text>
 
-        {searchTerm || statusFilter !== 'ALL' ? (
+        {Boolean(searchTerm || statusFilter !== 'ALL') && (
           <TouchableOpacity
             style={styles.emptyActionBtn}
             onPress={handleResetFilters}
@@ -233,20 +236,6 @@ export default function GrievanceScreen() {
               style={{ marginRight: 6 }}
             />
             <Text style={styles.emptyActionBtnText}>Clear Filters</Text>
-          </TouchableOpacity>
-        ) : (
-          <TouchableOpacity
-            style={styles.emptyActionBtn}
-            onPress={() => setShowCreateModal(true)}
-            activeOpacity={0.8}
-          >
-            <Feather
-              name="plus"
-              size={14}
-              color="#ffffff"
-              style={{ marginRight: 6 }}
-            />
-            <Text style={styles.emptyActionBtnText}>File a Concern</Text>
           </TouchableOpacity>
         )}
       </View>
@@ -275,17 +264,15 @@ export default function GrievanceScreen() {
       >
         <TouchableOpacity
           onPress={handleBack}
-          style={[
-            styles.navBackBtn,
-            { backgroundColor: isDark ? '#1a1a1a' : '#f1f5f9' },
-          ]}
-          hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+          style={styles.backBtn}
+          activeOpacity={0.7}
         >
           <Feather
             name="chevron-left"
             size={20}
-            color={isDark ? '#ffffff' : '#0f172a'}
+            color={theme.text}
           />
+          <Text style={[styles.backBtnText, { color: theme.textSecondary }]}>Back</Text>
         </TouchableOpacity>
 
         <View style={styles.navTitleContainer}>
@@ -418,12 +405,16 @@ const styles = StyleSheet.create({
     paddingBottom: 12,
     borderBottomWidth: 1,
   },
-  navBackBtn: {
-    width: 38,
-    height: 38,
-    borderRadius: 12,
+  backBtn: {
+    flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
+    gap: 4,
+    paddingVertical: 4,
+    paddingRight: 8,
+  },
+  backBtnText: {
+    fontSize: 12,
+    fontWeight: '700',
   },
   navTitleContainer: {
     alignItems: 'center',

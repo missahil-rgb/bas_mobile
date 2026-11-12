@@ -470,12 +470,19 @@ export default function StaffAttendanceScreen() {
       {/* 1. Minimal Top Navigation Header */}
       <View style={styles.topNavRow}>
         <TouchableOpacity
-          onPress={() => router.replace('/staff/settings' as any)}
+          onPress={() => {
+            if (router.canGoBack()) {
+              router.back();
+            } else {
+              router.replace('/staff/settings' as any);
+            }
+          }}
           hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
-          style={styles.backBtnMinimal}
+          style={styles.backBtn}
           activeOpacity={0.7}
         >
-          <Feather name="arrow-left" size={22} color={theme.text} />
+          <Feather name="chevron-left" size={20} color={theme.text} />
+          <Text style={[styles.backBtnText, { color: theme.textSecondary }]}>Back</Text>
         </TouchableOpacity>
 
         <View style={styles.topNavActions}>
@@ -899,11 +906,16 @@ const styles = StyleSheet.create({
     paddingTop: 8,
     paddingBottom: 4,
   },
-  backBtnMinimal: {
-    width: 38,
-    height: 38,
-    alignItems: 'flex-start',
-    justifyContent: 'center',
+  backBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingVertical: 4,
+    paddingRight: 8,
+  },
+  backBtnText: {
+    fontSize: 12,
+    fontWeight: '700',
   },
   topNavActions: {
     flexDirection: 'row',

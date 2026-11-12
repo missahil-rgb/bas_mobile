@@ -517,18 +517,22 @@ export default function StaffHelpScreen() {
         ]}
       >
         <TouchableOpacity
-          style={[
-            styles.backBtn,
-            { backgroundColor: isDark ? '#1a1a1a' : '#ffffff' },
-          ]}
-          onPress={() => router.replace('/staff/settings' as any)}
+          style={styles.backBtn}
+          onPress={() => {
+            if (router.canGoBack()) {
+              router.back();
+            } else {
+              router.replace('/staff/settings' as any);
+            }
+          }}
           activeOpacity={0.7}
         >
           <Feather
             name="chevron-left"
             size={20}
-            color={isDark ? '#ffffff' : '#0f172a'}
+            color={theme.text}
           />
+          <Text style={[styles.backBtnText, { color: theme.textSecondary }]}>Back</Text>
         </TouchableOpacity>
 
         <View style={styles.navTitleCenter}>
@@ -542,7 +546,7 @@ export default function StaffHelpScreen() {
           </Text>
         </View>
 
-        <View style={{ width: 38 }} />
+        <View style={{ width: 48 }} />
       </View>
 
       {/* Main Container with PanResponder Swiping */}
@@ -766,22 +770,15 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
   },
   backBtn: {
-    width: 38,
-    height: 38,
-    borderRadius: 12,
+    flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
-    ...Platform.select({
-      ios: {
-        shadowColor: '#000',
-        shadowOffset: { width: 0, height: 1 },
-        shadowOpacity: 0.06,
-        shadowRadius: 3,
-      },
-      android: {
-        elevation: 1,
-      },
-    }),
+    gap: 4,
+    paddingVertical: 4,
+    paddingRight: 8,
+  },
+  backBtnText: {
+    fontSize: 12,
+    fontWeight: '700',
   },
   navTitleCenter: {
     alignItems: 'center',

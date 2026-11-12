@@ -14,10 +14,13 @@ import {
   KeyboardAvoidingView,
   Platform,
   FlatList,
+  Animated,
 } from 'react-native';
 import { Feather } from '@expo/vector-icons';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../../../hooks/useTheme';
 import { Brand } from '../../../constants/theme';
+import { useBottomSheetDismiss } from '../../../hooks/useBottomSheetDismiss';
 import {
   BankAccount,
   ClientOption,
@@ -64,6 +67,8 @@ export const RecordPaymentModal: React.FC<RecordPaymentModalProps> = ({
   onSuccess,
 }) => {
   const { isDark } = useTheme();
+  const insets = useSafeAreaInsets();
+  const bottomInset = Math.max(insets.bottom, Platform.OS === 'ios' ? 28 : 20);
 
   // Form states
   const [selectedClient, setSelectedClient] = useState<ClientOption | null>(null);
@@ -169,6 +174,18 @@ export const RecordPaymentModal: React.FC<RecordPaymentModalProps> = ({
     onClose();
   };
 
+  const {
+    translateY,
+    panResponder,
+    closeWithAnimation,
+    handleBackdropPress,
+    handleScroll,
+    handleScrollEndDrag,
+  } = useBottomSheetDismiss({
+    visible,
+    onClose: handleClose,
+  });
+
   // Submit payment record
   const handleSubmit = async () => {
     if (!selectedClient) {
@@ -207,7 +224,7 @@ export const RecordPaymentModal: React.FC<RecordPaymentModalProps> = ({
       Alert.alert('Receipt Created', `Payment of ${paymentService.formatInr(numAmount)} has been logged successfully.`);
       resetForm();
       onSuccess();
-      onClose();
+      closeWithAnimation();
     } catch (err: any) {
       Alert.alert('Creation Failed', err.message || 'Could not record payment.');
     } finally {
@@ -311,28 +328,37 @@ export const RecordPaymentModal: React.FC<RecordPaymentModalProps> = ({
     <Modal
       visible={visible}
       transparent
-      animationType="slide"
-      onRequestClose={handleClose}
+      animationType="none"
+      onRequestClose={closeWithAnimation}
     >
       <KeyboardAvoidingView
         style={styles.backdrop}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
-        <View
+        <TouchableOpacity
+          style={StyleSheet.absoluteFill}
+          activeOpacity={1}
+          onPress={handleBackdropPress}
+        />
+        <Animated.View
           style={[
             styles.sheetContainer,
-            { backgroundColor: isDark ? '#121212' : '#ffffff' },
+            {
+              backgroundColor: isDark ? '#121212' : '#ffffff',
+              transform: [{ translateY }],
+            },
           ]}
+          {...panResponder.panHandlers}
         >
-          {/* Sheet Handle */}
-          <View style={styles.handleContainer}>
-            <View
-              style={[
-                styles.handle,
-                { backgroundColor: isDark ? '#333333' : '#cbd5e1' },
-              ]}
-            />
-          </View>
+            {/* Sheet Handle */}
+            <View style={styles.handleContainer}>
+              <View
+                style={[
+                  styles.handle,
+                  { backgroundColor: isDark ? '#333333' : '#cbd5e1' },
+                ]}
+              />
+            </View>
 
           {/* VIEW 1: FAST CLIENT PICKER (Zero lag, virtualized FlatList, no nested modal) */}
           {showClientPicker ? (
@@ -441,7 +467,7 @@ export const RecordPaymentModal: React.FC<RecordPaymentModalProps> = ({
                 keyExtractor={(item) => item.id}
                 renderItem={renderClientItem}
                 style={styles.pickerList}
-                contentContainerStyle={{ paddingBottom: 24 }}
+                contentContainerStyle={{ paddingBottom: bottomInset + 16 }}
                 initialNumToRender={15}
                 maxToRenderPerBatch={10}
                 windowSize={5}
@@ -516,7 +542,10 @@ export const RecordPaymentModal: React.FC<RecordPaymentModalProps> = ({
                 </TouchableOpacity>
               </View>
 
-              <ScrollView style={styles.pickerList}>
+              <ScrollView
+                style={styles.pickerList}
+                contentContainerStyle={{ paddingBottom: bottomInset + 16 }}
+              >
                 {bankAccounts.length === 0 ? (
                   <View style={styles.pickerEmpty}>
                     <Text
@@ -620,7 +649,7 @@ export const RecordPaymentModal: React.FC<RecordPaymentModalProps> = ({
                 </View>
 
                 <TouchableOpacity
-                  onPress={handleClose}
+                  onPress={closeWithAnimation}
                   style={[
                     styles.closeBtn,
                     { backgroundColor: isDark ? '#262626' : '#f1f5f9' },
@@ -640,6 +669,9 @@ export const RecordPaymentModal: React.FC<RecordPaymentModalProps> = ({
                 contentContainerStyle={styles.scrollContent}
                 showsVerticalScrollIndicator={false}
                 keyboardShouldPersistTaps="handled"
+                scrollEventThrottle={16}
+                onScroll={handleScroll}
+                onScrollEndDrag={handleScrollEndDrag}
               >
                 {/* 1. Client Picker */}
                 <View style={styles.formGroup}>
@@ -1054,6 +1086,7 @@ export const RecordPaymentModal: React.FC<RecordPaymentModalProps> = ({
                   {
                     backgroundColor: isDark ? '#141414' : '#ffffff',
                     borderTopColor: isDark ? '#262626' : '#e2e8f0',
+                    paddingBottom: bottomInset,
                   },
                 ]}
               >
@@ -1078,7 +1111,7 @@ export const RecordPaymentModal: React.FC<RecordPaymentModalProps> = ({
               </View>
             </>
           )}
-        </View>
+        </Animated.View>
       </KeyboardAvoidingView>
     </Modal>
   );
@@ -1093,8 +1126,11 @@ const styles = StyleSheet.create({
   sheetContainer: {
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
+    borderWidth: 1,
+    borderBottomWidth: 0,
+    height: '90%',
     maxHeight: '92%',
-    minHeight: '70%',
+    overflow: 'hidden',
   },
   handleContainer: {
     alignItems: 'center',
@@ -1257,7 +1293,7 @@ const styles = StyleSheet.create({
   },
   footerActions: {
     paddingHorizontal: 16,
-    paddingVertical: 12,
+    paddingTop: 12,
     borderTopWidth: 1,
   },
   submitBtn: {

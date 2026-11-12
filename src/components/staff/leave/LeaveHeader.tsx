@@ -1,7 +1,6 @@
 import React from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, ScrollView, Platform } from 'react-native';
 import { Feather } from '@expo/vector-icons';
-import { useRouter } from 'expo-router';
 import { Brand } from '../../../constants/theme';
 import { useTheme } from '../../../hooks/useTheme';
 import { LeaveBalance } from './leaveService';
@@ -29,7 +28,6 @@ export const LeaveHeader: React.FC<LeaveHeaderProps> = ({
   pastRecordsCount,
   onRequestLeave,
 }) => {
-  const router = useRouter();
   const { theme, isDark } = useTheme();
 
   // Find Sick and Casual leave type IDs for quick chips
@@ -44,31 +42,7 @@ export const LeaveHeader: React.FC<LeaveHeaderProps> = ({
 
   return (
     <View style={styles.container}>
-      {/* 1. Sleek Navigation Bar */}
-      <View style={styles.navBar}>
-        <TouchableOpacity
-          onPress={() => router.replace('/staff/settings' as any)}
-          hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
-          style={[
-            styles.backCircle,
-            {
-              backgroundColor: isDark ? 'rgba(255,255,255,0.08)' : '#f1f5f9',
-              borderColor: isDark ? 'rgba(255,255,255,0.12)' : '#e2e8f0',
-            },
-          ]}
-          activeOpacity={0.7}
-        >
-          <Feather name="arrow-left" size={18} color={theme.text} />
-        </TouchableOpacity>
-
-        <View style={styles.titleCol}>
-          <Text style={[styles.screenTitle, { color: theme.text }]}>Time Off</Text>
-        </View>
-
-        <View style={{ width: 36 }} />
-      </View>
-
-      {/* 2. Modern Fintech Balance Hero (Borderless & Clean) */}
+      {/* Modern Fintech Balance Hero (Borderless & Clean) */}
       <View
         style={[
           styles.heroCard,
@@ -90,16 +64,16 @@ export const LeaveHeader: React.FC<LeaveHeaderProps> = ({
               <Text style={[styles.balanceNumber, { color: theme.text }]}>
                 {availableCount}
               </Text>
-              <Text style={[styles.balanceUnit, { color: Brand.orange }]}>
+              <Text style={[styles.balanceUnit, { color: theme.textSecondary }]}>
                 days
               </Text>
             </View>
           </View>
 
           {/* Quick Year Badge */}
-          <View style={[styles.yearBadge, { backgroundColor: isDark ? 'rgba(249,115,22,0.14)' : '#fff7ed' }]}>
-            <Feather name="calendar" size={11} color={Brand.orange} />
-            <Text style={styles.yearBadgeText}>{new Date().getFullYear()} Cycle</Text>
+          <View style={[styles.yearBadge, { backgroundColor: isDark ? '#262626' : '#f1f5f9' }]}>
+            <Feather name="calendar" size={11} color={theme.textMuted} />
+            <Text style={[styles.yearBadgeText, { color: theme.textSecondary }]}>{new Date().getFullYear()} Cycle</Text>
           </View>
         </View>
 
@@ -173,9 +147,7 @@ export const LeaveHeader: React.FC<LeaveHeaderProps> = ({
                 {
                   color:
                     activeTab === 'overview'
-                      ? isDark
-                        ? '#ffffff'
-                        : Brand.orange
+                      ? theme.text
                       : theme.textMuted,
                   fontWeight: activeTab === 'overview' ? '800' : '600',
                 },
@@ -188,14 +160,9 @@ export const LeaveHeader: React.FC<LeaveHeaderProps> = ({
                 style={[
                   styles.tabMiniPill,
                   {
-                    backgroundColor:
-                      activeTab === 'overview'
-                        ? isDark
-                          ? 'rgba(249, 115, 22, 0.25)'
-                          : '#ffedd5'
-                        : isDark
-                        ? 'rgba(255,255,255,0.06)'
-                        : '#f1f5f9',
+                    backgroundColor: isDark
+                      ? '#262626'
+                      : '#f1f5f9',
                   },
                 ]}
               >
@@ -205,7 +172,7 @@ export const LeaveHeader: React.FC<LeaveHeaderProps> = ({
                     {
                       color:
                         activeTab === 'overview'
-                          ? Brand.orange
+                          ? theme.text
                           : theme.textMuted,
                     },
                   ]}
@@ -242,9 +209,7 @@ export const LeaveHeader: React.FC<LeaveHeaderProps> = ({
                 {
                   color:
                     activeTab === 'records'
-                      ? isDark
-                        ? '#ffffff'
-                        : Brand.orange
+                      ? theme.text
                       : theme.textMuted,
                   fontWeight: activeTab === 'records' ? '800' : '600',
                 },
@@ -257,14 +222,9 @@ export const LeaveHeader: React.FC<LeaveHeaderProps> = ({
                 style={[
                   styles.tabMiniPill,
                   {
-                    backgroundColor:
-                      activeTab === 'records'
-                        ? isDark
-                          ? 'rgba(249, 115, 22, 0.25)'
-                          : '#ffedd5'
-                        : isDark
-                        ? 'rgba(255,255,255,0.06)'
-                        : '#f1f5f9',
+                    backgroundColor: isDark
+                      ? '#262626'
+                      : '#f1f5f9',
                   },
                 ]}
               >
@@ -274,7 +234,7 @@ export const LeaveHeader: React.FC<LeaveHeaderProps> = ({
                     {
                       color:
                         activeTab === 'records'
-                          ? Brand.orange
+                          ? theme.text
                           : theme.textMuted,
                     },
                   ]}
@@ -390,29 +350,7 @@ export const LeaveHeader: React.FC<LeaveHeaderProps> = ({
 const styles = StyleSheet.create({
   container: {
     paddingHorizontal: 16,
-    paddingTop: 8,
-  },
-  navBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: 14,
-  },
-  backCircle: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  titleCol: {
-    alignItems: 'center',
-  },
-  screenTitle: {
-    fontSize: 18,
-    fontWeight: '800',
-    letterSpacing: -0.3,
+    paddingTop: 14,
   },
   pendingChip: {
     flexDirection: 'row',

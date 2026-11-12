@@ -12,10 +12,13 @@ import {
   Alert,
   KeyboardAvoidingView,
   Platform,
+  ScrollView,
+  Animated,
 } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { useTheme } from '../../../hooks/useTheme';
 import { Brand } from '../../../constants/theme';
+import { useBottomSheetDismiss } from '../../../hooks/useBottomSheetDismiss';
 import { Asset, assetService } from './assetService';
 
 export interface ReportIssueModalProps {
@@ -59,6 +62,18 @@ export const ReportIssueModal: React.FC<ReportIssueModalProps> = ({
     onClose();
   };
 
+  const {
+    translateY,
+    panResponder,
+    closeWithAnimation,
+    handleBackdropPress,
+    handleScroll,
+    handleScrollEndDrag,
+  } = useBottomSheetDismiss({
+    visible,
+    onClose: handleClose,
+  });
+
   const handleSubmit = async () => {
     if (!reason.trim()) {
       Alert.alert(
@@ -85,7 +100,7 @@ export const ReportIssueModal: React.FC<ReportIssueModalProps> = ({
 
       resetForm();
       onSuccess();
-      onClose();
+      closeWithAnimation();
     } catch (err: any) {
       Alert.alert('Action Failed', err.message || 'Could not complete request.');
     } finally {
@@ -97,92 +112,108 @@ export const ReportIssueModal: React.FC<ReportIssueModalProps> = ({
     <Modal
       visible={visible}
       transparent
-      animationType="slide"
-      onRequestClose={handleClose}
+      animationType="none"
+      onRequestClose={closeWithAnimation}
     >
       <KeyboardAvoidingView
         style={styles.backdrop}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
-        <View
+        <TouchableOpacity
+          style={StyleSheet.absoluteFill}
+          activeOpacity={1}
+          onPress={handleBackdropPress}
+        />
+
+        <Animated.View
           style={[
             styles.sheetContainer,
-            { backgroundColor: isDark ? '#121212' : '#ffffff' },
+            {
+              backgroundColor: isDark ? '#121212' : '#ffffff',
+              transform: [{ translateY }],
+            },
           ]}
+          {...panResponder.panHandlers}
         >
-          {/* Sheet Handle */}
-          <View style={styles.handleContainer}>
-            <View
-              style={[
-                styles.handle,
-                { backgroundColor: isDark ? '#333333' : '#cbd5e1' },
-              ]}
-            />
-          </View>
-
-          {/* Modal Navbar */}
-          <View
-            style={[
-              styles.navRow,
-              { borderBottomColor: isDark ? '#262626' : '#f1f5f9' },
-            ]}
-          >
-            <View style={styles.navTitleWrap}>
+            {/* Sheet Handle */}
+            <View style={styles.handleContainer}>
               <View
                 style={[
-                  styles.navTag,
-                  {
-                    backgroundColor: isReturn
-                      ? isDark
-                        ? 'rgba(59, 130, 246, 0.15)'
-                        : '#eff6ff'
-                      : isDark
-                      ? 'rgba(249, 115, 22, 0.15)'
-                      : '#fff7ed',
-                  },
+                  styles.handle,
+                  { backgroundColor: isDark ? '#333333' : '#cbd5e1' },
                 ]}
-              >
-                <Feather
-                  name={isReturn ? 'corner-up-left' : 'tool'}
-                  size={12}
-                  color={isReturn ? '#3b82f6' : Brand.orange}
-                />
-                <Text
-                  style={[
-                    styles.navTagText,
-                    { color: isReturn ? '#3b82f6' : Brand.orange },
-                  ]}
-                >
-                  {tag}
-                </Text>
-              </View>
-              <Text
-                style={[
-                  styles.navTitle,
-                  { color: isDark ? '#ffffff' : '#0f172a' },
-                ]}
-              >
-                {title}
-              </Text>
+              />
             </View>
 
-            <TouchableOpacity
-              onPress={handleClose}
+            {/* Modal Navbar */}
+            <View
               style={[
-                styles.closeBtn,
-                { backgroundColor: isDark ? '#262626' : '#f1f5f9' },
+                styles.navRow,
+                { borderBottomColor: isDark ? '#262626' : '#f1f5f9' },
               ]}
-              hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
             >
-              <Feather
-                name="x"
-                size={18}
-                color={isDark ? '#d4d4d4' : '#475569'}
-              />
-            </TouchableOpacity>
-          </View>
+              <View style={styles.navTitleWrap}>
+                <View
+                  style={[
+                    styles.navTag,
+                    {
+                      backgroundColor: isReturn
+                        ? isDark
+                          ? 'rgba(59, 130, 246, 0.15)'
+                          : '#eff6ff'
+                        : isDark
+                        ? 'rgba(249, 115, 22, 0.15)'
+                        : '#fff7ed',
+                    },
+                  ]}
+                >
+                  <Feather
+                    name={isReturn ? 'corner-up-left' : 'tool'}
+                    size={12}
+                    color={isReturn ? '#3b82f6' : Brand.orange}
+                  />
+                  <Text
+                    style={[
+                      styles.navTagText,
+                      { color: isReturn ? '#3b82f6' : Brand.orange },
+                    ]}
+                  >
+                    {tag}
+                  </Text>
+                </View>
+                <Text
+                  style={[
+                    styles.navTitle,
+                    { color: isDark ? '#ffffff' : '#0f172a' },
+                  ]}
+                >
+                  {title}
+                </Text>
+              </View>
 
-          <View style={styles.bodyContent}>
+              <TouchableOpacity
+                onPress={closeWithAnimation}
+                style={[
+                  styles.closeBtn,
+                  { backgroundColor: isDark ? '#262626' : '#f1f5f9' },
+                ]}
+                hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+              >
+                <Feather
+                  name="x"
+                  size={18}
+                  color={isDark ? '#d4d4d4' : '#475569'}
+                />
+              </TouchableOpacity>
+            </View>
+
+            <ScrollView
+              style={styles.bodyContent}
+              showsVerticalScrollIndicator={false}
+              scrollEventThrottle={16}
+              onScroll={handleScroll}
+              onScrollEndDrag={handleScrollEndDrag}
+            >
             {/* Asset Mini Pill */}
             <View
               style={[
@@ -311,7 +342,7 @@ export const ReportIssueModal: React.FC<ReportIssueModalProps> = ({
                 />
               </View>
             </View>
-          </View>
+          </ScrollView>
 
           {/* Sticky Submit Button */}
           <View
@@ -348,7 +379,7 @@ export const ReportIssueModal: React.FC<ReportIssueModalProps> = ({
               )}
             </TouchableOpacity>
           </View>
-        </View>
+        </Animated.View>
       </KeyboardAvoidingView>
     </Modal>
   );
