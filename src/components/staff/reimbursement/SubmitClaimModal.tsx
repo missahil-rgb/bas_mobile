@@ -13,11 +13,14 @@ import {
   Alert,
   KeyboardAvoidingView,
   Platform,
+  Animated,
 } from 'react-native';
 import { Feather } from '@expo/vector-icons';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as DocumentPicker from 'expo-document-picker';
 import { useTheme } from '../../../hooks/useTheme';
 import { Brand } from '../../../constants/theme';
+import { useBottomSheetDismiss } from '../../../hooks/useBottomSheetDismiss';
 import {
   CATEGORY_LABELS,
   CreateReimbursementPayload,
@@ -42,6 +45,8 @@ export const SubmitClaimModal: React.FC<SubmitClaimModalProps> = ({
   onSuccess,
 }) => {
   const { isDark } = useTheme();
+  const insets = useSafeAreaInsets();
+  const bottomInset = Math.max(insets.bottom, Platform.OS === 'ios' ? 28 : 20);
 
   // Form States
   const [category, setCategory] = useState('TRAVEL');
@@ -75,6 +80,18 @@ export const SubmitClaimModal: React.FC<SubmitClaimModalProps> = ({
     resetForm();
     onClose();
   };
+
+  const {
+    translateY,
+    panResponder,
+    closeWithAnimation,
+    handleBackdropPress,
+    handleScroll,
+    handleScrollEndDrag,
+  } = useBottomSheetDismiss({
+    visible,
+    onClose: handleClose,
+  });
 
   // Pick Document / Receipt
   const handlePickReceipt = async () => {
@@ -131,7 +148,7 @@ export const SubmitClaimModal: React.FC<SubmitClaimModalProps> = ({
       Alert.alert('Claim Submitted', `Your reimbursement claim for ${reimbursementService.formatInr(numAmount)} has been submitted.`);
       resetForm();
       onSuccess();
-      onClose();
+      closeWithAnimation();
     } catch (err: any) {
       Alert.alert('Submission Error', err.message || 'Failed to submit reimbursement claim.');
     } finally {
@@ -143,82 +160,95 @@ export const SubmitClaimModal: React.FC<SubmitClaimModalProps> = ({
     <Modal
       visible={visible}
       transparent
-      animationType="slide"
-      onRequestClose={handleClose}
+      animationType="none"
+      onRequestClose={closeWithAnimation}
     >
       <KeyboardAvoidingView
         style={styles.backdrop}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
-        <View
+        <TouchableOpacity
+          style={StyleSheet.absoluteFill}
+          activeOpacity={1}
+          onPress={handleBackdropPress}
+        />
+
+        <Animated.View
           style={[
             styles.sheetContainer,
-            { backgroundColor: isDark ? '#121212' : '#ffffff' },
+            {
+              backgroundColor: isDark ? '#121212' : '#ffffff',
+              transform: [{ translateY }],
+            },
           ]}
+          {...panResponder.panHandlers}
         >
-          {/* Sheet Handle */}
-          <View style={styles.handleContainer}>
-            <View
-              style={[
-                styles.handle,
-                { backgroundColor: isDark ? '#333333' : '#cbd5e1' },
-              ]}
-            />
-          </View>
-
-          {/* Modal Navbar */}
-          <View
-            style={[
-              styles.navRow,
-              { borderBottomColor: isDark ? '#262626' : '#f1f5f9' },
-            ]}
-          >
-            <View style={styles.navTitleWrap}>
+            {/* Sheet Handle */}
+            <View style={styles.handleContainer}>
               <View
                 style={[
-                  styles.navTag,
-                  {
-                    backgroundColor: isDark
-                      ? 'rgba(16, 185, 129, 0.15)'
-                      : '#ecfdf5',
-                  },
+                  styles.handle,
+                  { backgroundColor: isDark ? '#333333' : '#cbd5e1' },
                 ]}
-              >
-                <Feather name="file-plus" size={12} color="#10b981" />
-                <Text style={styles.navTagText}>SUBMIT EXPENSE</Text>
-              </View>
-              <Text
-                style={[
-                  styles.navTitle,
-                  { color: isDark ? '#ffffff' : '#0f172a' },
-                ]}
-              >
-                New Reimbursement
-              </Text>
+              />
             </View>
 
-            <TouchableOpacity
-              onPress={handleClose}
+            {/* Modal Navbar */}
+            <View
               style={[
-                styles.closeBtn,
-                { backgroundColor: isDark ? '#262626' : '#f1f5f9' },
+                styles.navRow,
+                { borderBottomColor: isDark ? '#262626' : '#f1f5f9' },
               ]}
-              hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
             >
-              <Feather
-                name="x"
-                size={18}
-                color={isDark ? '#d4d4d4' : '#475569'}
-              />
-            </TouchableOpacity>
-          </View>
+              <View style={styles.navTitleWrap}>
+                <View
+                  style={[
+                    styles.navTag,
+                    {
+                      backgroundColor: isDark
+                        ? 'rgba(16, 185, 129, 0.15)'
+                        : '#ecfdf5',
+                    },
+                  ]}
+                >
+                  <Feather name="file-plus" size={12} color="#10b981" />
+                  <Text style={styles.navTagText}>SUBMIT EXPENSE</Text>
+                </View>
+                <Text
+                  style={[
+                    styles.navTitle,
+                    { color: isDark ? '#ffffff' : '#0f172a' },
+                  ]}
+                >
+                  New Reimbursement
+                </Text>
+              </View>
 
-          <ScrollView
-            style={styles.scrollArea}
-            contentContainerStyle={styles.scrollContent}
-            showsVerticalScrollIndicator={false}
-            keyboardShouldPersistTaps="handled"
-          >
+              <TouchableOpacity
+                onPress={closeWithAnimation}
+                style={[
+                  styles.closeBtn,
+                  { backgroundColor: isDark ? '#262626' : '#f1f5f9' },
+                ]}
+                hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+              >
+                <Feather
+                  name="x"
+                  size={18}
+                  color={isDark ? '#d4d4d4' : '#475569'}
+                />
+              </TouchableOpacity>
+            </View>
+
+            <ScrollView
+              style={styles.scrollArea}
+              contentContainerStyle={styles.scrollContent}
+              showsVerticalScrollIndicator={false}
+              keyboardShouldPersistTaps="handled"
+              scrollEventThrottle={16}
+              onScroll={handleScroll}
+              onScrollEndDrag={handleScrollEndDrag}
+            >
             {/* 1. Category Selector */}
             <View style={styles.formGroup}>
               <Text
@@ -508,6 +538,7 @@ export const SubmitClaimModal: React.FC<SubmitClaimModalProps> = ({
               {
                 backgroundColor: isDark ? '#141414' : '#ffffff',
                 borderTopColor: isDark ? '#262626' : '#e2e8f0',
+                paddingBottom: bottomInset,
               },
             ]}
           >
@@ -530,7 +561,7 @@ export const SubmitClaimModal: React.FC<SubmitClaimModalProps> = ({
               )}
             </TouchableOpacity>
           </View>
-        </View>
+        </Animated.View>
       </KeyboardAvoidingView>
     </Modal>
   );
@@ -545,8 +576,11 @@ const styles = StyleSheet.create({
   sheetContainer: {
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
+    borderWidth: 1,
+    borderBottomWidth: 0,
+    height: '90%',
     maxHeight: '92%',
-    minHeight: '70%',
+    overflow: 'hidden',
   },
   handleContainer: {
     alignItems: 'center',
@@ -716,7 +750,7 @@ const styles = StyleSheet.create({
   },
   footerActions: {
     paddingHorizontal: 16,
-    paddingVertical: 12,
+    paddingTop: 12,
     borderTopWidth: 1,
   },
   submitBtn: {

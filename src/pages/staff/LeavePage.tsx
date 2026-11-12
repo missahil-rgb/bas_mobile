@@ -306,6 +306,46 @@ export default function LeavePage() {
       edges={['top']}
     >
       <View style={styles.mainWrapper}>
+        {/* Top Sticky Header - Matches Appointment Page */}
+        <View
+          style={[
+            styles.topNavBar,
+            {
+              backgroundColor: theme.background,
+              borderBottomColor: isDark ? '#262626' : '#f1f5f9',
+            },
+          ]}
+        >
+          <TouchableOpacity
+            style={styles.backBtn}
+            activeOpacity={0.7}
+            onPress={() => {
+              if (router.canGoBack()) {
+                router.back();
+              } else {
+                router.replace('/staff/settings' as any);
+              }
+            }}
+          >
+            <Feather name="chevron-left" size={20} color={theme.text} />
+            <Text style={[styles.backBtnText, { color: theme.textSecondary }]}>Back</Text>
+          </TouchableOpacity>
+
+          <Text style={[styles.pageNavTitle, { color: theme.text }]}>Time Off</Text>
+
+          <TouchableOpacity
+            style={[styles.refreshNavBtn, { backgroundColor: isDark ? '#222222' : '#f1f5f9' }]}
+            activeOpacity={0.7}
+            onPress={onRefresh}
+          >
+            <Feather
+              name="refresh-cw"
+              size={13}
+              color={refreshing ? Brand.orange : theme.textSecondary}
+            />
+          </TouchableOpacity>
+        </View>
+
         <ScrollView
           style={[styles.container, { backgroundColor: theme.background }]}
           contentContainerStyle={styles.scrollContent}
@@ -444,6 +484,36 @@ const styles = StyleSheet.create({
   mainWrapper: {
     flex: 1,
     position: 'relative',
+  },
+  topNavBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    borderBottomWidth: 1,
+  },
+  backBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingVertical: 4,
+    paddingRight: 8,
+  },
+  backBtnText: {
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  pageNavTitle: {
+    fontSize: 15,
+    fontWeight: '800',
+  },
+  refreshNavBtn: {
+    width: 32,
+    height: 32,
+    borderRadius: 8,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   container: {
     flex: 1,

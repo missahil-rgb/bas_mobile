@@ -13,10 +13,12 @@ import {
   Alert,
   KeyboardAvoidingView,
   Platform,
+  Animated,
 } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { useTheme } from '../../../hooks/useTheme';
 import { Brand } from '../../../constants/theme';
+import { useBottomSheetDismiss } from '../../../hooks/useBottomSheetDismiss';
 import { ASSET_CATEGORY_LABELS, assetService } from './assetService';
 
 export interface RequestAssetModalProps {
@@ -58,6 +60,18 @@ export const RequestAssetModal: React.FC<RequestAssetModalProps> = ({
     onClose();
   };
 
+  const {
+    translateY,
+    panResponder,
+    closeWithAnimation,
+    handleBackdropPress,
+    handleScroll,
+    handleScrollEndDrag,
+  } = useBottomSheetDismiss({
+    visible,
+    onClose: handleClose,
+  });
+
   const handleSubmit = async () => {
     if (!reason.trim()) {
       Alert.alert('Reason Required', 'Please explain why you need this asset equipment.');
@@ -74,7 +88,7 @@ export const RequestAssetModal: React.FC<RequestAssetModalProps> = ({
       Alert.alert('Request Submitted', 'Your asset request has been submitted to administration for review.');
       resetForm();
       onSuccess();
-      onClose();
+      closeWithAnimation();
     } catch (err: any) {
       Alert.alert('Request Failed', err.message || 'Could not submit asset request.');
     } finally {
@@ -86,82 +100,95 @@ export const RequestAssetModal: React.FC<RequestAssetModalProps> = ({
     <Modal
       visible={visible}
       transparent
-      animationType="slide"
-      onRequestClose={handleClose}
+      animationType="none"
+      onRequestClose={closeWithAnimation}
     >
       <KeyboardAvoidingView
         style={styles.backdrop}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
-        <View
+        <TouchableOpacity
+          style={StyleSheet.absoluteFill}
+          activeOpacity={1}
+          onPress={handleBackdropPress}
+        />
+
+        <Animated.View
           style={[
             styles.sheetContainer,
-            { backgroundColor: isDark ? '#121212' : '#ffffff' },
+            {
+              backgroundColor: isDark ? '#121212' : '#ffffff',
+              transform: [{ translateY }],
+            },
           ]}
+          {...panResponder.panHandlers}
         >
-          {/* Sheet Handle */}
-          <View style={styles.handleContainer}>
-            <View
-              style={[
-                styles.handle,
-                { backgroundColor: isDark ? '#333333' : '#cbd5e1' },
-              ]}
-            />
-          </View>
-
-          {/* Modal Navbar */}
-          <View
-            style={[
-              styles.navRow,
-              { borderBottomColor: isDark ? '#262626' : '#f1f5f9' },
-            ]}
-          >
-            <View style={styles.navTitleWrap}>
+            {/* Sheet Handle */}
+            <View style={styles.handleContainer}>
               <View
                 style={[
-                  styles.navTag,
-                  {
-                    backgroundColor: isDark
-                      ? 'rgba(16, 185, 129, 0.15)'
-                      : '#ecfdf5',
-                  },
+                  styles.handle,
+                  { backgroundColor: isDark ? '#333333' : '#cbd5e1' },
                 ]}
-              >
-                <Feather name="plus-circle" size={12} color="#10b981" />
-                <Text style={styles.navTagText}>EQUIPMENT REQUEST</Text>
-              </View>
-              <Text
-                style={[
-                  styles.navTitle,
-                  { color: isDark ? '#ffffff' : '#0f172a' },
-                ]}
-              >
-                Request Asset
-              </Text>
+              />
             </View>
 
-            <TouchableOpacity
-              onPress={handleClose}
+            {/* Modal Navbar */}
+            <View
               style={[
-                styles.closeBtn,
-                { backgroundColor: isDark ? '#262626' : '#f1f5f9' },
+                styles.navRow,
+                { borderBottomColor: isDark ? '#262626' : '#f1f5f9' },
               ]}
-              hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
             >
-              <Feather
-                name="x"
-                size={18}
-                color={isDark ? '#d4d4d4' : '#475569'}
-              />
-            </TouchableOpacity>
-          </View>
+              <View style={styles.navTitleWrap}>
+                <View
+                  style={[
+                    styles.navTag,
+                    {
+                      backgroundColor: isDark
+                        ? 'rgba(16, 185, 129, 0.15)'
+                        : '#ecfdf5',
+                    },
+                  ]}
+                >
+                  <Feather name="plus-circle" size={12} color="#10b981" />
+                  <Text style={styles.navTagText}>EQUIPMENT REQUEST</Text>
+                </View>
+                <Text
+                  style={[
+                    styles.navTitle,
+                    { color: isDark ? '#ffffff' : '#0f172a' },
+                  ]}
+                >
+                  Request Asset
+                </Text>
+              </View>
 
-          <ScrollView
-            style={styles.scrollArea}
-            contentContainerStyle={styles.scrollContent}
-            showsVerticalScrollIndicator={false}
-            keyboardShouldPersistTaps="handled"
-          >
+              <TouchableOpacity
+                onPress={closeWithAnimation}
+                style={[
+                  styles.closeBtn,
+                  { backgroundColor: isDark ? '#262626' : '#f1f5f9' },
+                ]}
+                hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+              >
+                <Feather
+                  name="x"
+                  size={18}
+                  color={isDark ? '#d4d4d4' : '#475569'}
+                />
+              </TouchableOpacity>
+            </View>
+
+            <ScrollView
+              style={styles.scrollArea}
+              contentContainerStyle={styles.scrollContent}
+              showsVerticalScrollIndicator={false}
+              keyboardShouldPersistTaps="handled"
+              scrollEventThrottle={16}
+              onScroll={handleScroll}
+              onScrollEndDrag={handleScrollEndDrag}
+            >
             {/* Category */}
             <View style={styles.formGroup}>
               <Text
@@ -348,7 +375,7 @@ export const RequestAssetModal: React.FC<RequestAssetModalProps> = ({
               )}
             </TouchableOpacity>
           </View>
-        </View>
+        </Animated.View>
       </KeyboardAvoidingView>
     </Modal>
   );

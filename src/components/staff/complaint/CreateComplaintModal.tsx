@@ -13,11 +13,13 @@ import {
   Alert,
   Platform,
   KeyboardAvoidingView,
+  Animated,
 } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import * as DocumentPicker from 'expo-document-picker';
 import { useTheme } from '../../../hooks/useTheme';
 import { Brand } from '../../../constants/theme';
+import { useBottomSheetDismiss } from '../../../hooks/useBottomSheetDismiss';
 import {
   ClientItem,
   ComplaintOptionItem,
@@ -41,6 +43,37 @@ export const CreateComplaintModal: React.FC<CreateComplaintModalProps> = ({
   onCreated,
 }) => {
   const { isDark } = useTheme();
+
+  // Reset form when opened or closed
+  const resetForm = () => {
+    setClientId('');
+    setClientName('');
+    setPhoneNumber('');
+    setTargetType('DEPARTMENT');
+    setTargetId(departments.length > 0 ? departments[0].id : '');
+    setDescription('');
+    setPickedFile(null);
+    setClientSearchQuery('');
+    setShowClientPicker(false);
+    setShowTargetPicker(false);
+  };
+
+  const handleClose = () => {
+    resetForm();
+    onClose();
+  };
+
+  const {
+    translateY,
+    panResponder,
+    closeWithAnimation,
+    handleBackdropPress,
+    handleScroll,
+    handleScrollEndDrag,
+  } = useBottomSheetDismiss({
+    visible,
+    onClose: handleClose,
+  });
 
   // Form Field States
   const [clientId, setClientId] = useState('');
@@ -111,25 +144,6 @@ export const CreateComplaintModal: React.FC<CreateComplaintModalProps> = ({
       isMounted = false;
     };
   }, [visible, apiUrl, token]);
-
-  // Reset form when opened or closed
-  const resetForm = () => {
-    setClientId('');
-    setClientName('');
-    setPhoneNumber('');
-    setTargetType('DEPARTMENT');
-    setTargetId(departments.length > 0 ? departments[0].id : '');
-    setDescription('');
-    setPickedFile(null);
-    setClientSearchQuery('');
-    setShowClientPicker(false);
-    setShowTargetPicker(false);
-  };
-
-  const handleClose = () => {
-    resetForm();
-    onClose();
-  };
 
   // Pick Document
   const handlePickDocument = async () => {
@@ -238,7 +252,7 @@ export const CreateComplaintModal: React.FC<CreateComplaintModalProps> = ({
         Alert.alert('Success', 'Client escalation has been logged and routed.');
       }
 
-      handleClose();
+      closeWithAnimation();
       onCreated();
     } catch (err: any) {
       Alert.alert('Submission Error', err.message || 'Failed to submit complaint');
@@ -251,22 +265,30 @@ export const CreateComplaintModal: React.FC<CreateComplaintModalProps> = ({
     <Modal
       visible={visible}
       transparent
-      animationType="slide"
-      onRequestClose={handleClose}
+      animationType="none"
+      onRequestClose={closeWithAnimation}
     >
       <KeyboardAvoidingView
         style={styles.keyboardWrap}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
         <View style={styles.overlay}>
-          <View
+          <TouchableOpacity
+            style={StyleSheet.absoluteFill}
+            activeOpacity={1}
+            onPress={handleBackdropPress}
+          />
+
+          <Animated.View
             style={[
               styles.modalContent,
               {
                 backgroundColor: isDark ? '#141414' : '#ffffff',
                 borderColor: isDark ? '#262626' : '#e2e8f0',
+                transform: [{ translateY }],
               },
             ]}
+            {...panResponder.panHandlers}
           >
             {/* Top Handle Bar */}
             <View style={styles.handleBar} />
@@ -293,7 +315,7 @@ export const CreateComplaintModal: React.FC<CreateComplaintModalProps> = ({
               </View>
 
               <TouchableOpacity
-                onPress={handleClose}
+                onPress={closeWithAnimation}
                 style={[
                   styles.closeBtn,
                   { backgroundColor: isDark ? '#262626' : '#f1f5f9' },
@@ -313,6 +335,9 @@ export const CreateComplaintModal: React.FC<CreateComplaintModalProps> = ({
               showsVerticalScrollIndicator={false}
               contentContainerStyle={styles.scrollBody}
               keyboardShouldPersistTaps="handled"
+              scrollEventThrottle={16}
+              onScroll={handleScroll}
+              onScrollEndDrag={handleScrollEndDrag}
             >
               {/* 1. Client Selection Card */}
               <View style={styles.formGroup}>
@@ -786,7 +811,7 @@ export const CreateComplaintModal: React.FC<CreateComplaintModalProps> = ({
                 )}
               </TouchableOpacity>
             </View>
-          </View>
+          </Animated.View>
         </View>
 
         {/* Modal Target Picker Selector */}

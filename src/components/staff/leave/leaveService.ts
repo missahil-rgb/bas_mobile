@@ -92,6 +92,46 @@ export interface ApplyLeavePayload {
   file?: FileAttachment | null;
 }
 
+export const getDateOnlyString = (dateInput?: string | null): string => {
+  if (!dateInput) return '';
+  if (typeof dateInput === 'string') {
+    const match = dateInput.match(/^(\d{4})-(\d{2})-(\d{2})/);
+    if (match) {
+      return `${match[1]}-${match[2]}-${match[3]}`;
+    }
+  }
+  try {
+    const d = new Date(dateInput as any);
+    if (!isNaN(d.getTime())) {
+      const year = d.getFullYear();
+      const month = String(d.getMonth() + 1).padStart(2, '0');
+      const day = String(d.getDate()).padStart(2, '0');
+      return `${year}-${month}-${day}`;
+    }
+  } catch {}
+  return '';
+};
+
+export const getTodayDateString = (): string => {
+  const now = new Date();
+  const year = now.getFullYear();
+  const month = String(now.getMonth() + 1).padStart(2, '0');
+  const day = String(now.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+};
+
+/**
+ * Checks whether a leave request date has already passed (i.e. strictly before today).
+ * Returns true if the leave date is in the past, meaning it cannot be cancelled.
+ */
+export const isLeaveDatePassed = (startDateInput?: string | null, endDateInput?: string | null): boolean => {
+  const startStr = getDateOnlyString(startDateInput) || getDateOnlyString(endDateInput);
+  if (!startStr) return false;
+
+  const todayStr = getTodayDateString();
+  return startStr < todayStr;
+};
+
 // In-memory cache to prevent redundant rapid requests and HTTP 429
 let cachedTypes: { data: LeaveType[]; timestamp: number } | null = null;
 let cachedBalances: { [key: string]: { data: LeaveBalance[]; timestamp: number } } = {};

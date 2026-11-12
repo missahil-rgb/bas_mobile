@@ -11,12 +11,12 @@ import {
   Alert,
   Platform,
   Animated,
-  PanResponder,
 } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import * as DocumentPicker from 'expo-document-picker';
 import { Brand } from '../../../constants/theme';
 import { useTheme } from '../../../hooks/useTheme';
+import { useBottomSheetDismiss } from '../../../hooks/useBottomSheetDismiss';
 import { FileAttachment } from '../../../utils/uploadHelper';
 import { Calendar } from '../../common/Calendar';
 import {
@@ -98,85 +98,23 @@ export const LeaveApplyModal: React.FC<LeaveApplyModalProps> = ({
   // Calendar State: which field is active ('start' or 'end' or null)
   const [activeCalendarField, setActiveCalendarField] = useState<'start' | 'end' | null>(null);
 
-  // Gesture translateY for dragging / scrolling down to close
-  const translateY = useRef(new Animated.Value(0)).current;
-  const isClosingRef = useRef(false);
-  const modalOpenedAtRef = useRef(0);
-
-  const closeWithAnimation = useCallback(() => {
-    if (isClosingRef.current) return;
-    isClosingRef.current = true;
-    Animated.timing(translateY, {
-      toValue: 600,
-      duration: 180,
-      useNativeDriver: true,
-    }).start(() => {
-      isClosingRef.current = false;
-      onClose();
-    });
-  }, [onClose, translateY]);
-
-  const handleBackdropPress = useCallback(() => {
-    if (Date.now() - modalOpenedAtRef.current < 450) {
-      return;
-    }
-    closeWithAnimation();
-  }, [closeWithAnimation]);
-
-  const scrollOffsetRef = useRef(0);
-
-  const panResponder = useMemo(
-    () =>
-      PanResponder.create({
-        onStartShouldSetPanResponder: () => false,
-        onStartShouldSetPanResponderCapture: () => false,
-        onMoveShouldSetPanResponder: (_, gestureState) => {
-          return (
-            scrollOffsetRef.current <= 0 &&
-            gestureState.dy > 8 &&
-            gestureState.dy > Math.abs(gestureState.dx) * 1.5
-          );
-        },
-        onMoveShouldSetPanResponderCapture: (_, gestureState) => {
-          return (
-            scrollOffsetRef.current <= 0 &&
-            gestureState.dy > 8 &&
-            gestureState.dy > Math.abs(gestureState.dx) * 1.5
-          );
-        },
-        onPanResponderMove: (_, gestureState) => {
-          if (gestureState.dy > 0) {
-            translateY.setValue(gestureState.dy);
-          }
-        },
-        onPanResponderRelease: (_, gestureState) => {
-          if (gestureState.dy > 75 || gestureState.vy > 0.5) {
-            closeWithAnimation();
-          } else {
-            Animated.spring(translateY, {
-              toValue: 0,
-              bounciness: 4,
-              useNativeDriver: true,
-            }).start();
-          }
-        },
-        onPanResponderTerminate: () => {
-          Animated.spring(translateY, {
-            toValue: 0,
-            bounciness: 4,
-            useNativeDriver: true,
-          }).start();
-        },
-      }),
-    [closeWithAnimation, translateY]
-  );
+  // Gesture & dismiss management using standard hook
+  const {
+    translateY,
+    panResponder,
+    closeWithAnimation,
+    handleBackdropPress,
+    handleScroll,
+    handleScrollEndDrag,
+    backdropOpacity,
+  } = useBottomSheetDismiss({
+    visible,
+    onClose,
+  });
 
   // Initialize form when modal opens
   useEffect(() => {
     if (visible) {
-      modalOpenedAtRef.current = Date.now();
-      isClosingRef.current = false;
-      translateY.setValue(0);
       const targetType = initialPreset?.leaveTypeId
         ? leaveTypes.find((t) => t.id === initialPreset.leaveTypeId)
         : leaveTypes[0];
@@ -437,10 +375,17 @@ export const LeaveApplyModal: React.FC<LeaveApplyModalProps> = ({
     <Modal
       visible={visible}
       transparent
-      animationType="fade"
+      animationType="none"
       onRequestClose={closeWithAnimation}
+      statusBarTranslucent
     >
       <View style={styles.backdrop}>
+        <Animated.View
+          style={[
+            StyleSheet.absoluteFill,
+            { backgroundColor: 'rgba(0, 0, 0, 0.65)', opacity: backdropOpacity },
+          ]}
+        />
         <TouchableOpacity
           style={styles.touchOutside}
           activeOpacity={1}
@@ -504,16 +449,8 @@ export const LeaveApplyModal: React.FC<LeaveApplyModalProps> = ({
             showsVerticalScrollIndicator={false}
             contentContainerStyle={styles.formScroll}
             scrollEventThrottle={16}
-            onScroll={(e) => {
-              scrollOffsetRef.current = e.nativeEvent.contentOffset.y;
-            }}
-            onScrollEndDrag={(e) => {
-              if (Date.now() - modalOpenedAtRef.current < 500) return;
-              const y = e.nativeEvent.contentOffset.y;
-              if (y < -40) {
-                closeWithAnimation();
-              }
-            }}
+            onScroll={handleScroll}
+            onScrollEndDrag={handleScrollEndDrag}
           >
             {/* Field 1: Leave Type Selector */}
             <View style={styles.inputGroup}>
@@ -1079,7 +1016,6 @@ export const LeaveApplyModal: React.FC<LeaveApplyModalProps> = ({
 const styles = StyleSheet.create({
   backdrop: {
     flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.65)',
     justifyContent: 'flex-end',
   },
   touchOutside: {

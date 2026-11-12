@@ -33,7 +33,7 @@ import { RecordPaymentModal } from '../../components/staff/payment/RecordPayment
 export default function PaymentsScreen() {
   const router = useRouter();
   const { apiUrl, token, user, hasCapability } = useAuth();
-  const { isDark } = useTheme();
+  const { theme, isDark } = useTheme();
 
   // Data States
   const [loading, setLoading] = useState(true);
@@ -274,6 +274,7 @@ export default function PaymentsScreen() {
           style={[
             styles.emptySubtitle,
             { color: isDark ? '#8c8c8c' : '#64748b' },
+            !searchTerm && selectedFilter === 'ALL' && { marginBottom: 0 },
           ]}
         >
           {searchTerm || selectedFilter !== 'ALL'
@@ -281,7 +282,7 @@ export default function PaymentsScreen() {
             : 'Inbound customer settlements and cash receipts will appear here once logged.'}
         </Text>
 
-        {searchTerm || selectedFilter !== 'ALL' ? (
+        {Boolean(searchTerm || selectedFilter !== 'ALL') && (
           <TouchableOpacity
             style={styles.emptyResetBtn}
             onPress={() => {
@@ -298,21 +299,7 @@ export default function PaymentsScreen() {
             />
             <Text style={styles.emptyResetBtnText}>Reset Filters</Text>
           </TouchableOpacity>
-        ) : canCreatePayment ? (
-          <TouchableOpacity
-            style={styles.emptyCreateBtn}
-            onPress={() => setShowRecordModal(true)}
-            activeOpacity={0.8}
-          >
-            <Feather
-              name="plus"
-              size={14}
-              color="#ffffff"
-              style={{ marginRight: 6 }}
-            />
-            <Text style={styles.emptyCreateBtnText}>Record First Payment</Text>
-          </TouchableOpacity>
-        ) : null}
+        )}
       </View>
     );
   };
@@ -339,17 +326,15 @@ export default function PaymentsScreen() {
       >
         <TouchableOpacity
           onPress={handleBack}
-          style={[
-            styles.navBackBtn,
-            { backgroundColor: isDark ? '#1a1a1a' : '#f1f5f9' },
-          ]}
-          hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+          style={styles.backBtn}
+          activeOpacity={0.7}
         >
           <Feather
             name="chevron-left"
             size={20}
-            color={isDark ? '#ffffff' : '#0f172a'}
+            color={theme.text}
           />
+          <Text style={[styles.backBtnText, { color: theme.textSecondary }]}>Back</Text>
         </TouchableOpacity>
 
         <View style={styles.navTitleContainer}>
@@ -473,16 +458,18 @@ export default function PaymentsScreen() {
             }
           />
 
-          {/* Floating Action Button: + Record Payment */}
+          {/* Floating Action Button: + Record Payment (Centered) */}
           {canCreatePayment && (
-            <TouchableOpacity
-              style={[styles.fabBtn, { backgroundColor: Brand.orange }]}
-              onPress={() => setShowRecordModal(true)}
-              activeOpacity={0.85}
-            >
-              <Feather name="plus" size={18} color="#ffffff" />
-              <Text style={styles.fabBtnText}>Record Payment</Text>
-            </TouchableOpacity>
+            <View style={styles.fabWrap} pointerEvents="box-none">
+              <TouchableOpacity
+                style={[styles.fabBtn, { backgroundColor: Brand.orange }]}
+                onPress={() => setShowRecordModal(true)}
+                activeOpacity={0.85}
+              >
+                <Feather name="plus" size={18} color="#ffffff" />
+                <Text style={styles.fabBtnText}>Record Payment</Text>
+              </TouchableOpacity>
+            </View>
           )}
         </View>
       )}
@@ -522,12 +509,16 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
     borderBottomWidth: 1,
   },
-  navBackBtn: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
+  backBtn: {
+    flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
+    gap: 4,
+    paddingVertical: 4,
+    paddingRight: 8,
+  },
+  backBtnText: {
+    fontSize: 12,
+    fontWeight: '700',
   },
   navTitleContainer: {
     alignItems: 'center',
@@ -604,19 +595,6 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: '#ffffff',
   },
-  emptyCreateBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: Brand.orange,
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-    borderRadius: 12,
-  },
-  emptyCreateBtnText: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: '#ffffff',
-  },
   restrictedContainer: {
     flex: 1,
     padding: 20,
@@ -649,10 +627,15 @@ const styles = StyleSheet.create({
     lineHeight: 19,
     textAlign: 'center',
   },
-  fabBtn: {
+  fabWrap: {
     position: 'absolute',
     bottom: 24,
-    right: 16,
+    left: 0,
+    right: 0,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  fabBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: 18,

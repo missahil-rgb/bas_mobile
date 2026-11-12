@@ -19,7 +19,7 @@ import { Brand } from '../../../constants/theme';
 import { useTheme } from '../../../hooks/useTheme';
 import { useAuth } from '../../../context/AuthContext';
 import { buildFileUrl } from '../../../utils/fileHelper';
-import { LeaveRequest, leaveService } from './leaveService';
+import { LeaveRequest, leaveService, isLeaveDatePassed } from './leaveService';
 
 interface LeavePendingListProps {
   leaves: LeaveRequest[];
@@ -191,6 +191,16 @@ export const LeavePendingList: React.FC<LeavePendingListProps> = ({
   const pendingLeaves = leaves.filter((l) => l.status === 'PENDING');
 
   const handleCancel = (item: LeaveRequest) => {
+    if (isLeaveDatePassed(item.startDate, item.endDate)) {
+      const msg = 'This leave request date has already passed and cannot be cancelled.';
+      if (Platform.OS === 'web') {
+        window.alert(msg);
+      } else {
+        Alert.alert('Cannot Cancel', msg);
+      }
+      return;
+    }
+
     const performCancel = async (reasonText?: string) => {
       setCancellingId(item.id);
       try {
@@ -326,9 +336,7 @@ export const LeavePendingList: React.FC<LeavePendingListProps> = ({
                   styles.pendingCard,
                   {
                     backgroundColor: isDark ? '#141414' : '#ffffff',
-                    borderColor: isDark
-                      ? 'rgba(245, 158, 11, 0.3)'
-                      : '#fef3c7',
+                    borderColor: theme.border,
                   },
                 ]}
               >
@@ -342,16 +350,26 @@ export const LeavePendingList: React.FC<LeavePendingListProps> = ({
                     <View
                       style={[
                         styles.daysCountBadge,
-                        { backgroundColor: isDark ? 'rgba(249,115,22,0.16)' : '#fff7ed' },
+                        { backgroundColor: isDark ? '#262626' : '#f1f5f9' },
                       ]}
                     >
-                      <Text style={styles.daysCountText}>
+                      <Text style={[styles.daysCountText, { color: theme.text }]}>
                         {item.isHalfDay ? '0.5 Day' : `${item.totalDays} ${item.totalDays === 1 ? 'Day' : 'Days'}`}
                       </Text>
                     </View>
                     {item.isHalfDay ? (
-                      <View style={styles.halfDayTag}>
-                        <Text style={styles.halfDayTagText}>
+                      <View
+                        style={[
+                          styles.halfDayTag,
+                          { backgroundColor: isDark ? '#262626' : '#f1f5f9' },
+                        ]}
+                      >
+                        <Text
+                          style={[
+                            styles.halfDayTagText,
+                            { color: theme.textSecondary },
+                          ]}
+                        >
                           {item.halfDayType === 'SECOND_HALF' ? '2nd Half' : '1st Half'}
                         </Text>
                       </View>
@@ -360,13 +378,13 @@ export const LeavePendingList: React.FC<LeavePendingListProps> = ({
 
                   <View style={styles.statusAndChevron}>
                     <View style={styles.statusPill}>
-                      <Feather name="clock" size={10} color="#f59e0b" />
+                      <Feather name="clock" size={10} color="#d97706" />
                       <Text style={styles.statusPillText}>Under Review</Text>
                     </View>
                     <Feather
                       name="chevron-right"
                       size={15}
-                      color={Brand.orange}
+                      color={theme.textMuted}
                     />
                   </View>
                 </View>
@@ -374,17 +392,17 @@ export const LeavePendingList: React.FC<LeavePendingListProps> = ({
                 {/* Compact Row 2: Date Range & Tap Hint */}
                 <View style={styles.dateDurationRow}>
                   <View style={styles.dateRangeWrap}>
-                    <Feather name="calendar" size={12} color={Brand.orange} />
+                    <Feather name="calendar" size={12} color={theme.textMuted} />
                     <Text style={[styles.dateRangeText, { color: theme.textSecondary }]}>
                       {isSingleDay ? startStr : `${startStr} – ${endStr}`}
                     </Text>
                   </View>
 
                   <View style={styles.tapDetailsWrap}>
-                    <Text style={[styles.tapDetailsHint, { color: Brand.orange }]}>
+                    <Text style={[styles.tapDetailsHint, { color: theme.textSecondary }]}>
                       View details
                     </Text>
-                    <Feather name="arrow-right" size={11} color={Brand.orange} />
+                    <Feather name="arrow-right" size={11} color={theme.textMuted} />
                   </View>
                 </View>
               </TouchableOpacity>
@@ -490,8 +508,8 @@ export const LeavePendingList: React.FC<LeavePendingListProps> = ({
                   style={[
                     styles.modalHeroCard,
                     {
-                      backgroundColor: isDark ? '#1a1813' : '#fefce8',
-                      borderColor: '#fef08a',
+                      backgroundColor: isDark ? '#1a1a1a' : '#f8fafc',
+                      borderColor: theme.border,
                     },
                   ]}
                 >
@@ -542,7 +560,7 @@ export const LeavePendingList: React.FC<LeavePendingListProps> = ({
                     ]}
                   >
                     <Text style={[styles.modalGridLabel, { color: theme.textMuted }]}>DURATION</Text>
-                    <Text style={[styles.modalGridVal, { color: Brand.orange }]}>
+                    <Text style={[styles.modalGridVal, { color: theme.text }]}>
                       {selectedModalItem.isHalfDay
                         ? '0.5 Day'
                         : `${selectedModalItem.totalDays} ${selectedModalItem.totalDays === 1 ? 'Day' : 'Days'}`}
@@ -593,35 +611,37 @@ export const LeavePendingList: React.FC<LeavePendingListProps> = ({
                       activeOpacity={0.7}
                       onPress={() => handleOpenDoc(selectedModalItem.documentUrl!)}
                     >
-                      <Feather name="paperclip" size={14} color={Brand.orange} />
-                      <Text style={styles.modalDocBtnText}>View Uploaded File</Text>
+                      <Feather name="paperclip" size={14} color={theme.textSecondary} />
+                      <Text style={[styles.modalDocBtnText, { color: theme.text }]}>View Uploaded File</Text>
                     </TouchableOpacity>
                   </View>
                 ) : null}
 
                 {/* Withdraw CTA */}
-                <TouchableOpacity
-                  style={[
-                    styles.modalWithdrawBtn,
-                    cancellingId === selectedModalItem.id && { opacity: 0.6 },
-                  ]}
-                  disabled={cancellingId === selectedModalItem.id}
-                  activeOpacity={0.8}
-                  onPress={() => {
-                    const target = selectedModalItem;
-                    closeDetailsModal();
-                    handleCancel(target);
-                  }}
-                >
-                  {cancellingId === selectedModalItem.id ? (
-                    <ActivityIndicator size="small" color="#ffffff" />
-                  ) : (
-                    <>
-                      <Feather name="trash-2" size={14} color="#ffffff" />
-                      <Text style={styles.modalWithdrawBtnText}>Withdraw This Request</Text>
-                    </>
-                  )}
-                </TouchableOpacity>
+                {!isLeaveDatePassed(selectedModalItem.startDate, selectedModalItem.endDate) ? (
+                  <TouchableOpacity
+                    style={[
+                      styles.modalWithdrawBtn,
+                      cancellingId === selectedModalItem.id && { opacity: 0.6 },
+                    ]}
+                    disabled={cancellingId === selectedModalItem.id}
+                    activeOpacity={0.8}
+                    onPress={() => {
+                      const target = selectedModalItem;
+                      closeDetailsModal();
+                      handleCancel(target);
+                    }}
+                  >
+                    {cancellingId === selectedModalItem.id ? (
+                      <ActivityIndicator size="small" color="#ffffff" />
+                    ) : (
+                      <>
+                        <Feather name="trash-2" size={14} color="#ffffff" />
+                        <Text style={styles.modalWithdrawBtnText}>Withdraw This Request</Text>
+                      </>
+                    )}
+                  </TouchableOpacity>
+                ) : null}
               </ScrollView>
             </Animated.View>
           </View>
@@ -751,15 +771,15 @@ const styles = StyleSheet.create({
     fontWeight: '800',
   },
   halfDayTag: {
-    backgroundColor: 'rgba(249, 115, 22, 0.15)',
-    paddingHorizontal: 5,
-    paddingVertical: 1,
+    backgroundColor: '#f1f5f9',
+    paddingHorizontal: 6,
+    paddingVertical: 1.5,
     borderRadius: 4,
   },
   halfDayTagText: {
     fontSize: 9,
-    fontWeight: '800',
-    color: Brand.orange,
+    fontWeight: '700',
+    color: '#64748b',
   },
   statusAndChevron: {
     flexDirection: 'row',
@@ -810,8 +830,7 @@ const styles = StyleSheet.create({
   },
   daysCountText: {
     fontSize: 10,
-    fontWeight: '800',
-    color: Brand.orange,
+    fontWeight: '700',
   },
   expandedContent: {
     marginTop: 4,
@@ -964,7 +983,7 @@ const styles = StyleSheet.create({
     width: 32,
     height: 32,
     borderRadius: 10,
-    backgroundColor: Brand.orange,
+    backgroundColor: '#0f172a',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -1066,7 +1085,7 @@ const styles = StyleSheet.create({
   modalDocBtnText: {
     fontSize: 12,
     fontWeight: '700',
-    color: Brand.orange,
+    color: '#0f172a',
   },
   modalWithdrawBtn: {
     flexDirection: 'row',

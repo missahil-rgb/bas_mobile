@@ -6,6 +6,7 @@ import {
   TouchableOpacity,
   TextInput,
   ActivityIndicator,
+  Alert,
   Platform,
   Linking,
 } from 'react-native';
@@ -13,7 +14,7 @@ import { Feather } from '@expo/vector-icons';
 import { Brand } from '../../../constants/theme';
 import { useTheme } from '../../../hooks/useTheme';
 import { buildFileUrl } from '../../../utils/fileHelper';
-import { LeaveRequest } from './leaveService';
+import { LeaveRequest, leaveService, isLeaveDatePassed } from './leaveService';
 
 interface LeaveRecordsListProps {
   leaves: LeaveRequest[];
@@ -60,12 +61,88 @@ const formatDateTime = (dateStr?: string | null): string => {
 export const LeaveRecordsList: React.FC<LeaveRecordsListProps> = ({
   leaves,
   loading,
+  onRefresh,
   apiUrl,
+  token,
 }) => {
   const { theme, isDark } = useTheme();
 
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState<RecordFilter>('ALL');
+  const [cancellingId, setCancellingId] = useState<string | null>(null);
+
+  const handleCancel = (item: LeaveRequest) => {
+    if (isLeaveDatePassed(item.startDate, item.endDate)) {
+      const msg = 'This leave request date has already passed and cannot be cancelled.';
+      if (Platform.OS === 'web') {
+        window.alert(msg);
+      } else {
+        Alert.alert('Cannot Cancel', msg);
+      }
+      return;
+    }
+
+    const performCancel = async (reasonText?: string) => {
+      setCancellingId(item.id);
+      try {
+        await leaveService.cancelLeaveRequest(
+          apiUrl,
+          token,
+          item.id,
+          reasonText || 'Cancelled by staff member'
+        );
+        if (Platform.OS === 'web') {
+          window.alert('Leave request cancelled successfully. Days have been credited back to your balance.');
+        } else {
+          Alert.alert('Leave Cancelled', 'Leave request cancelled successfully. Days have been credited back to your balance.');
+        }
+        onRefresh();
+      } catch (err: any) {
+        const rawMsg = err.message || '';
+        const isPermErr =
+          rawMsg.toLowerCase().includes('cancel_leave_request') ||
+          rawMsg.toLowerCase().includes('forbidden') ||
+          rawMsg.toLowerCase().includes('insufficient permissions') ||
+          rawMsg.toLowerCase().includes('no capabilities found') ||
+          rawMsg.toLowerCase().includes('permission') ||
+          rawMsg.toLowerCase().includes('capability') ||
+          rawMsg.toLowerCase().includes('capabilities') ||
+          rawMsg.toLowerCase().includes('403');
+
+        const title = isPermErr ? 'Permission Denied' : 'Cancel Failed';
+        const msg = isPermErr
+          ? `Missing Capability: You do not have the 'cancel_leave_request' permission required by the backend to cancel leave requests.\n\nPlease contact your administrator to grant this capability.`
+          : rawMsg || 'Unable to cancel leave request.';
+
+        if (Platform.OS === 'web') {
+          window.alert(`${title}: ${msg}`);
+        } else {
+          Alert.alert(title, msg);
+        }
+      } finally {
+        setCancellingId(null);
+      }
+    };
+
+    if (Platform.OS === 'web') {
+      if (window.confirm('Are you sure you want to cancel this approved leave? The deducted days will be credited back to your balance.')) {
+        performCancel();
+      }
+    } else {
+      Alert.alert(
+        'Cancel Approved Leave',
+        'Are you sure you want to cancel this approved leave? The deducted days will be credited back to your balance.',
+        [
+          { text: 'Keep Leave', style: 'cancel' },
+          {
+            text: 'Yes, Cancel Leave',
+            style: 'destructive',
+            onPress: () => performCancel(),
+          },
+        ]
+      );
+    }
+  };
 
   // Filter only processed records (Approved, Rejected, Cancelled)
   const processedLeaves = useMemo(() => {
@@ -205,11 +282,19 @@ export const LeaveRecordsList: React.FC<LeaveRecordsListProps> = ({
                 isActive && styles.filterTabBtnActive,
                 {
                   backgroundColor: isActive
-                    ? Brand.orange
+                    ? isDark
+                      ? '#ffffff'
+                      : '#0f172a'
                     : isDark
-                    ? '#1a1a1a'
-                    : '#f1f5f9',
-                  borderColor: isActive ? Brand.orange : theme.border,
+                    ? '#141414'
+                    : '#ffffff',
+                  borderColor: isActive
+                    ? isDark
+                      ? '#ffffff'
+                      : '#0f172a'
+                    : isDark
+                    ? '#262626'
+                    : '#e2e8f0',
                 },
               ]}
               onPress={() => setStatusFilter(tab.key)}
@@ -218,7 +303,14 @@ export const LeaveRecordsList: React.FC<LeaveRecordsListProps> = ({
               <Text
                 style={[
                   styles.filterTabBtnText,
-                  { color: isActive ? '#ffffff' : theme.textSecondary },
+                  {
+                    color: isActive
+                      ? isDark
+                        ? '#000000'
+                        : '#ffffff'
+                      : theme.textSecondary,
+                    fontWeight: isActive ? '700' : '500',
+                  },
                 ]}
               >
                 {tab.label}
@@ -228,17 +320,25 @@ export const LeaveRecordsList: React.FC<LeaveRecordsListProps> = ({
                   styles.filterTabCount,
                   {
                     backgroundColor: isActive
-                      ? 'rgba(255,255,255,0.25)'
+                      ? isDark
+                        ? '#e2e8f0'
+                        : 'rgba(255,255,255,0.2)'
                       : isDark
                       ? '#262626'
-                      : '#e2e8f0',
+                      : '#f1f5f9',
                   },
                 ]}
               >
                 <Text
                   style={[
                     styles.filterTabCountText,
-                    { color: isActive ? '#ffffff' : theme.textMuted },
+                    {
+                      color: isActive
+                        ? isDark
+                          ? '#000000'
+                          : '#ffffff'
+                        : theme.textMuted,
+                    },
                   ]}
                 >
                   {tab.count}
@@ -252,7 +352,7 @@ export const LeaveRecordsList: React.FC<LeaveRecordsListProps> = ({
       {/* Loading Indicator */}
       {loading && processedLeaves.length === 0 ? (
         <View style={styles.centerBox}>
-          <ActivityIndicator size="small" color={Brand.orange} />
+          <ActivityIndicator size="small" color={theme.textSecondary} />
         </View>
       ) : filteredRecords.length === 0 ? (
         /* Empty State */
@@ -368,12 +468,12 @@ export const LeaveRecordsList: React.FC<LeaveRecordsListProps> = ({
 
                   {/* Dates Range */}
                   <View style={styles.datesRangeRow}>
-                    <Feather name="calendar" size={12} color={Brand.orange} />
+                    <Feather name="calendar" size={12} color={theme.textMuted} />
                     <Text style={[styles.datesRangeText, { color: theme.textSecondary }]}>
                       {isSingleDay ? startStr : `${startStr} – ${endStr}`}
                     </Text>
                     {item.isHalfDay && (
-                      <Text style={[styles.halfDaySub, { color: Brand.orange }]}>
+                      <Text style={[styles.halfDaySub, { color: theme.textSecondary }]}>
                         ({item.halfDayType === 'SECOND_HALF' ? 'Afternoon' : 'Morning'})
                       </Text>
                     )}
@@ -387,22 +487,45 @@ export const LeaveRecordsList: React.FC<LeaveRecordsListProps> = ({
                   ) : null}
                 </View>
 
-                {/* 4. Footer Metadata */}
+                {/* 4. Footer Metadata & Actions */}
                 <View style={styles.cardFooter}>
                   <Text style={[styles.appliedDateText, { color: theme.textMuted }]}>
                     Applied: {appliedDate}
                   </Text>
 
-                  {item.documentUrl ? (
-                    <TouchableOpacity
-                      style={styles.attachmentBtn}
-                      activeOpacity={0.7}
-                      onPress={() => handleOpenDoc(item.documentUrl!)}
-                    >
-                      <Feather name="paperclip" size={11} color={Brand.orange} />
-                      <Text style={styles.attachmentText}>Attachment</Text>
-                    </TouchableOpacity>
-                  ) : null}
+                  <View style={styles.footerActions}>
+                    {item.documentUrl ? (
+                      <TouchableOpacity
+                        style={styles.attachmentBtn}
+                        activeOpacity={0.7}
+                        onPress={() => handleOpenDoc(item.documentUrl!)}
+                      >
+                        <Feather name="paperclip" size={11} color={theme.textSecondary} />
+                        <Text style={styles.attachmentText}>Attachment</Text>
+                      </TouchableOpacity>
+                    ) : null}
+
+                    {item.status === 'APPROVED' && !isLeaveDatePassed(item.startDate, item.endDate) && (
+                      <TouchableOpacity
+                        style={[
+                          styles.cancelApprovedBtn,
+                          cancellingId === item.id && { opacity: 0.6 },
+                        ]}
+                        activeOpacity={0.75}
+                        disabled={cancellingId === item.id}
+                        onPress={() => handleCancel(item)}
+                      >
+                        {cancellingId === item.id ? (
+                          <ActivityIndicator size="small" color="#ef4444" />
+                        ) : (
+                          <>
+                            <Feather name="x-circle" size={11} color="#ef4444" />
+                            <Text style={styles.cancelApprovedBtnText}>Cancel Leave</Text>
+                          </>
+                        )}
+                      </TouchableOpacity>
+                    )}
+                  </View>
                 </View>
               </View>
             );
@@ -450,9 +573,9 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
   filterTabBtnActive: {
-    shadowColor: Brand.orange,
+    shadowColor: '#000000',
     shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.2,
+    shadowOpacity: 0.1,
     shadowRadius: 4,
     elevation: 2,
   },
@@ -614,7 +737,28 @@ const styles = StyleSheet.create({
   },
   attachmentText: {
     fontSize: 10,
+    fontWeight: '600',
+    color: '#64748b',
+  },
+  footerActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  cancelApprovedBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: 'rgba(239, 68, 68, 0.08)',
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 6,
+    borderWidth: 1,
+    borderColor: 'rgba(239, 68, 68, 0.2)',
+  },
+  cancelApprovedBtnText: {
+    fontSize: 10,
     fontWeight: '700',
-    color: Brand.orange,
+    color: '#ef4444',
   },
 });

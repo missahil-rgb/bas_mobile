@@ -137,6 +137,22 @@ export default function StaffTabLayout() {
         }}
       />
       <Tabs.Screen
+        name="appointment"
+        options={{
+          tabBarItemStyle: { display: 'none' },
+          tabBarButton: () => null,
+          tabBarStyle: { display: 'none' },
+        }}
+      />
+      <Tabs.Screen
+        name="challan"
+        options={{
+          tabBarItemStyle: { display: 'none' },
+          tabBarButton: () => null,
+          tabBarStyle: { display: 'none' },
+        }}
+      />
+      <Tabs.Screen
         name="profile"
         options={{
           tabBarItemStyle: { display: 'none' },
@@ -226,6 +242,22 @@ export default function StaffTabLayout() {
       />
       <Tabs.Screen
         name="assets"
+        options={{
+          tabBarItemStyle: { display: 'none' },
+          tabBarButton: () => null,
+          tabBarStyle: { display: 'none' },
+        }}
+      />
+      <Tabs.Screen
+        name="office-docs"
+        options={{
+          tabBarItemStyle: { display: 'none' },
+          tabBarButton: () => null,
+          tabBarStyle: { display: 'none' },
+        }}
+      />
+      <Tabs.Screen
+        name="officedoc"
         options={{
           tabBarItemStyle: { display: 'none' },
           tabBarButton: () => null,

@@ -13,10 +13,12 @@ import {
   Platform,
   Alert,
   ActivityIndicator,
+  Animated,
 } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { Brand } from '../../../constants/theme';
 import { useTheme } from '../../../hooks/useTheme';
+import { useBottomSheetDismiss } from '../../../hooks/useBottomSheetDismiss';
 import { calendarTabService } from './calendarTabService';
 
 interface CreatePersonalEventModalProps {
@@ -61,6 +63,18 @@ export const CreatePersonalEventModal: React.FC<CreatePersonalEventModalProps> =
   onCreated,
 }) => {
   const { theme, isDark } = useTheme();
+
+  const {
+    translateY,
+    panResponder,
+    closeWithAnimation,
+    handleBackdropPress,
+    handleScroll,
+    handleScrollEndDrag,
+  } = useBottomSheetDismiss({
+    visible,
+    onClose,
+  });
 
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
@@ -136,7 +150,7 @@ export const CreatePersonalEventModal: React.FC<CreatePersonalEventModalProps> =
       );
 
       onCreated(result);
-      onClose();
+      closeWithAnimation();
     } catch (err: any) {
       Alert.alert('Save Failed', err.message || 'Could not schedule event.');
     } finally {
@@ -155,24 +169,26 @@ export const CreatePersonalEventModal: React.FC<CreatePersonalEventModalProps> =
     <Modal
       visible={visible}
       transparent
-      animationType="slide"
-      onRequestClose={onClose}
+      animationType="none"
+      onRequestClose={closeWithAnimation}
     >
       <View style={styles.backdrop}>
         <TouchableOpacity
-          style={styles.touchOutside}
+          style={StyleSheet.absoluteFill}
           activeOpacity={1}
-          onPress={onClose}
+          onPress={handleBackdropPress}
         />
 
-        <View
+        <Animated.View
           style={[
             styles.modalSheet,
             {
               backgroundColor: theme.card,
               borderTopColor: theme.border,
+              transform: [{ translateY }],
             },
           ]}
+          {...panResponder.panHandlers}
         >
           {/* Drag Handle */}
           <View style={styles.handleContainer}>
@@ -191,7 +207,7 @@ export const CreatePersonalEventModal: React.FC<CreatePersonalEventModalProps> =
             </View>
 
             <TouchableOpacity
-              onPress={onClose}
+              onPress={closeWithAnimation}
               style={[
                 styles.closeButton,
                 { backgroundColor: theme.headerBg },
@@ -207,6 +223,9 @@ export const CreatePersonalEventModal: React.FC<CreatePersonalEventModalProps> =
             showsVerticalScrollIndicator={false}
             contentContainerStyle={styles.scrollContent}
             keyboardShouldPersistTaps="handled"
+            scrollEventThrottle={16}
+            onScroll={handleScroll}
+            onScrollEndDrag={handleScrollEndDrag}
           >
             {/* Title Input */}
             <View style={styles.inputGroup}>
@@ -505,7 +524,7 @@ export const CreatePersonalEventModal: React.FC<CreatePersonalEventModalProps> =
               )}
             </TouchableOpacity>
           </ScrollView>
-        </View>
+        </Animated.View>
       </View>
     </Modal>
   );

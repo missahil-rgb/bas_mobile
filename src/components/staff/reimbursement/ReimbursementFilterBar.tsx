@@ -19,7 +19,7 @@ export interface ReimbursementFilterBarProps {
   selectedStatus: string;
   onSelectStatus: (status: string) => void;
   statusCounts: Record<string, number>;
-  onReset: () => void;
+  onReset?: () => void;
 }
 
 const STATUS_TABS = [
@@ -38,8 +38,6 @@ export const ReimbursementFilterBar: React.FC<ReimbursementFilterBarProps> = ({
   onReset,
 }) => {
   const { isDark } = useTheme();
-
-  const isFiltered = Boolean(searchTerm.trim() || selectedStatus !== 'ALL');
 
   return (
     <View style={styles.container}>
@@ -163,34 +161,6 @@ export const ReimbursementFilterBar: React.FC<ReimbursementFilterBarProps> = ({
             );
           })}
         </ScrollView>
-
-        {isFiltered && (
-          <TouchableOpacity
-            style={[
-              styles.resetBtn,
-              {
-                backgroundColor: isDark ? '#1a1a1a' : '#f1f5f9',
-                borderColor: isDark ? '#262626' : '#e2e8f0',
-              },
-            ]}
-            onPress={onReset}
-            activeOpacity={0.7}
-          >
-            <Feather
-              name="rotate-ccw"
-              size={12}
-              color={isDark ? '#a3a3a3' : '#64748b'}
-            />
-            <Text
-              style={[
-                styles.resetBtnText,
-                { color: isDark ? '#a3a3a3' : '#64748b' },
-              ]}
-            >
-              Reset
-            </Text>
-          </TouchableOpacity>
-        )}
       </View>
     </View>
   );
@@ -222,7 +192,6 @@ const styles = StyleSheet.create({
   filterRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
     gap: 8,
   },
   chipsScroll: {
@@ -251,19 +220,6 @@ const styles = StyleSheet.create({
   countBadgeText: {
     fontSize: 10.5,
     fontWeight: '700',
-  },
-  resetBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 20,
-    borderWidth: 1,
-    gap: 4,
-  },
-  resetBtnText: {
-    fontSize: 11,
-    fontWeight: '600',
   },
 });
 
