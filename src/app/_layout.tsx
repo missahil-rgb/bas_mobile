@@ -1,6 +1,6 @@
 import '@/global.css';
 
-import React, { useEffect } from 'react';
+import React, { useEffect, useState, useCallback } from 'react';
 import { StatusBar } from 'expo-status-bar';
 import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
@@ -9,6 +9,10 @@ import { AuthProvider } from '../context/AuthContext';
 import { ThemeProvider, useTheme } from '../context/ThemeContext';
 import { NotificationProvider } from '../context/NotificationContext';
 import { ChatProvider } from '../context/ChatContext';
+import { AnimatedSplashScreen } from '../components/common/AnimatedSplashScreen';
+
+// Instruct expo-splash-screen to keep the native splash visible until React is mounted
+SplashScreen.preventAutoHideAsync().catch(() => { });
 
 function AppContent() {
   const { isDark, theme } = useTheme();
@@ -34,9 +38,15 @@ function AppContent() {
 }
 
 export default function RootLayout() {
+  const [isSplashComplete, setIsSplashComplete] = useState(false);
+
   useEffect(() => {
-    // Ensure splash screen is hidden immediately so it never blocks touch events
-    SplashScreen.hideAsync().catch(() => {});
+    // Hide native splash screen once AnimatedSplashScreen is mounted and ready to paint
+    SplashScreen.hideAsync().catch(() => { });
+  }, []);
+
+  const handleSplashFinish = useCallback(() => {
+    setIsSplashComplete(true);
   }, []);
 
   return (
@@ -46,6 +56,9 @@ export default function RootLayout() {
           <NotificationProvider>
             <ChatProvider>
               <AppContent />
+              {!isSplashComplete && (
+                <AnimatedSplashScreen onFinish={handleSplashFinish} />
+              )}
             </ChatProvider>
           </NotificationProvider>
         </AuthProvider>
@@ -53,3 +66,4 @@ export default function RootLayout() {
     </SafeAreaProvider>
   );
 }
+

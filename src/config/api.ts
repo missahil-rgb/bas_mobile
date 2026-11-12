@@ -154,29 +154,50 @@ export const APP_NAME = process.env.EXPO_PUBLIC_APP_NAME || 'Bizzomation';
 /**
  * Determines whether Cloudflare Turnstile captcha verification should be shown and required.
  * Returns false when:
- * 1. Explicitly disabled via EXPO_PUBLIC_ENABLE_TURNSTILE = 'false'
- * 2. TURNSTILE_SITE_KEY is not configured
- * 3. Accessing locally (running on web on local host, or target API is a local/private network IP)
+ * 1. TURNSTILE_SITE_KEY is not configured
+ * 2. Accessing locally (running on web on local host, or target API is a local/private network IP e.g. 192.168.x.x, 127.0.0.1)
+ * Returns true when:
+ * 1. Connected to live production server (finwellgrowth.cloud domain)
+ * 2. Workspace config explicitly enables Turnstile
+ * 3. EXPO_PUBLIC_ENABLE_TURNSTILE is true and accessing a remote network
  */
-export function isTurnstileVerificationRequired(apiUrl?: string): boolean {
-  if (process.env.EXPO_PUBLIC_ENABLE_TURNSTILE === 'false') {
-    return false;
-  }
-
+export function isTurnstileVerificationRequired(
+  apiUrl?: string,
+  workspaceConfig?: { enableTurnstile?: boolean } | null
+): boolean {
   if (!TURNSTILE_SITE_KEY) {
     return false;
   }
 
-  // Check if running in web browser on a local IP/host
+  const target = apiUrl || API_BASE;
+  const isLocal = isLocalNetworkUrl(target);
+
+  // 1. If accessing a local/private network IP (192.168.x.x, 127.0.0.1, localhost), bypass captcha
+  if (isLocal) {
+    return false;
+  }
+
+  // 2. Check if running in web browser on a local IP/host
   if (Platform.OS === 'web' && typeof window !== 'undefined' && window.location?.hostname) {
     if (isLocalNetworkHost(window.location.hostname)) {
       return false;
     }
   }
 
-  // Check target API URL
-  const target = apiUrl || API_BASE;
-  if (isLocalNetworkUrl(target)) {
+  // 3. If connected to live server (finwellgrowth.cloud domain), ALWAYS require captcha!
+  // The live backend enforces Cloudflare Turnstile on all non-local logins.
+  const host = extractHostname(target);
+  if (host === 'finwellgrowth.cloud' || host.endsWith('.finwellgrowth.cloud')) {
+    return true;
+  }
+
+  // 4. If workspace config explicitly specifies enableTurnstile, respect it
+  if (workspaceConfig && typeof workspaceConfig.enableTurnstile === 'boolean') {
+    return workspaceConfig.enableTurnstile;
+  }
+
+  // 5. Check environment variable override
+  if (process.env.EXPO_PUBLIC_ENABLE_TURNSTILE === 'false') {
     return false;
   }
 

@@ -6,6 +6,21 @@ const PORTAL_KEY = 'bas_active_portal';
 const API_URL_KEY = 'bas_custom_api_url';
 const THEME_PREF_KEY = 'bas_theme_preference';
 const LOGOUT_REASON_KEY = 'bas_logout_reason';
+const WORKSPACE_CONFIG_KEY = 'bas_workspace_config';
+const WORKSPACE_CONFIGURED_FLAG = 'bas_is_workspace_configured';
+
+export interface AppWorkspaceConfig {
+  apiUrl: string;
+  apiBaseUrl?: string;
+  appName?: string;
+  companyName?: string;
+  companyFullName?: string;
+  supportEmail?: string;
+  supportPhone?: string;
+  enableTurnstile?: boolean;
+  configuredAt: string;
+  source: 'qr_upload' | 'qr_scan' | 'manual' | 'preset';
+}
 
 export const storage = {
   async setToken(token: string): Promise<void> {
@@ -90,6 +105,49 @@ export const storage = {
     } catch (e) {
       console.error('Failed to get custom API url', e);
       return null;
+    }
+  },
+
+  async setWorkspaceConfig(config: AppWorkspaceConfig): Promise<void> {
+    try {
+      await Promise.all([
+        AsyncStorage.setItem(WORKSPACE_CONFIG_KEY, JSON.stringify(config)),
+        AsyncStorage.setItem(WORKSPACE_CONFIGURED_FLAG, 'true'),
+        AsyncStorage.setItem(API_URL_KEY, config.apiUrl),
+      ]);
+    } catch (e) {
+      console.error('Failed to save workspace config', e);
+    }
+  },
+
+  async getWorkspaceConfig(): Promise<AppWorkspaceConfig | null> {
+    try {
+      const raw = await AsyncStorage.getItem(WORKSPACE_CONFIG_KEY);
+      return raw ? JSON.parse(raw) : null;
+    } catch (e) {
+      console.error('Failed to read workspace config', e);
+      return null;
+    }
+  },
+
+  async isWorkspaceConfigured(): Promise<boolean> {
+    try {
+      const flag = await AsyncStorage.getItem(WORKSPACE_CONFIGURED_FLAG);
+      return flag === 'true';
+    } catch (e) {
+      return false;
+    }
+  },
+
+  async clearWorkspaceConfig(): Promise<void> {
+    try {
+      await AsyncStorage.multiRemove([
+        WORKSPACE_CONFIG_KEY,
+        WORKSPACE_CONFIGURED_FLAG,
+        API_URL_KEY,
+      ]);
+    } catch (e) {
+      console.error('Failed to clear workspace config', e);
     }
   },
 

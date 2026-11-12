@@ -6,9 +6,10 @@ import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../hooks/useTheme';
 import { LoginForm } from '../common/auth/LoginForm';
 import { Brand } from '../constants/theme';
+import { WorkspaceSetupModal } from '../components/workspace/WorkspaceSetupModal';
 
 export default function AppIndex() {
-  const { isAuthenticated, isLoading, portal } = useAuth();
+  const { isAuthenticated, isLoading, portal, isWorkspaceConfigured } = useAuth();
   const { theme } = useTheme();
 
   if (isLoading) {
@@ -34,6 +35,14 @@ export default function AppIndex() {
     <SafeAreaView style={[styles.safeArea, { backgroundColor: theme.background }]} edges={['top', 'left', 'right', 'bottom']}>
       <View style={[styles.container, { backgroundColor: theme.background }]}>
         <LoginForm />
+
+        {/* First-time Launch: Prompt user to upload/scan Workspace QR */}
+        {!isWorkspaceConfigured && (
+          <WorkspaceSetupModal
+            visible={true}
+            canDismiss={false}
+          />
+        )}
       </View>
     </SafeAreaView>
   );

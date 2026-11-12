@@ -2,6 +2,7 @@ import React, { useState, useRef } from 'react';
 import {
   View,
   Text,
+  Image,
   TextInput,
   TouchableOpacity,
   Pressable,
@@ -21,15 +22,17 @@ import {
   APP_NAME,
   COMPANY_NAME,
   COMPANY_FULL_NAME,
+  extractHostname,
 } from '../../config/api';
 import { TurnstileCaptcha } from './TurnstileCaptcha';
+import { WorkspaceSetupModal } from '../../components/workspace/WorkspaceSetupModal';
 
 interface LoginFormProps {
   onLoginSuccess?: () => void;
 }
 
 export const LoginForm: React.FC<LoginFormProps> = ({ onLoginSuccess }) => {
-  const { login, apiUrl, updateApiUrl, logoutReason, clearLogoutReason } = useAuth();
+  const { login, apiUrl, workspaceConfig, logoutReason, clearLogoutReason } = useAuth();
   const { theme, isDark } = useTheme();
 
   const [identifier, setIdentifier] = useState('');
@@ -40,7 +43,7 @@ export const LoginForm: React.FC<LoginFormProps> = ({ onLoginSuccess }) => {
   const [error, setError] = useState<string | null>(null);
 
   // Turnstile verification requirement check (bypassed on local IP / intranet networks)
-  const isVerificationRequired = isTurnstileVerificationRequired(apiUrl);
+  const isVerificationRequired = isTurnstileVerificationRequired(apiUrl, workspaceConfig);
   const isSubmitDisabled = isLoading || (isVerificationRequired && !captchaToken);
 
   // Focus states
@@ -53,7 +56,6 @@ export const LoginForm: React.FC<LoginFormProps> = ({ onLoginSuccess }) => {
 
   // Settings modal for API server URL
   const [showSettings, setShowSettings] = useState(false);
-  const [tempApiUrl, setTempApiUrl] = useState(apiUrl);
 
   const handleSubmit = async () => {
     if (!identifier.trim()) {
@@ -93,12 +95,6 @@ export const LoginForm: React.FC<LoginFormProps> = ({ onLoginSuccess }) => {
     }
   };
 
-  const handleSaveApiUrl = async () => {
-    await updateApiUrl(tempApiUrl.trim());
-    setCaptchaToken('');
-    setShowSettings(false);
-  };
-
   return (
     <KeyboardAvoidingView
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
@@ -113,7 +109,11 @@ export const LoginForm: React.FC<LoginFormProps> = ({ onLoginSuccess }) => {
         <View style={styles.topBar}>
           <View style={styles.brandBadge}>
             <View style={styles.brandIconSquare}>
-              <Text style={styles.brandIconLetter}>B</Text>
+              <Image
+                source={require('../../../assets/images/bizzomation-mark.png')}
+                style={styles.brandLogoImage}
+                resizeMode="contain"
+              />
             </View>
             <View>
               <Text style={[styles.brandLogoTitle, { color: theme.text }]}>{APP_NAME}</Text>
@@ -121,15 +121,16 @@ export const LoginForm: React.FC<LoginFormProps> = ({ onLoginSuccess }) => {
             </View>
           </View>
 
-          {/* Discreet API Server Settings button */}
+          {/* Workspace QR / Server Configuration button */}
           <TouchableOpacity
             activeOpacity={0.7}
             onPress={() => setShowSettings(true)}
             style={[styles.apiPill, { backgroundColor: theme.cardAlt, borderColor: theme.border }]}
           >
-            <View style={styles.apiPillDot} />
-            <Text style={[styles.apiPillText, { color: theme.textSecondary }]}>API</Text>
-            <Feather name="settings" size={12} color={theme.textMuted} />
+            <Feather name="maximize" size={12} color={Brand.orange} />
+            <Text style={[styles.apiPillText, { color: theme.textSecondary }]} numberOfLines={1}>
+              {workspaceConfig?.companyName || extractHostname(apiUrl) || 'Server'}
+            </Text>
           </TouchableOpacity>
         </View>
 
@@ -373,58 +374,12 @@ export const LoginForm: React.FC<LoginFormProps> = ({ onLoginSuccess }) => {
           </Text>
         </View>
 
-        {/* API Server Configuration Modal (Only mounted when visible) */}
-        {showSettings && (
-          <Modal
-            visible={showSettings}
-            transparent
-            animationType="fade"
-            onRequestClose={() => setShowSettings(false)}
-          >
-            <View style={styles.modalBackdrop}>
-              <View style={[styles.modalContent, { backgroundColor: theme.card, borderColor: theme.cardBorder, borderWidth: 1 }]}>
-                <View style={styles.modalHeader}>
-                  <Text style={[styles.modalTitle, { color: theme.text }]}>Backend API Configuration</Text>
-                  <TouchableOpacity
-                    onPress={() => setShowSettings(false)}
-                    hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-                  >
-                    <Feather name="x" size={20} color={theme.textMuted} />
-                  </TouchableOpacity>
-                </View>
-
-                <Text style={[styles.modalSubtitle, { color: theme.textSecondary }]}>
-                  Current server endpoint for requests:
-                </Text>
-
-                <TextInput
-                  style={[styles.modalInput, { backgroundColor: theme.inputBg, borderColor: theme.border, color: theme.text }]}
-                  value={tempApiUrl}
-                  onChangeText={setTempApiUrl}
-                  placeholder="http://192.168.1.X:8000/api"
-                  placeholderTextColor={theme.textMuted}
-                  autoCapitalize="none"
-                  autoCorrect={false}
-                />
-
-                <View style={styles.modalActions}>
-                  <TouchableOpacity
-                    onPress={() => setShowSettings(false)}
-                    style={[styles.modalCancelBtn, { backgroundColor: theme.cardAlt }]}
-                  >
-                    <Text style={[styles.modalCancelText, { color: theme.textSecondary }]}>Cancel</Text>
-                  </TouchableOpacity>
-                  <TouchableOpacity
-                    onPress={handleSaveApiUrl}
-                    style={styles.modalSaveBtn}
-                  >
-                    <Text style={styles.modalSaveText}>Save URL</Text>
-                  </TouchableOpacity>
-                </View>
-              </View>
-            </View>
-          </Modal>
-        )}
+        {/* Workspace / QR Configuration Modal */}
+        <WorkspaceSetupModal
+          visible={showSettings}
+          onClose={() => setShowSettings(false)}
+          canDismiss={true}
+        />
       </ScrollView>
     </KeyboardAvoidingView>
   );
@@ -456,31 +411,33 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   brandIconSquare: {
-    width: 38,
-    height: 38,
-    borderRadius: 12,
-    backgroundColor: Brand.orange,
+    width: 40,
+    height: 40,
+    borderRadius: 10,
+    backgroundColor: '#ffffff',
     alignItems: 'center',
     justifyContent: 'center',
+    overflow: 'hidden',
+    borderWidth: 1,
+    borderColor: '#f1f5f9',
     ...Platform.select({
       ios: {
-        shadowColor: Brand.orange,
-        shadowOffset: { width: 0, height: 4 },
-        shadowOpacity: 0.35,
-        shadowRadius: 8,
+        shadowColor: '#000',
+        shadowOffset: { width: 0, height: 2 },
+        shadowOpacity: 0.08,
+        shadowRadius: 4,
       },
       android: {
-        elevation: 4,
+        elevation: 2,
       },
       web: {
-        boxShadow: '0 4px 12px rgba(249, 115, 22, 0.35)',
+        boxShadow: '0 2px 8px rgba(0, 0, 0, 0.06)',
       },
     }),
   },
-  brandIconLetter: {
-    color: '#ffffff',
-    fontSize: 20,
-    fontWeight: '900',
+  brandLogoImage: {
+    width: '100%',
+    height: '100%',
   },
   brandLogoTitle: {
     fontSize: 16,

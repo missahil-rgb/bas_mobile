@@ -1,7 +1,7 @@
 import React, { createContext, useContext, useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { Platform, Alert } from 'react-native';
 import { useRouter } from 'expo-router';
-import { storage } from '../utils/storage';
+import { storage, AppWorkspaceConfig } from '../utils/storage';
 import { decodeJwt, JwtPayload } from '../utils/jwt';
 import { loginApi, logoutApi, fetchPermissionsApi, revokeSessionApi } from '../services/authService';
 import { API_BASE, isLocalNetworkUrl, extractHostname } from '../config/api';
@@ -33,6 +33,10 @@ interface AuthContextType {
   isAuthenticated: boolean;
   isLoading: boolean;
   apiUrl: string;
+  isWorkspaceConfigured: boolean;
+  workspaceConfig: AppWorkspaceConfig | null;
+  saveWorkspaceConfig: (config: AppWorkspaceConfig) => Promise<void>;
+  resetWorkspace: () => Promise<void>;
   isAdministrator: boolean;
   availablePortals: string[];
   switchPortal: (newPortal: string) => Promise<void>;
@@ -57,6 +61,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [portal, setPortal] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [apiUrl, setApiUrl] = useState<string>(API_BASE);
+  const [workspaceConfig, setWorkspaceConfig] = useState<AppWorkspaceConfig | null>(null);
+  const [isWorkspaceConfigured, setIsWorkspaceConfigured] = useState<boolean>(true);
   const [securityAlertData, setSecurityAlertData] = useState<SecurityAlertData | null>(null);
   const [isSecurityAlertOpen, setIsSecurityAlertOpen] = useState(false);
   const [logoutReason, setLogoutReason] = useState<string | null>(null);
@@ -89,12 +95,22 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
     const bootstrapAuth = async () => {
       try {
-        const [savedToken, savedUser, savedPortal, customUrl, savedLogoutReason] = await Promise.all([
+        const [
+          savedToken,
+          savedUser,
+          savedPortal,
+          customUrl,
+          savedLogoutReason,
+          savedConfig,
+          isConfigured,
+        ] = await Promise.all([
           storage.getToken(),
           storage.getUser(),
           storage.getPortal(),
           storage.getCustomApiUrl(),
           storage.getLogoutReason(),
+          storage.getWorkspaceConfig(),
+          storage.isWorkspaceConfigured(),
         ]);
 
         if (!isMounted) return;
@@ -103,24 +119,16 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           setLogoutReason(savedLogoutReason);
         }
 
-        if (customUrl) {
-          if (Platform.OS !== 'web') {
-            if (customUrl.includes('localhost') || customUrl.includes('127.0.0.1')) {
-              setApiUrl(API_BASE);
-            } else if (isLocalNetworkUrl(customUrl) && isLocalNetworkUrl(API_BASE)) {
-              const customHost = extractHostname(customUrl);
-              const activeHost = extractHostname(API_BASE);
-              if (customHost !== activeHost) {
-                setApiUrl(API_BASE);
-              } else {
-                setApiUrl(customUrl);
-              }
-            } else {
-              setApiUrl(customUrl);
-            }
-          } else {
-            setApiUrl(customUrl);
-          }
+        // Prioritize dynamic environment from local storage
+        if (savedConfig?.apiUrl) {
+          setWorkspaceConfig(savedConfig);
+          setApiUrl(savedConfig.apiUrl);
+          setIsWorkspaceConfigured(true);
+        } else if (customUrl) {
+          setApiUrl(customUrl);
+          setIsWorkspaceConfigured(true);
+        } else {
+          setIsWorkspaceConfigured(isConfigured);
         }
 
         if (savedToken) {
@@ -265,9 +273,37 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setLogoutReason(null);
   }, []);
 
+  const saveWorkspaceConfig = useCallback(async (config: AppWorkspaceConfig) => {
+    await storage.setWorkspaceConfig(config);
+    setWorkspaceConfig(config);
+    setIsWorkspaceConfigured(true);
+    setApiUrl(config.apiUrl);
+  }, []);
+
+  const resetWorkspace = useCallback(async () => {
+    await storage.clearWorkspaceConfig();
+    await storage.clearAuth();
+    setWorkspaceConfig(null);
+    setIsWorkspaceConfigured(false);
+    setToken(null);
+    setUser(null);
+    setPortal(null);
+    disconnectSocket();
+  }, []);
+
   const updateApiUrl = async (url: string) => {
-    await storage.setCustomApiUrl(url);
-    setApiUrl(url);
+    const cleanUrl = url.trim().replace(/\/+$/, '');
+    const fullUrl = cleanUrl.endsWith('/api') ? cleanUrl : `${cleanUrl}/api`;
+    const newConfig: AppWorkspaceConfig = {
+      apiUrl: fullUrl,
+      apiBaseUrl: fullUrl.replace(/\/api$/, ''),
+      configuredAt: new Date().toISOString(),
+      source: 'manual',
+    };
+    await storage.setWorkspaceConfig(newConfig);
+    setWorkspaceConfig(newConfig);
+    setIsWorkspaceConfigured(true);
+    setApiUrl(fullUrl);
   };
 
   const hasCapability = useCallback(
@@ -514,6 +550,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         isAuthenticated: !!token && !!user,
         isLoading,
         apiUrl,
+        isWorkspaceConfigured,
+        workspaceConfig,
+        saveWorkspaceConfig,
+        resetWorkspace,
         isAdministrator,
         availablePortals,
         switchPortal,

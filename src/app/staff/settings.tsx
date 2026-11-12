@@ -26,6 +26,7 @@ import {
   COMPANY_FULL_NAME,
   COMPANY_CONTACT_EMAIL,
 } from '../../config/api';
+import { WorkspaceSetupModal } from '../../components/workspace/WorkspaceSetupModal';
 
 interface SettingItem {
   id: string;
@@ -979,89 +980,12 @@ export default function StaffSettingsScreen() {
         </Modal>
       )}
 
-      {/* 2. API CONFIGURATION MODAL */}
-      {showApiModal && (
-        <Modal
-          visible={showApiModal}
-          transparent
-          animationType="fade"
-          onRequestClose={() => setShowApiModal(false)}
-        >
-          <View style={styles.modalBackdrop}>
-            <TouchableOpacity
-              style={styles.modalDismissOverlay}
-              activeOpacity={1}
-              onPress={() => setShowApiModal(false)}
-            />
-            <View style={[styles.modalSheet, { backgroundColor: theme.card }]}>
-              <View style={styles.modalGrabber} />
-
-              <View style={styles.modalHeaderRow}>
-                <Text style={[styles.modalTitle, { color: theme.text }]}>Server Endpoint</Text>
-                <TouchableOpacity onPress={() => setShowApiModal(false)}>
-                  <Feather name="x" size={20} color={theme.textMuted} />
-                </TouchableOpacity>
-              </View>
-
-              {apiStatus !== 'idle' && (
-                <View
-                  style={[
-                    styles.apiAlertBox,
-                    apiStatus === 'success' ? styles.apiAlertSuccess : styles.apiAlertError,
-                  ]}
-                >
-                  <Text
-                    style={[
-                      styles.apiAlertText,
-                      { color: apiStatus === 'success' ? '#16a34a' : '#ef4444' },
-                    ]}
-                  >
-                    {apiStatusMsg}
-                  </Text>
-                </View>
-              )}
-
-              <View style={[styles.apiInputWrapper, { backgroundColor: isDark ? '#1c1c1e' : '#f0f2f5' }]}>
-                <TextInput
-                  style={[styles.apiInput, { color: theme.text }]}
-                  value={tempApiUrl}
-                  onChangeText={(t) => {
-                    setTempApiUrl(t);
-                    setApiStatus('idle');
-                  }}
-                  placeholder="http://192.168.1.X:8000/api"
-                  placeholderTextColor={theme.textMuted}
-                  autoCapitalize="none"
-                  autoCorrect={false}
-                />
-              </View>
-
-              <View style={styles.apiActionsRow}>
-                <TouchableOpacity
-                  activeOpacity={0.7}
-                  onPress={handleTestApi}
-                  disabled={testingApi}
-                  style={[styles.apiTestBtn, { borderColor: theme.border }]}
-                >
-                  {testingApi ? (
-                    <ActivityIndicator size="small" color={theme.text} />
-                  ) : (
-                    <Text style={[styles.apiTestBtnText, { color: theme.text }]}>Test Connection</Text>
-                  )}
-                </TouchableOpacity>
-
-                <TouchableOpacity
-                  activeOpacity={0.88}
-                  onPress={handleSaveApiUrl}
-                  style={styles.apiSaveBtn}
-                >
-                  <Text style={styles.apiSaveBtnText}>Save</Text>
-                </TouchableOpacity>
-              </View>
-            </View>
-          </View>
-        </Modal>
-      )}
+      {/* 2. WORKSPACE / QR SETUP MODAL */}
+      <WorkspaceSetupModal
+        visible={showApiModal}
+        onClose={() => setShowApiModal(false)}
+        canDismiss={true}
+      />
 
       {/* 3. QUICK HR MODULE SHEET */}
       {activeModule && (

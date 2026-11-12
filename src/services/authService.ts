@@ -13,14 +13,9 @@ const resolveBaseUrl = async (): Promise<string> => {
   let baseUrl = customBase || API_BASE;
 
   if (Platform.OS !== 'web') {
+    // If on native device and URL mistakenly contains localhost/127.0.0.1, fallback to API_BASE
     if (baseUrl.includes('localhost') || baseUrl.includes('127.0.0.1')) {
       baseUrl = API_BASE;
-    } else if (customBase && isLocalNetworkUrl(customBase) && isLocalNetworkUrl(API_BASE)) {
-      const customHost = extractHostname(customBase);
-      const activeHost = extractHostname(API_BASE);
-      if (customHost !== activeHost) {
-        baseUrl = API_BASE;
-      }
     }
   }
 
