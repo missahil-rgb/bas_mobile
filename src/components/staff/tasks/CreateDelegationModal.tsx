@@ -11,10 +11,12 @@ import {
   Alert,
   Switch,
   Platform,
+  Animated,
 } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { Brand } from '../../../constants/theme';
 import { useTheme } from '../../../hooks/useTheme';
+import { useBottomSheetDismiss } from '../../../hooks/useBottomSheetDismiss';
 import {
   DelegationTask,
   DelegationSubtask,
@@ -38,6 +40,18 @@ export const CreateDelegationModal: React.FC<CreateDelegationModalProps> = ({
   onCreated,
 }) => {
   const { theme, isDark } = useTheme();
+
+  const {
+    translateY,
+    panResponder,
+    closeWithAnimation,
+    handleBackdropPress,
+    handleScroll,
+    handleScrollEndDrag,
+  } = useBottomSheetDismiss({
+    visible,
+    onClose,
+  });
 
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
@@ -160,7 +174,7 @@ export const CreateDelegationModal: React.FC<CreateDelegationModalProps> = ({
       };
 
       onCreated(createdTask);
-      onClose();
+      closeWithAnimation();
     } catch (err: any) {
       Alert.alert('Error', err.message || 'Failed to create delegation');
     } finally {
@@ -169,10 +183,20 @@ export const CreateDelegationModal: React.FC<CreateDelegationModalProps> = ({
   };
 
   return (
-    <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
+    <Modal visible={visible} animationType="none" transparent onRequestClose={closeWithAnimation}>
       <View style={styles.modalOverlay}>
-        <TouchableOpacity style={styles.modalDismissArea} activeOpacity={1} onPress={onClose} />
-        <View style={[styles.modalSheet, { backgroundColor: isDark ? '#121212' : '#ffffff', borderColor: theme.border }]}>
+        <TouchableOpacity style={styles.modalDismissArea} activeOpacity={1} onPress={handleBackdropPress} />
+        <Animated.View
+          style={[
+            styles.modalSheet,
+            {
+              backgroundColor: isDark ? '#121212' : '#ffffff',
+              borderColor: theme.border,
+              transform: [{ translateY }],
+            },
+          ]}
+          {...panResponder.panHandlers}
+        >
           <View style={styles.sheetHandle} />
 
           {/* Modal Header */}
@@ -184,14 +208,20 @@ export const CreateDelegationModal: React.FC<CreateDelegationModalProps> = ({
               </Text>
             </View>
             <TouchableOpacity
-              onPress={onClose}
+              onPress={closeWithAnimation}
               style={[styles.closeIconBtn, { backgroundColor: isDark ? '#1e1e1e' : '#f1f5f9' }]}
             >
               <Feather name="x" size={16} color={theme.text} />
             </TouchableOpacity>
           </View>
 
-          <ScrollView showsVerticalScrollIndicator={false} style={styles.modalBody}>
+          <ScrollView
+            showsVerticalScrollIndicator={false}
+            style={styles.modalBody}
+            scrollEventThrottle={16}
+            onScroll={handleScroll}
+            onScrollEndDrag={handleScrollEndDrag}
+          >
             {/* Title */}
             <View style={styles.inputGroup}>
               <Text style={[styles.label, { color: theme.text }]}>Task Title *</Text>
@@ -553,7 +583,7 @@ export const CreateDelegationModal: React.FC<CreateDelegationModalProps> = ({
               </TouchableOpacity>
             </View>
           </ScrollView>
-        </View>
+        </Animated.View>
       </View>
     </Modal>
   );

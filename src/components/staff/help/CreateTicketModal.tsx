@@ -13,11 +13,13 @@ import {
   Alert,
   Platform,
   KeyboardAvoidingView,
+  Animated,
 } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import * as DocumentPicker from 'expo-document-picker';
 import { useTheme } from '../../../hooks/useTheme';
 import { Brand } from '../../../constants/theme';
+import { useBottomSheetDismiss } from '../../../hooks/useBottomSheetDismiss';
 import {
   HelpCategory,
   HelpPriority,
@@ -59,6 +61,18 @@ export const CreateTicketModal: React.FC<CreateTicketModalProps> = ({
   onCreated,
 }) => {
   const { theme, isDark } = useTheme();
+
+  const {
+    translateY,
+    panResponder,
+    closeWithAnimation,
+    handleBackdropPress,
+    handleScroll,
+    handleScrollEndDrag,
+  } = useBottomSheetDismiss({
+    visible,
+    onClose,
+  });
 
   // Form Fields
   const [title, setTitle] = useState('');
@@ -169,7 +183,7 @@ export const CreateTicketModal: React.FC<CreateTicketModalProps> = ({
       await helpService.createTicket(apiUrl, token, payload);
       Alert.alert('Success', 'Help ticket created successfully!');
       onCreated();
-      onClose();
+      closeWithAnimation();
     } catch (err: any) {
       Alert.alert('Error', err.message || 'Failed to create ticket.');
     } finally {
@@ -189,9 +203,9 @@ export const CreateTicketModal: React.FC<CreateTicketModalProps> = ({
   return (
     <Modal
       visible={visible}
-      animationType="slide"
+      animationType="none"
       transparent
-      onRequestClose={onClose}
+      onRequestClose={closeWithAnimation}
     >
       <KeyboardAvoidingView
         style={styles.backdrop}
@@ -200,17 +214,19 @@ export const CreateTicketModal: React.FC<CreateTicketModalProps> = ({
         <TouchableOpacity
           style={styles.backdropOverlay}
           activeOpacity={1}
-          onPress={onClose}
+          onPress={handleBackdropPress}
         />
 
-        <View
+        <Animated.View
           style={[
             styles.sheetContainer,
             {
               backgroundColor: isDark ? '#141414' : '#ffffff',
               borderColor: isDark ? '#262626' : '#e2e8f0',
+              transform: [{ translateY }],
             },
           ]}
+          {...panResponder.panHandlers}
         >
           {/* Sheet Handle */}
           <View style={styles.sheetHandleWrapper}>
@@ -253,7 +269,7 @@ export const CreateTicketModal: React.FC<CreateTicketModalProps> = ({
             </View>
 
             <TouchableOpacity
-              onPress={onClose}
+              onPress={closeWithAnimation}
               style={[
                 styles.closeBtn,
                 { backgroundColor: isDark ? '#222222' : '#f1f5f9' },
@@ -272,6 +288,9 @@ export const CreateTicketModal: React.FC<CreateTicketModalProps> = ({
           <ScrollView
             showsVerticalScrollIndicator={false}
             contentContainerStyle={styles.formContent}
+            scrollEventThrottle={16}
+            onScroll={handleScroll}
+            onScrollEndDrag={handleScrollEndDrag}
           >
             {/* Title */}
             <View style={styles.fieldGroup}>
@@ -701,7 +720,7 @@ export const CreateTicketModal: React.FC<CreateTicketModalProps> = ({
                 styles.cancelBtn,
                 { borderColor: isDark ? '#333333' : '#e2e8f0' },
               ]}
-              onPress={onClose}
+              onPress={closeWithAnimation}
               disabled={submitting}
             >
               <Text
@@ -730,7 +749,7 @@ export const CreateTicketModal: React.FC<CreateTicketModalProps> = ({
               )}
             </TouchableOpacity>
           </View>
-        </View>
+        </Animated.View>
       </KeyboardAvoidingView>
     </Modal>
   );

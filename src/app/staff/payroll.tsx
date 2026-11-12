@@ -36,7 +36,7 @@ type ActiveTab = 'slips' | 'structure';
 export default function PayrollScreen() {
   const router = useRouter();
   const { apiUrl, token, user } = useAuth();
-  const { isDark } = useTheme();
+  const { theme, isDark } = useTheme();
 
   const employeeId = user?.employeeId || user?.employee?.id || user?.id || '';
 
@@ -247,17 +247,15 @@ export default function PayrollScreen() {
       >
         <TouchableOpacity
           onPress={handleBack}
-          style={[
-            styles.navBackBtn,
-            { backgroundColor: isDark ? '#1a1a1a' : '#f1f5f9' },
-          ]}
-          hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+          style={styles.backBtn}
+          activeOpacity={0.7}
         >
           <Feather
             name="chevron-left"
             size={20}
-            color={isDark ? '#ffffff' : '#0f172a'}
+            color={theme.text}
           />
+          <Text style={[styles.backBtnText, { color: theme.textSecondary }]}>Back</Text>
         </TouchableOpacity>
 
         <View style={styles.navTitleContainer}>
@@ -536,12 +534,16 @@ const styles = StyleSheet.create({
     paddingBottom: 12,
     borderBottomWidth: 1,
   },
-  navBackBtn: {
-    width: 38,
-    height: 38,
-    borderRadius: 12,
+  backBtn: {
+    flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
+    gap: 4,
+    paddingVertical: 4,
+    paddingRight: 8,
+  },
+  backBtnText: {
+    fontSize: 12,
+    fontWeight: '700',
   },
   navTitleContainer: {
     alignItems: 'center',

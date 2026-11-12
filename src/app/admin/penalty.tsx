@@ -173,18 +173,19 @@ export default function AdminPenaltyScreen() {
       >
         {/* Back Button */}
         <TouchableOpacity
-          onPress={() => router.replace('/admin/settings' as any)}
+          onPress={() => {
+            if (router.canGoBack()) {
+              router.back();
+            } else {
+              router.replace('/admin/settings' as any);
+            }
+          }}
           hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
-          style={[
-            styles.headerBackBtn,
-            {
-              backgroundColor: isDark ? 'rgba(255,255,255,0.08)' : '#f1f5f9',
-              borderColor: isDark ? 'rgba(255,255,255,0.12)' : '#e2e8f0',
-            },
-          ]}
+          style={styles.backBtn}
           activeOpacity={0.7}
         >
-          <Feather name="arrow-left" size={18} color={theme.text} />
+          <Feather name="chevron-left" size={20} color={theme.text} />
+          <Text style={[styles.backBtnText, { color: theme.textSecondary }]}>Back</Text>
         </TouchableOpacity>
 
         {/* Screen Title */}
@@ -361,13 +362,16 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
     borderBottomWidth: 1,
   },
-  headerBackBtn: {
-    width: 38,
-    height: 38,
-    borderRadius: 12,
-    borderWidth: 1,
+  backBtn: {
+    flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
+    gap: 4,
+    paddingVertical: 4,
+    paddingRight: 8,
+  },
+  backBtnText: {
+    fontSize: 12,
+    fontWeight: '700',
   },
   headerTitleWrap: {
     flex: 1,
@@ -380,7 +384,7 @@ const styles = StyleSheet.create({
     letterSpacing: -0.2,
   },
   headerPlaceholder: {
-    width: 38,
+    width: 50,
   },
   scrollContainer: {
     paddingHorizontal: 16,

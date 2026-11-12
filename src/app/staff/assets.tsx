@@ -35,7 +35,7 @@ import { ReportIssueModal } from '../../components/staff/asset/ReportIssueModal'
 export default function AssetsScreen() {
   const router = useRouter();
   const { apiUrl, token, user, hasCapability } = useAuth();
-  const { isDark } = useTheme();
+  const { theme, isDark } = useTheme();
 
   // Tab State: 'ASSETS' vs 'REQUESTS'
   const [activeTab, setActiveTab] = useState<'ASSETS' | 'REQUESTS'>('ASSETS');
@@ -349,22 +349,6 @@ export default function AssetsScreen() {
               ? 'Try searching with another asset tag, model or serial number.'
               : 'Laptops, workstations, and company hardware assigned to you by IT administration will appear here.'}
           </Text>
-
-          {canRequestAsset && !searchTerm && (
-            <TouchableOpacity
-              style={styles.emptyActionBtn}
-              onPress={() => setShowRequestModal(true)}
-              activeOpacity={0.8}
-            >
-              <Feather
-                name="plus"
-                size={14}
-                color="#ffffff"
-                style={{ marginRight: 6 }}
-              />
-              <Text style={styles.emptyActionBtnText}>Request Equipment</Text>
-            </TouchableOpacity>
-          )}
         </View>
       );
     }
@@ -410,22 +394,6 @@ export default function AssetsScreen() {
         >
           You have not submitted any hardware or equipment requests yet.
         </Text>
-
-        {canRequestAsset && (
-          <TouchableOpacity
-            style={styles.emptyActionBtn}
-            onPress={() => setShowRequestModal(true)}
-            activeOpacity={0.8}
-          >
-            <Feather
-              name="plus"
-              size={14}
-              color="#ffffff"
-              style={{ marginRight: 6 }}
-            />
-            <Text style={styles.emptyActionBtnText}>Request New Asset</Text>
-          </TouchableOpacity>
-        )}
       </View>
     );
   };
@@ -452,17 +420,15 @@ export default function AssetsScreen() {
       >
         <TouchableOpacity
           onPress={handleBack}
-          style={[
-            styles.navBackBtn,
-            { backgroundColor: isDark ? '#1a1a1a' : '#f1f5f9' },
-          ]}
-          hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+          style={styles.backBtn}
+          activeOpacity={0.7}
         >
           <Feather
             name="chevron-left"
             size={20}
-            color={isDark ? '#ffffff' : '#0f172a'}
+            color={theme.text}
           />
+          <Text style={[styles.backBtnText, { color: theme.textSecondary }]}>Back</Text>
         </TouchableOpacity>
 
         <View style={styles.navTitleContainer}>
@@ -597,16 +563,18 @@ export default function AssetsScreen() {
             }
           />
 
-          {/* Floating Action Button: + Request Asset */}
+          {/* Floating Action Button: + Request Asset (Centered) */}
           {canRequestAsset && (
-            <TouchableOpacity
-              style={[styles.fabBtn, { backgroundColor: Brand.orange }]}
-              onPress={() => setShowRequestModal(true)}
-              activeOpacity={0.85}
-            >
-              <Feather name="plus" size={18} color="#ffffff" />
-              <Text style={styles.fabBtnText}>Request Asset</Text>
-            </TouchableOpacity>
+            <View style={styles.fabWrap} pointerEvents="box-none">
+              <TouchableOpacity
+                style={[styles.fabBtn, { backgroundColor: Brand.orange }]}
+                onPress={() => setShowRequestModal(true)}
+                activeOpacity={0.85}
+              >
+                <Feather name="plus" size={18} color="#ffffff" />
+                <Text style={styles.fabBtnText}>Request Asset</Text>
+              </TouchableOpacity>
+            </View>
           )}
         </View>
       )}
@@ -661,12 +629,16 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
     borderBottomWidth: 1,
   },
-  navBackBtn: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
+  backBtn: {
+    flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
+    gap: 4,
+    paddingVertical: 4,
+    paddingRight: 8,
+  },
+  backBtnText: {
+    fontSize: 12,
+    fontWeight: '700',
   },
   navTitleContainer: {
     alignItems: 'center',
@@ -727,21 +699,8 @@ const styles = StyleSheet.create({
     fontSize: 12,
     lineHeight: 18,
     textAlign: 'center',
-    marginBottom: 16,
+    marginBottom: 0,
     paddingHorizontal: 12,
-  },
-  emptyActionBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: Brand.orange,
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-    borderRadius: 12,
-  },
-  emptyActionBtnText: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: '#ffffff',
   },
   restrictedContainer: {
     flex: 1,
@@ -844,10 +803,15 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: Brand.orange,
   },
-  fabBtn: {
+  fabWrap: {
     position: 'absolute',
     bottom: 24,
-    right: 16,
+    left: 0,
+    right: 0,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  fabBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: 18,

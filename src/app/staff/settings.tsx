@@ -452,6 +452,12 @@ export default function StaffSettingsScreen() {
             onPress: () => router.push('/staff/leave' as any),
           },
           {
+            id: 'appointments',
+            title: 'Appointments',
+            icon: 'calendar',
+            onPress: () => router.push('/staff/appointment' as any),
+          },
+          {
             id: 'penalties',
             title: 'My Penalties',
             icon: 'alert-triangle',
@@ -537,6 +543,12 @@ export default function StaffSettingsScreen() {
               }),
           },
           {
+            id: 'challans',
+            title: 'Tax Challans',
+            icon: 'layers',
+            onPress: () => router.push('/staff/challan' as any),
+          },
+          {
             id: 'payments',
             title: 'Payments',
             icon: 'dollar-sign',
@@ -562,6 +574,12 @@ export default function StaffSettingsScreen() {
               hasCap('list_payslips')
             );
           if (i.id === 'appointments') return hasCap('list_appointments');
+          if (i.id === 'challans')
+            return (
+              hasCap('list_challans') ||
+              hasCap('list_own_challans') ||
+              hasCap('create_challan')
+            );
           if (i.id === 'payments')
             return (
               hasCap('list_payments') ||
@@ -587,18 +605,7 @@ export default function StaffSettingsScreen() {
             id: 'office-docs',
             title: 'Office Docs',
             icon: 'folder',
-            onPress: () =>
-              setActiveModule({
-                title: 'Office Docs',
-                subtitle: 'Official company letterheads, formats, and templates.',
-                icon: 'folder',
-                tag: 'Documentation',
-                details: [
-                  { label: 'Access', value: 'Company Repository' },
-                  { label: 'Formats', value: 'PDF, DOCX, XLSX' },
-                ],
-                actionLabel: 'Browse Docs',
-              }),
+            onPress: () => router.push('/staff/office-docs' as any),
           },
           {
             id: 'challans',
@@ -723,11 +730,19 @@ export default function StaffSettingsScreen() {
       {/* Instagram Header with Back Arrow & Title */}
       <View style={[styles.header, { backgroundColor: theme.background }]}>
         <TouchableOpacity
-          onPress={() => router.back()}
+          onPress={() => {
+            if (router.canGoBack()) {
+              router.back();
+            } else {
+              router.replace('/staff' as any);
+            }
+          }}
           hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
           style={styles.backBtn}
+          activeOpacity={0.7}
         >
-          <Feather name="arrow-left" size={24} color={theme.text} />
+          <Feather name="chevron-left" size={20} color={theme.text} />
+          <Text style={[styles.backBtnText, { color: theme.textSecondary }]}>Back</Text>
         </TouchableOpacity>
         <Text style={[styles.headerTitle, { color: theme.text }]}>Settings and activity</Text>
       </View>
@@ -1142,7 +1157,16 @@ const styles = StyleSheet.create({
     paddingBottom: 12,
   },
   backBtn: {
-    marginRight: 16,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingVertical: 4,
+    paddingRight: 8,
+    marginRight: 8,
+  },
+  backBtnText: {
+    fontSize: 12,
+    fontWeight: '700',
   },
   headerTitle: {
     fontSize: 22,

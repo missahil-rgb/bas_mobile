@@ -9,6 +9,7 @@ export interface FileAttachment {
 
 export interface UploadMultipartOptions {
   url: string;
+  method?: 'POST' | 'PATCH' | 'PUT';
   token?: string | null;
   fileFieldName?: string;
   file?: FileAttachment | null;
@@ -65,8 +66,9 @@ export function uploadMultipart<T = any>(options: UploadMultipartOptions): Promi
         }
       }
 
+      const method = options.method || 'POST';
       const xhr = new XMLHttpRequest();
-      xhr.open('POST', url);
+      xhr.open(method, url);
 
       if (token) {
         xhr.setRequestHeader('Authorization', `Bearer ${token}`);

@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useCallback, useMemo } from 'react';
+import React, { useEffect, useState, useCallback, useMemo, useRef } from 'react';
 import {
   View,
   Text,
@@ -20,6 +20,7 @@ import { Feather } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import * as FileSystem from 'expo-file-system/legacy';
 import * as DocumentPicker from 'expo-document-picker';
+import * as ImagePicker from 'expo-image-picker';
 import * as WebBrowser from 'expo-web-browser';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../hooks/useTheme';
@@ -45,6 +46,8 @@ export interface DocTypeOption {
 export default function StaffProfileScreen() {
   const router = useRouter();
   const { token, user, apiUrl, refreshUser } = useAuth();
+  const userRef = useRef(user);
+  userRef.current = user;
   const { theme, isDark } = useTheme();
 
   const [loading, setLoading] = useState(true);
@@ -57,6 +60,9 @@ export default function StaffProfileScreen() {
   const [showEditModal, setShowEditModal] = useState(false);
   const [showPasswordModal, setShowPasswordModal] = useState(false);
   const [showUploadModal, setShowUploadModal] = useState(false);
+  const [showPhotoActionModal, setShowPhotoActionModal] = useState(false);
+  const [showViewPhotoModal, setShowViewPhotoModal] = useState(false);
+  const [uploadingAvatar, setUploadingAvatar] = useState(false);
 
   // Documents state
   const [documents, setDocuments] = useState<StaffDocument[]>([]);
@@ -78,20 +84,20 @@ export default function StaffProfileScreen() {
 
   // Profile data
   const [profile, setProfile] = useState<any>({
-    firstName: '',
-    lastName: '',
-    username: '',
-    email: '',
-    phoneNumber: '',
-    role: 'Staff',
-    employeeId: '',
+    firstName: user?.firstName || '',
+    lastName: user?.lastName || '',
+    username: user?.username || '',
+    email: user?.email || '',
+    phoneNumber: user?.phoneNumber || '',
+    role: user?.roles?.[0] || 'Staff',
+    employeeId: user?.employeeId || '',
     department: 'Operations',
     designation: 'Associate',
     address: '',
     dateOfBirth: '',
     dateOfJoining: '',
     gender: 'UNDISCLOSED',
-    profilePicture: '',
+    profilePicture: user?.profilePicture || '',
   });
 
   // Edit form state
@@ -128,8 +134,8 @@ export default function StaffProfileScreen() {
           employeeId: userProfile.employeeId || userProfile.employee?.id || 'EMP-2026',
           firstName: userProfile.firstName || '',
           lastName: userProfile.lastName || '',
-          username: userProfile.username || user?.username || 'user',
-          email: userProfile.email || user?.email || '',
+          username: userProfile.username || userRef.current?.username || 'user',
+          email: userProfile.email || userRef.current?.email || '',
           phoneNumber: userProfile.phoneNumber || '',
           role: userProfile.roles?.[0] || 'Staff',
           department:
@@ -162,7 +168,7 @@ export default function StaffProfileScreen() {
       setLoading(false);
       setRefreshing(false);
     }
-  }, [token, apiUrl, user]);
+  }, [token, apiUrl]);
 
   const fetchDocuments = useCallback(async () => {
     if (!token) return;
@@ -614,13 +620,15 @@ export default function StaffProfileScreen() {
     ((profile.firstName?.[0] || '') + (profile.lastName?.[0] || '')).toUpperCase() ||
     (profile.username?.[0] || 'U').toUpperCase();
 
+  const currentPic = profile.profilePicture || user?.profilePicture;
+
   const avatarUri = useMemo(() => {
-    if (!profile.profilePicture || avatarError) return null;
+    if (!currentPic || avatarError) return null;
     if (triedProdFallback) {
-      return getProductionFileUrl(profile.profilePicture);
+      return getProductionFileUrl(currentPic);
     }
-    return buildFileUrl(profile.profilePicture, apiUrl);
-  }, [profile.profilePicture, apiUrl, avatarError, triedProdFallback]);
+    return buildFileUrl(currentPic, apiUrl);
+  }, [currentPic, apiUrl, avatarError, triedProdFallback]);
 
   const handleAvatarError = () => {
     if (!triedProdFallback) {
@@ -628,6 +636,315 @@ export default function StaffProfileScreen() {
       setTriedProdFallback(true);
     } else {
       setAvatarError(true);
+    }
+  };
+
+  const handleViewPhoto = () => {
+    setShowPhotoActionModal(false);
+    setShowViewPhotoModal(true);
+  };
+
+  const uploadProfilePhoto = async (asset: ImagePicker.ImagePickerAsset) => {
+    if (!token || !apiUrl) return;
+    setUploadingAvatar(true);
+    try {
+      const ext = asset.mimeType?.split('/')[1] || 'jpg';
+      const fileName = asset.fileName || `avatar_${Date.now()}.${ext}`;
+
+      const res = await uploadMultipart({
+        url: `${apiUrl}/profile/me`,
+        method: 'PATCH',
+        token,
+        fileFieldName: 'profilePicture',
+        file: {
+          uri: asset.uri,
+          name: fileName,
+          type: asset.mimeType || 'image/jpeg',
+        },
+      });
+
+      setAvatarError(false);
+      setTriedProdFallback(false);
+
+      const updatedPath =
+        res?.employee?.profilePicture ||
+        res?.data?.profilePicture ||
+        res?.profilePicture;
+
+      if (updatedPath) {
+        setProfile((prev: any) => ({ ...prev, profilePicture: updatedPath }));
+      }
+
+      if (refreshUser) {
+        await refreshUser();
+      } else {
+        await fetchProfile();
+      }
+
+      if (Platform.OS === 'web') {
+        window.alert('Profile picture updated successfully!');
+      } else {
+        Alert.alert('Success', 'Profile picture updated successfully!');
+      }
+    } catch (err: any) {
+      console.error('Failed to upload profile picture:', err);
+      if (Platform.OS === 'web') {
+        window.alert(err.message || 'Could not update profile picture.');
+      } else {
+        Alert.alert('Upload Failed', err.message || 'Could not update profile picture.');
+      }
+    } finally {
+      setUploadingAvatar(false);
+    }
+  };
+
+  const ensureGalleryPermission = async (): Promise<boolean> => {
+    if (Platform.OS === 'web') return true;
+
+    try {
+      // 1. Check current status
+      const current = await ImagePicker.getMediaLibraryPermissionsAsync();
+      if (current.granted) {
+        return true;
+      }
+
+      // 2. Request permission explicitly from the user via native OS dialog
+      const requested = await ImagePicker.requestMediaLibraryPermissionsAsync();
+      if (requested.granted) {
+        return true;
+      }
+
+      // 3. Permission was NOT granted -> block upload and guide user
+      if (!requested.canAskAgain) {
+        Alert.alert(
+          'Photo Permission Required',
+          'Permission to access your photos is required to select and upload a profile picture. Please enable photo access in your device settings.',
+          [
+            { text: 'Cancel', style: 'cancel' },
+            {
+              text: 'Open Settings',
+              onPress: () => {
+                Linking.openSettings().catch(() => {});
+              },
+            },
+          ]
+        );
+      } else {
+        Alert.alert(
+          'Permission Denied',
+          'Photo library permission was not granted. You cannot upload a photo without granting permission.'
+        );
+      }
+      return false;
+    } catch (err: any) {
+      console.warn('Gallery permission error:', err);
+      Alert.alert('Permission Error', err.message || 'Unable to request photo permission.');
+      return false;
+    }
+  };
+
+  const ensureCameraPermission = async (): Promise<boolean> => {
+    if (Platform.OS === 'web') return true;
+
+    try {
+      // 1. Check current camera permission
+      const current = await ImagePicker.getCameraPermissionsAsync();
+      if (current.granted) {
+        return true;
+      }
+
+      // 2. Request camera permission explicitly from the user via native OS dialog
+      const requested = await ImagePicker.requestCameraPermissionsAsync();
+      if (requested.granted) {
+        return true;
+      }
+
+      // 3. Permission was NOT granted -> block upload and guide user
+      if (!requested.canAskAgain) {
+        Alert.alert(
+          'Camera Permission Required',
+          'Camera access is required to take and upload a profile picture. Please enable camera permission in your device settings.',
+          [
+            { text: 'Cancel', style: 'cancel' },
+            {
+              text: 'Open Settings',
+              onPress: () => {
+                Linking.openSettings().catch(() => {});
+              },
+            },
+          ]
+        );
+      } else {
+        Alert.alert(
+          'Permission Denied',
+          'Camera permission was not granted. You cannot take or upload a photo without granting camera permission.'
+        );
+      }
+      return false;
+    } catch (err: any) {
+      console.warn('Camera permission error:', err);
+      Alert.alert('Permission Error', err.message || 'Unable to request camera permission.');
+      return false;
+    }
+  };
+
+  const handlePickFromGallery = async () => {
+    setShowPhotoActionModal(false);
+
+    // Ask for permission first and ONLY proceed if permission was granted
+    const hasPermission = await ensureGalleryPermission();
+    if (!hasPermission) {
+      return;
+    }
+
+    try {
+      let result: ImagePicker.ImagePickerResult;
+      try {
+        result = await ImagePicker.launchImageLibraryAsync({
+          mediaTypes: ['images'],
+          allowsEditing: true,
+          aspect: [1, 1],
+          quality: 0.85,
+        });
+      } catch (cropErr) {
+        console.warn('Cropped image pick failed, falling back to uncropped:', cropErr);
+        result = await ImagePicker.launchImageLibraryAsync({
+          mediaTypes: ['images'],
+          allowsEditing: false,
+          quality: 0.85,
+        });
+      }
+
+      if (!result.canceled && result.assets && result.assets.length > 0) {
+        const asset = result.assets[0];
+        await uploadProfilePhoto(asset);
+      }
+    } catch (err: any) {
+      console.warn('Pick photo error:', err);
+      const msg = err?.message || 'Failed to select photo';
+      if (Platform.OS === 'web') {
+        window.alert(msg);
+      } else {
+        Alert.alert('Error', msg);
+      }
+    }
+  };
+
+  const handleTakePhoto = async () => {
+    setShowPhotoActionModal(false);
+
+    // Ask for permission first and ONLY proceed if permission was granted
+    const hasPermission = await ensureCameraPermission();
+    if (!hasPermission) {
+      return;
+    }
+
+    try {
+      let result: ImagePicker.ImagePickerResult;
+      try {
+        result = await ImagePicker.launchCameraAsync({
+          mediaTypes: ['images'],
+          allowsEditing: true,
+          aspect: [1, 1],
+          quality: 0.85,
+        });
+      } catch (cropErr) {
+        console.warn('Cropped camera capture failed, falling back to uncropped:', cropErr);
+        result = await ImagePicker.launchCameraAsync({
+          mediaTypes: ['images'],
+          allowsEditing: false,
+          quality: 0.85,
+        });
+      }
+
+      if (!result.canceled && result.assets && result.assets.length > 0) {
+        const asset = result.assets[0];
+        await uploadProfilePhoto(asset);
+      }
+    } catch (err: any) {
+      console.warn('Camera error:', err);
+      const msg = err?.message || 'Failed to capture photo';
+      if (Platform.OS === 'web') {
+        window.alert(msg);
+      } else {
+        Alert.alert('Error', msg);
+      }
+    }
+  };
+
+  const handleRemovePhoto = () => {
+    setShowPhotoActionModal(false);
+    if (!currentPic) {
+      if (Platform.OS === 'web') {
+        window.alert('You currently do not have a custom profile picture set.');
+      } else {
+        Alert.alert('No Photo', 'You currently do not have a custom profile picture set.');
+      }
+      return;
+    }
+
+    const confirmRemove = async () => {
+      if (!token || !apiUrl) return;
+      setUploadingAvatar(true);
+      try {
+        const res = await fetch(`${apiUrl}/profile/me`, {
+          method: 'PATCH',
+          headers: {
+            Authorization: `Bearer ${token}`,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({ profilePicture: null }),
+        });
+
+        if (!res.ok) {
+          const errData = await res.json().catch(() => ({}));
+          throw new Error(errData.error || errData.message || 'Failed to remove picture');
+        }
+
+        setProfile((prev: any) => ({ ...prev, profilePicture: '' }));
+        setAvatarError(false);
+        setTriedProdFallback(false);
+
+        if (refreshUser) {
+          await refreshUser();
+        } else {
+          await fetchProfile();
+        }
+
+        if (Platform.OS === 'web') {
+          window.alert('Profile picture removed successfully.');
+        } else {
+          Alert.alert('Success', 'Profile picture removed successfully.');
+        }
+      } catch (err: any) {
+        console.error('Failed to remove profile picture:', err);
+        if (Platform.OS === 'web') {
+          window.alert(err.message || 'Could not remove profile picture.');
+        } else {
+          Alert.alert('Error', err.message || 'Could not remove profile picture.');
+        }
+      } finally {
+        setUploadingAvatar(false);
+      }
+    };
+
+    if (Platform.OS === 'web') {
+      if (window.confirm('Are you sure you want to remove your profile picture?')) {
+        confirmRemove();
+      }
+    } else {
+      Alert.alert(
+        'Remove Photo',
+        'Are you sure you want to remove your profile picture? Your avatar will revert to your name initials.',
+        [
+          { text: 'Cancel', style: 'cancel' },
+          {
+            text: 'Remove',
+            style: 'destructive',
+            onPress: confirmRemove,
+          },
+        ]
+      );
     }
   };
 
@@ -663,14 +980,22 @@ export default function StaffProfileScreen() {
       {/* Top Header */}
       <View style={[styles.header, { backgroundColor: bg, borderBottomColor: dividerColor }]}>
         <TouchableOpacity
-          onPress={() => router.replace('/staff/settings' as any)}
+          onPress={() => {
+            if (router.canGoBack()) {
+              router.back();
+            } else {
+              router.replace('/staff/settings' as any);
+            }
+          }}
           hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
           style={styles.backBtn}
+          activeOpacity={0.7}
         >
-          <Feather name="arrow-left" size={24} color={textColor} />
+          <Feather name="chevron-left" size={20} color={textColor} />
+          <Text style={[styles.backBtnText, { color: textMutedColor }]}>Back</Text>
         </TouchableOpacity>
         <Text style={[styles.headerTitle, { color: textColor }]}>Profile</Text>
-        <View style={{ width: 24 }} />
+        <View style={styles.headerPlaceholder} />
       </View>
 
       {loading ? (
@@ -693,20 +1018,54 @@ export default function StaffProfileScreen() {
         >
           {/* Hero Profile Section */}
           <View style={styles.heroSection}>
-            {/* Avatar with Subtle Warm Accent Ring */}
+            {/* Avatar with Subtle Warm Accent Ring & Camera Badge */}
             <View style={styles.avatarWrap}>
-              {avatarUri ? (
-                <Image
-                  key={avatarUri}
-                  source={{ uri: avatarUri }}
-                  style={[styles.avatarImg, { borderColor: avatarBorderColor }]}
-                  onError={handleAvatarError}
-                />
-              ) : (
-                <View style={[styles.avatarFallback, { backgroundColor: avatarFallbackBg, borderColor: avatarBorderColor }]}>
-                  <Text style={[styles.avatarInitials, { color: orangeIconColor }]}>{initials}</Text>
-                </View>
-              )}
+              <TouchableOpacity
+                activeOpacity={0.88}
+                onPress={() => setShowPhotoActionModal(true)}
+                style={styles.avatarTouch}
+              >
+                {avatarUri ? (
+                  <Image
+                    key={avatarUri}
+                    source={{ uri: avatarUri }}
+                    style={[styles.avatarImg, { borderColor: avatarBorderColor }]}
+                    onError={handleAvatarError}
+                  />
+                ) : (
+                  <View
+                    style={[
+                      styles.avatarFallback,
+                      { backgroundColor: avatarFallbackBg, borderColor: avatarBorderColor },
+                    ]}
+                  >
+                    <Text style={[styles.avatarInitials, { color: orangeIconColor }]}>
+                      {initials}
+                    </Text>
+                  </View>
+                )}
+
+                {/* Loading indicator overlay during upload/delete */}
+                {uploadingAvatar && (
+                  <View style={styles.avatarLoadingOverlay}>
+                    <ActivityIndicator size="small" color="#ffffff" />
+                  </View>
+                )}
+              </TouchableOpacity>
+
+              {/* Camera Icon Badge in the photo */}
+              <TouchableOpacity
+                style={[
+                  styles.cameraBadgeBtn,
+                  { borderColor: bg, backgroundColor: orangeAccent },
+                ]}
+                activeOpacity={0.85}
+                onPress={() => setShowPhotoActionModal(true)}
+                disabled={uploadingAvatar}
+                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+              >
+                <Feather name="camera" size={13} color="#ffffff" />
+              </TouchableOpacity>
             </View>
 
             {/* Name with Verified Check */}
@@ -1391,6 +1750,208 @@ export default function StaffProfileScreen() {
           </View>
         </Modal>
       )}
+
+      {/* 4. PROFILE PHOTO ACTION MODAL (Edit, Remove, View) */}
+      <Modal
+        visible={showPhotoActionModal}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setShowPhotoActionModal(false)}
+      >
+        <TouchableOpacity
+          style={styles.photoActionOverlay}
+          activeOpacity={1}
+          onPress={() => setShowPhotoActionModal(false)}
+        >
+          <TouchableOpacity
+            activeOpacity={1}
+            style={[
+              styles.photoActionSheet,
+              { backgroundColor: sheetBg, borderTopColor: dividerColor },
+            ]}
+          >
+            <View
+              style={[
+                styles.photoActionHandle,
+                { backgroundColor: isDark ? '#333333' : '#cbd5e1' },
+              ]}
+            />
+            <Text style={[styles.photoActionTitle, { color: textColor }]}>
+              Profile Photo
+            </Text>
+
+            {/* Option 1: View Photo */}
+            <TouchableOpacity
+              style={[
+                styles.photoActionItem,
+                { backgroundColor: isDark ? '#1a1a1a' : '#f8fafc' },
+              ]}
+              onPress={handleViewPhoto}
+              activeOpacity={0.7}
+            >
+              <View
+                style={[
+                  styles.photoActionIconBox,
+                  { backgroundColor: isDark ? 'rgba(59, 130, 246, 0.15)' : '#eff6ff' },
+                ]}
+              >
+                <Feather name="eye" size={18} color="#3b82f6" />
+              </View>
+              <Text style={[styles.photoActionItemText, { color: textColor }]}>
+                View Profile Picture
+              </Text>
+              <Feather name="chevron-right" size={16} color={textMutedColor} />
+            </TouchableOpacity>
+
+            {/* Option 2: Choose from Gallery (Edit) */}
+            <TouchableOpacity
+              style={[
+                styles.photoActionItem,
+                { backgroundColor: isDark ? '#1a1a1a' : '#f8fafc' },
+              ]}
+              onPress={handlePickFromGallery}
+              activeOpacity={0.7}
+            >
+              <View
+                style={[
+                  styles.photoActionIconBox,
+                  { backgroundColor: isDark ? 'rgba(249, 115, 22, 0.15)' : '#fff7ed' },
+                ]}
+              >
+                <Feather name="image" size={18} color={orangeAccent} />
+              </View>
+              <Text style={[styles.photoActionItemText, { color: textColor }]}>
+                {avatarUri ? 'Change from Gallery' : 'Upload from Gallery'}
+              </Text>
+              <Feather name="chevron-right" size={16} color={textMutedColor} />
+            </TouchableOpacity>
+
+            {/* Option 3: Take Photo with Camera (Edit) */}
+            <TouchableOpacity
+              style={[
+                styles.photoActionItem,
+                { backgroundColor: isDark ? '#1a1a1a' : '#f8fafc' },
+              ]}
+              onPress={handleTakePhoto}
+              activeOpacity={0.7}
+            >
+              <View
+                style={[
+                  styles.photoActionIconBox,
+                  { backgroundColor: isDark ? 'rgba(16, 185, 129, 0.15)' : '#ecfdf5' },
+                ]}
+              >
+                <Feather name="camera" size={18} color="#10b981" />
+              </View>
+              <Text style={[styles.photoActionItemText, { color: textColor }]}>
+                Take Photo with Camera
+              </Text>
+              <Feather name="chevron-right" size={16} color={textMutedColor} />
+            </TouchableOpacity>
+
+            {/* Option 4: Remove Photo */}
+            <TouchableOpacity
+              style={[
+                styles.photoActionItem,
+                { backgroundColor: isDark ? 'rgba(239, 68, 68, 0.08)' : '#fef2f2' },
+              ]}
+              onPress={handleRemovePhoto}
+              activeOpacity={0.7}
+            >
+              <View
+                style={[
+                  styles.photoActionIconBox,
+                  { backgroundColor: isDark ? 'rgba(239, 68, 68, 0.15)' : '#fee2e2' },
+                ]}
+              >
+                <Feather name="trash-2" size={18} color="#ef4444" />
+              </View>
+              <Text style={[styles.photoActionItemText, { color: '#ef4444' }]}>
+                Remove Profile Picture
+              </Text>
+              <Feather name="chevron-right" size={16} color="#ef4444" />
+            </TouchableOpacity>
+
+            {/* Option 5: Cancel */}
+            <TouchableOpacity
+              style={[
+                styles.photoActionCancelBtn,
+                { backgroundColor: isDark ? '#262626' : '#f1f5f9' },
+              ]}
+              onPress={() => setShowPhotoActionModal(false)}
+              activeOpacity={0.7}
+            >
+              <Text style={[styles.photoActionCancelText, { color: textColor }]}>
+                Cancel
+              </Text>
+            </TouchableOpacity>
+          </TouchableOpacity>
+        </TouchableOpacity>
+      </Modal>
+
+      {/* 5. VIEW PHOTO FULL SCREEN MODAL */}
+      <Modal
+        visible={showViewPhotoModal}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setShowViewPhotoModal(false)}
+      >
+        <View style={styles.viewPhotoOverlay}>
+          {/* Top Bar */}
+          <View style={styles.viewPhotoHeader}>
+            <Text style={styles.viewPhotoTitle}>Profile Photo</Text>
+            <TouchableOpacity
+              style={styles.viewPhotoCloseBtn}
+              onPress={() => setShowViewPhotoModal(false)}
+              hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+            >
+              <Feather name="x" size={20} color="#ffffff" />
+            </TouchableOpacity>
+          </View>
+
+          {/* Large Center Photo */}
+          <View style={styles.viewPhotoImageContainer}>
+            {avatarUri ? (
+              <Image
+                source={{ uri: avatarUri }}
+                style={styles.viewPhotoLargeImage}
+                resizeMode="cover"
+              />
+            ) : (
+              <View
+                style={[
+                  styles.viewPhotoLargeFallback,
+                  { backgroundColor: avatarFallbackBg, borderColor: Brand.orange },
+                ]}
+              >
+                <Text style={[styles.viewPhotoLargeInitials, { color: orangeIconColor }]}>
+                  {initials}
+                </Text>
+              </View>
+            )}
+          </View>
+
+          {/* Bottom Info & Edit Button */}
+          <View style={styles.viewPhotoFooter}>
+            <Text style={styles.viewPhotoName}>{fullName}</Text>
+            <Text style={styles.viewPhotoSub}>
+              {profile.designation} • {profile.department}
+            </Text>
+
+            <TouchableOpacity
+              style={styles.viewPhotoChangeBtn}
+              activeOpacity={0.85}
+              onPress={() => {
+                setShowViewPhotoModal(false);
+                setTimeout(() => setShowPhotoActionModal(true), 250);
+              }}
+            >
+              <Feather name="edit-2" size={14} color="#ffffff" />
+              <Text style={styles.viewPhotoChangeText}>Edit Photo</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
     </SafeAreaView>
   );
 }
@@ -1408,8 +1969,18 @@ const styles = StyleSheet.create({
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
   backBtn: {
-    width: 32,
-    alignItems: 'flex-start',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingVertical: 4,
+    paddingRight: 8,
+  },
+  backBtnText: {
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  headerPlaceholder: {
+    width: 48,
   },
   headerTitle: {
     fontSize: 18,
@@ -1436,7 +2007,48 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
   },
   avatarWrap: {
+    position: 'relative',
     marginBottom: 12,
+    alignSelf: 'center',
+  },
+  avatarTouch: {
+    position: 'relative',
+  },
+  avatarLoadingOverlay: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    borderRadius: 43,
+    backgroundColor: 'rgba(0, 0, 0, 0.5)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  cameraBadgeBtn: {
+    position: 'absolute',
+    bottom: -2,
+    right: -2,
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 2.5,
+    ...Platform.select({
+      ios: {
+        shadowColor: '#000',
+        shadowOffset: { width: 0, height: 2 },
+        shadowOpacity: 0.3,
+        shadowRadius: 3,
+      },
+      android: {
+        elevation: 5,
+      },
+      web: {
+        boxShadow: '0 2px 8px rgba(0,0,0,0.28)',
+      },
+    }),
   },
   avatarImg: {
     width: 86,
@@ -1925,6 +2537,150 @@ const styles = StyleSheet.create({
   modalPrimaryBtnText: {
     color: '#ffffff',
     fontSize: 15,
+    fontWeight: '700',
+  },
+
+  /* Profile Photo Action Sheet */
+  photoActionOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0, 0, 0, 0.6)',
+    justifyContent: 'flex-end',
+  },
+  photoActionSheet: {
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    paddingTop: 10,
+    paddingBottom: Platform.OS === 'ios' ? 36 : 24,
+    paddingHorizontal: 16,
+    borderTopWidth: 1,
+  },
+  photoActionHandle: {
+    width: 36,
+    height: 4,
+    borderRadius: 2,
+    alignSelf: 'center',
+    marginBottom: 12,
+  },
+  photoActionTitle: {
+    fontSize: 16,
+    fontWeight: '800',
+    textAlign: 'center',
+    marginBottom: 14,
+  },
+  photoActionItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 12,
+    paddingHorizontal: 12,
+    borderRadius: 14,
+    marginBottom: 8,
+    gap: 12,
+  },
+  photoActionIconBox: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  photoActionItemText: {
+    fontSize: 14,
+    fontWeight: '600',
+    flex: 1,
+  },
+  photoActionCancelBtn: {
+    marginTop: 6,
+    paddingVertical: 14,
+    borderRadius: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  photoActionCancelText: {
+    fontSize: 14,
+    fontWeight: '700',
+  },
+
+  /* View Photo Full Screen Modal */
+  viewPhotoOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0, 0, 0, 0.95)',
+    justifyContent: 'space-between',
+    paddingVertical: Platform.OS === 'ios' ? 48 : 24,
+    paddingHorizontal: 16,
+  },
+  viewPhotoHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 8,
+  },
+  viewPhotoTitle: {
+    color: '#ffffff',
+    fontSize: 16,
+    fontWeight: '700',
+  },
+  viewPhotoCloseBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: 'rgba(255, 255, 255, 0.15)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  viewPhotoImageContainer: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 20,
+  },
+  viewPhotoLargeImage: {
+    width: '90%',
+    aspectRatio: 1,
+    maxWidth: 340,
+    maxHeight: 340,
+    borderRadius: 20,
+    borderWidth: 2,
+    borderColor: 'rgba(255, 255, 255, 0.2)',
+  },
+  viewPhotoLargeFallback: {
+    width: 220,
+    height: 220,
+    borderRadius: 110,
+    borderWidth: 3,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  viewPhotoLargeInitials: {
+    fontSize: 72,
+    fontWeight: '800',
+  },
+  viewPhotoFooter: {
+    alignItems: 'center',
+    paddingBottom: 16,
+    gap: 6,
+  },
+  viewPhotoName: {
+    color: '#ffffff',
+    fontSize: 18,
+    fontWeight: '800',
+  },
+  viewPhotoSub: {
+    color: '#94a3b8',
+    fontSize: 12,
+  },
+  viewPhotoChangeBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: Brand.orange,
+    paddingHorizontal: 18,
+    paddingVertical: 10,
+    borderRadius: 20,
+    marginTop: 8,
+  },
+  viewPhotoChangeText: {
+    color: '#ffffff',
+    fontSize: 13,
     fontWeight: '700',
   },
 });

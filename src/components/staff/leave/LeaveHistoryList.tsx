@@ -14,7 +14,7 @@ import { Feather } from '@expo/vector-icons';
 import { Brand } from '../../../constants/theme';
 import { useTheme } from '../../../hooks/useTheme';
 import { buildFileUrl } from '../../../utils/fileHelper';
-import { LeaveRequest, leaveService } from './leaveService';
+import { LeaveRequest, leaveService, isLeaveDatePassed } from './leaveService';
 
 interface LeaveHistoryListProps {
   leaves: LeaveRequest[];
@@ -99,6 +99,16 @@ export const LeaveHistoryList: React.FC<LeaveHistoryListProps> = ({
   };
 
   const handleCancel = (item: LeaveRequest) => {
+    if (isLeaveDatePassed(item.startDate, item.endDate)) {
+      const msg = 'This leave request date has already passed and cannot be cancelled.';
+      if (Platform.OS === 'web') {
+        window.alert(msg);
+      } else {
+        Alert.alert('Cannot Cancel', msg);
+      }
+      return;
+    }
+
     const performCancel = async (reasonText?: string) => {
       setCancellingId(item.id);
       try {
@@ -432,7 +442,7 @@ export const LeaveHistoryList: React.FC<LeaveHistoryListProps> = ({
                       <View />
                     )}
 
-                    {item.status === 'PENDING' && (
+                    {item.status === 'PENDING' && !isLeaveDatePassed(item.startDate, item.endDate) && (
                       <TouchableOpacity
                         style={[styles.cancelBtn, isCancelling && { opacity: 0.6 }]}
                         disabled={isCancelling}

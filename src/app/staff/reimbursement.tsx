@@ -33,7 +33,7 @@ import { SubmitClaimModal } from '../../components/staff/reimbursement/SubmitCla
 export default function ReimbursementScreen() {
   const router = useRouter();
   const { apiUrl, token, user, hasCapability } = useAuth();
-  const { isDark } = useTheme();
+  const { theme, isDark } = useTheme();
 
   // Data States
   const [loading, setLoading] = useState(true);
@@ -295,17 +295,15 @@ export default function ReimbursementScreen() {
       >
         <TouchableOpacity
           onPress={handleBack}
-          style={[
-            styles.navBackBtn,
-            { backgroundColor: isDark ? '#1a1a1a' : '#f1f5f9' },
-          ]}
-          hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+          style={styles.backBtn}
+          activeOpacity={0.7}
         >
           <Feather
             name="chevron-left"
             size={20}
-            color={isDark ? '#ffffff' : '#0f172a'}
+            color={theme.text}
           />
+          <Text style={[styles.backBtnText, { color: theme.textSecondary }]}>Back</Text>
         </TouchableOpacity>
 
         <View style={styles.navTitleContainer}>
@@ -429,16 +427,18 @@ export default function ReimbursementScreen() {
             }
           />
 
-          {/* Floating Action Button: + Submit Claim */}
+          {/* Floating Action Button: + Submit Claim (Centered) */}
           {canCreateClaim && (
-            <TouchableOpacity
-              style={[styles.fabBtn, { backgroundColor: Brand.orange }]}
-              onPress={() => setShowSubmitModal(true)}
-              activeOpacity={0.85}
-            >
-              <Feather name="plus" size={18} color="#ffffff" />
-              <Text style={styles.fabBtnText}>Submit Claim</Text>
-            </TouchableOpacity>
+            <View style={styles.fabWrap} pointerEvents="box-none">
+              <TouchableOpacity
+                style={[styles.fabBtn, { backgroundColor: Brand.orange }]}
+                onPress={() => setShowSubmitModal(true)}
+                activeOpacity={0.85}
+              >
+                <Feather name="plus" size={18} color="#ffffff" />
+                <Text style={styles.fabBtnText}>Submit Claim</Text>
+              </TouchableOpacity>
+            </View>
           )}
         </View>
       )}
@@ -475,12 +475,16 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
     borderBottomWidth: 1,
   },
-  navBackBtn: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
+  backBtn: {
+    flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
+    gap: 4,
+    paddingVertical: 4,
+    paddingRight: 8,
+  },
+  backBtnText: {
+    fontSize: 12,
+    fontWeight: '700',
   },
   navTitleContainer: {
     alignItems: 'center',
@@ -602,10 +606,15 @@ const styles = StyleSheet.create({
     lineHeight: 19,
     textAlign: 'center',
   },
-  fabBtn: {
+  fabWrap: {
     position: 'absolute',
     bottom: 24,
-    right: 16,
+    left: 0,
+    right: 0,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  fabBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: 18,
