@@ -134,8 +134,6 @@ export const AppointmentList: React.FC<AppointmentListProps> = ({
     };
   }, [data]);
 
-  const isFiltered = selectedFilter !== 'ALL' || searchQuery.trim().length > 0;
-
   // Filtering Logic
   const filteredData = useMemo(() => {
     return data.filter((item) => {
@@ -244,30 +242,6 @@ export const AppointmentList: React.FC<AppointmentListProps> = ({
             </TouchableOpacity>
           )}
         </View>
-
-        {isFiltered && (
-          <TouchableOpacity
-            style={[
-              styles.resetBtn,
-              {
-                backgroundColor: isDark ? '#222222' : '#f1f5f9',
-                borderColor: isDark ? '#333333' : '#e2e8f0',
-              },
-            ]}
-            onPress={() => {
-              setSearchQuery('');
-              setSelectedFilter('ALL');
-            }}
-            activeOpacity={0.7}
-            hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
-          >
-            <Feather
-              name="rotate-ccw"
-              size={14}
-              color={isDark ? '#ffffff' : '#0f172a'}
-            />
-          </TouchableOpacity>
-        )}
 
         <TouchableOpacity
           style={[
@@ -629,14 +603,6 @@ const styles = StyleSheet.create({
   },
   clearSearchBtn: {
     padding: 4,
-  },
-  resetBtn: {
-    width: 44,
-    height: 44,
-    borderRadius: 14,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
   },
   refreshBtn: {
     width: 44,

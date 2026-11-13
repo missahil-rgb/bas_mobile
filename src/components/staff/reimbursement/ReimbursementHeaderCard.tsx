@@ -58,7 +58,7 @@ export const ReimbursementHeaderCard: React.FC<ReimbursementHeaderCardProps> = (
         </View>
       </View>
 
-      {/* Main Title & Subtitle */}
+      {/* Main Title */}
       <Text
         style={[
           styles.title,
@@ -68,52 +68,53 @@ export const ReimbursementHeaderCard: React.FC<ReimbursementHeaderCardProps> = (
         Expense Reimbursements
       </Text>
 
-      <Text
-        style={[
-          styles.subtitle,
-          { color: isDark ? '#8c8c8c' : '#64748b' },
-        ]}
-      >
-        Submit out-of-pocket operational costs, travel bills, and client
-        expenses for managerial review and direct bank settlement.
-      </Text>
-
-      {/* Stats Summary in Clean Text Form */}
+      {/* 2x2 Stats Grid:
+          Row 1: Total (left)   | Approved (right)
+          Row 2: Pending (left) | Claims (right)
+      */}
       <View
         style={[
-          styles.statsRow,
+          styles.statsGrid,
           {
-            borderTopColor: isDark ? '#262626' : '#f1f5f9',
+            borderTopColor: isDark
+              ? 'rgba(255, 255, 255, 0.08)'
+              : 'rgba(0, 0, 0, 0.06)',
           },
         ]}
       >
-        <Text
-          style={[
-            styles.statsText,
-            { color: isDark ? '#d4d4d4' : '#334155' },
-          ]}
-        >
-          <Text style={styles.statLabel}>Total: </Text>
-          <Text style={styles.statBold}>
-            {reimbursementService.formatInr(stats.totalClaimed)}
-          </Text>
-          <Text style={styles.separator}>  •  </Text>
+        {/* Row 1: Total & Approved */}
+        <View style={styles.gridRow}>
+          <View style={styles.statCol}>
+            <View style={[styles.dot, { backgroundColor: '#3b82f6' }]} />
+            <Text style={[styles.statLabel, { color: isDark ? '#a3a3a3' : '#64748b' }]}>
+              Total: <Text style={[styles.statValue, { color: isDark ? '#ffffff' : '#0f172a' }]}>{reimbursementService.formatInr(stats.totalClaimed)}</Text>
+            </Text>
+          </View>
 
-          <Text style={[styles.statLabel, { color: '#10b981' }]}>Approved: </Text>
-          <Text style={[styles.statBold, { color: '#10b981' }]}>
-            {reimbursementService.formatInr(stats.approvedAmount)}
-          </Text>
-          <Text style={styles.separator}>  •  </Text>
+          <View style={[styles.statCol, styles.statColRight]}>
+            <View style={[styles.dot, { backgroundColor: '#10b981' }]} />
+            <Text style={[styles.statLabel, { color: isDark ? '#a3a3a3' : '#64748b' }]}>
+              Approved: <Text style={[styles.statValue, { color: '#10b981' }]}>{reimbursementService.formatInr(stats.approvedAmount)}</Text>
+            </Text>
+          </View>
+        </View>
 
-          <Text style={[styles.statLabel, { color: Brand.orange }]}>Pending: </Text>
-          <Text style={[styles.statBold, { color: Brand.orange }]}>
-            {reimbursementService.formatInr(stats.pendingAmount)}
-          </Text>
-          <Text style={styles.separator}>  •  </Text>
+        {/* Row 2: Pending & Claims */}
+        <View style={[styles.gridRow, { marginTop: 8 }]}>
+          <View style={styles.statCol}>
+            <View style={[styles.dot, { backgroundColor: Brand.orange }]} />
+            <Text style={[styles.statLabel, { color: isDark ? '#a3a3a3' : '#64748b' }]}>
+              Pending: <Text style={[styles.statValue, { color: Brand.orange }]}>{reimbursementService.formatInr(stats.pendingAmount)}</Text>
+            </Text>
+          </View>
 
-          <Text style={styles.statLabel}>Claims: </Text>
-          <Text style={styles.statBold}>{stats.totalCount}</Text>
-        </Text>
+          <View style={[styles.statCol, styles.statColRight]}>
+            <View style={[styles.dot, { backgroundColor: '#8b5cf6' }]} />
+            <Text style={[styles.statLabel, { color: isDark ? '#a3a3a3' : '#64748b' }]}>
+              Claims: <Text style={[styles.statValue, { color: isDark ? '#ffffff' : '#0f172a' }]}>{stats.totalCount}</Text>
+            </Text>
+          </View>
+        </View>
       </View>
     </View>
   );
@@ -162,31 +163,38 @@ const styles = StyleSheet.create({
     fontSize: 18,
     fontWeight: '800',
     letterSpacing: -0.3,
-    marginBottom: 4,
+    marginBottom: 10,
   },
-  subtitle: {
-    fontSize: 12,
-    lineHeight: 18,
-    fontWeight: '400',
-    marginBottom: 12,
-  },
-  statsRow: {
+  statsGrid: {
     borderTopWidth: 1,
-    paddingTop: 10,
+    paddingTop: 12,
   },
-  statsText: {
-    fontSize: 11.5,
-    lineHeight: 18,
-    fontWeight: '500',
+  gridRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  statCol: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flex: 1,
+  },
+  statColRight: {
+    justifyContent: 'flex-start',
+    paddingLeft: 12,
+  },
+  dot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    marginRight: 6,
   },
   statLabel: {
-    fontWeight: '500',
+    fontSize: 12,
+    fontWeight: '600',
   },
-  statBold: {
+  statValue: {
     fontWeight: '700',
-  },
-  separator: {
-    color: '#94a3b8',
   },
 });
 

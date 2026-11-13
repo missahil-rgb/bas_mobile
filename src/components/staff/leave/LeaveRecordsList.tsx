@@ -13,8 +13,9 @@ import {
 import { Feather } from '@expo/vector-icons';
 import { Brand } from '../../../constants/theme';
 import { useTheme } from '../../../hooks/useTheme';
+import { useAuth } from '../../../context/AuthContext';
 import { buildFileUrl } from '../../../utils/fileHelper';
-import { LeaveRequest, leaveService, isLeaveDatePassed } from './leaveService';
+import { LeaveRequest, leaveService, isLeaveDatePassed, isUserLeave } from './leaveService';
 
 interface LeaveRecordsListProps {
   leaves: LeaveRequest[];
@@ -66,6 +67,7 @@ export const LeaveRecordsList: React.FC<LeaveRecordsListProps> = ({
   token,
 }) => {
   const { theme, isDark } = useTheme();
+  const { user } = useAuth();
 
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState<RecordFilter>('ALL');
@@ -144,12 +146,14 @@ export const LeaveRecordsList: React.FC<LeaveRecordsListProps> = ({
     }
   };
 
-  // Filter only processed records (Approved, Rejected, Cancelled)
+  // Filter only processed records (Approved, Rejected, Cancelled) for current user
   const processedLeaves = useMemo(() => {
     return leaves.filter(
-      (l) => l.status === 'APPROVED' || l.status === 'REJECTED' || l.status === 'CANCELLED'
+      (l) =>
+        (l.status === 'APPROVED' || l.status === 'REJECTED' || l.status === 'CANCELLED') &&
+        (!user || isUserLeave(l, user))
     );
-  }, [leaves]);
+  }, [leaves, user]);
 
   const approvedCount = useMemo(
     () => processedLeaves.filter((l) => l.status === 'APPROVED').length,

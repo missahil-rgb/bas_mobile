@@ -19,7 +19,7 @@ import { Brand } from '../../../constants/theme';
 import { useTheme } from '../../../hooks/useTheme';
 import { useAuth } from '../../../context/AuthContext';
 import { buildFileUrl } from '../../../utils/fileHelper';
-import { LeaveRequest, leaveService, isLeaveDatePassed } from './leaveService';
+import { LeaveRequest, leaveService, isLeaveDatePassed, isUserLeave } from './leaveService';
 
 interface LeavePendingListProps {
   leaves: LeaveRequest[];
@@ -74,6 +74,7 @@ export const LeavePendingList: React.FC<LeavePendingListProps> = ({
   token,
 }) => {
   const { theme, isDark } = useTheme();
+  const { user } = useAuth();
   const [cancellingId, setCancellingId] = useState<string | null>(null);
   const [selectedModalItem, setSelectedModalItem] = useState<LeaveRequest | null>(null);
 
@@ -188,7 +189,9 @@ export const LeavePendingList: React.FC<LeavePendingListProps> = ({
     [closeDetailsModal, slideAnim]
   );
 
-  const pendingLeaves = leaves.filter((l) => l.status === 'PENDING');
+  const pendingLeaves = useMemo(() => {
+    return leaves.filter((l) => l.status === 'PENDING' && (!user || isUserLeave(l, user)));
+  }, [leaves, user]);
 
   const handleCancel = (item: LeaveRequest) => {
     if (isLeaveDatePassed(item.startDate, item.endDate)) {

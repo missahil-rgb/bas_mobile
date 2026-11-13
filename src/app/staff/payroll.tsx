@@ -1,6 +1,6 @@
 // Breadcrumb: bas_mobile/src/app/staff/payroll.tsx
 
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import {
   View,
   Text,
@@ -13,6 +13,8 @@ import {
   TextInput,
   Platform,
   BackHandler,
+  PanResponder,
+  Animated,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
@@ -42,6 +44,58 @@ export default function PayrollScreen() {
 
   // Tab State
   const [activeTab, setActiveTab] = useState<ActiveTab>('slips');
+  const activeTabRef = useRef<ActiveTab>('slips');
+  activeTabRef.current = activeTab;
+
+  // Animated sliding indicator underline for "Payslip History" vs "Salary Structure"
+  const tabAnim = useRef(new Animated.Value(activeTab === 'slips' ? 0 : 1)).current;
+
+  useEffect(() => {
+    Animated.spring(tabAnim, {
+      toValue: activeTab === 'slips' ? 0 : 1,
+      bounciness: 3,
+      speed: 16,
+      useNativeDriver: false,
+    }).start();
+  }, [activeTab, tabAnim]);
+
+  const indicatorLeft = tabAnim.interpolate({
+    inputRange: [0, 1],
+    outputRange: ['0%', '50%'],
+  });
+
+  // Swipe gesture: horizontal swiping switches between Payslips & Salary Structure
+  const panResponder = useMemo(
+    () =>
+      PanResponder.create({
+        onStartShouldSetPanResponder: () => false,
+        onStartShouldSetPanResponderCapture: () => false,
+        onMoveShouldSetPanResponder: (_, gestureState) => {
+          return (
+            Math.abs(gestureState.dx) > 18 &&
+            Math.abs(gestureState.dx) > Math.abs(gestureState.dy) * 1.5
+          );
+        },
+        onMoveShouldSetPanResponderCapture: (_, gestureState) => {
+          return (
+            Math.abs(gestureState.dx) > 18 &&
+            Math.abs(gestureState.dx) > Math.abs(gestureState.dy) * 1.5
+          );
+        },
+        onPanResponderRelease: (_, gestureState) => {
+          if (activeTabRef.current === 'slips') {
+            if (gestureState.dx < -35 || gestureState.vx < -0.3) {
+              setActiveTab('structure');
+            }
+          } else if (activeTabRef.current === 'structure') {
+            if (gestureState.dx > 35 || gestureState.vx > 0.3) {
+              setActiveTab('slips');
+            }
+          }
+        },
+      }),
+    []
+  );
 
   // Data States
   const [loading, setLoading] = useState(true);
@@ -332,7 +386,7 @@ export default function PayrollScreen() {
           </View>
         </View>
       ) : (
-        <View style={styles.body}>
+        <View style={styles.body} {...panResponder.panHandlers}>
           <FlatList
             data={activeTab === 'slips' ? filteredPayslips : []}
             keyExtractor={(item) => item.id}
@@ -351,92 +405,74 @@ export default function PayrollScreen() {
                   employeeName={user?.name || user?.username}
                 />
 
-                {/* Segmented Switcher: [ Monthly Payslips ] vs [ Salary Structure ] */}
+                {/* 2. Simple Text Tabs with Sliding Underline Bar (Reference from Help Desk) */}
                 <View
                   style={[
-                    styles.tabSwitchContainer,
+                    styles.textTabsContainer,
                     {
-                      backgroundColor: isDark ? '#141414' : '#ffffff',
-                      borderColor: isDark ? '#262626' : '#e2e8f0',
+                      borderBottomColor: isDark
+                        ? 'rgba(255, 255, 255, 0.08)'
+                        : 'rgba(0, 0, 0, 0.06)',
                     },
                   ]}
                 >
                   <TouchableOpacity
-                    style={styles.tabSwitchBtn}
+                    style={styles.textTabBtn}
                     onPress={() => setActiveTab('slips')}
-                    activeOpacity={0.75}
+                    activeOpacity={0.7}
                   >
-                    <View style={styles.tabSwitchContent}>
-                      <Feather
-                        name="file-text"
-                        size={14}
-                        color={
-                          activeTab === 'slips'
-                            ? Brand.orange
-                            : isDark
-                            ? '#737373'
-                            : '#94a3b8'
-                        }
-                      />
-                      <Text
-                        style={[
-                          styles.tabSwitchText,
-                          {
-                            color:
-                              activeTab === 'slips'
-                                ? Brand.orange
-                                : isDark
-                                ? '#737373'
-                                : '#64748b',
-                            fontWeight: activeTab === 'slips' ? '800' : '600',
-                          },
-                        ]}
-                      >
-                        Payslip History ({payslips.length})
-                      </Text>
-                    </View>
-                    {activeTab === 'slips' && <View style={styles.activeBar} />}
+                    <Text
+                      style={[
+                        styles.textTabLabel,
+                        {
+                          color:
+                            activeTab === 'slips'
+                              ? Brand.orange
+                              : isDark
+                              ? '#a3a3a3'
+                              : '#64748b',
+                          fontWeight: activeTab === 'slips' ? '800' : '600',
+                        },
+                      ]}
+                    >
+                      Payslip History ({payslips.length})
+                    </Text>
                   </TouchableOpacity>
 
                   <TouchableOpacity
-                    style={styles.tabSwitchBtn}
+                    style={styles.textTabBtn}
                     onPress={() => setActiveTab('structure')}
-                    activeOpacity={0.75}
+                    activeOpacity={0.7}
                   >
-                    <View style={styles.tabSwitchContent}>
-                      <Feather
-                        name="pie-chart"
-                        size={14}
-                        color={
-                          activeTab === 'structure'
-                            ? Brand.orange
-                            : isDark
-                            ? '#737373'
-                            : '#94a3b8'
-                        }
-                      />
-                      <Text
-                        style={[
-                          styles.tabSwitchText,
-                          {
-                            color:
-                              activeTab === 'structure'
-                                ? Brand.orange
-                                : isDark
-                                ? '#737373'
-                                : '#64748b',
-                            fontWeight:
-                              activeTab === 'structure' ? '800' : '600',
-                          },
-                        ]}
-                      >
-                        Salary Structure
-                      </Text>
-                    </View>
-                    {activeTab === 'structure' && (
-                      <View style={styles.activeBar} />
-                    )}
+                    <Text
+                      style={[
+                        styles.textTabLabel,
+                        {
+                          color:
+                            activeTab === 'structure'
+                              ? Brand.orange
+                              : isDark
+                              ? '#a3a3a3'
+                              : '#64748b',
+                          fontWeight:
+                            activeTab === 'structure' ? '800' : '600',
+                        },
+                      ]}
+                    >
+                      Salary Structure
+                    </Text>
                   </TouchableOpacity>
+
+                  {/* Animated Sliding Underline Bar */}
+                  <Animated.View
+                    style={[
+                      styles.animatedIndicator,
+                      {
+                        left: indicatorLeft,
+                        backgroundColor: Brand.orange,
+                      },
+                    ]}
+                  />
                 </View>
 
                 {/* If Structure tab is chosen, show SalaryStructureCard */}
@@ -571,39 +607,28 @@ const styles = StyleSheet.create({
   body: {
     flex: 1,
   },
-  tabSwitchContainer: {
+  textTabsContainer: {
     flexDirection: 'row',
+    position: 'relative',
+    borderBottomWidth: 1,
     marginHorizontal: 16,
-    borderRadius: 14,
-    borderWidth: 1,
-    marginBottom: 10,
-    overflow: 'hidden',
+    marginBottom: 12,
   },
-  tabSwitchBtn: {
+  textTabBtn: {
     flex: 1,
     alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: 11,
-    position: 'relative',
+    paddingVertical: 10,
   },
-  tabSwitchContent: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
+  textTabLabel: {
+    fontSize: 14,
+    letterSpacing: 0.2,
   },
-  tabSwitchText: {
-    fontSize: 13,
-    letterSpacing: -0.2,
-  },
-  activeBar: {
+  animatedIndicator: {
     position: 'absolute',
-    bottom: 0,
-    left: '20%',
-    right: '20%',
-    height: 3,
-    backgroundColor: Brand.orange,
-    borderTopLeftRadius: 3,
-    borderTopRightRadius: 3,
+    bottom: -1,
+    width: '50%',
+    height: 2.5,
+    borderRadius: 2,
   },
   searchRow: {
     paddingHorizontal: 16,

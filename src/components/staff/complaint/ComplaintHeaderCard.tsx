@@ -60,7 +60,7 @@ export const ComplaintHeaderCard: React.FC<ComplaintHeaderCardProps> = ({
         </View>
       </View>
 
-      {/* Main Title & Subtitle */}
+      {/* Main Title */}
       <Text
         style={[
           styles.title,
@@ -72,46 +72,61 @@ export const ComplaintHeaderCard: React.FC<ComplaintHeaderCardProps> = ({
           : 'Complaints Logged by You'}
       </Text>
 
-      <Text
-        style={[
-          styles.subtitle,
-          { color: isDark ? '#8c8c8c' : '#64748b' },
-        ]}
-      >
-        Track customer issue logs, resolve departmental escalation bottlenecks,
-        and manage cross-functional client deliverables.
-      </Text>
-
-      {/* Stats Summary in Clean Text Form (No bulky card boxes) */}
+      {/* Stats Summary Grid:
+          Row 1: Total (left)    | Open (right)
+          Row 2: Resolved (left) | In Progress (right)
+          Row 3: Closed (left)
+      */}
       <View
         style={[
-          styles.statsRow,
+          styles.statsGrid,
           {
             borderTopColor: isDark ? '#262626' : '#f1f5f9',
           },
         ]}
       >
-        <Text
-          style={[
-            styles.statsText,
-            { color: isDark ? '#d4d4d4' : '#334155' },
-          ]}
-        >
-          <Text style={styles.statLabel}>Total: </Text>
-          <Text style={styles.statBold}>{stats.total}</Text>
-          <Text style={styles.statDot}>  ●  </Text>
-          <Text style={[styles.statLabel, { color: '#ef4444' }]}>Open: </Text>
-          <Text style={[styles.statBold, { color: '#ef4444' }]}>{stats.open}</Text>
-          <Text style={styles.statDot}>  ●  </Text>
-          <Text style={[styles.statLabel, { color: '#d97706' }]}>In Progress: </Text>
-          <Text style={[styles.statBold, { color: '#d97706' }]}>{stats.inProgress}</Text>
-          <Text style={styles.statDot}>  ●  </Text>
-          <Text style={[styles.statLabel, { color: '#10b981' }]}>Resolved: </Text>
-          <Text style={[styles.statBold, { color: '#10b981' }]}>{stats.resolved}</Text>
-          <Text style={styles.statDot}>  ●  </Text>
-          <Text style={[styles.statLabel, { color: '#64748b' }]}>Closed: </Text>
-          <Text style={[styles.statBold, { color: '#64748b' }]}>{stats.closed}</Text>
-        </Text>
+        {/* Row 1: Total & Open */}
+        <View style={styles.gridRow}>
+          <View style={styles.gridCol}>
+            <Text style={[styles.statText, { color: isDark ? '#d4d4d4' : '#334155' }]}>
+              <Text style={styles.statLabel}>Total: </Text>
+              <Text style={[styles.statBold, { color: isDark ? '#ffffff' : '#0f172a' }]}>{stats.total}</Text>
+            </Text>
+          </View>
+          <View style={[styles.gridCol, styles.gridColRight]}>
+            <Text style={[styles.statText, { color: isDark ? '#d4d4d4' : '#334155' }]}>
+              <Text style={[styles.statLabel, { color: '#ef4444' }]}>Open: </Text>
+              <Text style={[styles.statBold, { color: '#ef4444' }]}>{stats.open}</Text>
+            </Text>
+          </View>
+        </View>
+
+        {/* Row 2: Resolved & In Progress */}
+        <View style={[styles.gridRow, { marginTop: 6 }]}>
+          <View style={styles.gridCol}>
+            <Text style={[styles.statText, { color: isDark ? '#d4d4d4' : '#334155' }]}>
+              <Text style={[styles.statLabel, { color: '#10b981' }]}>Resolved: </Text>
+              <Text style={[styles.statBold, { color: '#10b981' }]}>{stats.resolved}</Text>
+            </Text>
+          </View>
+          <View style={[styles.gridCol, styles.gridColRight]}>
+            <Text style={[styles.statText, { color: isDark ? '#d4d4d4' : '#334155' }]}>
+              <Text style={[styles.statLabel, { color: '#d97706' }]}>In Progress: </Text>
+              <Text style={[styles.statBold, { color: '#d97706' }]}>{stats.inProgress}</Text>
+            </Text>
+          </View>
+        </View>
+
+        {/* Row 3: Closed */}
+        <View style={[styles.gridRow, { marginTop: 6 }]}>
+          <View style={styles.gridCol}>
+            <Text style={[styles.statText, { color: isDark ? '#d4d4d4' : '#334155' }]}>
+              <Text style={[styles.statLabel, { color: '#64748b' }]}>Closed: </Text>
+              <Text style={[styles.statBold, { color: '#64748b' }]}>{stats.closed}</Text>
+            </Text>
+          </View>
+          <View style={[styles.gridCol, styles.gridColRight]} />
+        </View>
       </View>
     </View>
   );
@@ -160,31 +175,32 @@ const styles = StyleSheet.create({
     fontSize: 17,
     fontWeight: '800',
     letterSpacing: -0.3,
-    marginBottom: 4,
+    marginBottom: 10,
   },
-  subtitle: {
-    fontSize: 12,
-    lineHeight: 17,
-    marginBottom: 12,
-  },
-  statsRow: {
+  statsGrid: {
     borderTopWidth: 1,
     paddingTop: 10,
-    marginTop: 2,
   },
-  statsText: {
+  gridRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  gridCol: {
+    flex: 1,
+  },
+  gridColRight: {
+    paddingLeft: 10,
+  },
+  statText: {
     fontSize: 12,
-    lineHeight: 18,
+    fontWeight: '500',
   },
   statLabel: {
     fontWeight: '600',
   },
   statBold: {
     fontWeight: '800',
-  },
-  statDot: {
-    color: '#94a3b8',
-    fontSize: 10,
   },
 });
 

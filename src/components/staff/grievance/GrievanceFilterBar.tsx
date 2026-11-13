@@ -19,7 +19,7 @@ export interface GrievanceFilterBarProps {
   selectedStatus: string;
   onSelectStatus: (status: string) => void;
   statusCounts: Record<string, number>;
-  onReset: () => void;
+  onReset?: () => void;
 }
 
 const STATUS_OPTIONS = [
@@ -40,8 +40,6 @@ export const GrievanceFilterBar: React.FC<GrievanceFilterBarProps> = ({
   onReset,
 }) => {
   const { isDark } = useTheme();
-
-  const isFiltered = Boolean(searchTerm.trim() || selectedStatus !== 'ALL');
 
   return (
     <View style={styles.container}>
@@ -86,26 +84,6 @@ export const GrievanceFilterBar: React.FC<GrievanceFilterBarProps> = ({
             </TouchableOpacity>
           )}
         </View>
-
-        {isFiltered && (
-          <TouchableOpacity
-            style={[
-              styles.resetBtn,
-              {
-                backgroundColor: isDark ? '#1f1f1f' : '#f1f5f9',
-                borderColor: isDark ? '#333333' : '#cbd5e1',
-              },
-            ]}
-            onPress={onReset}
-            activeOpacity={0.7}
-          >
-            <Feather
-              name="rotate-ccw"
-              size={13}
-              color={isDark ? '#d4d4d4' : '#475569'}
-            />
-          </TouchableOpacity>
-        )}
       </View>
 
       {/* Horizontal Status Filter Chips */}
@@ -199,7 +177,6 @@ const styles = StyleSheet.create({
   searchRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
     marginBottom: 10,
   },
   searchBar: {
@@ -218,14 +195,6 @@ const styles = StyleSheet.create({
     flex: 1,
     fontSize: 13,
     paddingVertical: 0,
-  },
-  resetBtn: {
-    width: 42,
-    height: 42,
-    borderRadius: 14,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
   },
   chipsScroll: {
     flexDirection: 'row',

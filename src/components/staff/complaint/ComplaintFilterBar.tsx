@@ -44,47 +44,29 @@ export const ComplaintFilterBar: React.FC<ComplaintFilterBarProps> = ({
 }) => {
   const { isDark } = useTheme();
 
-  const isFiltered = Boolean(searchTerm.trim() || selectedStatus !== 'ALL');
-
   return (
     <View style={styles.container}>
-      {/* 1. View Mode Switcher: "Assigned to Me" vs "Raised by Me" */}
+      {/* 1. View Mode Switcher: Simple Text Tabs with Active Underline */}
       <View
         style={[
-          styles.viewModeContainer,
-          {
-            backgroundColor: isDark ? '#141414' : '#ffffff',
-            borderColor: isDark ? '#262626' : '#e2e8f0',
-          },
+          styles.textTabsContainer,
+          { borderBottomColor: isDark ? 'rgba(255,255,255,0.08)' : '#e2e8f0' },
         ]}
       >
         <TouchableOpacity
-          style={styles.viewModeTab}
-          onPress={() => onViewModeChange('assigned')}
+          style={styles.textTabItem}
           activeOpacity={0.75}
+          onPress={() => onViewModeChange('assigned')}
         >
-          <View style={styles.tabContent}>
-            <Feather
-              name="inbox"
-              size={14}
-              color={
-                viewMode === 'assigned'
-                  ? Brand.orange
-                  : isDark
-                  ? '#737373'
-                  : '#94a3b8'
-              }
-            />
+          <View style={styles.textTabTitleRow}>
             <Text
               style={[
-                styles.viewModeTabText,
+                styles.textTabLabel,
                 {
                   color:
                     viewMode === 'assigned'
-                      ? Brand.orange
-                      : isDark
-                      ? '#737373'
-                      : '#64748b',
+                      ? (isDark ? '#ffffff' : '#0f172a')
+                      : (isDark ? '#737373' : '#64748b'),
                   fontWeight: viewMode === 'assigned' ? '800' : '600',
                 },
               ]}
@@ -92,36 +74,32 @@ export const ComplaintFilterBar: React.FC<ComplaintFilterBarProps> = ({
               Assigned to Me
             </Text>
           </View>
-          {viewMode === 'assigned' && <View style={styles.tabActiveBar} />}
+          {viewMode === 'assigned' ? (
+            <View
+              style={[
+                styles.activeTabUnderline,
+                { backgroundColor: Brand.orange },
+              ]}
+            />
+          ) : (
+            <View style={styles.inactiveTabUnderline} />
+          )}
         </TouchableOpacity>
 
         <TouchableOpacity
-          style={styles.viewModeTab}
-          onPress={() => onViewModeChange('raised')}
+          style={styles.textTabItem}
           activeOpacity={0.75}
+          onPress={() => onViewModeChange('raised')}
         >
-          <View style={styles.tabContent}>
-            <Feather
-              name="send"
-              size={13}
-              color={
-                viewMode === 'raised'
-                  ? Brand.orange
-                  : isDark
-                  ? '#737373'
-                  : '#94a3b8'
-              }
-            />
+          <View style={styles.textTabTitleRow}>
             <Text
               style={[
-                styles.viewModeTabText,
+                styles.textTabLabel,
                 {
                   color:
                     viewMode === 'raised'
-                      ? Brand.orange
-                      : isDark
-                      ? '#737373'
-                      : '#64748b',
+                      ? (isDark ? '#ffffff' : '#0f172a')
+                      : (isDark ? '#737373' : '#64748b'),
                   fontWeight: viewMode === 'raised' ? '800' : '600',
                 },
               ]}
@@ -129,7 +107,16 @@ export const ComplaintFilterBar: React.FC<ComplaintFilterBarProps> = ({
               Raised by Me
             </Text>
           </View>
-          {viewMode === 'raised' && <View style={styles.tabActiveBar} />}
+          {viewMode === 'raised' ? (
+            <View
+              style={[
+                styles.activeTabUnderline,
+                { backgroundColor: Brand.orange },
+              ]}
+            />
+          ) : (
+            <View style={styles.inactiveTabUnderline} />
+          )}
         </TouchableOpacity>
       </View>
 
@@ -175,26 +162,6 @@ export const ComplaintFilterBar: React.FC<ComplaintFilterBarProps> = ({
             </TouchableOpacity>
           )}
         </View>
-
-        {isFiltered && (
-          <TouchableOpacity
-            style={[
-              styles.resetBtn,
-              {
-                backgroundColor: isDark ? '#1f1f1f' : '#f1f5f9',
-                borderColor: isDark ? '#333333' : '#e2e8f0',
-              },
-            ]}
-            onPress={onReset}
-            activeOpacity={0.7}
-          >
-            <Feather
-              name="rotate-ccw"
-              size={13}
-              color={isDark ? '#d4d4d4' : '#475569'}
-            />
-          </TouchableOpacity>
-        )}
       </View>
 
       {/* 3. Horizontal Status Filter Chips */}
@@ -283,43 +250,47 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     marginBottom: 8,
   },
-  viewModeContainer: {
+  textTabsContainer: {
     flexDirection: 'row',
-    borderRadius: 14,
-    borderWidth: 1,
-    marginBottom: 10,
-    overflow: 'hidden',
-  },
-  viewModeTab: {
-    flex: 1,
     alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: 11,
-    position: 'relative',
+    marginBottom: 14,
+    borderBottomWidth: 1,
+    gap: 24,
+    paddingHorizontal: 4,
   },
-  tabContent: {
+  textTabItem: {
+    paddingBottom: 10,
+    position: 'relative',
+    alignItems: 'center',
+  },
+  textTabTitleRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
   },
-  viewModeTabText: {
-    fontSize: 13,
+  textTabLabel: {
+    fontSize: 15,
     letterSpacing: -0.2,
   },
-  tabActiveBar: {
+  activeTabUnderline: {
     position: 'absolute',
-    bottom: 0,
-    left: '20%',
-    right: '20%',
+    bottom: -1,
+    left: 0,
+    right: 0,
     height: 3,
-    backgroundColor: Brand.orange,
-    borderTopLeftRadius: 3,
-    borderTopRightRadius: 3,
+    borderRadius: 2,
+  },
+  inactiveTabUnderline: {
+    position: 'absolute',
+    bottom: -1,
+    left: 0,
+    right: 0,
+    height: 3,
+    backgroundColor: 'transparent',
   },
   searchRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
     marginBottom: 10,
   },
   searchBar: {
@@ -335,14 +306,6 @@ const styles = StyleSheet.create({
     flex: 1,
     fontSize: 13,
     paddingVertical: 0,
-  },
-  resetBtn: {
-    width: 42,
-    height: 42,
-    borderRadius: 12,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
   },
   chipsScroll: {
     paddingRight: 8,

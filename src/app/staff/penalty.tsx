@@ -375,16 +375,18 @@ export default function StaffPenaltyScreen() {
         </ScrollView>
       </View>
 
-      {/* Floating Action Button (FAB) for Issue Penalty: ONLY visible when role has capability 'issue_penalty' */}
+      {/* Floating Action Button (FAB) for Issue Penalty: Centered matching AppointmentPage */}
       {canIssue && (
-        <TouchableOpacity
-          style={styles.fabButton}
-          onPress={() => setShowIssueModal(true)}
-          activeOpacity={0.85}
-        >
-          <Feather name="plus" size={18} color="#ffffff" />
-          <Text style={styles.fabText}>Issue Penalty</Text>
-        </TouchableOpacity>
+        <View style={styles.fabWrap} pointerEvents="box-none">
+          <TouchableOpacity
+            style={styles.fabButton}
+            onPress={() => setShowIssueModal(true)}
+            activeOpacity={0.88}
+          >
+            <Feather name="plus" size={17} color="#ffffff" />
+            <Text style={styles.fabText}>Issue Penalty</Text>
+          </TouchableOpacity>
+        </View>
       )}
 
       {/* Detail Modal (Status action buttons show ONLY when edit_penalty capability is granted) */}
@@ -455,37 +457,42 @@ const styles = StyleSheet.create({
     paddingTop: 12,
     paddingBottom: 90,
   },
-  fabButton: {
+  fabWrap: {
     position: 'absolute',
     bottom: Platform.OS === 'ios' ? 24 : 20,
-    right: 18,
+    left: 0,
+    right: 0,
+    alignItems: 'center',
+    justifyContent: 'center',
+    zIndex: 99,
+  },
+  fabButton: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    gap: 7,
     backgroundColor: '#dc2626',
-    paddingVertical: 14,
-    paddingHorizontal: 20,
-    borderRadius: 28,
+    paddingVertical: 12,
+    paddingHorizontal: 18,
+    borderRadius: 24,
     ...Platform.select({
       ios: {
         shadowColor: '#dc2626',
-        shadowOffset: { width: 0, height: 6 },
+        shadowOffset: { width: 0, height: 4 },
         shadowOpacity: 0.35,
-        shadowRadius: 10,
+        shadowRadius: 8,
       },
       android: {
         elevation: 6,
       },
       web: {
-        boxShadow: '0 6px 16px rgba(220, 38, 38, 0.4)',
+        boxShadow: '0 4px 14px rgba(220, 38, 38, 0.35)',
       },
     }),
-    zIndex: 99,
   },
   fabText: {
     color: '#ffffff',
-    fontSize: 14,
-    fontWeight: '700',
+    fontSize: 13,
+    fontWeight: '800',
     letterSpacing: 0.2,
   },
   loadingContainer: {
