@@ -35,6 +35,7 @@ import {
   AttendanceTable,
   AttendanceDetailModal,
   AttendanceFilterChip,
+  AttendanceCalendarView,
   generateAttendanceCsv,
   generateAttendancePdf,
   downloadOrSaveFile,
@@ -44,7 +45,7 @@ import {
   DateRange,
 } from '../../components/common/DateRangeCalendar';
 
-export type AttendanceTab = 'punch' | 'records';
+export type AttendanceTab = 'punch' | 'calendar' | 'records';
 
 export default function StaffAttendanceScreen() {
   const router = useRouter();
@@ -263,8 +264,7 @@ export default function StaffAttendanceScreen() {
         'GPS Verified',
         `Lat: ${loc.latitude.toFixed(4)}, Lon: ${loc.longitude.toFixed(
           4
-        )}\nAccuracy: ±${Math.round(loc.accuracy || 10)}m\n${
-          loc.address ? `Address: ${loc.address}` : ''
+        )}\nAccuracy: ±${Math.round(loc.accuracy || 10)}m\n${loc.address ? `Address: ${loc.address}` : ''
         }`
       );
     } catch (err: any) {
@@ -353,6 +353,11 @@ export default function StaffAttendanceScreen() {
     : (user as any)?.username || 'Staff Employee';
   const employeeDesignation =
     (user as any)?.employee?.designation || (user as any)?.designation || '';
+  const employeeCode =
+    (user as any)?.employee?.employeeCode ||
+    (user as any)?.employeeCode ||
+    (user as any)?.employee?.code ||
+    (employeeId ? `EMP-${String(employeeId).slice(-4)}` : '');
 
   // Export state & handlers
   const [isExporting, setIsExporting] = useState<boolean>(false);
@@ -426,7 +431,8 @@ export default function StaffAttendanceScreen() {
   // Tab switching via tap with animated slide
   const handleSelectTab = (tab: AttendanceTab) => {
     setActiveTab(tab);
-    const targetX = tab === 'punch' ? 0 : screenWidth;
+    const targetX =
+      tab === 'punch' ? 0 : tab === 'calendar' ? screenWidth : screenWidth * 2;
     horizontalScrollRef.current?.scrollTo({ x: targetX, animated: true });
   };
 
@@ -434,21 +440,22 @@ export default function StaffAttendanceScreen() {
   const handleSwipeEnd = (e: any) => {
     const offsetX = e.nativeEvent.contentOffset.x;
     const pageIndex = Math.round(offsetX / screenWidth);
-    const nextTab: AttendanceTab = pageIndex === 0 ? 'punch' : 'records';
+    const tabs: AttendanceTab[] = ['punch', 'calendar', 'records'];
+    const nextTab = tabs[pageIndex] || 'punch';
     if (nextTab !== activeTab) {
       setActiveTab(nextTab);
     }
   };
 
-  // Tab indicator layout geometry
+  // Tab indicator layout geometry (3 tabs)
   const tabsPaddingHorizontal = 16;
   const tabsAreaWidth = Math.max(0, screenWidth - tabsPaddingHorizontal * 2);
-  const tabWidth = tabsAreaWidth / 2;
+  const tabWidth = tabsAreaWidth / 3;
 
   // Real-time animated indicator bar translation synchronized with finger drag/swipe
   const tabIndicatorTranslateX = scrollX.interpolate({
-    inputRange: [0, screenWidth],
-    outputRange: [0, tabWidth],
+    inputRange: [0, screenWidth, screenWidth * 2],
+    outputRange: [0, tabWidth, tabWidth * 2],
     extrapolate: 'clamp',
   });
 
@@ -497,13 +504,13 @@ export default function StaffAttendanceScreen() {
                       ? 'rgba(249, 115, 22, 0.16)'
                       : '#fff7ed'
                     : isDark
-                    ? 'rgba(255,255,255,0.06)'
-                    : '#f1f5f9',
+                      ? 'rgba(255,255,255,0.06)'
+                      : '#f1f5f9',
                   borderColor: customRange
                     ? Brand.orange
                     : isDark
-                    ? 'rgba(255,255,255,0.1)'
-                    : '#e2e8f0',
+                      ? 'rgba(255,255,255,0.1)'
+                      : '#e2e8f0',
                 },
               ]}
               activeOpacity={0.7}
@@ -564,11 +571,13 @@ export default function StaffAttendanceScreen() {
                   activeTab === 'punch'
                     ? Brand.orange
                     : isDark
-                    ? '#a3a3a3'
-                    : '#64748b'
+                      ? '#a3a3a3'
+                      : '#64748b'
                 }
               />
               <Text
+                numberOfLines={1}
+                adjustsFontSizeToFit
                 style={[
                   styles.textTabLabel,
                   {
@@ -578,13 +587,53 @@ export default function StaffAttendanceScreen() {
                           ? '#ffffff'
                           : Brand.orange
                         : isDark
-                        ? '#a3a3a3'
-                        : '#64748b',
+                          ? '#a3a3a3'
+                          : '#64748b',
                     fontWeight: activeTab === 'punch' ? '800' : '600',
                   },
                 ]}
               >
                 Mark Attendance
+              </Text>
+            </View>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={styles.textTabItem}
+            onPress={() => handleSelectTab('calendar')}
+            activeOpacity={0.75}
+          >
+            <View style={styles.tabContentRow}>
+              <Feather
+                name="calendar"
+                size={14}
+                color={
+                  activeTab === 'calendar'
+                    ? Brand.orange
+                    : isDark
+                      ? '#a3a3a3'
+                      : '#64748b'
+                }
+              />
+              <Text
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                style={[
+                  styles.textTabLabel,
+                  {
+                    color:
+                      activeTab === 'calendar'
+                        ? isDark
+                          ? '#ffffff'
+                          : Brand.orange
+                        : isDark
+                          ? '#a3a3a3'
+                          : '#64748b',
+                    fontWeight: activeTab === 'calendar' ? '800' : '600',
+                  },
+                ]}
+              >
+                Calendar
               </Text>
             </View>
           </TouchableOpacity>
@@ -602,11 +651,13 @@ export default function StaffAttendanceScreen() {
                   activeTab === 'records'
                     ? Brand.orange
                     : isDark
-                    ? '#a3a3a3'
-                    : '#64748b'
+                      ? '#a3a3a3'
+                      : '#64748b'
                 }
               />
               <Text
+                numberOfLines={1}
+                adjustsFontSizeToFit
                 style={[
                   styles.textTabLabel,
                   {
@@ -616,13 +667,13 @@ export default function StaffAttendanceScreen() {
                           ? '#ffffff'
                           : Brand.orange
                         : isDark
-                        ? '#a3a3a3'
-                        : '#64748b',
+                          ? '#a3a3a3'
+                          : '#64748b',
                     fontWeight: activeTab === 'records' ? '800' : '600',
                   },
                 ]}
               >
-                Attendance Records
+                Records
               </Text>
             </View>
           </TouchableOpacity>
@@ -660,7 +711,7 @@ export default function StaffAttendanceScreen() {
         onScrollEndDrag={handleSwipeEnd}
         style={styles.horizontalPagingScroll}
       >
-        {/* PAGE 1: Mark Attendance (Live digital clock, executive circular punch dial, shift timing, today's record) */}
+        {/* PAGE 1:  Mark Attendance(Live digital clock, executive circular punch dial, shift timing, today's record) */}
         <View style={[styles.pageWrapper, { width: screenWidth }]}>
           <ScrollView
             contentContainerStyle={styles.scrollContainer}
@@ -692,7 +743,42 @@ export default function StaffAttendanceScreen() {
           </ScrollView>
         </View>
 
-        {/* PAGE 2: Attendance Records (Month selector, export buttons, circle chart, table of records) */}
+        {/* PAGE 2: Calendar View (Mockup layout with Available Balances, Calendar grid with status circles, and day details) */}
+        <View style={[styles.pageWrapper, { width: screenWidth }]}>
+          <ScrollView
+            contentContainerStyle={styles.scrollContainer}
+            showsVerticalScrollIndicator={false}
+            nestedScrollEnabled
+            refreshControl={
+              <RefreshControl
+                refreshing={refreshing}
+                onRefresh={onRefresh}
+                tintColor={Brand.orange}
+                colors={[Brand.orange]}
+              />
+            }
+          >
+            <AttendanceCalendarView
+              history={history}
+              activeDate={activeDate}
+              onPrevMonth={handlePrevMonth}
+              onNextMonth={handleNextMonth}
+              onSelectDate={(newDate: Date) => setActiveDate(newDate)}
+              employeeDisplayName={employeeDisplayName}
+              employeeDesignation={employeeDesignation}
+              employeeId={employeeId}
+              employeeCode={employeeCode}
+              user={user}
+              onCardPress={handleCardPress}
+              apiUrl={apiUrl}
+              token={token}
+              refreshing={refreshing}
+              onRefresh={onRefresh}
+            />
+          </ScrollView>
+        </View>
+
+        {/* PAGE 3: Attendance Records (Month selector, export buttons, circle chart, table of records) */}
         <View style={[styles.pageWrapper, { width: screenWidth }]}>
           <ScrollView
             contentContainerStyle={styles.scrollContainer}
