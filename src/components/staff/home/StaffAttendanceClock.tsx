@@ -95,7 +95,7 @@ export const StaffAttendanceClock: React.FC<StaffAttendanceClockProps> = ({
         <View
           style={[
             styles.chip,
-            { backgroundColor: isDark ? theme.card : '#ffffff', borderColor: theme.border },
+            { backgroundColor: isDark ? '#141414' : '#ffffff', borderColor: isDark ? '#262626' : '#e2e8f0' },
           ]}
         >
           <Feather name="calendar" size={11} color={Brand.orange} />
@@ -107,7 +107,7 @@ export const StaffAttendanceClock: React.FC<StaffAttendanceClockProps> = ({
         <View
           style={[
             styles.chip,
-            { backgroundColor: isDark ? 'rgba(249,115,22,0.1)' : '#fff7ed', borderColor: 'rgba(249,115,22,0.2)' },
+            { backgroundColor: isDark ? 'rgba(249,115,22,0.1)' : '#fff7ed', borderColor: 'rgba(249,115,22,0.25)' },
           ]}
         >
           <Feather name="wifi" size={11} color={Brand.orange} />
@@ -121,7 +121,7 @@ export const StaffAttendanceClock: React.FC<StaffAttendanceClockProps> = ({
             style={[
               styles.chip,
               styles.modeChip,
-              { backgroundColor: isDark ? 'rgba(99,102,241,0.15)' : '#e0e7ff', borderColor: 'rgba(99,102,241,0.3)' },
+              { backgroundColor: isDark ? 'rgba(99,102,241,0.12)' : '#e0e7ff', borderColor: 'rgba(99,102,241,0.28)' },
             ]}
             onPress={() => setModeModalVisible(true)}
             activeOpacity={0.7}
@@ -141,21 +141,24 @@ export const StaffAttendanceClock: React.FC<StaffAttendanceClockProps> = ({
           styles.heroCard,
           {
             backgroundColor: isDark ? '#141414' : '#ffffff',
-            borderColor: isDark ? '#262626' : '#f1f5f9',
+            borderColor: isDark ? '#262626' : '#e2e8f0',
           },
         ]}
       >
+        {/* Top Accent Orange Bar */}
+        <View style={styles.heroAccentBar} />
+
         <View style={styles.heroHeader}>
-          <Text style={[styles.greetingLabel, { color: theme.textSecondary }]}>
-            Welcome back,
+          <Text style={[styles.greetingLabel, { color: theme.textMuted }]}>
+            WELCOME BACK
           </Text>
           <Text style={[styles.userNameText, { color: theme.text }]}>
             {userName}{' '}
             <Text style={{ color: Brand.orange }}>⚡</Text>
           </Text>
-          <Text style={[styles.heroSub, { color: theme.textMuted }]}>
+          <Text style={[styles.heroSub, { color: theme.textSecondary }]}>
             System pulse is optimal. You have{' '}
-            <Text style={{ color: theme.text, fontWeight: '700' }}>
+            <Text style={{ color: Brand.orange, fontWeight: '800' }}>
               {totalPendingTasks} pending tasks
             </Text>{' '}
             across your workflows.
@@ -167,17 +170,14 @@ export const StaffAttendanceClock: React.FC<StaffAttendanceClockProps> = ({
           style={[
             styles.clockModule,
             {
-              backgroundColor: isDark ? '#1a1a1a' : '#f8fafc',
-              borderColor: isDark ? '#262626' : '#e2e8f0',
+              backgroundColor: isDark ? '#191919' : '#f8fafc',
+              borderColor: isDark ? '#2a2a2a' : '#e2e8f0',
             },
           ]}
         >
           <View style={styles.clockRow}>
             <View>
-              <Text style={[styles.clockLabel, { color: theme.textSecondary }]}>
-                CHECK-IN TIME
-              </Text>
-              <View style={styles.timeWithDot}>
+              <View style={styles.statusLabelRow}>
                 <View
                   style={[
                     styles.statusDot,
@@ -190,10 +190,17 @@ export const StaffAttendanceClock: React.FC<StaffAttendanceClockProps> = ({
                     },
                   ]}
                 />
-                <Text style={[styles.timeText, { color: theme.text }]}>
-                  {checkInFormatted}
+                <Text style={[styles.clockLabel, { color: theme.textMuted }]}>
+                  {isAttendanceClosedForToday
+                    ? 'SHIFT COMPLETED'
+                    : hasCheckedIn
+                      ? 'SHIFT ACTIVE'
+                      : 'CHECK-IN TIME'}
                 </Text>
               </View>
+              <Text style={[styles.timeText, { color: theme.text }]}>
+                {checkInFormatted}
+              </Text>
             </View>
 
             <TouchableOpacity
@@ -222,7 +229,7 @@ export const StaffAttendanceClock: React.FC<StaffAttendanceClockProps> = ({
                           ? 'log-out'
                           : 'play'
                     }
-                    size={16}
+                    size={15}
                     color="#ffffff"
                   />
                   <Text style={styles.actionBtnText}>{actionLabel}</Text>
@@ -235,12 +242,12 @@ export const StaffAttendanceClock: React.FC<StaffAttendanceClockProps> = ({
           <View style={styles.subStatusContainer}>
             {!todaysAttendance?.checkInTime && selectedMarkMode !== 'NOT_SELECTED' && (
               <Text style={[styles.subStatusText, { color: theme.textSecondary }]}>
-                Mode: <Text style={{ color: Brand.orange, fontWeight: '700' }}>{getModeLabel(selectedMarkMode)}</Text>
+                Ready via <Text style={{ color: Brand.orange, fontWeight: '800' }}>{getModeLabel(selectedMarkMode)}</Text>
               </Text>
             )}
             {isAttendanceClosedForToday && (
               <View style={styles.statusNoticeRow}>
-                <Feather name="check" size={12} color="#22c55e" />
+                <Feather name="check-circle" size={12} color="#22c55e" />
                 <Text style={[styles.statusNoticeText, { color: '#22c55e' }]}>
                   Shift completed for today
                 </Text>
@@ -268,18 +275,18 @@ export const StaffAttendanceClock: React.FC<StaffAttendanceClockProps> = ({
           <TouchableOpacity
             style={[
               styles.ledgerLinkBtn,
-              { borderTopColor: isDark ? 'rgba(255,255,255,0.08)' : '#e2e8f0' },
+              { borderTopColor: isDark ? '#262626' : '#e2e8f0' },
             ]}
             onPress={() => router.push('/staff/attendance')}
             activeOpacity={0.75}
           >
             <View style={styles.ledgerLinkLeft}>
-              <Feather name="book-open" size={13} color={Brand.orange} />
+              <Feather name="calendar" size={13} color={Brand.orange} />
               <Text style={[styles.ledgerLinkText, { color: Brand.orange }]}>
                 View Attendance Ledger & Timeline
               </Text>
             </View>
-            <Feather name="chevron-right" size={14} color={Brand.orange} />
+            <Feather name="arrow-right" size={13} color={Brand.orange} />
           </TouchableOpacity>
         </View>
       </View>
@@ -454,26 +461,33 @@ const styles = StyleSheet.create({
     letterSpacing: 0.3,
   },
   heroCard: {
-    borderRadius: 20,
+    borderRadius: 22,
     borderWidth: 1,
-    padding: 16,
+    padding: 18,
     shadowColor: '#000000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.05,
-    shadowRadius: 8,
-    elevation: 2,
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.06,
+    shadowRadius: 10,
+    elevation: 3,
+  },
+  heroAccentBar: {
+    height: 3,
+    backgroundColor: Brand.orange,
+    borderRadius: 2,
+    marginBottom: 12,
+    width: 36,
   },
   heroHeader: {
     marginBottom: 14,
   },
   greetingLabel: {
-    fontSize: 12,
-    fontWeight: '600',
+    fontSize: 10,
+    fontWeight: '800',
     textTransform: 'uppercase',
-    letterSpacing: 0.5,
+    letterSpacing: 1.2,
   },
   userNameText: {
-    fontSize: 22,
+    fontSize: 24,
     fontWeight: '900',
     letterSpacing: -0.5,
     marginTop: 2,
@@ -493,26 +507,27 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
   },
+  statusLabelRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    marginBottom: 4,
+  },
   clockLabel: {
     fontSize: 9,
     fontWeight: '800',
     letterSpacing: 0.8,
-    marginBottom: 4,
-  },
-  timeWithDot: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
   },
   statusDot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
+    width: 7,
+    height: 7,
+    borderRadius: 3.5,
   },
   timeText: {
-    fontSize: 20,
+    fontSize: 22,
     fontWeight: '900',
     fontFamily: 'monospace',
+    letterSpacing: -0.5,
   },
   actionBtn: {
     flexDirection: 'row',

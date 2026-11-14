@@ -286,7 +286,7 @@ const styles = StyleSheet.create({
     fontSize: 15,
     fontWeight: '900',
     letterSpacing: -0.3,
-    maxWidth: 160,
+    flexShrink: 1,
   },
   badge: {
     paddingHorizontal: 6,

@@ -31,6 +31,11 @@ export const StaffQuickShortcuts: React.FC<StaffQuickShortcutsProps> = ({
       onPress: () => onNavigate('/staff/tasks'),
     },
     {
+      icon: 'target',
+      label: 'Flows',
+      onPress: () => onNavigate('/staff/fms'),
+    },
+    {
       icon: 'clock',
       label: 'Attendance',
       onPress: () => onNavigate('/staff/attendance'),

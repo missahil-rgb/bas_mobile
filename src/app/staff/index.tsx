@@ -20,14 +20,12 @@ import {
 } from '../../staff/utils/staffHelpers';
 import {
   Header,
-  StaffAttendanceClock,
-  UrgentTaskBanner,
-  ActivePenaltiesBanner,
-  StaffMetricTiles,
-  StaffWorkflowExecution,
-  StaffTimelineEvents,
-  StaffDesignatedAccess,
-  StaffQuickShortcuts,
+  StaffShiftWidget,
+  StaffMetricsGrid,
+  StaffAttentionBanner,
+  StaffWorkflowsDeck,
+  StaffQuickHub,
+  StaffAgendaTimeline,
 } from '../../components/staff/home';
 
 export default function StaffHomeScreen() {
@@ -660,10 +658,9 @@ export default function StaffHomeScreen() {
             />
           }
         >
-          {/* 1. Attendance Command & Greeting Card */}
-          <StaffAttendanceClock
+          {/* 1. Mobile-Native Shift Punch & Work Control */}
+          <StaffShiftWidget
             userName={user?.firstName || 'Agent'}
-            totalPendingTasks={totalPendingTasks}
             ipAddress={ipAddress}
             currentDateDisplay={currentDateDisplay}
             selectedMarkMode={selectedMarkMode}
@@ -684,36 +681,34 @@ export default function StaffHomeScreen() {
             onConfirmCheckout={executeClockAction}
           />
 
-          {/* 2. Urgent Approaching Deadline Task Card */}
-          {urgentTask && (
-            <UrgentTaskBanner
-              task={urgentTask}
-              onPress={() => router.push('/staff/tasks')}
-            />
-          )}
+          {/* 2. Immediate Attention Notice (if deadline or violation exists) */}
+          <StaffAttentionBanner
+            urgentTask={urgentTask}
+            activePenalties={
+              hasCapability('view_own_penalties')
+                ? data.activePenaltiesList
+                : []
+            }
+          />
 
-          {/* 3. Active Penalties Alert Banner */}
-          {hasCapability('view_own_penalties') &&
-            data.activePenaltiesList.length > 0 && (
-              <ActivePenaltiesBanner
-                penalties={data.activePenaltiesList}
-                onViewDetails={() => router.push('/staff/penalty' as any)}
-              />
-            )}
-
-          {/* 4. Metric Tiles (Leaves, Claims, Penalty) */}
-          <StaffMetricTiles
+          {/* 3. Daily Vital Metrics (Clean 2x2 Grid) */}
+          <StaffMetricsGrid
             availableLeaves={data.leaveBreakdown.reduce(
               (acc: number, curr: any) => acc + curr.count,
               0
             )}
             leaveBreakdown={data.leaveBreakdown}
             claimsAmount={data.claimAmount}
+            pendingTasksCount={totalPendingTasks}
             penaltiesCount={data.penalties}
+            onTasksPress={handleViewAllWorkflow}
           />
 
-          {/* 5. Workflow Execution with 5 Interactive Tabs & Analytics */}
-          <StaffWorkflowExecution
+          {/* 4. Quick Services Hub (8-Icon App Grid) */}
+          <StaffQuickHub />
+
+          {/* 5. Mobile Workflows Deck (Filter Pills + Task Cards) */}
+          <StaffWorkflowsDeck
             stats={taskStats}
             fmsTasks={fmsTasks}
             delegationTasks={delegationTasks}
@@ -724,28 +719,11 @@ export default function StaffHomeScreen() {
             onViewAll={handleViewAllWorkflow}
           />
 
-          {/* 6. Upcoming Events Timeline */}
-          <StaffTimelineEvents
+          {/* 6. Upcoming Agenda & Timeline */}
+          <StaffAgendaTimeline
             events={data.upcomingEvents}
             onViewCalendar={() => router.push('/staff/calendar')}
           />
-
-          {/* 7. Designated Access & Security Section */}
-          <StaffDesignatedAccess
-            allowedModes={
-              attendanceConfig?.allowedModes || [
-                'IP_BASED',
-                'GEO_FENCE',
-                'FIELD_LOCATION',
-              ]
-            }
-            selectedMarkMode={selectedMarkMode}
-            allowedIps={data.allowedIps}
-            officeLocations={data.officeLocations}
-          />
-
-          {/* 8. Quick Shortcuts Dock */}
-          <StaffQuickShortcuts onNavigate={handleNavigate} />
         </ScrollView>
       )}
     </SafeAreaView>

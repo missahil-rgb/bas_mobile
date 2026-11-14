@@ -108,9 +108,87 @@ export const StaffWorkflowExecution: React.FC<StaffWorkflowExecutionProps> = ({
         )}
       </View>
 
-      {/* Task Distribution Bar & Stats */}
+      {/* Task Distribution Donut & Analytics */}
       {totalTasks > 0 && (
-        <View style={styles.analyticsSection}>
+        <View
+          style={[
+            styles.analyticsSection,
+            {
+              backgroundColor: isDark ? '#181818' : '#f8fafc',
+              borderColor: isDark ? '#262626' : '#e2e8f0',
+            },
+          ]}
+        >
+          <View style={styles.donutAnalyticsRow}>
+            {/* Circular Ring with Total */}
+            <View
+              style={[
+                styles.donutCircle,
+                {
+                  borderColor: Brand.orange,
+                  backgroundColor: isDark ? '#141414' : '#ffffff',
+                },
+              ]}
+            >
+              <Text style={[styles.donutTotalText, { color: theme.text }]}>
+                {totalTasks}
+              </Text>
+              <Text style={[styles.donutSubText, { color: theme.textMuted }]}>
+                TOTAL
+              </Text>
+            </View>
+
+            {/* Distribution Legend 2-Column Grid */}
+            <View style={styles.distributionRight}>
+              <Text style={[styles.distributionTitle, { color: theme.textMuted }]}>
+                TASK DISTRIBUTION
+              </Text>
+              <View style={styles.legendGrid}>
+                {stats.fms > 0 && (
+                  <View style={styles.legendItem}>
+                    <View style={[styles.legendDot, { backgroundColor: '#f97316' }]} />
+                    <Text style={[styles.legendText, { color: theme.text }]}>
+                      FMS <Text style={{ color: '#f97316', fontWeight: '800' }}>({stats.fms})</Text>
+                    </Text>
+                  </View>
+                )}
+                {stats.delegation > 0 && (
+                  <View style={styles.legendItem}>
+                    <View style={[styles.legendDot, { backgroundColor: '#6366f1' }]} />
+                    <Text style={[styles.legendText, { color: theme.text }]}>
+                      Delegation <Text style={{ color: '#6366f1', fontWeight: '800' }}>({stats.delegation})</Text>
+                    </Text>
+                  </View>
+                )}
+                {stats.checklist > 0 && (
+                  <View style={styles.legendItem}>
+                    <View style={[styles.legendDot, { backgroundColor: '#10b981' }]} />
+                    <Text style={[styles.legendText, { color: theme.text }]}>
+                      Checklist <Text style={{ color: '#10b981', fontWeight: '800' }}>({stats.checklist})</Text>
+                    </Text>
+                  </View>
+                )}
+                {stats.help > 0 && (
+                  <View style={styles.legendItem}>
+                    <View style={[styles.legendDot, { backgroundColor: '#f43f5e' }]} />
+                    <Text style={[styles.legendText, { color: theme.text }]}>
+                      Help <Text style={{ color: '#f43f5e', fontWeight: '800' }}>({stats.help})</Text>
+                    </Text>
+                  </View>
+                )}
+                {stats.grievance > 0 && (
+                  <View style={styles.legendItem}>
+                    <View style={[styles.legendDot, { backgroundColor: '#dc2626' }]} />
+                    <Text style={[styles.legendText, { color: theme.text }]}>
+                      Grievance <Text style={{ color: '#dc2626', fontWeight: '800' }}>({stats.grievance})</Text>
+                    </Text>
+                  </View>
+                )}
+              </View>
+            </View>
+          </View>
+
+          {/* Segmented Multi-Color Progress Bar */}
           <View style={styles.progressBar}>
             {stats.fms > 0 && (
               <View
@@ -156,50 +234,6 @@ export const StaffWorkflowExecution: React.FC<StaffWorkflowExecutionProps> = ({
                   height: '100%',
                 }}
               />
-            )}
-          </View>
-
-          {/* Distribution Legend */}
-          <View style={styles.legendRow}>
-            {stats.fms > 0 && (
-              <View style={styles.legendItem}>
-                <View style={[styles.legendDot, { backgroundColor: '#f97316' }]} />
-                <Text style={[styles.legendText, { color: theme.textSecondary }]}>
-                  FMS ({stats.fms})
-                </Text>
-              </View>
-            )}
-            {stats.delegation > 0 && (
-              <View style={styles.legendItem}>
-                <View style={[styles.legendDot, { backgroundColor: '#6366f1' }]} />
-                <Text style={[styles.legendText, { color: theme.textSecondary }]}>
-                  Del ({stats.delegation})
-                </Text>
-              </View>
-            )}
-            {stats.checklist > 0 && (
-              <View style={styles.legendItem}>
-                <View style={[styles.legendDot, { backgroundColor: '#10b981' }]} />
-                <Text style={[styles.legendText, { color: theme.textSecondary }]}>
-                  Chk ({stats.checklist})
-                </Text>
-              </View>
-            )}
-            {stats.help > 0 && (
-              <View style={styles.legendItem}>
-                <View style={[styles.legendDot, { backgroundColor: '#f43f5e' }]} />
-                <Text style={[styles.legendText, { color: theme.textSecondary }]}>
-                  Help ({stats.help})
-                </Text>
-              </View>
-            )}
-            {stats.grievance > 0 && (
-              <View style={styles.legendItem}>
-                <View style={[styles.legendDot, { backgroundColor: '#dc2626' }]} />
-                <Text style={[styles.legendText, { color: theme.textSecondary }]}>
-                  Griv ({stats.grievance})
-                </Text>
-              </View>
             )}
           </View>
         </View>
@@ -442,25 +476,60 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   analyticsSection: {
+    borderRadius: 16,
+    borderWidth: 1,
+    padding: 14,
     marginBottom: 14,
   },
-  progressBar: {
-    height: 6,
-    borderRadius: 3,
-    overflow: 'hidden',
+  donutAnalyticsRow: {
     flexDirection: 'row',
-    backgroundColor: '#e2e8f0',
-    marginBottom: 8,
+    alignItems: 'center',
+    gap: 14,
+    marginBottom: 12,
   },
-  legendRow: {
+  donutCircle: {
+    width: 54,
+    height: 54,
+    borderRadius: 27,
+    borderWidth: 3,
+    justifyContent: 'center',
+    alignItems: 'center',
+    shadowColor: Brand.orange,
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.15,
+    shadowRadius: 4,
+    elevation: 2,
+  },
+  donutTotalText: {
+    fontSize: 17,
+    fontWeight: '900',
+    lineHeight: 19,
+  },
+  donutSubText: {
+    fontSize: 7.5,
+    fontWeight: '800',
+    letterSpacing: 0.5,
+  },
+  distributionRight: {
+    flex: 1,
+  },
+  distributionTitle: {
+    fontSize: 9,
+    fontWeight: '800',
+    letterSpacing: 0.8,
+    textTransform: 'uppercase',
+    marginBottom: 6,
+  },
+  legendGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 10,
+    gap: 8,
   },
   legendItem: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
+    minWidth: '45%',
   },
   legendDot: {
     width: 6,
@@ -469,7 +538,14 @@ const styles = StyleSheet.create({
   },
   legendText: {
     fontSize: 10,
-    fontWeight: '700',
+    fontWeight: '600',
+  },
+  progressBar: {
+    height: 6,
+    borderRadius: 3,
+    overflow: 'hidden',
+    flexDirection: 'row',
+    backgroundColor: '#e2e8f0',
   },
   tabsStrip: {
     flexDirection: 'row',

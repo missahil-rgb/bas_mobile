@@ -18,6 +18,7 @@ import { Brand } from '../../constants/theme';
 import { useTheme } from '../../hooks/useTheme';
 import { useAuth } from '../../context/AuthContext';
 import { useChat } from '../../context/ChatContext';
+import { chatStorageService } from '../../services/chatStorageService';
 import {
   ChatConversationRow,
   ActiveChatScreen,
@@ -66,6 +67,13 @@ export default function StaffChatScreen() {
       setActiveChatId(null);
     };
   }, [setActiveChatId]);
+
+  // Pre-sync conversations messages one by one into local storage file on chat page open
+  useEffect(() => {
+    if (apiUrl && token && conversations && conversations.length > 0) {
+      chatStorageService.syncAllConversationsOneByOne(apiUrl, token, conversations).catch(() => {});
+    }
+  }, [apiUrl, token, conversations]);
 
   // Handle URL Param Deep-linking (e.g. from Employee Directory or User Card)
   useEffect(() => {

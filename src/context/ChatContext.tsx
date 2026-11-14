@@ -16,6 +16,7 @@ import { Platform } from 'react-native';
 import * as Notifications from 'expo-notifications';
 import { useAuth } from './AuthContext';
 import { chatService, Conversation } from '../services/chatService';
+import { chatStorageService } from '../services/chatStorageService';
 import { connectSocket } from '../utils/socketClient';
 import { buildFileUrl } from '../utils/fileHelper';
 import {
@@ -84,6 +85,14 @@ export const ChatProvider: React.FC<{ children: ReactNode }> = ({
   useEffect(() => {
     requestNotificationPermission();
   }, []);
+
+  // Initialize single-file chat storage for the active user
+  useEffect(() => {
+    const uid = user?.id || user?.userId;
+    if (uid) {
+      chatStorageService.init(String(uid));
+    }
+  }, [user?.id, user?.userId]);
 
   // Register push notification token with backend to receive notifications when app is closed
   useEffect(() => {
@@ -265,7 +274,17 @@ export const ChatProvider: React.FC<{ children: ReactNode }> = ({
           initialLoadDoneRef.current = true;
         }
 
+        // Pre-cache last messages from conversation list into the single storage file
+        list.forEach((c) => {
+          if (c.lastMessage) {
+            chatStorageService.appendMessage(c.id, c.lastMessage).catch(() => {});
+          }
+        });
+
         setConversations(list);
+
+        // Background delta-sync conversations one by one into local storage file
+        chatStorageService.syncAllConversationsOneByOne(apiUrl, token, list).catch(() => {});
       } catch (e: any) {
         if (!e?.message?.includes('429')) {
           console.warn('Error fetching conversations in ChatContext:', e);
@@ -322,6 +341,11 @@ export const ChatProvider: React.FC<{ children: ReactNode }> = ({
     };
 
     const handleNewMessage = (msg: any) => {
+      // Store incoming message in local single file storage immediately
+      if (msg && msg.conversationId) {
+        chatStorageService.appendMessage(msg.conversationId, msg).catch(() => {});
+      }
+
       // Trigger shutter drop-down notification banner immediately
       triggerChatShutter(msg);
 
@@ -457,6 +481,10 @@ export const ChatProvider: React.FC<{ children: ReactNode }> = ({
           conversationId,
           content: trimmed,
         });
+
+        if (sent) {
+          await chatStorageService.appendMessage(conversationId, sent);
+        }
 
         // Mark as read immediately
         await chatService.markRead(apiUrl, token, conversationId);

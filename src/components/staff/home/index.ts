@@ -13,3 +13,11 @@ export * from './RecentActivity';
 export * from './StatsGrid';
 export * from './Header';
 
+// New Clean & Native Mobile Staff Components
+export * from './StaffShiftWidget';
+export * from './StaffMetricsGrid';
+export * from './StaffAttentionBanner';
+export * from './StaffWorkflowsDeck';
+export * from './StaffQuickHub';
+export * from './StaffAgendaTimeline';
+

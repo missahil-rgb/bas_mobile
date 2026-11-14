@@ -91,8 +91,11 @@ export const StaffTimelineEvents: React.FC<StaffTimelineEventsProps> = ({
     >
       {/* Header matching lines 966-969 of EmployeeDashboard.tsx */}
       <View style={styles.header}>
-        <Text style={styles.headerTitle}>Timeline</Text>
-        <Feather name="calendar" size={14} color="#f97316" />
+        <View style={styles.headerTitleRow}>
+          <Text style={[styles.headerTitle, { color: theme.text }]}>Timeline</Text>
+          <Text style={[styles.headerSub, { color: theme.textMuted }]}>Upcoming Events</Text>
+        </View>
+        <Feather name="calendar" size={15} color="#f97316" />
       </View>
 
       {/* Category Filter Chips */}
@@ -298,13 +301,17 @@ const styles = StyleSheet.create({
   headerTitleRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    gap: 8,
   },
   headerTitle: {
-    fontSize: 12,
+    fontSize: 13,
     fontWeight: '800',
     textTransform: 'uppercase',
     letterSpacing: 0.8,
+  },
+  headerSub: {
+    fontSize: 10,
+    fontWeight: '600',
   },
   viewCalendarText: {
     fontSize: 11,

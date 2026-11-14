@@ -29,11 +29,6 @@ import {
 } from '../../config/api';
 import { WorkspaceSetupModal } from '../../components/workspace/WorkspaceSetupModal';
 import { storage } from '../../utils/storage';
-import {
-  checkNotificationPermission,
-  requestNotificationPermission,
-  triggerSystemShutterNotification,
-} from '../../components/staff/chat/chatNotificationHelper';
 
 interface SettingItem {
   id: string;
@@ -55,7 +50,7 @@ interface SettingSection {
 }
 
 export default function StaffSettingsScreen() {
-  const { user, portal, logout, apiUrl, updateApiUrl, hasCapability } = useAuth();
+  const { user, portal, logout, apiUrl, updateApiUrl, hasCapability, refreshPermissions } = useAuth();
   const { theme, isDark, themePreference, setThemePreference } = useTheme();
   const router = useRouter();
 
@@ -63,8 +58,14 @@ export default function StaffSettingsScreen() {
   const [search, setSearch] = useState('');
 
   // Toggles
-  const [pushEnabled, setPushEnabled] = useState(true);
   const [hapticsEnabled, setHapticsEnabled] = useState(true);
+
+  // Sync latest capabilities on mount
+  useEffect(() => {
+    if (refreshPermissions) {
+      refreshPermissions();
+    }
+  }, [refreshPermissions]);
 
   // Modals
   const [showThemeModal, setShowThemeModal] = useState(false);
@@ -111,58 +112,6 @@ export default function StaffSettingsScreen() {
   const pillBg = isDark ? 'rgba(249, 115, 22, 0.10)' : '#fff7ed';
   const pillBorder = isDark ? 'rgba(249, 115, 22, 0.22)' : '#ffedd5';
   const pillText = isDark ? '#fb923c' : '#c2410c';
-
-  // Load push notification status on mount
-  useEffect(() => {
-    let isMounted = true;
-    (async () => {
-      const [savedPref, isGranted] = await Promise.all([
-        storage.getPushNotificationPref(),
-        checkNotificationPermission(),
-      ]);
-      if (isMounted) {
-        setPushEnabled(savedPref && isGranted);
-      }
-    })();
-    return () => {
-      isMounted = false;
-    };
-  }, []);
-
-  const handleToggleNotifications = async (val: boolean) => {
-    if (val) {
-      const granted = await requestNotificationPermission();
-      if (granted) {
-        setPushEnabled(true);
-        await storage.setPushNotificationPref(true);
-        triggerSystemShutterNotification(
-          'Notifications Enabled',
-          'You will now receive chat messages, announcements, and work alerts.'
-        );
-      } else {
-        setPushEnabled(false);
-        await storage.setPushNotificationPref(false);
-        Alert.alert(
-          'Notification Permission Needed',
-          'Notifications are currently disabled in your device settings. To receive chat messages and task alerts, please allow notifications for BAS.',
-          [
-            { text: 'Cancel', style: 'cancel' },
-            {
-              text: 'Open Settings',
-              onPress: () => {
-                if (Platform.OS !== 'web') {
-                  Linking.openSettings();
-                }
-              },
-            },
-          ]
-        );
-      }
-    } else {
-      setPushEnabled(false);
-      await storage.setPushNotificationPref(false);
-    }
-  };
 
   const handleLogout = async () => {
     const performSignOut = async () => {
@@ -276,11 +225,10 @@ export default function StaffSettingsScreen() {
     }
   };
 
-  // Capability checker matching bas_frontend Sidebar RBAC
+  // Capability checker strictly matching bas_frontend Sidebar RBAC
   const hasCap = (cap?: string) => {
     if (!cap) return true;
-    if (!user?.capabilities || user.capabilities.length === 0) return true;
-    return hasCapability ? hasCapability(cap) : true;
+    return hasCapability ? hasCapability(cap) : false;
   };
 
   // Master Menu Sections matching bas_frontend Employee Dashboard Sidebar (Clean Flat Instagram Style)
@@ -347,23 +295,12 @@ export default function StaffSettingsScreen() {
             id: 'consumer-delegation',
             title: 'Client Delegation',
             icon: 'users',
-            onPress: () =>
-              setActiveModule({
-                title: 'Client Delegation',
-                subtitle: 'Direct customer delegation tracking and deliverables.',
-                icon: 'users',
-                tag: 'Client Services',
-                details: [
-                  { label: 'Module', value: 'Consumer Delegation' },
-                  { label: 'Scope', value: 'External Clients' },
-                ],
-                actionLabel: 'View Client Sheets',
-              }),
+            onPress: () => router.push('/staff/client-delegation' as any),
           },
         ].filter((i) => {
           if (i.id === 'checklists') return hasCap('view_own_tasks');
           if (i.id === 'fms-tasks') return hasCap('view_my_tasks');
-          if (i.id === 'memos') return hasCap('view_own_memos') || hasCap('list_memos');
+          if (i.id === 'memos') return hasCap('view_own_memos');
           if (i.id === 'delegation') return hasCap('view_assigned_delegations');
           if (i.id === 'consumer-delegation') return hasCap('get_all_consumer_delegation_sheets');
           return true;
@@ -500,24 +437,13 @@ export default function StaffSettingsScreen() {
             onPress: () => router.push('/staff/leave' as any),
           },
           {
-            id: 'appointments',
-            title: 'Appointments',
-            icon: 'calendar',
-            onPress: () => router.push('/staff/appointment' as any),
-          },
-          {
             id: 'penalties',
             title: 'My Penalties',
             icon: 'alert-triangle',
             onPress: () => router.push('/staff/penalty' as any),
           },
         ].filter((i) => {
-          if (i.id === 'attendance')
-            return (
-              hasCap('mark_attendance') ||
-              hasCap('list_attendance') ||
-              hasCap('view_own_attendance')
-            );
+          if (i.id === 'attendance') return hasCap('mark_attendance');
           if (i.id === 'leave') return hasCap('create_leave_request');
           if (i.id === 'penalties') return hasCap('view_own_penalties');
           return true;
@@ -561,8 +487,8 @@ export default function StaffSettingsScreen() {
           if (i.id === 'chat') return hasCap('list_my_conversations');
           if (i.id === 'referral') return hasCap('create_referral');
           if (i.id === 'grievance') return hasCap('create_grievance');
-          if (i.id === 'complaints') return hasCap('list_complaints') || hasCap('get_own_complaints') || hasCap('create_complaint');
-          if (i.id === 'help') return hasCap('create_help_request') || hasCap('view_help_dashboard');
+          if (i.id === 'complaints') return hasCap('list_complaints');
+          if (i.id === 'help') return hasCap('create_help_request');
           return true;
         }),
       },
@@ -577,10 +503,10 @@ export default function StaffSettingsScreen() {
             onPress: () => router.push('/staff/payroll' as any),
           },
           {
-            id: 'challans',
-            title: 'Tax Challans',
-            icon: 'layers',
-            onPress: () => router.push('/staff/challan' as any),
+            id: 'appointments',
+            title: 'Appointments',
+            icon: 'calendar',
+            onPress: () => router.push('/staff/appointment' as any),
           },
           {
             id: 'payments',
@@ -601,32 +527,11 @@ export default function StaffSettingsScreen() {
             onPress: () => router.push('/staff/assets' as any),
           },
         ].filter((i) => {
-          if (i.id === 'payroll')
-            return (
-              hasCap('view_payroll_run') ||
-              hasCap('view_salary_master') ||
-              hasCap('list_payslips')
-            );
-          if (i.id === 'challans')
-            return (
-              hasCap('list_challans') ||
-              hasCap('list_own_challans') ||
-              hasCap('create_challan')
-            );
-          if (i.id === 'payments')
-            return (
-              hasCap('list_payments') ||
-              hasCap('create_payment') ||
-              hasCap('view_payment_stats')
-            );
-          if (i.id === 'reimbursement')
-            return (
-              hasCap('create_reimbursement') ||
-              hasCap('list_own_reimbursements') ||
-              hasCap('list_reimbursements')
-            );
-          if (i.id === 'assets')
-            return hasCap('list_assets') || hasCap('request_asset');
+          if (i.id === 'payroll') return hasCap('view_payroll_run');
+          if (i.id === 'appointments') return hasCap('list_appointments');
+          if (i.id === 'payments') return hasCap('list_payments');
+          if (i.id === 'reimbursement') return hasCap('create_reimbursement');
+          if (i.id === 'assets') return hasCap('list_assets');
           return true;
         }),
       },
@@ -640,8 +545,15 @@ export default function StaffSettingsScreen() {
             icon: 'folder',
             onPress: () => router.push('/staff/office-docs' as any),
           },
+          {
+            id: 'challans',
+            title: 'Tax Challans',
+            icon: 'layers',
+            onPress: () => router.push('/staff/challan' as any),
+          },
         ].filter((i) => {
           if (i.id === 'office-docs') return hasCap('list_office_docs');
+          if (i.id === 'challans') return hasCap('list_own_challans');
           return true;
         }),
       },
@@ -655,14 +567,6 @@ export default function StaffSettingsScreen() {
             icon: isDark ? 'moon' : 'sun',
             value: getThemeLabel(themePreference),
             onPress: () => setShowThemeModal(true),
-          },
-          {
-            id: 'notifications',
-            title: 'Push Notifications',
-            icon: 'bell',
-            isSwitch: true,
-            switchValue: pushEnabled,
-            onToggle: handleToggleNotifications,
           },
           {
             id: 'api-server',
@@ -717,7 +621,6 @@ export default function StaffSettingsScreen() {
   }, [
     themePreference,
     isDark,
-    pushEnabled,
     hapticsEnabled,
     apiUrl,
     cleanApiHost,

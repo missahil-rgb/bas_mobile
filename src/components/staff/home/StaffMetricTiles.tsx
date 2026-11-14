@@ -60,20 +60,23 @@ export const StaffMetricTiles: React.FC<StaffMetricTilesProps> = ({
         </TouchableOpacity>
 
         {/* Tile 2: Expense Claims */}
-        <View
+        <TouchableOpacity
           style={[
             styles.tile,
             {
               backgroundColor: isDark ? '#141414' : '#ffffff',
-              borderColor: isDark ? '#262626' : '#f1f5f9',
+              borderColor: isDark ? '#262626' : '#e2e8f0',
             },
           ]}
+          onPress={() => router.push('/staff/reimbursement' as any)}
+          activeOpacity={0.7}
         >
           <View style={[styles.accentLine, { backgroundColor: '#10b981' }]} />
           <View style={styles.tileHeader}>
             <View style={[styles.iconWrap, { backgroundColor: isDark ? 'rgba(16,185,129,0.15)' : '#ecfdf5' }]}>
               <FontAwesome5 name="rupee-sign" size={13} color="#10b981" />
             </View>
+            <Feather name="arrow-up-right" size={11} color={theme.textMuted} />
           </View>
           <Text style={[styles.tileLabel, { color: theme.textSecondary }]}>
             Claims
@@ -81,7 +84,7 @@ export const StaffMetricTiles: React.FC<StaffMetricTilesProps> = ({
           <Text style={[styles.tileValue, { color: theme.text }]}>
             ₹{claimsAmount.toLocaleString()}
           </Text>
-        </View>
+        </TouchableOpacity>
 
         {/* Tile 3: Penalty */}
         <TouchableOpacity
@@ -214,23 +217,23 @@ const styles = StyleSheet.create({
   },
   tile: {
     flex: 1,
-    borderRadius: 16,
+    borderRadius: 18,
     borderWidth: 1,
-    padding: 12,
+    padding: 13,
     position: 'relative',
     overflow: 'hidden',
     shadowColor: '#000000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.04,
-    shadowRadius: 4,
-    elevation: 1,
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.05,
+    shadowRadius: 6,
+    elevation: 2,
   },
   accentLine: {
     position: 'absolute',
-    top: 0,
+    bottom: 0,
     left: 0,
     right: 0,
-    height: 3,
+    height: 3.5,
   },
   tileHeader: {
     flexDirection: 'row',
@@ -240,9 +243,9 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   iconWrap: {
-    width: 28,
-    height: 28,
-    borderRadius: 8,
+    width: 32,
+    height: 32,
+    borderRadius: 10,
     justifyContent: 'center',
     alignItems: 'center',
   },
@@ -250,11 +253,11 @@ const styles = StyleSheet.create({
     fontSize: 9,
     fontWeight: '800',
     textTransform: 'uppercase',
-    letterSpacing: 0.4,
+    letterSpacing: 0.5,
     marginBottom: 4,
   },
   tileValue: {
-    fontSize: 16,
+    fontSize: 18,
     fontWeight: '900',
     letterSpacing: -0.5,
   },

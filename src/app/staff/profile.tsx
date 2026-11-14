@@ -28,6 +28,8 @@ import { Brand } from '../../constants/theme';
 import { buildFileUrl, getProductionFileUrl } from '../../utils/fileHelper';
 import { uploadMultipart } from '../../utils/uploadHelper';
 
+const COVER_IMAGE = require('../../../assets/images/mobile-cover-image.png');
+
 export interface StaffDocument {
   id: string;
   documentType: string;
@@ -978,7 +980,7 @@ export default function StaffProfileScreen() {
   return (
     <SafeAreaView style={[styles.safeArea, { backgroundColor: bg }]} edges={['top']}>
       {/* Top Header */}
-      <View style={[styles.header, { backgroundColor: bg, borderBottomColor: dividerColor }]}>
+      <View style={[styles.header, { backgroundColor: bg }]}>
         <TouchableOpacity
           onPress={() => {
             if (router.canGoBack()) {
@@ -1016,6 +1018,31 @@ export default function StaffProfileScreen() {
             />
           }
         >
+          {/* Cover Photo Banner (Reference: mobile-cover-image.png) */}
+          <View style={[styles.coverBannerWrap, { backgroundColor: isDark ? '#0f172a' : '#f8fafc' }]}>
+            <Image
+              source={COVER_IMAGE}
+              style={styles.coverBannerImg}
+              resizeMode="cover"
+            />
+            {/* Subtle Gradient / Theme Overlay for Contrast */}
+            <View
+              style={[
+                styles.coverBannerOverlay,
+                {
+                  backgroundColor: isDark
+                    ? 'rgba(0, 0, 0, 0.40)'
+                    : 'rgba(15, 23, 42, 0.05)',
+                },
+              ]}
+            />
+            {/* Enterprise Tag Badge */}
+            <View style={styles.coverBrandBadge}>
+              <View style={styles.coverBrandDot} />
+              <Text style={styles.coverBrandText}>Enterprise Profile</Text>
+            </View>
+          </View>
+
           {/* Hero Profile Section */}
           <View style={styles.heroSection}>
             {/* Avatar with Subtle Warm Accent Ring & Camera Badge */}
@@ -1029,14 +1056,14 @@ export default function StaffProfileScreen() {
                   <Image
                     key={avatarUri}
                     source={{ uri: avatarUri }}
-                    style={[styles.avatarImg, { borderColor: avatarBorderColor }]}
+                    style={[styles.avatarImg, { borderColor: isDark ? '#141414' : '#ffffff' }]}
                     onError={handleAvatarError}
                   />
                 ) : (
                   <View
                     style={[
                       styles.avatarFallback,
-                      { backgroundColor: avatarFallbackBg, borderColor: avatarBorderColor },
+                      { backgroundColor: avatarFallbackBg, borderColor: isDark ? '#141414' : '#ffffff' },
                     ]}
                   >
                     <Text style={[styles.avatarInitials, { color: orangeIconColor }]}>
@@ -1057,7 +1084,7 @@ export default function StaffProfileScreen() {
               <TouchableOpacity
                 style={[
                   styles.cameraBadgeBtn,
-                  { borderColor: bg, backgroundColor: orangeAccent },
+                  { borderColor: isDark ? '#141414' : '#ffffff', backgroundColor: orangeAccent },
                 ]}
                 activeOpacity={0.85}
                 onPress={() => setShowPhotoActionModal(true)}
@@ -1966,7 +1993,6 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     paddingHorizontal: 16,
     paddingVertical: 12,
-    borderBottomWidth: StyleSheet.hairlineWidth,
   },
   backBtn: {
     flexDirection: 'row',
@@ -1999,17 +2025,92 @@ const styles = StyleSheet.create({
     paddingBottom: 40,
   },
 
-  /* Hero Section (Instagram Style) */
+  /* Cover Photo Banner (Reference: mobile-cover-image.png) */
+  coverBannerWrap: {
+    width: '100%',
+    height: 155,
+    position: 'relative',
+    borderBottomLeftRadius: 24,
+    borderBottomRightRadius: 24,
+    overflow: 'hidden',
+    ...Platform.select({
+      ios: {
+        shadowColor: '#000',
+        shadowOffset: { width: 0, height: 4 },
+        shadowOpacity: 0.15,
+        shadowRadius: 8,
+      },
+      android: {
+        elevation: 4,
+      },
+    }),
+  },
+  coverBannerImg: {
+    width: '100%',
+    height: '100%',
+  },
+  coverBannerOverlay: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+  },
+  coverBrandBadge: {
+    position: 'absolute',
+    top: 12,
+    right: 14,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 12,
+    backgroundColor: 'rgba(0, 0, 0, 0.45)',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.25)',
+  },
+  coverBrandDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: Brand.orange,
+  },
+  coverBrandText: {
+    fontSize: 10,
+    fontWeight: '700',
+    color: '#ffffff',
+    letterSpacing: 0.4,
+    textTransform: 'uppercase',
+  },
+
+  /* Hero Section (Instagram / Modern Enterprise Style) */
   heroSection: {
     alignItems: 'center',
-    paddingTop: 24,
+    paddingTop: 0,
     paddingBottom: 16,
     paddingHorizontal: 16,
   },
   avatarWrap: {
     position: 'relative',
+    marginTop: -48,
     marginBottom: 12,
     alignSelf: 'center',
+    zIndex: 10,
+    ...Platform.select({
+      ios: {
+        shadowColor: '#000000',
+        shadowOffset: { width: 0, height: 4 },
+        shadowOpacity: 0.35,
+        shadowRadius: 8,
+      },
+      android: {
+        elevation: 8,
+      },
+      web: {
+        boxShadow: '0 4px 16px rgba(0,0,0,0.25)',
+      },
+    }),
   },
   avatarTouch: {
     position: 'relative',
@@ -2020,7 +2121,7 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     bottom: 0,
-    borderRadius: 43,
+    borderRadius: 48,
     backgroundColor: 'rgba(0, 0, 0, 0.5)',
     alignItems: 'center',
     justifyContent: 'center',
@@ -2051,21 +2152,21 @@ const styles = StyleSheet.create({
     }),
   },
   avatarImg: {
-    width: 86,
-    height: 86,
-    borderRadius: 43,
-    borderWidth: 2,
+    width: 96,
+    height: 96,
+    borderRadius: 48,
+    borderWidth: 3.5,
   },
   avatarFallback: {
-    width: 86,
-    height: 86,
-    borderRadius: 43,
-    borderWidth: 2,
+    width: 96,
+    height: 96,
+    borderRadius: 48,
+    borderWidth: 3.5,
     alignItems: 'center',
     justifyContent: 'center',
   },
   avatarInitials: {
-    fontSize: 28,
+    fontSize: 32,
     fontWeight: '700',
   },
   heroNameRow: {

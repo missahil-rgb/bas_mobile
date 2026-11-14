@@ -28,6 +28,7 @@ import {
   Message,
   SelectedFile,
 } from '../../../services/chatService';
+import { chatStorageService } from '../../../services/chatStorageService';
 import { buildFileUrl, getProductionFileUrl } from '../../../utils/fileHelper';
 import { getSocket } from '../../../utils/socketClient';
 import { SwipeableMessageRow } from './SwipeableMessageRow';
@@ -155,38 +156,81 @@ export const ActiveChatScreen: React.FC<ActiveChatScreenProps> = ({
     return () => sub.remove();
   }, [onBack]);
 
-  // Fetch Message History
-  const fetchHistory = useCallback(async () => {
+  // Manual sync for the header button
+  const handleManualSync = useCallback(async () => {
     try {
-      const history = await chatService.getHistory(apiUrl, token, conversation.id);
-      const list = Array.isArray(history) ? history : [];
-      const sorted = list.sort(
-        (a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime()
+      const synced = await chatStorageService.syncConversation(
+        apiUrl,
+        token,
+        conversation.id
       );
-      setMessages(sorted);
-
-      // Mark as read in background without blocking
-      chatService.markRead(apiUrl, token, conversation.id).catch(() => { });
-    } catch (e) {
-      console.warn('Error fetching chat history:', e);
-    } finally {
-      setLoadingHistory(false);
+      if (synced && synced.length > 0) {
+        setMessages(synced);
+      }
+      showToast('Synced with server ✓');
+    } catch {
+      // quiet ignore
     }
-  }, [apiUrl, token, conversation.id]);
+  }, [apiUrl, token, conversation.id, showToast]);
 
-  // Load history when conversation changes and set up live polling
+  // Load history from local single-file storage instantly, then incrementally sync delta from server
   useEffect(() => {
+    let isMounted = true;
     isUserScrolling.current = false;
-    setLoadingHistory(true);
-    setMessages([]);
-    fetchHistory();
 
-    const pollInterval = setInterval(() => {
-      fetchHistory();
+    const loadAndSync = async () => {
+      // Step 1: Load old chats from local storage IMMEDIATELY (no blank screen, no reload delay!)
+      const cached = await chatStorageService.getMessages(conversation.id);
+      if (isMounted && cached.length > 0) {
+        setMessages(cached);
+        setLoadingHistory(false);
+      }
+
+      // Step 2: Incrementally fetch new chats from server (between lastMessageTime and now)
+      try {
+        const synced = await chatStorageService.syncConversation(
+          apiUrl,
+          token,
+          conversation.id
+        );
+        if (isMounted) {
+          if (synced && synced.length > 0) {
+            setMessages(synced);
+          }
+          setLoadingHistory(false);
+        }
+        // Mark as read in background without blocking
+        chatService.markRead(apiUrl, token, conversation.id).catch(() => {});
+      } catch (err) {
+        if (isMounted) {
+          setLoadingHistory(false);
+        }
+      }
+    };
+
+    loadAndSync();
+
+    // Step 3: Periodic incremental delta sync (every 15s)
+    const pollInterval = setInterval(async () => {
+      try {
+        const synced = await chatStorageService.syncConversation(
+          apiUrl,
+          token,
+          conversation.id
+        );
+        if (isMounted && synced && synced.length > 0) {
+          setMessages(synced);
+        }
+      } catch {
+        // quiet ignore on background poll
+      }
     }, 15000);
 
-    return () => clearInterval(pollInterval);
-  }, [conversation.id, fetchHistory]);
+    return () => {
+      isMounted = false;
+      clearInterval(pollInterval);
+    };
+  }, [conversation.id, apiUrl, token]);
 
   // Ensure window opens directly at the last message on initial load
   useEffect(() => {
@@ -212,14 +256,12 @@ export const ActiveChatScreen: React.FC<ActiveChatScreenProps> = ({
     const socket = getSocket();
     if (!socket) return;
 
-    const handleIncomingMessage = (msg: Message) => {
+    const handleIncomingMessage = async (msg: Message) => {
       if (msg && msg.conversationId === conversation.id) {
-        setMessages((prev) => {
-          if (prev.some((m) => m.id === msg.id)) {
-            return prev;
-          }
-          return [...prev, msg];
-        });
+        // Store incoming received message in local single-file storage
+        await chatStorageService.appendMessage(conversation.id, msg);
+
+        setMessages((prev) => chatStorageService.mergeMessages(prev, [msg]));
 
         // Mark as read immediately
         chatService.markRead(apiUrl, token, conversation.id).catch(() => { });
@@ -360,7 +402,9 @@ export const ActiveChatScreen: React.FC<ActiveChatScreenProps> = ({
       });
 
       if (sentMsg) {
-        setMessages((prev) => [...prev, sentMsg]);
+        // Store sent message in local single-file storage immediately
+        await chatStorageService.appendMessage(conversation.id, sentMsg);
+        setMessages((prev) => chatStorageService.mergeMessages(prev, [sentMsg]));
         isUserScrolling.current = false;
         setTimeout(() => {
           scrollToBottom(true);
@@ -397,6 +441,10 @@ export const ActiveChatScreen: React.FC<ActiveChatScreenProps> = ({
   const handleSaveEdit = useCallback(
     async (messageId: string, newContent: string) => {
       await chatService.editMessage(apiUrl, token, messageId, newContent);
+      await chatStorageService.updateMessage(conversation.id, messageId, {
+        content: newContent,
+        isEdited: true,
+      });
       setMessages((prev) =>
         prev.map((m) =>
           m.id === messageId ? { ...m, content: newContent, isEdited: true } : m
@@ -404,22 +452,26 @@ export const ActiveChatScreen: React.FC<ActiveChatScreenProps> = ({
       );
       showToast('Message updated ✓');
     },
-    [apiUrl, token, showToast]
+    [apiUrl, token, conversation.id, showToast]
   );
 
   const handleConfirmDelete = useCallback(
     async (messageId: string) => {
       await chatService.deleteMessage(apiUrl, token, messageId);
+      const deletedAt = new Date().toISOString();
+      await chatStorageService.updateMessage(conversation.id, messageId, {
+        deletedAt,
+      });
       setMessages((prev) =>
         prev.map((m) =>
           m.id === messageId
-            ? { ...m, deletedAt: new Date().toISOString() }
+            ? { ...m, deletedAt }
             : m
         )
       );
       showToast('Message deleted ✓');
     },
-    [apiUrl, token, showToast]
+    [apiUrl, token, conversation.id, showToast]
   );
 
   const formatMessageTime = (dateStr: string) => {
@@ -754,7 +806,7 @@ export const ActiveChatScreen: React.FC<ActiveChatScreenProps> = ({
         ) : (
           <TouchableOpacity
             style={styles.headerActionBtn}
-            onPress={fetchHistory}
+            onPress={handleManualSync}
             activeOpacity={0.7}
           >
             <Feather name="rotate-cw" size={18} color={theme.textMuted} />
