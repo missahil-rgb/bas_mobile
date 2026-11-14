@@ -9,4 +9,5 @@ export * from './MessageOptionsMenuModal';
 export * from './NewChatModal';
 export * from './SwipeableMessageRow';
 export * from './chatNotificationHelper';
+export * from './ProfilePhotoPreviewModal';
 

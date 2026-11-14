@@ -1,5 +1,6 @@
 // Breadcrumb: bas_mobile/src/context/NotificationContext.tsx
 
+import '../utils/nativePolyfills';
 import React, {
   createContext,
   useContext,
@@ -16,6 +17,7 @@ import {
 } from '../services/notificationService';
 import { ShutterNotificationBanner } from '../common/ui/ShutterNotificationBanner';
 import { NotificationModal } from '../common/ui/NotificationModal';
+import { triggerSystemShutterNotification } from '../components/staff/chat/chatNotificationHelper';
 
 export interface NotificationContextType {
   notifications: AppNotification[];
@@ -67,10 +69,21 @@ export const NotificationProvider: React.FC<{ children: ReactNode }> = ({
     setIsNotificationModalOpen(false);
   }, []);
 
-  const showShutterNotification = useCallback((notification: AppNotification) => {
-    setActiveShutterNotification(notification);
-    setIsShutterVisible(true);
-  }, []);
+  const showShutterNotification = useCallback(
+    (notification: AppNotification) => {
+      setActiveShutterNotification(notification);
+      setIsShutterVisible(true);
+      triggerSystemShutterNotification(
+        notification.title || 'BAS Notification',
+        notification.message || 'You have a new update.',
+        { type: 'announcement', id: notification.id },
+        () => {
+          openNotificationModal();
+        }
+      );
+    },
+    [openNotificationModal]
+  );
 
   const dismissShutterNotification = useCallback(() => {
     setIsShutterVisible(false);

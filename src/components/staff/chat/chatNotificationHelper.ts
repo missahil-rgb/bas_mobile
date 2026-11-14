@@ -1,11 +1,104 @@
-// Breadcrumb: bas_mobile/src/staff/chat/chatNotificationHelper.ts
+// Breadcrumb: bas_mobile/src/components/staff/chat/chatNotificationHelper.ts
 
-import { Platform, Vibration } from 'react-native';
+import '../../../utils/nativePolyfills';
+import { Platform, Vibration, Linking } from 'react-native';
+import * as Notifications from 'expo-notifications';
+import Constants from 'expo-constants';
+import * as Device from 'expo-device';
 
 const NOTIFICATION_SOUND_URL =
   'https://assets.mixkit.co/active_storage/sfx/2346/2346-preview.mp3';
 
 let audioInstance: any = null;
+
+// Initialize native notification presentation behavior
+if (Platform.OS !== 'web') {
+  try {
+    Notifications.setNotificationHandler({
+      handleNotification: async () => ({
+        shouldShowAlert: true,
+        shouldShowBanner: true,
+        shouldShowList: true,
+        shouldPlaySound: true,
+        shouldSetBadge: true,
+        priority: Notifications.AndroidNotificationPriority.MAX,
+      }),
+    });
+  } catch (e) {
+    console.warn('Failed to set notification handler:', e);
+  }
+}
+
+/**
+ * Configure Android Notification Channels for High Importance (Heads-up banner & Sound)
+ * Required for Android 8.0+ (API level 26+)
+ */
+export const setupNotificationChannels = async () => {
+  if (Platform.OS === 'android') {
+    try {
+      await Notifications.setNotificationChannelAsync('chat_messages', {
+        name: 'Chat & Direct Messages',
+        importance: Notifications.AndroidImportance.MAX,
+        vibrationPattern: [0, 250, 250, 250],
+        lightColor: '#f97316',
+        enableLights: true,
+        enableVibrate: true,
+        showBadge: true,
+        sound: 'default',
+      });
+
+      await Notifications.setNotificationChannelAsync('default', {
+        name: 'General Notifications',
+        importance: Notifications.AndroidImportance.HIGH,
+        vibrationPattern: [0, 200, 200, 200],
+        lightColor: '#f97316',
+        enableLights: true,
+        enableVibrate: true,
+        showBadge: true,
+        sound: 'default',
+      });
+    } catch (e) {
+      console.warn('Failed to set up Android notification channels:', e);
+    }
+  }
+
+  // Register interactive actions: "Reply" with inline input and "Mark as read"
+  await setupNotificationCategories();
+};
+
+/**
+ * Configure interactive notification action categories:
+ * - "Reply" (with inline quick text input)
+ * - "Mark as read"
+ */
+export const setupNotificationCategories = async () => {
+  if (Platform.OS === 'web') return;
+
+  try {
+    await Notifications.setNotificationCategoryAsync('chat_messages', [
+      {
+        identifier: 'REPLY_ACTION',
+        buttonTitle: 'Reply',
+        textInput: {
+          submitButtonTitle: 'Send',
+          placeholder: 'Type a reply...',
+        },
+        options: {
+          opensAppToForeground: false,
+        },
+      },
+      {
+        identifier: 'MARK_READ_ACTION',
+        buttonTitle: 'Mark as read',
+        options: {
+          opensAppToForeground: false,
+        },
+      },
+    ]);
+  } catch (e) {
+    console.warn('Failed to set up notification categories:', e);
+  }
+};
 
 export const playNotificationChime = () => {
   try {
@@ -15,9 +108,7 @@ export const playNotificationChime = () => {
       }
       audioInstance.currentTime = 0;
       audioInstance.volume = 0.9;
-      audioInstance.play().catch(() => {
-        // Audio autoplay may be restricted until user interaction
-      });
+      audioInstance.play().catch(() => {});
     }
   } catch {}
 };
@@ -32,52 +123,164 @@ export const triggerVibration = () => {
   } catch {}
 };
 
-export const requestNotificationPermission = async () => {
+/**
+ * Check whether system notification permissions are currently granted
+ */
+export const checkNotificationPermission = async (): Promise<boolean> => {
   try {
-    if (
-      Platform.OS === 'web' &&
-      typeof window !== 'undefined' &&
-      'Notification' in window &&
-      Notification.permission === 'default'
-    ) {
-      await Notification.requestPermission();
+    if (Platform.OS === 'web') {
+      return (
+        typeof window !== 'undefined' &&
+        'Notification' in window &&
+        Notification.permission === 'granted'
+      );
     }
-  } catch {}
+
+    const { status } = await Notifications.getPermissionsAsync();
+    return status === 'granted';
+  } catch {
+    return false;
+  }
 };
 
-export const triggerSystemShutterNotification = (
+/**
+ * Request notification permission from the OS (Android 13+ POST_NOTIFICATIONS, iOS)
+ */
+export const requestNotificationPermission = async (): Promise<boolean> => {
+  try {
+    if (Platform.OS === 'web') {
+      if (typeof window !== 'undefined' && 'Notification' in window) {
+        if (Notification.permission === 'granted') return true;
+        const res = await Notification.requestPermission();
+        return res === 'granted';
+      }
+      return false;
+    }
+
+    // Native Android / iOS
+    const { status: existingStatus } = await Notifications.getPermissionsAsync();
+    let finalStatus = existingStatus;
+
+    if (existingStatus !== 'granted') {
+      const { status } = await Notifications.requestPermissionsAsync({
+        ios: {
+          allowAlert: true,
+          allowBadge: true,
+          allowSound: true,
+        },
+      });
+      finalStatus = status;
+    }
+
+    if (finalStatus === 'granted') {
+      await setupNotificationChannels();
+      return true;
+    }
+
+    return false;
+  } catch (err) {
+    console.warn('Error requesting notification permission:', err);
+    return false;
+  }
+};
+
+/**
+ * Trigger real native system notification on Android/iOS (heads-up banner in notification tray)
+ */
+export const triggerSystemShutterNotification = async (
   title: string,
   body: string,
+  data?: any,
   onClick?: () => void
 ) => {
   try {
-    if (
-      Platform.OS === 'web' &&
-      typeof window !== 'undefined' &&
-      'Notification' in window &&
-      Notification.permission === 'granted'
-    ) {
-      const notif = new Notification(title, {
-        body,
-        silent: true,
-      });
+    if (Platform.OS === 'web') {
+      if (
+        typeof window !== 'undefined' &&
+        'Notification' in window &&
+        Notification.permission === 'granted'
+      ) {
+        const notif = new Notification(title, {
+          body,
+          silent: false,
+        });
 
-      notif.onclick = () => {
-        try {
-          if (typeof window !== 'undefined') {
-            window.focus();
-          }
-        } catch {}
-        if (onClick) onClick();
-        notif.close();
-      };
-
-      setTimeout(() => {
-        try {
+        notif.onclick = () => {
+          try {
+            if (typeof window !== 'undefined') {
+              window.focus();
+            }
+          } catch {}
+          if (onClick) onClick();
           notif.close();
-        } catch {}
-      }, 6000);
+        };
+
+        setTimeout(() => {
+          try {
+            notif.close();
+          } catch {}
+        }, 6000);
+      }
+      return;
     }
-  } catch {}
+
+    // Native Android / iOS - Schedule immediate system notification
+    await Notifications.scheduleNotificationAsync({
+      content: {
+        title,
+        body,
+        data: data || {},
+        categoryIdentifier: 'chat_messages',
+        sound: true,
+        badge: 1,
+        priority: Notifications.AndroidNotificationPriority.MAX,
+        vibrate: [0, 250, 250, 250],
+        subtitle: data?.senderName || undefined,
+      },
+      trigger:
+        Platform.OS === 'android' ? { channelId: 'chat_messages' } : null,
+    });
+  } catch (err) {
+    console.warn('Failed to schedule native notification:', err);
+  }
 };
 
+/**
+ * Register device for Remote Push Notifications (returns ExponentPushToken)
+ * Used by backend to deliver push notifications when the app is completely closed
+ */
+export const registerForPushNotificationsAsync = async (): Promise<string | null> => {
+  if (Platform.OS === 'web') return null;
+
+  try {
+    await setupNotificationChannels();
+
+    const { status: existingStatus } = await Notifications.getPermissionsAsync();
+    let finalStatus = existingStatus;
+
+    if (existingStatus !== 'granted') {
+      const { status } = await Notifications.requestPermissionsAsync();
+      finalStatus = status;
+    }
+
+    if (finalStatus !== 'granted') {
+      console.log('[Push] Notification permission not granted.');
+      return null;
+    }
+
+    const projectId =
+      Constants?.expoConfig?.extra?.eas?.projectId ??
+      Constants?.easConfig?.projectId ??
+      '3eea5a1d-6d44-45f9-bcbf-de834ec53249';
+
+    const tokenResponse = await Notifications.getExpoPushTokenAsync({
+      projectId,
+    });
+
+    console.log('[Push] Expo push token obtained:', tokenResponse.data);
+    return tokenResponse.data;
+  } catch (err: any) {
+    console.warn('[Push] Error obtaining Expo push token:', err?.message || err);
+    return null;
+  }
+};

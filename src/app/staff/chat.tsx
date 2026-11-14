@@ -23,6 +23,8 @@ import {
   ActiveChatScreen,
   NewChatModal,
   GroupDetailsModal,
+  ProfilePhotoPreviewModal,
+  ProfilePhotoPreviewData,
 } from '../../components/staff/chat';
 
 type ChatFilterTab = 'CHATS' | 'GROUPS' | 'UNREAD';
@@ -54,6 +56,7 @@ export default function StaffChatScreen() {
   const [activeTab, setActiveTab] = useState<ChatFilterTab>('CHATS');
   const [isNewChatOpen, setIsNewChatOpen] = useState(false);
   const [isGroupDetailsOpen, setIsGroupDetailsOpen] = useState(false);
+  const [previewProfile, setPreviewProfile] = useState<ProfilePhotoPreviewData | null>(null);
 
   const processedUserId = useRef<string | null>(null);
 
@@ -445,6 +448,7 @@ export default function StaffChatScreen() {
                 currentUserId={user?.id || user?.userId}
                 isOnline={isOtherUserOnline(item)}
                 onPress={() => setActiveChatId(item.id)}
+                onAvatarPress={(data) => setPreviewProfile(data)}
                 apiUrl={apiUrl}
               />
             )}
@@ -487,6 +491,20 @@ export default function StaffChatScreen() {
           currentUserId={user?.id || user?.userId}
         />
       )}
+      {/* WhatsApp-style Profile Photo Preview Popup */}
+      <ProfilePhotoPreviewModal
+        visible={Boolean(previewProfile)}
+        data={previewProfile}
+        onClose={() => setPreviewProfile(null)}
+        onOpenChat={(conversationId) => {
+          setPreviewProfile(null);
+          setActiveChatId(conversationId);
+        }}
+        onOpenInfo={(data) => {
+          setPreviewProfile(null);
+          setActiveChatId(data.conversationId);
+        }}
+      />
     </View>
   );
 }

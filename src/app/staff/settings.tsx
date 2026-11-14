@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import {
   View,
   Text,
@@ -12,6 +12,7 @@ import {
   Switch,
   Platform,
   ActivityIndicator,
+  Linking,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
@@ -27,6 +28,12 @@ import {
   COMPANY_CONTACT_EMAIL,
 } from '../../config/api';
 import { WorkspaceSetupModal } from '../../components/workspace/WorkspaceSetupModal';
+import { storage } from '../../utils/storage';
+import {
+  checkNotificationPermission,
+  requestNotificationPermission,
+  triggerSystemShutterNotification,
+} from '../../components/staff/chat/chatNotificationHelper';
 
 interface SettingItem {
   id: string;
@@ -104,6 +111,58 @@ export default function StaffSettingsScreen() {
   const pillBg = isDark ? 'rgba(249, 115, 22, 0.10)' : '#fff7ed';
   const pillBorder = isDark ? 'rgba(249, 115, 22, 0.22)' : '#ffedd5';
   const pillText = isDark ? '#fb923c' : '#c2410c';
+
+  // Load push notification status on mount
+  useEffect(() => {
+    let isMounted = true;
+    (async () => {
+      const [savedPref, isGranted] = await Promise.all([
+        storage.getPushNotificationPref(),
+        checkNotificationPermission(),
+      ]);
+      if (isMounted) {
+        setPushEnabled(savedPref && isGranted);
+      }
+    })();
+    return () => {
+      isMounted = false;
+    };
+  }, []);
+
+  const handleToggleNotifications = async (val: boolean) => {
+    if (val) {
+      const granted = await requestNotificationPermission();
+      if (granted) {
+        setPushEnabled(true);
+        await storage.setPushNotificationPref(true);
+        triggerSystemShutterNotification(
+          'Notifications Enabled',
+          'You will now receive chat messages, announcements, and work alerts.'
+        );
+      } else {
+        setPushEnabled(false);
+        await storage.setPushNotificationPref(false);
+        Alert.alert(
+          'Notification Permission Needed',
+          'Notifications are currently disabled in your device settings. To receive chat messages and task alerts, please allow notifications for BAS.',
+          [
+            { text: 'Cancel', style: 'cancel' },
+            {
+              text: 'Open Settings',
+              onPress: () => {
+                if (Platform.OS !== 'web') {
+                  Linking.openSettings();
+                }
+              },
+            },
+          ]
+        );
+      }
+    } else {
+      setPushEnabled(false);
+      await storage.setPushNotificationPref(false);
+    }
+  };
 
   const handleLogout = async () => {
     const performSignOut = async () => {
@@ -259,19 +318,7 @@ export default function StaffSettingsScreen() {
             id: 'fms-tasks',
             title: 'FMS Tasks',
             icon: 'layers',
-            onPress: () =>
-              setActiveModule({
-                title: 'FMS Tasks',
-                subtitle: 'Execution and tracking of standard operating procedure workflows.',
-                icon: 'layers',
-                tag: 'Workflow SOP',
-                details: [
-                  { label: 'Module', value: 'FMS Task Execution' },
-                  { label: 'Status', value: 'Active Workflows' },
-                  { label: 'Priority', value: 'Standard SOP' },
-                ],
-                actionLabel: 'View Workflows',
-              }),
+            onPress: () => router.push('/staff/fms' as any),
           },
           {
             id: 'memos',
@@ -648,7 +695,7 @@ export default function StaffSettingsScreen() {
             icon: 'bell',
             isSwitch: true,
             switchValue: pushEnabled,
-            onToggle: setPushEnabled,
+            onToggle: handleToggleNotifications,
           },
           {
             id: 'api-server',

@@ -613,6 +613,8 @@ export default function StaffHomeScreen() {
   const handleTaskAction = (type: string, task: any) => {
     switch (type) {
       case 'FMS':
+        router.push('/staff/fms' as any);
+        break;
       case 'DELEGATION':
       case 'CHECKLIST':
       case 'GRIEVANCE':

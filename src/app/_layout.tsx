@@ -1,3 +1,4 @@
+import '../utils/nativePolyfills';
 import '@/global.css';
 
 import React, { useEffect, useState, useCallback } from 'react';

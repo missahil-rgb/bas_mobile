@@ -5,12 +5,14 @@ import { Brand } from '../../../constants/theme';
 import { useTheme } from '../../../hooks/useTheme';
 import { Conversation } from '../../../services/chatService';
 import { buildFileUrl, getProductionFileUrl } from '../../../utils/fileHelper';
+import { ProfilePhotoPreviewData } from './ProfilePhotoPreviewModal';
 
 interface ChatConversationRowProps {
   conversation: Conversation;
   currentUserId?: string;
   isOnline?: boolean;
   onPress: () => void;
+  onAvatarPress?: (data: ProfilePhotoPreviewData) => void;
   apiUrl: string;
 }
 
@@ -19,6 +21,7 @@ export const ChatConversationRow: React.FC<ChatConversationRowProps> = ({
   currentUserId,
   isOnline = false,
   onPress,
+  onAvatarPress,
   apiUrl,
 }) => {
   const { theme, isDark } = useTheme();
@@ -106,6 +109,26 @@ export const ChatConversationRow: React.FC<ChatConversationRowProps> = ({
 
   const hasUnread = (conversation.unreadCount || 0) > 0;
 
+  const handleAvatarTap = () => {
+    if (onAvatarPress) {
+      onAvatarPress({
+        conversationId: conversation.id,
+        name,
+        avatarUrl: effectiveAvatarUrl,
+        initial,
+        isGroup,
+        userId: other?.userId,
+        statusText: isGroup
+          ? `${conversation.participants?.length || 0} members`
+          : isOnline
+          ? 'Online'
+          : undefined,
+      });
+    } else {
+      onPress();
+    }
+  };
+
   return (
     <TouchableOpacity
       style={[
@@ -118,8 +141,13 @@ export const ChatConversationRow: React.FC<ChatConversationRowProps> = ({
       activeOpacity={0.7}
       onPress={onPress}
     >
-      {/* Avatar column */}
-      <View style={styles.avatarWrap}>
+      {/* Avatar column (Tap triggers WhatsApp-style profile preview modal) */}
+      <TouchableOpacity
+        style={styles.avatarWrap}
+        onPress={handleAvatarTap}
+        activeOpacity={0.75}
+        hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+      >
         {effectiveAvatarUrl ? (
           <Image
             key={effectiveAvatarUrl}
@@ -167,7 +195,7 @@ export const ChatConversationRow: React.FC<ChatConversationRowProps> = ({
             ]}
           />
         )}
-      </View>
+      </TouchableOpacity>
 
       {/* Main Info */}
       <View style={styles.contentWrap}>

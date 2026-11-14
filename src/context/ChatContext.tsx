@@ -1,5 +1,6 @@
 // Breadcrumb: bas_mobile/src/context/ChatContext.tsx
 
+import '../utils/nativePolyfills';
 import React, {
   createContext,
   useContext,
@@ -11,6 +12,8 @@ import React, {
   ReactNode,
 } from 'react';
 import { useRouter, usePathname } from 'expo-router';
+import { Platform } from 'react-native';
+import * as Notifications from 'expo-notifications';
 import { useAuth } from './AuthContext';
 import { chatService, Conversation } from '../services/chatService';
 import { connectSocket } from '../utils/socketClient';
@@ -24,6 +27,7 @@ import {
   triggerVibration,
   requestNotificationPermission,
   triggerSystemShutterNotification,
+  registerForPushNotificationsAsync,
 } from '../components/staff/chat/chatNotificationHelper';
 
 export interface ChatContextType {
@@ -80,6 +84,25 @@ export const ChatProvider: React.FC<{ children: ReactNode }> = ({
   useEffect(() => {
     requestNotificationPermission();
   }, []);
+
+  // Register push notification token with backend to receive notifications when app is closed
+  useEffect(() => {
+    if (!token || !apiUrl || !isAuthenticated) return;
+    let isMounted = true;
+    (async () => {
+      try {
+        const pushToken = await registerForPushNotificationsAsync();
+        if (pushToken && isMounted) {
+          await chatService.registerPushToken(apiUrl, token, pushToken);
+        }
+      } catch (e) {
+        console.warn('Could not register push token with backend:', e);
+      }
+    })();
+    return () => {
+      isMounted = false;
+    };
+  }, [token, apiUrl, isAuthenticated]);
 
   // Determine if the user is currently viewing this exact conversation
   const isUserViewingChat = useCallback(
@@ -202,9 +225,18 @@ export const ChatProvider: React.FC<{ children: ReactNode }> = ({
         details.isGroup && details.groupName
           ? `${details.groupName} • ${details.senderName}`
           : details.senderName;
-      triggerSystemShutterNotification(title, details.messageText, () => {
-        openChat(msg.conversationId);
-      });
+      triggerSystemShutterNotification(
+        title,
+        details.messageText,
+        {
+          conversationId: msg.conversationId,
+          senderName: details.senderName,
+          senderAvatarUrl: details.senderAvatarUrl,
+        },
+        () => {
+          openChat(msg.conversationId);
+        }
+      );
     },
     [user, isUserViewingChat, getNotificationDetails, openChat]
   );
@@ -449,6 +481,54 @@ export const ChatProvider: React.FC<{ children: ReactNode }> = ({
     },
     [apiUrl, token]
   );
+
+  // Interactive system notification handler: Reply, Mark as Read, or Tap-to-Open
+  useEffect(() => {
+    if (Platform.OS === 'web') return;
+
+    let subscription: any = null;
+    try {
+      subscription = Notifications.addNotificationResponseReceivedListener(
+        async (response) => {
+          try {
+            const { actionIdentifier, notification } = response;
+            const userText = (response as any).userText;
+            const data = notification?.request?.content?.data;
+            const conversationId = data?.conversationId
+              ? String(data.conversationId)
+              : null;
+
+            if (!conversationId) return;
+
+            if (
+              actionIdentifier === 'REPLY_ACTION' &&
+              userText &&
+              String(userText).trim()
+            ) {
+              // User typed inline quick reply from notification
+              await sendQuickReply(conversationId, String(userText).trim());
+            } else if (actionIdentifier === 'MARK_READ_ACTION') {
+              // User pressed "Mark as read" button
+              await markConversationAsRead(conversationId);
+            } else {
+              // User tapped the notification itself
+              openChat(conversationId);
+            }
+          } catch (err) {
+            console.warn('Error handling notification action response:', err);
+          }
+        }
+      );
+    } catch (e) {
+      console.warn('Failed to add notification response listener:', e);
+    }
+
+    return () => {
+      if (subscription && typeof subscription.remove === 'function') {
+        subscription.remove();
+      }
+    };
+  }, [openChat, sendQuickReply, markConversationAsRead]);
 
   const totalUnreadCount = useMemo(() => {
     return conversations.reduce((sum, c) => sum + (c.unreadCount || 0), 0);

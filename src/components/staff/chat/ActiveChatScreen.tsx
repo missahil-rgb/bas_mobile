@@ -33,6 +33,7 @@ import { getSocket } from '../../../utils/socketClient';
 import { SwipeableMessageRow } from './SwipeableMessageRow';
 import { MessageOptionsMenuModal } from './MessageOptionsMenuModal';
 import { EditMessageModal } from './EditMessageModal';
+import { ProfilePhotoPreviewModal } from './ProfilePhotoPreviewModal';
 import { copyTextToClipboard } from '../../../utils/clipboardHelper';
 import { triggerVibration } from './chatNotificationHelper';
 
@@ -79,6 +80,7 @@ export const ActiveChatScreen: React.FC<ActiveChatScreenProps> = ({
 
   // Fullscreen Image preview
   const [previewImageUrl, setPreviewImageUrl] = useState<string | null>(null);
+  const [isProfilePreviewOpen, setIsProfilePreviewOpen] = useState(false);
   const [headerAvatarError, setHeaderAvatarError] = useState(false);
   const [headerTriedProd, setHeaderTriedProd] = useState(false);
 
@@ -676,8 +678,13 @@ export const ActiveChatScreen: React.FC<ActiveChatScreenProps> = ({
           <Feather name="arrow-left" size={22} color={theme.text} />
         </TouchableOpacity>
 
-        {/* Profile / Group Avatar */}
-        <View style={styles.headerAvatarWrap}>
+        {/* Profile / Group Avatar (Tap opens WhatsApp-style profile preview modal) */}
+        <TouchableOpacity
+          style={styles.headerAvatarWrap}
+          onPress={() => setIsProfilePreviewOpen(true)}
+          activeOpacity={0.75}
+          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+        >
           {effectiveHeaderAvatar ? (
             <Image
               key={effectiveHeaderAvatar}
@@ -717,7 +724,7 @@ export const ActiveChatScreen: React.FC<ActiveChatScreenProps> = ({
           )}
 
           {!isGroup && isOnline && <View style={styles.headerOnlineDot} />}
-        </View>
+        </TouchableOpacity>
 
         {/* Titles */}
         <View style={styles.headerTextWrap}>
@@ -997,6 +1004,28 @@ export const ActiveChatScreen: React.FC<ActiveChatScreenProps> = ({
             setEditingMessage(null);
           }}
           onSave={handleSaveEdit}
+        />
+
+        {/* WhatsApp-Style Profile Photo Preview Modal */}
+        <ProfilePhotoPreviewModal
+          visible={isProfilePreviewOpen}
+          data={{
+            conversationId: conversation.id,
+            name: chatInfo.name,
+            avatarUrl: effectiveHeaderAvatar,
+            initial: chatInfo.initial,
+            isGroup,
+            statusText: chatInfo.subtitle,
+            userId: otherParticipant?.userId,
+          }}
+          onClose={() => setIsProfilePreviewOpen(false)}
+          onOpenChat={() => setIsProfilePreviewOpen(false)}
+          onOpenInfo={() => {
+            setIsProfilePreviewOpen(false);
+            if (isGroup && onOpenDetails) {
+              onOpenDetails();
+            }
+          }}
         />
 
         {/* Floating Custom Toast Banner */}

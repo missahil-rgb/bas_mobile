@@ -20,6 +20,7 @@ import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../hooks/useTheme';
 import { Brand } from '../../constants/theme';
 import { QrImageDecoder } from './QrImageDecoder';
+import { LiveQrScannerModal } from './LiveQrScannerModal';
 import { AppWorkspaceConfig, storage } from '../../utils/storage';
 import { extractHostname, isLocalNetworkUrl } from '../../config/api';
 
@@ -41,6 +42,9 @@ export const WorkspaceSetupModal: React.FC<WorkspaceSetupModalProps> = ({
   const [isDecoding, setIsDecoding] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
+
+  // Live WhatsApp-style camera scanner modal state
+  const [showLiveScanner, setShowLiveScanner] = useState(false);
 
   // Manual configuration accordion
   const [showManual, setShowManual] = useState(false);
@@ -74,37 +78,6 @@ export const WorkspaceSetupModal: React.FC<WorkspaceSetupModalProps> = ({
       }
     } catch (err: any) {
       setErrorMsg(err.message || 'Failed to select image from gallery');
-      setIsDecoding(false);
-    }
-  };
-
-  // 2. Take Photo with Camera
-  const handleTakePhoto = async () => {
-    setErrorMsg(null);
-    setSuccessMsg(null);
-
-    try {
-      const permission = await ImagePicker.requestCameraPermissionsAsync();
-      if (!permission.granted) {
-        Alert.alert(
-          'Permission Required',
-          'Please grant camera permissions to capture the configuration QR code.'
-        );
-        return;
-      }
-
-      const result = await ImagePicker.launchCameraAsync({
-        base64: true,
-        allowsEditing: false,
-        quality: 1,
-      });
-
-      if (!result.canceled && result.assets && result.assets[0]?.base64) {
-        setIsDecoding(true);
-        setPendingBase64(result.assets[0].base64);
-      }
-    } catch (err: any) {
-      setErrorMsg(err.message || 'Failed to capture photo with camera');
       setIsDecoding(false);
     }
   };
@@ -183,6 +156,12 @@ export const WorkspaceSetupModal: React.FC<WorkspaceSetupModalProps> = ({
     setErrorMsg(errMsg);
   };
 
+  // Live scanner result handler (Real-time WhatsApp Web style)
+  const handleLiveScanResult = (decodedText: string) => {
+    setShowLiveScanner(false);
+    handleDecoded(decodedText);
+  };
+
   // 3. Quick Connect to Cloud Server (HTTPS port 443 via Nginx)
   const handleQuickConnectCloud = () => {
     applyConfig('https://finwellgrowth.cloud/api', {
@@ -234,11 +213,19 @@ export const WorkspaceSetupModal: React.FC<WorkspaceSetupModalProps> = ({
       onRequestClose={canDismiss ? onClose : () => {}}
     >
       <View style={styles.modalBackdrop}>
-        {/* Hidden Decoder Component */}
+        {/* Hidden Decoder Component for Gallery Images */}
         <QrImageDecoder
           imageBase64={pendingBase64}
           onDecoded={handleDecoded}
           onError={handleDecodeError}
+        />
+
+        {/* Live Camera Viewfinder Scanner Modal (WhatsApp Web Style) */}
+        <LiveQrScannerModal
+          visible={showLiveScanner}
+          onClose={() => setShowLiveScanner(false)}
+          onScanned={handleLiveScanResult}
+          onPickFromGallery={handlePickImage}
         />
 
         <View style={[styles.modalCard, { backgroundColor: theme.card, borderColor: theme.border }]}>
@@ -305,36 +292,36 @@ export const WorkspaceSetupModal: React.FC<WorkspaceSetupModalProps> = ({
 
             {/* Primary Action Buttons */}
             <View style={styles.actionGroup}>
-              {/* Option 1: Upload QR Image */}
+              {/* Option 1: Live Camera Scan (WhatsApp Web style) */}
               <TouchableOpacity
                 activeOpacity={0.8}
-                onPress={handlePickImage}
+                onPress={() => setShowLiveScanner(true)}
                 disabled={isDecoding}
                 style={styles.primaryUploadBtn}
               >
                 <View style={styles.btnIconWrap}>
-                  <Feather name="image" size={22} color="#ffffff" />
+                  <Feather name="camera" size={22} color="#ffffff" />
                 </View>
                 <View style={styles.btnContent}>
-                  <Text style={styles.primaryBtnTitle}>Upload QR Code Image</Text>
-                  <Text style={styles.primaryBtnSub}>Select from photo gallery or downloads</Text>
+                  <Text style={styles.primaryBtnTitle}>Scan QR with Camera</Text>
+                  <Text style={styles.primaryBtnSub}>Live real-time scan like WhatsApp Web</Text>
                 </View>
                 <Feather name="chevron-right" size={20} color="#ffffff" />
               </TouchableOpacity>
 
-              {/* Option 2: Scan with Camera */}
+              {/* Option 2: Upload QR Image from Gallery */}
               <TouchableOpacity
                 activeOpacity={0.8}
-                onPress={handleTakePhoto}
+                onPress={handlePickImage}
                 disabled={isDecoding}
                 style={[styles.secondaryScanBtn, { backgroundColor: theme.cardAlt, borderColor: theme.border }]}
               >
                 <View style={[styles.btnIconWrap, { backgroundColor: isDark ? '#334155' : '#f1f5f9' }]}>
-                  <Feather name="camera" size={20} color={Brand.orange} />
+                  <Feather name="image" size={20} color={Brand.orange} />
                 </View>
                 <View style={styles.btnContent}>
-                  <Text style={[styles.secondaryBtnTitle, { color: theme.text }]}>Scan with Camera</Text>
-                  <Text style={[styles.secondaryBtnSub, { color: theme.textSecondary }]}>Take a photo of the QR code</Text>
+                  <Text style={[styles.secondaryBtnTitle, { color: theme.text }]}>Upload QR Code Image</Text>
+                  <Text style={[styles.secondaryBtnSub, { color: theme.textSecondary }]}>Select from gallery or downloads</Text>
                 </View>
                 <Feather name="chevron-right" size={18} color={theme.textSecondary} />
               </TouchableOpacity>

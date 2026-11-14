@@ -289,4 +289,22 @@ export const chatService = {
       throw new Error(err.error || 'Failed to remove member');
     }
   },
+
+  registerPushToken: async (
+    apiUrl: string,
+    token: string,
+    pushToken: string
+  ): Promise<boolean> => {
+    try {
+      const res = await fetch(`${apiUrl}/chat/push-token`, {
+        method: 'POST',
+        headers: getHeaders(token),
+        body: JSON.stringify({ pushToken }),
+      });
+      return res.ok;
+    } catch (e) {
+      console.warn('Failed to register push token with backend:', e);
+      return false;
+    }
+  },
 };

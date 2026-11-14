@@ -5,6 +5,7 @@ const USER_KEY = 'bas_auth_user';
 const PORTAL_KEY = 'bas_active_portal';
 const API_URL_KEY = 'bas_custom_api_url';
 const THEME_PREF_KEY = 'bas_theme_preference';
+const PUSH_NOTIF_PREF_KEY = 'bas_push_notifications_pref';
 const LOGOUT_REASON_KEY = 'bas_logout_reason';
 const WORKSPACE_CONFIG_KEY = 'bas_workspace_config';
 const WORKSPACE_CONFIGURED_FLAG = 'bas_is_workspace_configured';
@@ -165,6 +166,23 @@ export const storage = {
     } catch (e) {
       console.error('Failed to get theme preference', e);
       return null;
+    }
+  },
+
+  async setPushNotificationPref(enabled: boolean): Promise<void> {
+    try {
+      await AsyncStorage.setItem(PUSH_NOTIF_PREF_KEY, enabled ? 'true' : 'false');
+    } catch (e) {
+      console.error('Failed to save push notification preference', e);
+    }
+  },
+
+  async getPushNotificationPref(): Promise<boolean> {
+    try {
+      const val = await AsyncStorage.getItem(PUSH_NOTIF_PREF_KEY);
+      return val !== 'false';
+    } catch (e) {
+      return true;
     }
   },
 
