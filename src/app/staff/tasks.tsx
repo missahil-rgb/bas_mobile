@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import {
   View,
   Text,
@@ -8,6 +8,7 @@ import {
   Platform,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { useLocalSearchParams } from 'expo-router';
 import { Feather } from '@expo/vector-icons';
 import { Brand } from '../../constants/theme';
 import { useTheme } from '../../hooks/useTheme';
@@ -23,9 +24,34 @@ type MainTabType = 'checklist' | 'delegation' | 'fms';
 export default function StaffTasksScreen() {
   const { theme, isDark } = useTheme();
   const { token, apiUrl } = useAuth();
+  const params = useLocalSearchParams<{ tab?: string; _t?: string }>();
 
-  const [activeTab, setActiveTab] = useState<MainTabType>('checklist');
+  const getInitialTab = (): MainTabType => {
+    if (params?.tab) {
+      const lower = String(params.tab).toLowerCase();
+      if (lower === 'fms') return 'fms';
+      if (lower === 'delegation') return 'delegation';
+      if (lower === 'checklist' || lower === 'tasks') return 'checklist';
+    }
+    return 'checklist';
+  };
+
+  const [activeTab, setActiveTab] = useState<MainTabType>(getInitialTab);
   const [search, setSearch] = useState('');
+
+  // Handle route params / deep link tab switching from Settings or other screens
+  useEffect(() => {
+    if (params?.tab) {
+      const lower = String(params.tab).toLowerCase();
+      if (lower === 'fms') {
+        setActiveTab('fms');
+      } else if (lower === 'delegation') {
+        setActiveTab('delegation');
+      } else if (lower === 'checklist' || lower === 'tasks') {
+        setActiveTab('checklist');
+      }
+    }
+  }, [params?.tab, params?._t]);
 
   // Count states from subcomponents
   const [checklistCounts, setChecklistCounts] = useState({

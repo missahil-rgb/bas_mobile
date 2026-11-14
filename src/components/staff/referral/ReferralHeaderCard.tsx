@@ -24,30 +24,6 @@ export const ReferralHeaderCard: React.FC<ReferralHeaderCardProps> = ({ stats })
         },
       ]}
     >
-      {/* Top Banner Tag */}
-      <View style={styles.topRow}>
-        <View
-          style={[
-            styles.tagPill,
-            {
-              backgroundColor: isDark
-                ? 'rgba(99, 102, 241, 0.15)'
-                : '#eef2ff',
-              borderColor: isDark
-                ? 'rgba(99, 102, 241, 0.3)'
-                : '#c7d2fe',
-            },
-          ]}
-        >
-          <Feather name="share-2" size={11} color="#6366f1" />
-          <Text style={styles.tagText}>CANDIDATE REFERRAL</Text>
-        </View>
-
-        <View style={styles.rewardHint}>
-          <Feather name="award" size={12} color={Brand.orange} />
-          <Text style={styles.rewardHintText}>Hiring Incentives</Text>
-        </View>
-      </View>
 
       {/* Main Title */}
       <Text

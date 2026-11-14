@@ -36,27 +36,14 @@ export const AppointmentHeader: React.FC<AppointmentHeaderProps> = ({
         {/* Soft Ambient Warm Glow */}
         <View style={styles.ambientGlow} pointerEvents="none" />
 
-        {/* Top Row: Total Count & Cycle Badge */}
+        {/* Top Row: Total Count */}
         <View style={styles.heroTopRow}>
-          <View>
-            <Text style={[styles.heroPreLabel, { color: theme.textMuted }]}>
-              SCHEDULED SESSIONS
+          <View style={styles.balanceRow}>
+            <Text style={[styles.balanceNumber, { color: theme.text }]}>
+              {stats.total}
             </Text>
-            <View style={styles.balanceRow}>
-              <Text style={[styles.balanceNumber, { color: theme.text }]}>
-                {stats.total}
-              </Text>
-              <Text style={[styles.balanceUnit, { color: theme.textSecondary }]}>
-                sessions
-              </Text>
-            </View>
-          </View>
-
-          {/* Quick Year / Cycle Badge */}
-          <View style={[styles.yearBadge, { backgroundColor: isDark ? '#262626' : '#f1f5f9' }]}>
-            <Feather name="calendar" size={11} color={theme.textMuted} />
-            <Text style={[styles.yearBadgeText, { color: theme.textSecondary }]}>
-              {new Date().getFullYear()} Cycle
+            <Text style={[styles.balanceUnit, { color: theme.textSecondary }]}>
+              sessions
             </Text>
           </View>
         </View>

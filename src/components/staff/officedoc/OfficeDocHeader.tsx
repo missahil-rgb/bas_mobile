@@ -37,31 +37,9 @@ export const OfficeDocHeader: React.FC<OfficeDocHeaderProps> = ({ stats, isLoadi
         {/* Ambient Subtle Accent Glow */}
         <View style={styles.ambientGlow} pointerEvents="none" />
 
-        {/* Top Row: Tag & Total Count */}
+        {/* Top Row: Total Count */}
         <View style={styles.topRow}>
           <View>
-            <View style={styles.tagRow}>
-              <View
-                style={[
-                  styles.registryTag,
-                  {
-                    backgroundColor: isDark ? 'rgba(99, 102, 241, 0.15)' : '#eef2ff',
-                    borderColor: isDark ? 'rgba(99, 102, 241, 0.3)' : '#c7d2fe',
-                  },
-                ]}
-              >
-                <Feather name="folder" size={11} color={isDark ? '#818cf8' : '#4f46e5'} />
-                <Text
-                  style={[
-                    styles.registryTagText,
-                    { color: isDark ? '#818cf8' : '#4f46e5' },
-                  ]}
-                >
-                  DISPATCH REGISTRY
-                </Text>
-              </View>
-            </View>
-
             <View style={styles.countRow}>
               <Text style={[styles.countNumber, { color: theme.text }]}>
                 {total}

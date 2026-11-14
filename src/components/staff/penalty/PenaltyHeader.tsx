@@ -63,49 +63,6 @@ export const PenaltyHeader: React.FC<PenaltyHeaderProps> = ({
           pointerEvents="none"
         />
 
-        {/* Top Metadata Row */}
-        <View style={styles.topMetaRow}>
-          <View
-            style={[
-              styles.complianceBadge,
-              {
-                backgroundColor: isDark ? '#1f1315' : '#fef2f2',
-                borderColor: isDark ? '#3d1a1d' : '#fee2e2',
-              },
-            ]}
-          >
-            <MaterialCommunityIcons
-              name="shield-alert-outline"
-              size={13}
-              color="#ef4444"
-            />
-            <Text style={styles.complianceBadgeText}>COMPLIANCE LEDGER</Text>
-          </View>
-
-          <View
-            style={[
-              styles.cycleBadge,
-              {
-                backgroundColor: isDark ? '#1e1e1e' : '#f8fafc',
-                borderColor: isDark ? '#2e2e2e' : '#e2e8f0',
-              },
-            ]}
-          >
-            <Feather
-              name="calendar"
-              size={11}
-              color={isDark ? '#a3a3a3' : '#64748b'}
-            />
-            <Text
-              style={[
-                styles.cycleBadgeText,
-                { color: isDark ? '#a3a3a3' : '#64748b' },
-              ]}
-            >
-              {currentYear} Cycle
-            </Text>
-          </View>
-        </View>
 
         {/* Primary Outstanding Balance Metric */}
         <View style={styles.metricSection}>

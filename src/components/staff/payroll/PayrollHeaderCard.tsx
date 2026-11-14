@@ -28,38 +28,6 @@ export const PayrollHeaderCard: React.FC<PayrollHeaderCardProps> = ({
         },
       ]}
     >
-      {/* Top Banner Tag */}
-      <View style={styles.topRow}>
-        <View
-          style={[
-            styles.tagPill,
-            {
-              backgroundColor: isDark
-                ? 'rgba(16, 185, 129, 0.15)'
-                : '#ecfdf5',
-              borderColor: isDark
-                ? 'rgba(16, 185, 129, 0.3)'
-                : '#a7f3d0',
-            },
-          ]}
-        >
-          <Feather name="credit-card" size={11} color="#10b981" />
-          <Text style={styles.tagText}>FINANCE & COMPENSATION</Text>
-        </View>
-
-        <View style={styles.privacyHint}>
-          <Feather name="lock" size={11} color={isDark ? '#737373' : '#94a3b8'} />
-          <Text
-            style={[
-              styles.privacyHintText,
-              { color: isDark ? '#737373' : '#94a3b8' },
-            ]}
-          >
-            Confidential
-          </Text>
-        </View>
-      </View>
-
       {/* Main Title */}
       <Text
         style={[
@@ -70,39 +38,48 @@ export const PayrollHeaderCard: React.FC<PayrollHeaderCardProps> = ({
         My Payroll & Slips
       </Text>
 
-      {/* Stats Summary in Clean Text Form */}
+      {/* 2x2 Stats Grid */}
       <View
         style={[
-          styles.statsRow,
+          styles.statsGrid,
           {
             borderTopColor: isDark ? '#262626' : '#f1f5f9',
           },
         ]}
       >
-        <Text
-          style={[
-            styles.statsText,
-            { color: isDark ? '#d4d4d4' : '#334155' },
-          ]}
-        >
-          <Text style={[styles.statLabel, { color: '#10b981' }]}>Latest Net: </Text>
-          <Text style={[styles.statBold, { color: '#10b981' }]}>
-            {payrollService.formatInr(stats.lastMonthNet)}
-          </Text>
-          <Text style={styles.statDot}>  ●  </Text>
-          <Text style={styles.statLabel}>YTD Gross: </Text>
-          <Text style={styles.statBold}>
-            {payrollService.formatInr(stats.ytdEarnings)}
-          </Text>
-          <Text style={styles.statDot}>  ●  </Text>
-          <Text style={[styles.statLabel, { color: '#ef4444' }]}>Deductions: </Text>
-          <Text style={[styles.statBold, { color: '#ef4444' }]}>
-            {payrollService.formatInr(stats.ytdDeductions)}
-          </Text>
-          <Text style={styles.statDot}>  ●  </Text>
-          <Text style={styles.statLabel}>Slips: </Text>
-          <Text style={styles.statBold}>{stats.totalPayslips}</Text>
-        </Text>
+        {/* Row 1: Latest Net & YTD Gross */}
+        <View style={styles.gridRow}>
+          <View style={styles.statCol}>
+            <View style={[styles.dot, { backgroundColor: '#10b981' }]} />
+            <Text style={[styles.statLabel, { color: isDark ? '#a3a3a3' : '#64748b' }]}>
+              Latest Net: <Text style={[styles.statValue, { color: '#10b981' }]}>{payrollService.formatInr(stats.lastMonthNet)}</Text>
+            </Text>
+          </View>
+
+          <View style={[styles.statCol, styles.statColRight]}>
+            <View style={[styles.dot, { backgroundColor: '#3b82f6' }]} />
+            <Text style={[styles.statLabel, { color: isDark ? '#a3a3a3' : '#64748b' }]}>
+              YTD Gross: <Text style={[styles.statValue, { color: isDark ? '#ffffff' : '#0f172a' }]}>{payrollService.formatInr(stats.ytdEarnings)}</Text>
+            </Text>
+          </View>
+        </View>
+
+        {/* Row 2: Deduction & Slips */}
+        <View style={[styles.gridRow, { marginTop: 8 }]}>
+          <View style={styles.statCol}>
+            <View style={[styles.dot, { backgroundColor: '#ef4444' }]} />
+            <Text style={[styles.statLabel, { color: isDark ? '#a3a3a3' : '#64748b' }]}>
+              Deduction: <Text style={[styles.statValue, { color: '#ef4444' }]}>{payrollService.formatInr(stats.ytdDeductions)}</Text>
+            </Text>
+          </View>
+
+          <View style={[styles.statCol, styles.statColRight]}>
+            <View style={[styles.dot, { backgroundColor: Brand.orange }]} />
+            <Text style={[styles.statLabel, { color: isDark ? '#a3a3a3' : '#64748b' }]}>
+              Slips: <Text style={[styles.statValue, { color: isDark ? '#ffffff' : '#0f172a' }]}>{stats.totalPayslips}</Text>
+            </Text>
+          </View>
+        </View>
       </View>
     </View>
   );
@@ -117,65 +94,42 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     padding: 16,
   },
-  topRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: 8,
-  },
-  tagPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 8,
-    borderWidth: 1,
-    gap: 5,
-  },
-  tagText: {
-    fontSize: 9,
-    fontWeight: '800',
-    color: '#10b981',
-    letterSpacing: 0.5,
-  },
-  privacyHint: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-  },
-  privacyHintText: {
-    fontSize: 11,
-    fontWeight: '600',
-  },
   title: {
     fontSize: 17,
     fontWeight: '800',
     letterSpacing: -0.3,
     marginBottom: 10,
   },
-  subtitle: {
-    fontSize: 12,
-    lineHeight: 17,
-    marginBottom: 12,
-  },
-  statsRow: {
+  statsGrid: {
     borderTopWidth: 1,
     paddingTop: 10,
     marginTop: 2,
   },
-  statsText: {
-    fontSize: 12,
-    lineHeight: 18,
+  gridRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  statCol: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flex: 1,
+    gap: 6,
+  },
+  statColRight: {
+    justifyContent: 'flex-end',
+  },
+  dot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
   },
   statLabel: {
+    fontSize: 12,
     fontWeight: '600',
   },
-  statBold: {
+  statValue: {
     fontWeight: '800',
-  },
-  statDot: {
-    color: '#94a3b8',
-    fontSize: 10,
   },
 });
 

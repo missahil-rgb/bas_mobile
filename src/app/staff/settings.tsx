@@ -312,13 +312,21 @@ export default function StaffSettingsScreen() {
             id: 'checklists',
             title: 'Tasks / Checklist',
             icon: 'check-square',
-            onPress: () => router.push('/staff/tasks' as any),
+            onPress: () =>
+              router.push({
+                pathname: '/staff/tasks',
+                params: { tab: 'checklist', _t: Date.now().toString() },
+              } as any),
           },
           {
             id: 'fms-tasks',
             title: 'FMS Tasks',
             icon: 'layers',
-            onPress: () => router.push('/staff/fms' as any),
+            onPress: () =>
+              router.push({
+                pathname: '/staff/tasks',
+                params: { tab: 'fms', _t: Date.now().toString() },
+              } as any),
           },
           {
             id: 'memos',
@@ -331,17 +339,10 @@ export default function StaffSettingsScreen() {
             title: 'Delegation',
             icon: 'user-check',
             onPress: () =>
-              setActiveModule({
-                title: 'Delegation',
-                subtitle: 'Assigned delegation sheets, follow-ups, and handover duties.',
-                icon: 'user-check',
-                tag: 'Task Delegation',
-                details: [
-                  { label: 'Module', value: 'Staff Delegation' },
-                  { label: 'Tracking', value: 'Daily/Weekly reviews' },
-                ],
-                actionLabel: 'Open Delegation Sheet',
-              }),
+              router.push({
+                pathname: '/staff/tasks',
+                params: { tab: 'delegation', _t: Date.now().toString() },
+              } as any),
           },
           {
             id: 'consumer-delegation',

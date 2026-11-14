@@ -222,7 +222,6 @@ export const FmsTaskTab: React.FC<FmsTaskTabProps> = ({
       { id: 'ALL', label: 'All Active' },
       { id: 'PENDING', label: 'Pending' },
       { id: 'IN_PROGRESS', label: 'In Progress' },
-      { id: 'COMPLETED', label: 'Completed' },
     ];
   }, [tabMode]);
 
