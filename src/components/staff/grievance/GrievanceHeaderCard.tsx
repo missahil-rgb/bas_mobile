@@ -24,37 +24,6 @@ export const GrievanceHeaderCard: React.FC<GrievanceHeaderCardProps> = ({ stats 
         },
       ]}
     >
-      {/* Top Banner Tag */}
-      <View style={styles.topRow}>
-        <View
-          style={[
-            styles.tagPill,
-            {
-              backgroundColor: isDark
-                ? 'rgba(239, 68, 68, 0.15)'
-                : '#fef2f2',
-              borderColor: isDark
-                ? 'rgba(239, 68, 68, 0.3)'
-                : '#fecaca',
-            },
-          ]}
-        >
-          <Feather name="shield" size={11} color="#ef4444" />
-          <Text style={styles.tagText}>CONFIDENTIAL HR ESCALATION</Text>
-        </View>
-
-        <View style={styles.privacyHint}>
-          <Feather name="lock" size={11} color={isDark ? '#737373' : '#94a3b8'} />
-          <Text
-            style={[
-              styles.privacyHintText,
-              { color: isDark ? '#737373' : '#94a3b8' },
-            ]}
-          >
-            Direct to HR Lead
-          </Text>
-        </View>
-      </View>
 
       {/* Main Title */}
       <Text

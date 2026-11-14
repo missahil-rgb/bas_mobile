@@ -339,44 +339,21 @@ export const LeavePendingList: React.FC<LeavePendingListProps> = ({
                   styles.pendingCard,
                   {
                     backgroundColor: isDark ? '#141414' : '#ffffff',
-                    borderColor: theme.border,
+                    borderColor: isDark ? '#262626' : '#e2e8f0',
                   },
                 ]}
               >
-                {/* Compact Row 1: Type name, duration badge & Under Review pill + chevron */}
+                {/* Row 1: Leave Type (flex: 1) on left + Status Pill and Chevron on right */}
                 <View style={styles.cardHeader}>
-                  <View style={styles.typeBadgeRow}>
+                  <View style={styles.titleWrap}>
                     <View style={styles.pendingDot} />
-                    <Text style={[styles.leaveTypeName, { color: theme.text }]}>
+                    <Text
+                      style={[styles.leaveTypeName, { color: theme.text }]}
+                      numberOfLines={1}
+                      ellipsizeMode="tail"
+                    >
                       {item.leaveType?.name || 'Leave Request'}
                     </Text>
-                    <View
-                      style={[
-                        styles.daysCountBadge,
-                        { backgroundColor: isDark ? '#262626' : '#f1f5f9' },
-                      ]}
-                    >
-                      <Text style={[styles.daysCountText, { color: theme.text }]}>
-                        {item.isHalfDay ? '0.5 Day' : `${item.totalDays} ${item.totalDays === 1 ? 'Day' : 'Days'}`}
-                      </Text>
-                    </View>
-                    {item.isHalfDay ? (
-                      <View
-                        style={[
-                          styles.halfDayTag,
-                          { backgroundColor: isDark ? '#262626' : '#f1f5f9' },
-                        ]}
-                      >
-                        <Text
-                          style={[
-                            styles.halfDayTagText,
-                            { color: theme.textSecondary },
-                          ]}
-                        >
-                          {item.halfDayType === 'SECOND_HALF' ? '2nd Half' : '1st Half'}
-                        </Text>
-                      </View>
-                    ) : null}
                   </View>
 
                   <View style={styles.statusAndChevron}>
@@ -392,20 +369,46 @@ export const LeavePendingList: React.FC<LeavePendingListProps> = ({
                   </View>
                 </View>
 
-                {/* Compact Row 2: Date Range & Tap Hint */}
+                {/* Row 2: Date Range on left + Duration Badge and Half Day tag on right */}
                 <View style={styles.dateDurationRow}>
                   <View style={styles.dateRangeWrap}>
-                    <Feather name="calendar" size={12} color={theme.textMuted} />
-                    <Text style={[styles.dateRangeText, { color: theme.textSecondary }]}>
+                    <Feather name="calendar" size={11.5} color={theme.textMuted} />
+                    <Text
+                      style={[styles.dateRangeText, { color: theme.textSecondary }]}
+                      numberOfLines={1}
+                      ellipsizeMode="tail"
+                    >
                       {isSingleDay ? startStr : `${startStr} – ${endStr}`}
                     </Text>
+                    {item.documentUrl ? (
+                      <Feather name="paperclip" size={11} color={Brand.orange} style={{ marginLeft: 3 }} />
+                    ) : null}
                   </View>
 
-                  <View style={styles.tapDetailsWrap}>
-                    <Text style={[styles.tapDetailsHint, { color: theme.textSecondary }]}>
-                      View details
-                    </Text>
-                    <Feather name="arrow-right" size={11} color={theme.textMuted} />
+                  <View style={styles.badgesRightRow}>
+                    <View
+                      style={[
+                        styles.daysCountBadge,
+                        { backgroundColor: isDark ? '#262626' : '#f1f5f9' },
+                      ]}
+                    >
+                      <Text style={[styles.daysCountText, { color: theme.text }]}>
+                        {item.isHalfDay ? '0.5 Day' : `${item.totalDays} ${item.totalDays === 1 ? 'Day' : 'Days'}`}
+                      </Text>
+                    </View>
+
+                    {item.isHalfDay ? (
+                      <View
+                        style={[
+                          styles.halfDayTag,
+                          { backgroundColor: isDark ? 'rgba(245, 158, 11, 0.15)' : '#fef3c7' },
+                        ]}
+                      >
+                        <Text style={styles.halfDayTagText}>
+                          {item.halfDayType === 'SECOND_HALF' ? '2nd Half' : '1st Half'}
+                        </Text>
+                      </View>
+                    ) : null}
                   </View>
                 </View>
               </TouchableOpacity>
@@ -757,11 +760,12 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     marginBottom: 6,
   },
-  typeBadgeRow: {
+  titleWrap: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
     flex: 1,
+    marginRight: 8,
   },
   pendingDot: {
     width: 7,
@@ -770,24 +774,15 @@ const styles = StyleSheet.create({
     backgroundColor: '#f59e0b',
   },
   leaveTypeName: {
-    fontSize: 13,
+    fontSize: 13.5,
     fontWeight: '800',
-  },
-  halfDayTag: {
-    backgroundColor: '#f1f5f9',
-    paddingHorizontal: 6,
-    paddingVertical: 1.5,
-    borderRadius: 4,
-  },
-  halfDayTagText: {
-    fontSize: 9,
-    fontWeight: '700',
-    color: '#64748b',
+    flex: 1,
   },
   statusAndChevron: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
+    flexShrink: 0,
   },
   statusPill: {
     flexDirection: 'row',
@@ -812,19 +807,19 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
+    flex: 1,
+    marginRight: 8,
   },
   dateRangeText: {
     fontSize: 11,
     fontWeight: '600',
+    flexShrink: 1,
   },
-  tapDetailsWrap: {
+  badgesRightRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 3,
-  },
-  tapDetailsHint: {
-    fontSize: 10,
-    fontWeight: '700',
+    gap: 6,
+    flexShrink: 0,
   },
   daysCountBadge: {
     paddingHorizontal: 6,
@@ -835,114 +830,15 @@ const styles = StyleSheet.create({
     fontSize: 10,
     fontWeight: '700',
   },
-  expandedContent: {
-    marginTop: 4,
+  halfDayTag: {
+    paddingHorizontal: 5,
+    paddingVertical: 1.5,
+    borderRadius: 4,
   },
-  detailsDivider: {
-    height: 1,
-    marginVertical: 8,
-  },
-  reasonSection: {
-    marginBottom: 8,
-  },
-  fieldLabel: {
+  halfDayTagText: {
     fontSize: 9,
-    fontWeight: '800',
-    letterSpacing: 0.4,
-    marginBottom: 4,
-  },
-  reasonBox: {
-    borderRadius: 8,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-  },
-  reasonText: {
-    fontSize: 11,
-    fontStyle: 'italic',
-    lineHeight: 15,
-  },
-  timingFlagsRow: {
-    flexDirection: 'row',
-    gap: 6,
-    marginBottom: 8,
-  },
-  timingFlag: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-    borderRadius: 6,
-    backgroundColor: 'rgba(245, 158, 11, 0.12)',
-  },
-  timingFlagText: {
-    fontSize: 10,
     fontWeight: '700',
     color: '#d97706',
-  },
-  cardFooter: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    borderTopWidth: 1,
-    borderTopColor: 'rgba(150,150,150,0.1)',
-    paddingTop: 8,
-    marginTop: 2,
-  },
-  appliedMetaCol: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    flex: 1,
-  },
-  appliedMetaText: {
-    fontSize: 10,
-    fontWeight: '600',
-  },
-  actionsRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-  },
-  docLinkBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 3,
-    paddingHorizontal: 7,
-    paddingVertical: 4,
-    borderRadius: 6,
-  },
-  docLinkText: {
-    fontSize: 10,
-    fontWeight: '700',
-    color: Brand.orange,
-  },
-  modalSheetBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 3,
-    paddingHorizontal: 7,
-    paddingVertical: 4,
-    borderRadius: 6,
-  },
-  modalSheetBtnText: {
-    fontSize: 10,
-    fontWeight: '700',
-    color: Brand.orange,
-  },
-  withdrawBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    backgroundColor: 'rgba(239, 68, 68, 0.1)',
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 6,
-  },
-  withdrawBtnText: {
-    fontSize: 10,
-    fontWeight: '800',
-    color: '#ef4444',
   },
   /* Modal Slip Styles */
   modalRootContainer: {

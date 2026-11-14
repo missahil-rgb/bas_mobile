@@ -30,7 +30,7 @@ interface DelegationTabProps {
 }
 
 type ScopeType = 'received' | 'assigned' | 'all';
-type StatusFilter = 'ALL' | 'PENDING' | 'IN_PROGRESS' | 'SUBMITTED' | 'RETURNED' | 'OVERDUE';
+type StatusFilter = 'ALL' | 'PENDING' | 'IN_PROGRESS' | 'SUBMITTED' | 'RETURNED' | 'OVERDUE' | 'COMPLETED';
 
 export const DelegationTab: React.FC<DelegationTabProps> = ({
   search,
@@ -119,9 +119,10 @@ export const DelegationTab: React.FC<DelegationTabProps> = ({
       const total = activeTasks.length;
       const pending = activeTasks.filter((t) => t.status === 'PENDING' || t.status === 'RETURNED').length;
       const inProgress = activeTasks.filter((t) => t.status === 'IN_PROGRESS' || t.status === 'SUBMITTED').length;
-      onCountsChange({ total, pending, inProgress, completed: 0 });
+      const completed = tasks.filter((t) => (t.status || '').toUpperCase() === 'COMPLETED').length;
+      onCountsChange({ total, pending, inProgress, completed });
     }
-  }, [activeTasks, onCountsChange]);
+  }, [activeTasks, tasks, onCountsChange]);
 
   const onRefresh = useCallback(() => {
     fetchDelegations(true);
@@ -174,10 +175,11 @@ export const DelegationTab: React.FC<DelegationTabProps> = ({
     return !isNaN(due.getTime()) && due.getTime() < Date.now();
   };
 
-  // Filter & Search: Only show active tasks (exclude COMPLETED & CANCELLED)
+  // Filter & Search: Only show active tasks (exclude COMPLETED & CANCELLED) unless COMPLETED filter is selected
   const filteredTasks = useMemo(() => {
     const q = search.trim().toLowerCase();
-    return activeTasks.filter((t) => {
+    const sourceTasks = statusFilter === 'COMPLETED' ? tasks : activeTasks;
+    return sourceTasks.filter((t) => {
       const title = t.title?.toLowerCase() || '';
       const desc = t.description?.toLowerCase() || '';
       const assigner = `${t.assignor?.firstName || ''} ${t.assignor?.lastName || ''} ${t.assigner?.firstName || ''} ${t.assigner?.lastName || ''}`.toLowerCase();
@@ -196,21 +198,22 @@ export const DelegationTab: React.FC<DelegationTabProps> = ({
 
       if (statusFilter === 'ALL') return true;
       if (statusFilter === 'OVERDUE') return checkIsOverdue(t);
-      return t.status === statusFilter;
+      return (t.status || '').toUpperCase() === statusFilter;
     });
-  }, [activeTasks, search, statusFilter]);
+  }, [tasks, activeTasks, search, statusFilter]);
 
   // Counts for active filter pills
   const statusCounts = useMemo(() => {
     return {
       ALL: activeTasks.length,
-      PENDING: activeTasks.filter((t) => t.status === 'PENDING').length,
-      IN_PROGRESS: activeTasks.filter((t) => t.status === 'IN_PROGRESS').length,
-      SUBMITTED: activeTasks.filter((t) => t.status === 'SUBMITTED').length,
-      RETURNED: activeTasks.filter((t) => t.status === 'RETURNED').length,
+      PENDING: activeTasks.filter((t) => (t.status || '').toUpperCase() === 'PENDING').length,
+      IN_PROGRESS: activeTasks.filter((t) => (t.status || '').toUpperCase() === 'IN_PROGRESS').length,
+      SUBMITTED: activeTasks.filter((t) => (t.status || '').toUpperCase() === 'SUBMITTED').length,
+      RETURNED: activeTasks.filter((t) => (t.status || '').toUpperCase() === 'RETURNED').length,
       OVERDUE: activeTasks.filter((t) => checkIsOverdue(t)).length,
+      COMPLETED: tasks.filter((t) => (t.status || '').toUpperCase() === 'COMPLETED').length,
     };
-  }, [activeTasks]);
+  }, [activeTasks, tasks]);
 
   const formatDueDateDisplay = (task: DelegationTask) => {
     const dueStr = getEffectiveDueDate(task);
@@ -358,6 +361,7 @@ export const DelegationTab: React.FC<DelegationTabProps> = ({
               { id: 'SUBMITTED', label: 'Review' },
               { id: 'RETURNED', label: 'Returned' },
               { id: 'OVERDUE', label: 'Overdue' },
+              { id: 'COMPLETED', label: 'Completed' },
             ] as const
           ).map((tab) => {
             const isActive = statusFilter === tab.id;
@@ -537,7 +541,7 @@ export const DelegationTab: React.FC<DelegationTabProps> = ({
                             { color: theme.text },
                             isDone && { color: theme.textMuted },
                           ]}
-                          numberOfLines={2}
+                          numberOfLines={3}
                         >
                           {task.title}
                         </Text>
@@ -546,7 +550,7 @@ export const DelegationTab: React.FC<DelegationTabProps> = ({
                       {task.description ? (
                         <Text
                           style={[styles.taskDesc, { color: theme.textSecondary }]}
-                          numberOfLines={1}
+                          numberOfLines={2}
                         >
                           {task.description}
                         </Text>
@@ -731,6 +735,7 @@ const styles = StyleSheet.create({
   },
   filterScroll: {
     paddingHorizontal: 16,
+    paddingRight: 24,
     gap: 8,
   },
   filterChip: {
@@ -741,19 +746,25 @@ const styles = StyleSheet.create({
     paddingVertical: 6,
     borderRadius: 20,
     borderWidth: 1,
+    flexShrink: 0,
   },
   filterChipText: {
     fontSize: 12,
     fontWeight: '600',
+    includeFontPadding: false,
   },
   countPill: {
     paddingHorizontal: 6,
-    paddingVertical: 1,
+    paddingVertical: 2,
     borderRadius: 10,
+    minWidth: 18,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   countPillText: {
     fontSize: 10,
     fontWeight: '700',
+    includeFontPadding: false,
   },
   list: {
     flex: 1,
@@ -817,16 +828,18 @@ const styles = StyleSheet.create({
   },
   itemHeaderRow: {
     flexDirection: 'row',
-    alignItems: 'center',
+    alignItems: 'flex-start',
+    flex: 1,
   },
   taskTitle: {
+    flex: 1,
     fontSize: 14,
     fontWeight: '600',
-    lineHeight: 18,
+    lineHeight: 20,
   },
   taskDesc: {
     fontSize: 12,
-    lineHeight: 16,
+    lineHeight: 17,
   },
   metaRow: {
     flexDirection: 'row',

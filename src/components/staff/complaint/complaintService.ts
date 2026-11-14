@@ -44,11 +44,13 @@ export interface Complaint {
 export interface ComplaintOptionItem {
   id: string;
   name: string;
+  designation?: string;
 }
 
 export interface ComplaintOptions {
   departments: ComplaintOptionItem[];
   employees: ComplaintOptionItem[];
+  clients?: ClientItem[];
 }
 
 export interface ClientItem {
@@ -58,6 +60,11 @@ export interface ClientItem {
   lastName?: string;
   phoneNumber?: string;
   alternatePhoneNumber?: string;
+  displayId?: string;
+  clientName?: string;
+  personName?: string;
+  displayName?: string;
+  name?: string;
 }
 
 export interface ComplaintStats {
@@ -153,13 +160,14 @@ export const complaintService = {
     };
   },
 
-  // 2. Fetch dropdown options (Departments and Active Employees)
+  // 2. Fetch dropdown options (Departments, Active Employees & Clients)
   async fetchOptions(
     apiUrl: string,
     token: string
   ): Promise<ComplaintOptions> {
     try {
-      const res = await fetch(`${apiUrl}/complaints/options`, {
+      const cleanUrl = apiUrl.replace(/\/+$/, '');
+      const res = await fetch(`${cleanUrl}/complaints/options`, {
         headers: {
           ...authHeaders(token),
           'Content-Type': 'application/json',
@@ -168,6 +176,33 @@ export const complaintService = {
 
       const data = await res.json();
       if (res.ok && data?.data) {
+        const rawClients = Array.isArray(data.data.clients) ? data.data.clients : [];
+        const mappedClients: ClientItem[] = rawClients.map((c: any) => {
+          const personName = `${c.firstName || ''} ${c.lastName || ''}`.trim();
+          const comp = (c.companyName || '').trim();
+          let displayName = personName;
+          if (comp && personName) {
+            displayName = `${comp} (${personName})`;
+          } else if (comp) {
+            displayName = comp;
+          } else if (!displayName) {
+            displayName = c.clientName || 'Unnamed Client';
+          }
+          return {
+            id: String(c.id),
+            firstName: c.firstName || '',
+            lastName: c.lastName || '',
+            personName: personName || comp || 'Client',
+            companyName: comp,
+            displayId: c.displayId || '',
+            phoneNumber: c.phoneNumber || c.alternatePhoneNumber || '',
+            alternatePhoneNumber: c.alternatePhoneNumber || '',
+            clientName: personName || comp || 'Client',
+            displayName,
+            name: displayName,
+          };
+        });
+
         return {
           departments: Array.isArray(data.data.departments)
             ? data.data.departments
@@ -175,43 +210,86 @@ export const complaintService = {
           employees: Array.isArray(data.data.employees)
             ? data.data.employees
             : [],
+          clients: mappedClients,
         };
       }
-      return { departments: [], employees: [] };
+      return { departments: [], employees: [], clients: [] };
     } catch {
-      return { departments: [], employees: [] };
+      return { departments: [], employees: [], clients: [] };
     }
   },
 
-  // 3. Fetch clients list for picker
+  // 3. Fast Client Directory Loader (limit 1000, pre-mapped & A-Z sorted)
   async fetchClients(
     apiUrl: string,
     token: string,
     search?: string
   ): Promise<ClientItem[]> {
     try {
-      const params = new URLSearchParams({ limit: '200' });
+      const cleanUrl = apiUrl.replace(/\/+$/, '');
+      const params = new URLSearchParams({ limit: '1000' });
       if (search && search.trim()) {
         params.append('search', search.trim());
       }
 
-      const res = await fetch(`${apiUrl}/clients?${params.toString()}`, {
+      const res = await fetch(`${cleanUrl}/clients?${params.toString()}`, {
         headers: {
           ...authHeaders(token),
           'Content-Type': 'application/json',
         },
       });
 
-      const data = await res.json();
-      if (!res.ok) return [];
+      if (res.ok) {
+        const json = await res.json();
+        const rawList = Array.isArray(json)
+          ? json
+          : json.data?.clients || json.data || json.clients || [];
 
-      if (Array.isArray(data)) return data;
-      if (data?.data && Array.isArray(data.data)) return data.data;
-      if (data?.clients && Array.isArray(data.clients)) return data.clients;
-      return [];
-    } catch {
-      return [];
+        const mapped: ClientItem[] = (Array.isArray(rawList) ? rawList : []).map((c: any) => {
+          const personName = `${c.firstName || ''} ${c.lastName || ''}`.trim();
+          const comp = (c.companyName || '').trim();
+          let displayName = personName;
+          if (comp && personName) {
+            displayName = `${comp} (${personName})`;
+          } else if (comp) {
+            displayName = comp;
+          } else if (!displayName) {
+            displayName = c.clientName || 'Unnamed Client';
+          }
+
+          return {
+            id: String(c.id || c.value || ''),
+            firstName: c.firstName || '',
+            lastName: c.lastName || '',
+            personName: personName || comp || 'Client',
+            companyName: comp,
+            displayId: c.displayId || '',
+            phoneNumber:
+              c.phoneNumber ||
+              c.alternatePhoneNumber ||
+              c.phone ||
+              c.contactNumber ||
+              '',
+            alternatePhoneNumber: c.alternatePhoneNumber || '',
+            clientName: personName || comp || 'Client',
+            displayName,
+            name: displayName,
+          };
+        });
+
+        // Sort alphabetically (A to Z) by displayName
+        return mapped.sort((a, b) =>
+          (a.displayName || a.name || '').localeCompare(
+            b.displayName || b.name || '',
+            undefined,
+            { sensitivity: 'base' }
+          )
+        );
+      }
+    } catch (err) {
+      console.warn('Failed to load clients:', err);
     }
+    return [];
   },
 
   // 4. Update status (e.g. IN_PROGRESS, RESOLVED, CLOSED, OPEN)

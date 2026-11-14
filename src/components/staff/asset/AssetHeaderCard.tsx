@@ -24,37 +24,6 @@ export const AssetHeaderCard: React.FC<AssetHeaderCardProps> = ({ stats }) => {
         },
       ]}
     >
-      {/* Top Banner Tag */}
-      <View style={styles.topRow}>
-        <View
-          style={[
-            styles.tagPill,
-            {
-              backgroundColor: isDark
-                ? 'rgba(16, 185, 129, 0.15)'
-                : '#ecfdf5',
-              borderColor: isDark
-                ? 'rgba(16, 185, 129, 0.3)'
-                : '#a7f3d0',
-            },
-          ]}
-        >
-          <Feather name="box" size={11} color="#10b981" />
-          <Text style={styles.tagText}>HARDWARE & INVENTORY</Text>
-        </View>
-
-        <View style={styles.verifiedHint}>
-          <Feather name="check-circle" size={11} color={isDark ? '#737373' : '#94a3b8'} />
-          <Text
-            style={[
-              styles.verifiedHintText,
-              { color: isDark ? '#737373' : '#94a3b8' },
-            ]}
-          >
-            Custody Registered
-          </Text>
-        </View>
-      </View>
 
       {/* Main Title */}
       <Text

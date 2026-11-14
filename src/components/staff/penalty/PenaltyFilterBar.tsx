@@ -97,27 +97,7 @@ export const PenaltyFilterBar: React.FC<PenaltyFilterBarProps> = ({
           )}
         </View>
 
-        {/* Reset Filter Button */}
-        {isFiltered && (
-          <TouchableOpacity
-            style={[
-              styles.resetBtn,
-              {
-                backgroundColor: isDark ? '#222222' : '#f1f5f9',
-                borderColor: isDark ? '#333333' : '#e2e8f0',
-              },
-            ]}
-            onPress={onReset}
-            activeOpacity={0.7}
-            hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
-          >
-            <Feather
-              name="rotate-ccw"
-              size={14}
-              color={isDark ? '#ffffff' : '#0f172a'}
-            />
-          </TouchableOpacity>
-        )}
+
       </View>
 
       {/* Horizontal Status Chips with Counts */}

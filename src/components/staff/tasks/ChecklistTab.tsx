@@ -34,7 +34,7 @@ interface ChecklistTabProps {
   }) => void;
 }
 
-type ChecklistFilter = 'ALL' | 'PENDING' | 'PENDING_REVIEW' | 'MISSED';
+type ChecklistFilter = 'ALL' | 'PENDING' | 'PENDING_REVIEW' | 'MISSED' | 'COMPLETED';
 
 export const ChecklistTab: React.FC<ChecklistTabProps> = ({
   search,
@@ -95,9 +95,10 @@ export const ChecklistTab: React.FC<ChecklistTabProps> = ({
       const total = activeTasks.length;
       const pending = activeTasks.filter((t) => t.status === 'PENDING').length;
       const review = activeTasks.filter((t) => t.status === 'PENDING_REVIEW').length;
-      onCountsChange({ total, pending, review, inProgress: 0, completed: 0 });
+      const completed = tasks.filter((t) => (t.status || '').toUpperCase() === 'COMPLETED').length;
+      onCountsChange({ total, pending, review, inProgress: 0, completed });
     }
-  }, [activeTasks, onCountsChange]);
+  }, [activeTasks, tasks, onCountsChange]);
 
   const onRefresh = useCallback(() => {
     fetchTasks(true);
@@ -179,10 +180,11 @@ export const ChecklistTab: React.FC<ChecklistTabProps> = ({
     }
   };
 
-  // Filter & Search: Only show active tasks (exclude COMPLETED & CANCELLED)
+  // Filter & Search: Only show active tasks (exclude COMPLETED & CANCELLED) unless COMPLETED filter is selected
   const filteredTasks = useMemo(() => {
     const q = search.trim().toLowerCase();
-    return activeTasks.filter((t) => {
+    const sourceTasks = activeFilter === 'COMPLETED' ? tasks : activeTasks;
+    return sourceTasks.filter((t) => {
       const taskName = t.master?.taskName?.toLowerCase() || '';
       const desc = t.master?.description?.toLowerCase() || '';
       const groupName = t.master?.group?.name?.toLowerCase() || '';
@@ -190,19 +192,20 @@ export const ChecklistTab: React.FC<ChecklistTabProps> = ({
 
       if (!matchesSearch) return false;
       if (activeFilter === 'ALL') return true;
-      return t.status === activeFilter;
+      return (t.status || '').toUpperCase() === activeFilter;
     });
-  }, [activeTasks, search, activeFilter]);
+  }, [tasks, activeTasks, search, activeFilter]);
 
   // Count per active filter chip
   const filterCounts = useMemo(() => {
     return {
       ALL: activeTasks.length,
-      PENDING: activeTasks.filter((t) => t.status === 'PENDING').length,
-      PENDING_REVIEW: activeTasks.filter((t) => t.status === 'PENDING_REVIEW').length,
-      MISSED: activeTasks.filter((t) => t.status === 'MISSED').length,
+      PENDING: activeTasks.filter((t) => (t.status || '').toUpperCase() === 'PENDING').length,
+      PENDING_REVIEW: activeTasks.filter((t) => (t.status || '').toUpperCase() === 'PENDING_REVIEW').length,
+      MISSED: activeTasks.filter((t) => (t.status || '').toUpperCase() === 'MISSED').length,
+      COMPLETED: tasks.filter((t) => (t.status || '').toUpperCase() === 'COMPLETED').length,
     };
-  }, [activeTasks]);
+  }, [activeTasks, tasks]);
 
   const renderStatusBadge = (status: ChecklistTask['status']) => {
     let bg = isDark ? '#262626' : '#f1f5f9';
@@ -253,6 +256,7 @@ export const ChecklistTab: React.FC<ChecklistTabProps> = ({
               { id: 'PENDING', label: 'Pending' },
               { id: 'PENDING_REVIEW', label: 'Review' },
               { id: 'MISSED', label: 'Missed' },
+              { id: 'COMPLETED', label: 'Completed' },
             ] as const
           ).map((tab) => {
             const isActive = activeFilter === tab.id;
@@ -364,13 +368,9 @@ export const ChecklistTab: React.FC<ChecklistTabProps> = ({
                       <Text
                         style={[
                           styles.taskTitle,
-                          { color: theme.text },
-                          isDone && {
-                            textDecorationLine: 'line-through',
-                            color: theme.textMuted,
-                          },
+                          { color: isDone ? (isDark ? '#9ca3af' : '#64748b') : theme.text },
                         ]}
-                        numberOfLines={2}
+                        numberOfLines={3}
                       >
                         {task.master?.taskName || 'Unnamed Task'}
                       </Text>
@@ -379,7 +379,7 @@ export const ChecklistTab: React.FC<ChecklistTabProps> = ({
                     {task.master?.description ? (
                       <Text
                         style={[styles.taskDesc, { color: theme.textSecondary }]}
-                        numberOfLines={1}
+                        numberOfLines={2}
                       >
                         {task.master.description}
                       </Text>
@@ -658,6 +658,7 @@ const styles = StyleSheet.create({
   },
   filterScroll: {
     paddingHorizontal: 16,
+    paddingRight: 24,
     gap: 8,
   },
   filterChip: {
@@ -668,19 +669,25 @@ const styles = StyleSheet.create({
     paddingVertical: 6,
     borderRadius: 20,
     borderWidth: 1,
+    flexShrink: 0,
   },
   filterChipText: {
     fontSize: 12,
     fontWeight: '600',
+    includeFontPadding: false,
   },
   countPill: {
     paddingHorizontal: 6,
-    paddingVertical: 1,
+    paddingVertical: 2,
     borderRadius: 10,
+    minWidth: 18,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   countPillText: {
     fontSize: 10,
     fontWeight: '700',
+    includeFontPadding: false,
   },
   list: {
     flex: 1,
@@ -757,16 +764,18 @@ const styles = StyleSheet.create({
   },
   itemHeaderRow: {
     flexDirection: 'row',
-    alignItems: 'center',
+    alignItems: 'flex-start',
+    flex: 1,
   },
   taskTitle: {
+    flex: 1,
     fontSize: 14,
     fontWeight: '600',
-    lineHeight: 18,
+    lineHeight: 20,
   },
   taskDesc: {
     fontSize: 12,
-    lineHeight: 16,
+    lineHeight: 17,
   },
   metaRow: {
     flexDirection: 'row',
@@ -794,7 +803,7 @@ const styles = StyleSheet.create({
   },
   statusBadge: {
     paddingHorizontal: 8,
-    paddingVertical: 3,
+    paddingVertical: 4,
     borderRadius: 6,
     alignItems: 'center',
     justifyContent: 'center',
@@ -803,6 +812,7 @@ const styles = StyleSheet.create({
     fontSize: 10,
     fontWeight: '700',
     letterSpacing: 0.2,
+    includeFontPadding: false,
   },
   chevron: {
     marginLeft: 2,

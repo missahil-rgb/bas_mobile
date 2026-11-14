@@ -56,24 +56,13 @@ export const LeaveHeader: React.FC<LeaveHeaderProps> = ({
         <View style={styles.ambientGlow} pointerEvents="none" />
 
         <View style={styles.heroTopRow}>
-          <View>
-            <Text style={[styles.heroPreLabel, { color: theme.textMuted }]}>
-              TOTAL AVAILABLE QUOTA
+          <View style={styles.balanceRow}>
+            <Text style={[styles.balanceNumber, { color: theme.text }]}>
+              {availableCount}
             </Text>
-            <View style={styles.balanceRow}>
-              <Text style={[styles.balanceNumber, { color: theme.text }]}>
-                {availableCount}
-              </Text>
-              <Text style={[styles.balanceUnit, { color: theme.textSecondary }]}>
-                days
-              </Text>
-            </View>
-          </View>
-
-          {/* Quick Year Badge */}
-          <View style={[styles.yearBadge, { backgroundColor: isDark ? '#262626' : '#f1f5f9' }]}>
-            <Feather name="calendar" size={11} color={theme.textMuted} />
-            <Text style={[styles.yearBadgeText, { color: theme.textSecondary }]}>{new Date().getFullYear()} Cycle</Text>
+            <Text style={[styles.balanceUnit, { color: theme.textSecondary }]}>
+              days
+            </Text>
           </View>
         </View>
 

@@ -2,7 +2,6 @@
 
 import React from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, Platform } from 'react-native';
-import { Feather, MaterialCommunityIcons } from '@expo/vector-icons';
 import { useTheme } from '../../../hooks/useTheme';
 import { Brand } from '../../../constants/theme';
 import { MemoStatsSummary } from './memoService';
@@ -53,26 +52,9 @@ export const MemoHeaderCard: React.FC<MemoHeaderCardProps> = ({
           pointerEvents="none"
         />
 
-        {/* Top Meta Row: Portal Badge & Optional View Mode Switcher */}
-        <View style={styles.topMetaRow}>
-          <View
-            style={[
-              styles.portalBadge,
-              {
-                backgroundColor: isDark
-                  ? 'rgba(249, 115, 22, 0.12)'
-                  : '#fff7ed',
-                borderColor: isDark
-                  ? 'rgba(249, 115, 22, 0.28)'
-                  : '#fed7aa',
-              },
-            ]}
-          >
-            <Feather name="layers" size={11} color={Brand.orange} />
-            <Text style={styles.portalBadgeText}>WORK DISPATCH PORTAL</Text>
-          </View>
-
-          {canListAll && canViewOwn && onViewModeChange ? (
+        {/* Optional View Mode Switcher if user has permission */}
+        {canListAll && canViewOwn && onViewModeChange ? (
+          <View style={[styles.topMetaRow, { justifyContent: 'flex-end' }]}>
             <View
               style={[
                 styles.modeToggleGroup,
@@ -138,34 +120,10 @@ export const MemoHeaderCard: React.FC<MemoHeaderCardProps> = ({
                 </Text>
               </TouchableOpacity>
             </View>
-          ) : (
-            <View
-              style={[
-                styles.cycleBadge,
-                {
-                  backgroundColor: isDark ? '#1e1e1e' : '#f8fafc',
-                  borderColor: isDark ? '#2e2e2e' : '#e2e8f0',
-                },
-              ]}
-            >
-              <Feather
-                name="shield"
-                size={11}
-                color={isDark ? '#a3a3a3' : '#64748b'}
-              />
-              <Text
-                style={[
-                  styles.cycleBadgeText,
-                  { color: isDark ? '#a3a3a3' : '#64748b' },
-                ]}
-              >
-                {viewMode === 'all' ? 'COMPANY DIRECTORY' : 'ASSIGNED TO ME'}
-              </Text>
-            </View>
-          )}
-        </View>
+          </View>
+        ) : null}
 
-        {/* Title and Subtitle */}
+        {/* Title */}
         <View style={styles.titleSection}>
           <Text
             style={[
@@ -176,20 +134,12 @@ export const MemoHeaderCard: React.FC<MemoHeaderCardProps> = ({
             {viewMode === 'all' ? 'Company ' : 'My '}
             <Text style={{ color: Brand.orange }}>Memos</Text>
           </Text>
-          <Text
-            style={[
-              styles.subtitleText,
-              { color: isDark ? '#a3a3a3' : '#64748b' },
-            ]}
-          >
-            Track work orders, client deliverables, and deadline milestones.
-          </Text>
         </View>
 
-        {/* Text Form Stats Row */}
+        {/* 2x2 Stats Grid */}
         <View
           style={[
-            styles.textStatsRow,
+            styles.statsGrid,
             {
               borderTopColor: isDark
                 ? 'rgba(255, 255, 255, 0.08)'
@@ -197,109 +147,70 @@ export const MemoHeaderCard: React.FC<MemoHeaderCardProps> = ({
             },
           ]}
         >
-          {/* Active */}
-          <View style={styles.textStatItem}>
-            <View
-              style={[styles.textStatDot, { backgroundColor: '#3b82f6' }]}
-            />
-            <Text
-              style={[
-                styles.textStatLabel,
-                { color: isDark ? '#a3a3a3' : '#64748b' },
-              ]}
-            >
-              Active
-            </Text>
-            <Text style={[styles.textStatValue, { color: '#3b82f6' }]}>
-              {stats.active}
-            </Text>
+          {/* Row 1: Total & Done */}
+          <View style={styles.gridRow}>
+            <View style={styles.statCol}>
+              <View style={[styles.dot, { backgroundColor: Brand.orange }]} />
+              <Text
+                style={[
+                  styles.statLabel,
+                  { color: isDark ? '#a3a3a3' : '#64748b' },
+                ]}
+              >
+                Total:{' '}
+                <Text style={[styles.statValue, { color: Brand.orange }]}>
+                  {stats.total}
+                </Text>
+              </Text>
+            </View>
+
+            <View style={[styles.statCol, styles.statColRight]}>
+              <View style={[styles.dot, { backgroundColor: '#10b981' }]} />
+              <Text
+                style={[
+                  styles.statLabel,
+                  { color: isDark ? '#a3a3a3' : '#64748b' },
+                ]}
+              >
+                Done:{' '}
+                <Text style={[styles.statValue, { color: '#10b981' }]}>
+                  {stats.completed}
+                </Text>
+              </Text>
+            </View>
           </View>
 
-          <View
-            style={[
-              styles.textStatDivider,
-              {
-                backgroundColor: isDark
-                  ? 'rgba(255, 255, 255, 0.1)'
-                  : 'rgba(0, 0, 0, 0.08)',
-              },
-            ]}
-          />
+          {/* Row 2: Active & Overdue */}
+          <View style={[styles.gridRow, { marginTop: 8 }]}>
+            <View style={styles.statCol}>
+              <View style={[styles.dot, { backgroundColor: '#3b82f6' }]} />
+              <Text
+                style={[
+                  styles.statLabel,
+                  { color: isDark ? '#a3a3a3' : '#64748b' },
+                ]}
+              >
+                Active:{' '}
+                <Text style={[styles.statValue, { color: '#3b82f6' }]}>
+                  {stats.active}
+                </Text>
+              </Text>
+            </View>
 
-          {/* Done */}
-          <View style={styles.textStatItem}>
-            <View
-              style={[styles.textStatDot, { backgroundColor: '#10b981' }]}
-            />
-            <Text
-              style={[
-                styles.textStatLabel,
-                { color: isDark ? '#a3a3a3' : '#64748b' },
-              ]}
-            >
-              Done
-            </Text>
-            <Text style={[styles.textStatValue, { color: '#10b981' }]}>
-              {stats.completed}
-            </Text>
-          </View>
-
-          <View
-            style={[
-              styles.textStatDivider,
-              {
-                backgroundColor: isDark
-                  ? 'rgba(255, 255, 255, 0.1)'
-                  : 'rgba(0, 0, 0, 0.08)',
-              },
-            ]}
-          />
-
-          {/* Overdue */}
-          <View style={styles.textStatItem}>
-            <View
-              style={[styles.textStatDot, { backgroundColor: '#ef4444' }]}
-            />
-            <Text
-              style={[
-                styles.textStatLabel,
-                { color: isDark ? '#a3a3a3' : '#64748b' },
-              ]}
-            >
-              Overdue
-            </Text>
-            <Text style={[styles.textStatValue, { color: '#ef4444' }]}>
-              {stats.overdue}
-            </Text>
-          </View>
-
-          <View
-            style={[
-              styles.textStatDivider,
-              {
-                backgroundColor: isDark
-                  ? 'rgba(255, 255, 255, 0.1)'
-                  : 'rgba(0, 0, 0, 0.08)',
-              },
-            ]}
-          />
-
-          {/* Total */}
-          <View style={styles.textStatItem}>
-            <View
-              style={[styles.textStatDot, { backgroundColor: Brand.orange }]}
-            />
-            <Text
-              style={[
-                styles.textStatLabel,
-                { color: isDark ? '#a3a3a3' : '#64748b' },
-              ]}
-            >
-              Total
-            </Text>
-            <Text style={[styles.textStatValue, { color: Brand.orange }]}>
-              {stats.total}
-            </Text>
+            <View style={[styles.statCol, styles.statColRight]}>
+              <View style={[styles.dot, { backgroundColor: '#ef4444' }]} />
+              <Text
+                style={[
+                  styles.statLabel,
+                  { color: isDark ? '#a3a3a3' : '#64748b' },
+                ]}
+              >
+                Overdue:{' '}
+                <Text style={[styles.statValue, { color: '#ef4444' }]}>
+                  {stats.overdue}
+                </Text>
+              </Text>
+            </View>
           </View>
         </View>
       </View>
@@ -342,37 +253,7 @@ const styles = StyleSheet.create({
   topMetaRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
     marginBottom: 12,
-  },
-  portalBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    paddingHorizontal: 9,
-    paddingVertical: 4,
-    borderRadius: 8,
-    borderWidth: 1,
-  },
-  portalBadgeText: {
-    fontSize: 9.5,
-    fontWeight: '800',
-    letterSpacing: 0.6,
-    color: Brand.orange,
-  },
-  cycleBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    paddingHorizontal: 8,
-    paddingVertical: 3.5,
-    borderRadius: 6,
-    borderWidth: 1,
-  },
-  cycleBadgeText: {
-    fontSize: 9.5,
-    fontWeight: '700',
-    letterSpacing: 0.4,
   },
   modeToggleGroup: {
     flexDirection: 'row',
@@ -390,49 +271,42 @@ const styles = StyleSheet.create({
     fontSize: 10.5,
   },
   titleSection: {
-    marginBottom: 14,
+    marginBottom: 12,
   },
   headingText: {
     fontSize: 22,
     fontWeight: '900',
     letterSpacing: -0.4,
-    marginBottom: 2,
   },
-  subtitleText: {
-    fontSize: 12,
-    fontWeight: '500',
-    lineHeight: 16,
+  statsGrid: {
+    borderTopWidth: 1,
+    paddingTop: 12,
   },
-  textStatsRow: {
+  gridRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingTop: 12,
-    borderTopWidth: 1,
   },
-  textStatItem: {
+  statCol: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 5,
+    flex: 1,
+    gap: 6,
   },
-  textStatDot: {
+  statColRight: {
+    justifyContent: 'flex-end',
+  },
+  dot: {
     width: 6,
     height: 6,
     borderRadius: 3,
   },
-  textStatLabel: {
-    fontSize: 12,
+  statLabel: {
+    fontSize: 12.5,
     fontWeight: '600',
-    letterSpacing: -0.1,
   },
-  textStatValue: {
-    fontSize: 13.5,
+  statValue: {
     fontWeight: '800',
-    letterSpacing: -0.2,
-  },
-  textStatDivider: {
-    width: 1,
-    height: 14,
   },
 });
 

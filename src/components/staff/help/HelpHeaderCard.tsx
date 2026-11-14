@@ -59,20 +59,12 @@ export const HelpHeaderCard: React.FC<HelpHeaderCardProps> = ({
           >
             Support <Text style={{ color: Brand.orange }}>Tickets</Text>
           </Text>
-          <Text
-            style={[
-              styles.subtitleText,
-              { color: isDark ? '#a3a3a3' : '#64748b' },
-            ]}
-          >
-            Track technical support requests and assigned team tasks.
-          </Text>
         </View>
 
-        {/* Live Metrics Row (Text Form Only) */}
+        {/* 2x2 Stats Grid */}
         <View
           style={[
-            styles.textStatsRow,
+            styles.statsGrid,
             {
               borderTopColor: isDark
                 ? 'rgba(255, 255, 255, 0.08)'
@@ -80,117 +72,75 @@ export const HelpHeaderCard: React.FC<HelpHeaderCardProps> = ({
             },
           ]}
         >
-          {/* Pending / Incoming */}
-          <View style={styles.textStatItem}>
-            <View
-              style={[styles.textStatDot, { backgroundColor: '#f97316' }]}
-            />
-            <Text
-              style={[
-                styles.textStatLabel,
-                { color: isDark ? '#a3a3a3' : '#64748b' },
-              ]}
-            >
-              Pending
-            </Text>
-            <Text style={[styles.textStatValue, { color: '#f97316' }]}>
-              {pendingCount}
-            </Text>
+          {/* Row 1: Total & Closed */}
+          <View style={styles.gridRow}>
+            <View style={styles.statCol}>
+              <View style={[styles.dot, { backgroundColor: Brand.orange }]} />
+              <Text
+                style={[
+                  styles.statLabel,
+                  { color: isDark ? '#a3a3a3' : '#64748b' },
+                ]}
+              >
+                Total:{' '}
+                <Text
+                  style={[
+                    styles.statValue,
+                    { color: isDark ? '#f5f5f5' : '#0f172a' },
+                  ]}
+                >
+                  {totalCount}
+                </Text>
+              </Text>
+            </View>
+
+            <View style={[styles.statCol, styles.statColRight]}>
+              <View style={[styles.dot, { backgroundColor: '#10b981' }]} />
+              <Text
+                style={[
+                  styles.statLabel,
+                  { color: isDark ? '#a3a3a3' : '#64748b' },
+                ]}
+              >
+                Closed:{' '}
+                <Text style={[styles.statValue, { color: '#10b981' }]}>
+                  {completedCount}
+                </Text>
+              </Text>
+            </View>
           </View>
 
-          <View
-            style={[
-              styles.textStatDivider,
-              {
-                backgroundColor: isDark
-                  ? 'rgba(255, 255, 255, 0.1)'
-                  : 'rgba(0, 0, 0, 0.08)',
-              },
-            ]}
-          />
+          {/* Row 2: Active & Pending */}
+          <View style={[styles.gridRow, { marginTop: 8 }]}>
+            <View style={styles.statCol}>
+              <View style={[styles.dot, { backgroundColor: '#3b82f6' }]} />
+              <Text
+                style={[
+                  styles.statLabel,
+                  { color: isDark ? '#a3a3a3' : '#64748b' },
+                ]}
+              >
+                Active:{' '}
+                <Text style={[styles.statValue, { color: '#3b82f6' }]}>
+                  {acceptedCount}
+                </Text>
+              </Text>
+            </View>
 
-          {/* Accepted / In Progress */}
-          <View style={styles.textStatItem}>
-            <View
-              style={[styles.textStatDot, { backgroundColor: '#3b82f6' }]}
-            />
-            <Text
-              style={[
-                styles.textStatLabel,
-                { color: isDark ? '#a3a3a3' : '#64748b' },
-              ]}
-            >
-              Active
-            </Text>
-            <Text style={[styles.textStatValue, { color: '#3b82f6' }]}>
-              {acceptedCount}
-            </Text>
-          </View>
-
-          <View
-            style={[
-              styles.textStatDivider,
-              {
-                backgroundColor: isDark
-                  ? 'rgba(255, 255, 255, 0.1)'
-                  : 'rgba(0, 0, 0, 0.08)',
-              },
-            ]}
-          />
-
-          {/* Completed / Closed */}
-          <View style={styles.textStatItem}>
-            <View
-              style={[styles.textStatDot, { backgroundColor: '#10b981' }]}
-            />
-            <Text
-              style={[
-                styles.textStatLabel,
-                { color: isDark ? '#a3a3a3' : '#64748b' },
-              ]}
-            >
-              Closed
-            </Text>
-            <Text style={[styles.textStatValue, { color: '#10b981' }]}>
-              {completedCount}
-            </Text>
-          </View>
-
-          <View
-            style={[
-              styles.textStatDivider,
-              {
-                backgroundColor: isDark
-                  ? 'rgba(255, 255, 255, 0.1)'
-                  : 'rgba(0, 0, 0, 0.08)',
-              },
-            ]}
-          />
-
-          {/* Total */}
-          <View style={styles.textStatItem}>
-            <View
-              style={[
-                styles.textStatDot,
-                { backgroundColor: isDark ? '#a3a3a3' : '#475569' },
-              ]}
-            />
-            <Text
-              style={[
-                styles.textStatLabel,
-                { color: isDark ? '#a3a3a3' : '#64748b' },
-              ]}
-            >
-              Total
-            </Text>
-            <Text
-              style={[
-                styles.textStatValue,
-                { color: isDark ? '#f5f5f5' : '#0f172a' },
-              ]}
-            >
-              {totalCount}
-            </Text>
+            <View style={[styles.statCol, styles.statColRight]}>
+              <View style={[styles.dot, { backgroundColor: '#f97316' }]} />
+              <Text
+                style={[
+                  styles.statLabel,
+                  { color: isDark ? '#a3a3a3' : '#64748b' },
+                ]}
+              >
+                Pending:{' '}
+                <Text style={[styles.statValue, { color: '#f97316' }]}>
+                  {pendingCount}
+                </Text>
+              </Text>
+            </View>
           </View>
         </View>
       </View>
@@ -231,46 +181,41 @@ const styles = StyleSheet.create({
     borderRadius: 100,
   },
   titleSection: {
-    marginBottom: 14,
+    marginBottom: 12,
   },
   headingText: {
     fontSize: 20,
     fontWeight: '800',
     letterSpacing: -0.4,
-    marginBottom: 4,
   },
-  subtitleText: {
-    fontSize: 12,
-    lineHeight: 16,
-    fontWeight: '500',
+  statsGrid: {
+    borderTopWidth: 1,
+    paddingTop: 12,
   },
-  textStatsRow: {
+  gridRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingTop: 12,
-    borderTopWidth: 1,
   },
-  textStatItem: {
+  statCol: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 5,
+    flex: 1,
+    gap: 6,
   },
-  textStatDot: {
+  statColRight: {
+    justifyContent: 'flex-end',
+  },
+  dot: {
     width: 6,
     height: 6,
     borderRadius: 3,
   },
-  textStatLabel: {
-    fontSize: 11,
+  statLabel: {
+    fontSize: 12.5,
     fontWeight: '600',
   },
-  textStatValue: {
-    fontSize: 12,
+  statValue: {
     fontWeight: '800',
-  },
-  textStatDivider: {
-    width: 1,
-    height: 12,
   },
 });
