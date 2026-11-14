@@ -577,20 +577,6 @@ export default function StaffSettingsScreen() {
             onPress: () => router.push('/staff/payroll' as any),
           },
           {
-            id: 'appointments',
-            title: 'Appointments',
-            icon: 'calendar',
-            onPress: () =>
-              setActiveModule({
-                title: 'Appointments',
-                subtitle: 'Scheduled customer consultations and financial reviews.',
-                icon: 'calendar',
-                tag: 'Advisory',
-                details: [{ label: 'Bookings', value: 'Calendar Integrated' }],
-                actionLabel: 'View Appointments',
-              }),
-          },
-          {
             id: 'challans',
             title: 'Tax Challans',
             icon: 'layers',
@@ -621,7 +607,6 @@ export default function StaffSettingsScreen() {
               hasCap('view_salary_master') ||
               hasCap('list_payslips')
             );
-          if (i.id === 'appointments') return hasCap('list_appointments');
           if (i.id === 'challans')
             return (
               hasCap('list_challans') ||
@@ -655,26 +640,8 @@ export default function StaffSettingsScreen() {
             icon: 'folder',
             onPress: () => router.push('/staff/office-docs' as any),
           },
-          {
-            id: 'challans',
-            title: 'Tax Challans',
-            icon: 'file',
-            onPress: () =>
-              setActiveModule({
-                title: 'Tax Challans',
-                subtitle: 'TDS certificates, form 16, and tax deduction receipts.',
-                icon: 'file',
-                tag: 'Tax Compliance',
-                details: [
-                  { label: 'Filing Year', value: 'AY 2026-27' },
-                  { label: 'Form 16', value: 'Digital signature verified' },
-                ],
-                actionLabel: 'View Challans',
-              }),
-          },
         ].filter((i) => {
           if (i.id === 'office-docs') return hasCap('list_office_docs');
-          if (i.id === 'challans') return hasCap('list_own_challans');
           return true;
         }),
       },
@@ -775,23 +742,8 @@ export default function StaffSettingsScreen() {
 
   return (
     <SafeAreaView style={[styles.safeArea, { backgroundColor: theme.background }]} edges={['top']}>
-      {/* Instagram Header with Back Arrow & Title */}
+      {/* Header with Title */}
       <View style={[styles.header, { backgroundColor: theme.background }]}>
-        <TouchableOpacity
-          onPress={() => {
-            if (router.canGoBack()) {
-              router.back();
-            } else {
-              router.replace('/staff' as any);
-            }
-          }}
-          hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-          style={styles.backBtn}
-          activeOpacity={0.7}
-        >
-          <Feather name="chevron-left" size={20} color={theme.text} />
-          <Text style={[styles.backBtnText, { color: theme.textSecondary }]}>Back</Text>
-        </TouchableOpacity>
         <Text style={[styles.headerTitle, { color: theme.text }]}>Settings and activity</Text>
       </View>
 
@@ -1119,25 +1071,13 @@ const styles = StyleSheet.create({
     flex: 1,
   },
 
-  /* Instagram Header */
+  /* Header */
   header: {
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: 16,
     paddingTop: 12,
     paddingBottom: 12,
-  },
-  backBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    paddingVertical: 4,
-    paddingRight: 8,
-    marginRight: 8,
-  },
-  backBtnText: {
-    fontSize: 12,
-    fontWeight: '700',
   },
   headerTitle: {
     fontSize: 22,

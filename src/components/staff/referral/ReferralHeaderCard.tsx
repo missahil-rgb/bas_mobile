@@ -49,7 +49,7 @@ export const ReferralHeaderCard: React.FC<ReferralHeaderCardProps> = ({ stats })
         </View>
       </View>
 
-      {/* Main Title & Subtitle */}
+      {/* Main Title */}
       <Text
         style={[
           styles.mainTitle,
@@ -58,19 +58,14 @@ export const ReferralHeaderCard: React.FC<ReferralHeaderCardProps> = ({ stats })
       >
         Employee Referrals
       </Text>
-      <Text
-        style={[
-          styles.subtitle,
-          { color: isDark ? '#8c8c8c' : '#64748b' },
-        ]}
-      >
-        Recommend talented colleagues, track recruitment progress, and earn referral bonuses.
-      </Text>
 
-      {/* Stats in Clean Text Form */}
+      {/* 2x2 Stats Grid:
+          Row 1: Total (left)     | Joined (right)
+          Row 2: In Review (left) | Rejected (right)
+      */}
       <View
         style={[
-          styles.statsTextRow,
+          styles.statsGrid,
           {
             borderTopColor: isDark
               ? 'rgba(255, 255, 255, 0.08)'
@@ -78,32 +73,38 @@ export const ReferralHeaderCard: React.FC<ReferralHeaderCardProps> = ({ stats })
           },
         ]}
       >
-        <View style={styles.statItem}>
-          <View style={[styles.dot, { backgroundColor: '#3b82f6' }]} />
-          <Text style={[styles.statLabel, { color: isDark ? '#a3a3a3' : '#64748b' }]}>
-            Total: <Text style={[styles.statValue, { color: isDark ? '#ffffff' : '#0f172a' }]}>{stats.total}</Text>
-          </Text>
+        {/* Row 1: Total & Joined */}
+        <View style={styles.gridRow}>
+          <View style={styles.statCol}>
+            <View style={[styles.dot, { backgroundColor: '#3b82f6' }]} />
+            <Text style={[styles.statLabel, { color: isDark ? '#a3a3a3' : '#64748b' }]}>
+              Total: <Text style={[styles.statValue, { color: isDark ? '#ffffff' : '#0f172a' }]}>{stats.total}</Text>
+            </Text>
+          </View>
+
+          <View style={[styles.statCol, styles.statColRight]}>
+            <View style={[styles.dot, { backgroundColor: '#10b981' }]} />
+            <Text style={[styles.statLabel, { color: isDark ? '#a3a3a3' : '#64748b' }]}>
+              Joined: <Text style={[styles.statValue, { color: '#10b981' }]}>{stats.joined}</Text>
+            </Text>
+          </View>
         </View>
 
-        <View style={styles.statItem}>
-          <View style={[styles.dot, { backgroundColor: '#f59e0b' }]} />
-          <Text style={[styles.statLabel, { color: isDark ? '#a3a3a3' : '#64748b' }]}>
-            In Review: <Text style={[styles.statValue, { color: '#f59e0b' }]}>{stats.inReview}</Text>
-          </Text>
-        </View>
+        {/* Row 2: In Review & Rejected */}
+        <View style={[styles.gridRow, { marginTop: 8 }]}>
+          <View style={styles.statCol}>
+            <View style={[styles.dot, { backgroundColor: '#f59e0b' }]} />
+            <Text style={[styles.statLabel, { color: isDark ? '#a3a3a3' : '#64748b' }]}>
+              In Review: <Text style={[styles.statValue, { color: '#f59e0b' }]}>{stats.inReview}</Text>
+            </Text>
+          </View>
 
-        <View style={styles.statItem}>
-          <View style={[styles.dot, { backgroundColor: '#10b981' }]} />
-          <Text style={[styles.statLabel, { color: isDark ? '#a3a3a3' : '#64748b' }]}>
-            Joined: <Text style={[styles.statValue, { color: '#10b981' }]}>{stats.joined}</Text>
-          </Text>
-        </View>
-
-        <View style={styles.statItem}>
-          <View style={[styles.dot, { backgroundColor: '#ef4444' }]} />
-          <Text style={[styles.statLabel, { color: isDark ? '#a3a3a3' : '#64748b' }]}>
-            Rejected: <Text style={[styles.statValue, { color: '#ef4444' }]}>{stats.rejected}</Text>
-          </Text>
+          <View style={[styles.statCol, styles.statColRight]}>
+            <View style={[styles.dot, { backgroundColor: '#ef4444' }]} />
+            <Text style={[styles.statLabel, { color: isDark ? '#a3a3a3' : '#64748b' }]}>
+              Rejected: <Text style={[styles.statValue, { color: '#ef4444' }]}>{stats.rejected}</Text>
+            </Text>
+          </View>
         </View>
       </View>
     </View>
@@ -159,26 +160,25 @@ const styles = StyleSheet.create({
     fontSize: 18,
     fontWeight: '800',
     letterSpacing: -0.3,
-    marginBottom: 4,
+    marginBottom: 10,
   },
-  subtitle: {
-    fontSize: 12,
-    lineHeight: 17,
-    fontWeight: '500',
-    marginBottom: 12,
-  },
-  statsTextRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    flexWrap: 'wrap',
+  statsGrid: {
     paddingTop: 10,
     borderTopWidth: 1,
-    gap: 12,
   },
-  statItem: {
+  gridRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  statCol: {
+    flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
+  },
+  statColRight: {
+    paddingLeft: 10,
   },
   dot: {
     width: 7,

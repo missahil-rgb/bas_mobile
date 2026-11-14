@@ -1,12 +1,13 @@
 // Breadcrumb: bas_mobile/src/components/staff/asset/AssetFilterBar.tsx
 
-import React from 'react';
+import React, { useRef, useEffect } from 'react';
 import {
   View,
   Text,
   StyleSheet,
   TextInput,
   TouchableOpacity,
+  Animated,
 } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { useTheme } from '../../../hooks/useTheme';
@@ -31,91 +32,92 @@ export const AssetFilterBar: React.FC<AssetFilterBarProps> = ({
 }) => {
   const { isDark } = useTheme();
 
+  // Animated sliding indicator underline for "My Assets" vs "Requests"
+  const tabAnim = useRef(new Animated.Value(activeTab === 'ASSETS' ? 0 : 1)).current;
+
+  useEffect(() => {
+    Animated.spring(tabAnim, {
+      toValue: activeTab === 'ASSETS' ? 0 : 1,
+      bounciness: 3,
+      speed: 16,
+      useNativeDriver: false,
+    }).start();
+  }, [activeTab, tabAnim]);
+
+  const indicatorLeft = tabAnim.interpolate({
+    inputRange: [0, 1],
+    outputRange: ['0%', '50%'],
+  });
+
   return (
     <View style={styles.container}>
-      {/* 1. Segmented Switcher */}
+      {/* 1. Simple Text Tabs with Sliding Underline Bar (Reference from Help Desk) */}
       <View
         style={[
-          styles.tabSwitchContainer,
+          styles.textTabsContainer,
           {
-            backgroundColor: isDark ? '#141414' : '#ffffff',
-            borderColor: isDark ? '#262626' : '#e2e8f0',
+            borderBottomColor: isDark
+              ? 'rgba(255, 255, 255, 0.08)'
+              : 'rgba(0, 0, 0, 0.06)',
           },
         ]}
       >
         <TouchableOpacity
-          style={styles.tabSwitchBtn}
+          style={styles.textTabBtn}
           onPress={() => onTabChange('ASSETS')}
-          activeOpacity={0.75}
+          activeOpacity={0.7}
         >
-          <View style={styles.tabBtnContent}>
-            <Feather
-              name="box"
-              size={14}
-              color={
-                activeTab === 'ASSETS'
-                  ? Brand.orange
-                  : isDark
-                  ? '#737373'
-                  : '#94a3b8'
-              }
-            />
-            <Text
-              style={[
-                styles.tabSwitchText,
-                {
-                  color:
-                    activeTab === 'ASSETS'
-                      ? Brand.orange
-                      : isDark
-                      ? '#737373'
-                      : '#64748b',
-                  fontWeight: activeTab === 'ASSETS' ? '800' : '600',
-                },
-              ]}
-            >
-              My Assets ({assetCount})
-            </Text>
-          </View>
-          {activeTab === 'ASSETS' && <View style={styles.activeBar} />}
+          <Text
+            style={[
+              styles.textTabLabel,
+              {
+                color:
+                  activeTab === 'ASSETS'
+                    ? Brand.orange
+                    : isDark
+                    ? '#a3a3a3'
+                    : '#64748b',
+                fontWeight: activeTab === 'ASSETS' ? '800' : '600',
+              },
+            ]}
+          >
+            My Assets ({assetCount})
+          </Text>
         </TouchableOpacity>
 
         <TouchableOpacity
-          style={styles.tabSwitchBtn}
+          style={styles.textTabBtn}
           onPress={() => onTabChange('REQUESTS')}
-          activeOpacity={0.75}
+          activeOpacity={0.7}
         >
-          <View style={styles.tabBtnContent}>
-            <Feather
-              name="clock"
-              size={14}
-              color={
-                activeTab === 'REQUESTS'
-                  ? Brand.orange
-                  : isDark
-                  ? '#737373'
-                  : '#94a3b8'
-              }
-            />
-            <Text
-              style={[
-                styles.tabSwitchText,
-                {
-                  color:
-                    activeTab === 'REQUESTS'
-                      ? Brand.orange
-                      : isDark
-                      ? '#737373'
-                      : '#64748b',
-                  fontWeight: activeTab === 'REQUESTS' ? '800' : '600',
-                },
-              ]}
-            >
-              Requests ({requestCount})
-            </Text>
-          </View>
-          {activeTab === 'REQUESTS' && <View style={styles.activeBar} />}
+          <Text
+            style={[
+              styles.textTabLabel,
+              {
+                color:
+                  activeTab === 'REQUESTS'
+                    ? Brand.orange
+                    : isDark
+                    ? '#a3a3a3'
+                    : '#64748b',
+                fontWeight: activeTab === 'REQUESTS' ? '800' : '600',
+              },
+            ]}
+          >
+            Requests ({requestCount})
+          </Text>
         </TouchableOpacity>
+
+        {/* Animated Sliding Underline Bar */}
+        <Animated.View
+          style={[
+            styles.animatedIndicator,
+            {
+              left: indicatorLeft,
+              backgroundColor: Brand.orange,
+            },
+          ]}
+        />
       </View>
 
       {/* 2. Search Box (Only on ASSETS tab) */}
@@ -171,36 +173,27 @@ const styles = StyleSheet.create({
     marginBottom: 8,
     gap: 10,
   },
-  tabSwitchContainer: {
+  textTabsContainer: {
     flexDirection: 'row',
-    borderRadius: 14,
-    borderWidth: 1,
-    overflow: 'hidden',
+    position: 'relative',
+    borderBottomWidth: 1,
+    marginBottom: 4,
   },
-  tabSwitchBtn: {
+  textTabBtn: {
     flex: 1,
     alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: 12,
-    position: 'relative',
+    paddingVertical: 10,
   },
-  tabBtnContent: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
+  textTabLabel: {
+    fontSize: 14,
+    letterSpacing: 0.2,
   },
-  tabSwitchText: {
-    fontSize: 13,
-  },
-  activeBar: {
+  animatedIndicator: {
     position: 'absolute',
-    bottom: 0,
-    left: 20,
-    right: 20,
-    height: 3,
-    backgroundColor: Brand.orange,
-    borderTopLeftRadius: 3,
-    borderTopRightRadius: 3,
+    bottom: -1,
+    width: '50%',
+    height: 2.5,
+    borderRadius: 2,
   },
   searchContainer: {
     flexDirection: 'row',

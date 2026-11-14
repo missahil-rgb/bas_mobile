@@ -13,8 +13,9 @@ import {
 import { Feather } from '@expo/vector-icons';
 import { Brand } from '../../../constants/theme';
 import { useTheme } from '../../../hooks/useTheme';
+import { useAuth } from '../../../context/AuthContext';
 import { buildFileUrl } from '../../../utils/fileHelper';
-import { LeaveRequest, leaveService, isLeaveDatePassed } from './leaveService';
+import { LeaveRequest, leaveService, isLeaveDatePassed, isUserLeave } from './leaveService';
 
 interface LeaveHistoryListProps {
   leaves: LeaveRequest[];
@@ -32,18 +33,23 @@ export const LeaveHistoryList: React.FC<LeaveHistoryListProps> = ({
   token,
 }) => {
   const { theme, isDark } = useTheme();
+  const { user } = useAuth();
 
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState<string>('ALL');
   const [cancellingId, setCancellingId] = useState<string | null>(null);
 
+  const userLeaves = useMemo(() => {
+    return leaves.filter((l) => !user || isUserLeave(l, user));
+  }, [leaves, user]);
+
   const pendingCount = useMemo(
-    () => leaves.filter((l) => l.status === 'PENDING').length,
-    [leaves]
+    () => userLeaves.filter((l) => l.status === 'PENDING').length,
+    [userLeaves]
   );
 
   const STATUS_TABS = [
-    { label: 'All', value: 'ALL', count: leaves.length },
+    { label: 'All', value: 'ALL', count: userLeaves.length },
     { label: 'Pending', value: 'PENDING', count: pendingCount },
     { label: 'Approved', value: 'APPROVED' },
     { label: 'Rejected', value: 'REJECTED' },
@@ -51,7 +57,7 @@ export const LeaveHistoryList: React.FC<LeaveHistoryListProps> = ({
   ];
 
   const filteredLeaves = useMemo(() => {
-    return leaves.filter((item) => {
+    return userLeaves.filter((item) => {
       const typeName = item.leaveType?.name || '';
       const matchesSearch =
         typeName.toLowerCase().includes(searchTerm.toLowerCase()) ||
@@ -62,7 +68,7 @@ export const LeaveHistoryList: React.FC<LeaveHistoryListProps> = ({
 
       return matchesSearch && matchesStatus;
     });
-  }, [leaves, searchTerm, statusFilter]);
+  }, [userLeaves, searchTerm, statusFilter]);
 
   const getStatusBadgeConfig = (status: string) => {
     switch (status) {

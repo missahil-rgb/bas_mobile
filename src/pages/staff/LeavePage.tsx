@@ -24,6 +24,7 @@ import {
   LeaveBalance,
   LeaveRequest,
   leaveService,
+  isUserLeave,
   LeaveHeader,
   LeaveBalanceCards,
   LeaveApplyModal,
@@ -175,10 +176,16 @@ export default function LeavePage() {
     isFetchingRef.current = true;
     setErrorMessage(null);
     try {
+      const currentEmployeeId = user?.userId || user?.id || user?.employeeId;
       const [typesRes, balancesRes, requestsRes, holidaysRes] = await Promise.all([
         leaveService.getLeaveTypes(apiUrl, token, forceRefresh),
         leaveService.getLeaveBalances(apiUrl, token, undefined, forceRefresh),
-        leaveService.getLeaveRequests(apiUrl, token, undefined, forceRefresh),
+        leaveService.getLeaveRequests(
+          apiUrl,
+          token,
+          currentEmployeeId ? { employeeId: currentEmployeeId } : undefined,
+          forceRefresh
+        ),
         leaveService.getHolidays(apiUrl, token),
       ]);
 
@@ -194,7 +201,7 @@ export default function LeavePage() {
       setLoading(false);
       setRefreshing(false);
     }
-  }, [apiUrl, token]);
+  }, [apiUrl, token, user]);
 
   useEffect(() => {
     fetchAllData();
@@ -209,6 +216,12 @@ export default function LeavePage() {
     fetchAllData(true);
   };
 
+  // Strictly filter leaves to the logged-in user
+  const myLeaves = useMemo(() => {
+    if (!user) return [];
+    return leaves.filter((l) => isUserLeave(l, user));
+  }, [leaves, user]);
+
   // Reconcile and calculate live available balance quotas
   const finalBalances: LeaveBalance[] = useMemo(() => {
     if (!leaveTypes.length) return balances;
@@ -217,27 +230,19 @@ export default function LeavePage() {
 
     return leaveTypes.map((type) => {
       const existing = balances.find(
-        (b) => b.leaveTypeId === type.id && (!currentUserId || b.employeeId === currentUserId)
+        (b) =>
+          b.leaveTypeId === type.id &&
+          (!user || isUserLeave(b, user) || !currentUserId || b.employeeId === currentUserId)
       );
 
       // Sum active approved leaves
-      const realUsed = leaves
-        .filter(
-          (l) =>
-            l.leaveTypeId === type.id &&
-            l.status === 'APPROVED' &&
-            (!currentUserId || l.employeeId === currentUserId)
-        )
+      const realUsed = myLeaves
+        .filter((l) => l.leaveTypeId === type.id && l.status === 'APPROVED')
         .reduce((sum, l) => sum + (l.totalDays || 0), 0);
 
       // Sum pending leaves
-      const realPending = leaves
-        .filter(
-          (l) =>
-            l.leaveTypeId === type.id &&
-            l.status === 'PENDING' &&
-            (!currentUserId || l.employeeId === currentUserId)
-        )
+      const realPending = myLeaves
+        .filter((l) => l.leaveTypeId === type.id && l.status === 'PENDING')
         .reduce((sum, l) => sum + (l.totalDays || 0), 0);
 
       const annualEntitlement = type.annualEntitlement || 0;
@@ -267,7 +272,7 @@ export default function LeavePage() {
         },
       };
     });
-  }, [leaveTypes, balances, leaves, user]);
+  }, [leaveTypes, balances, myLeaves, user]);
 
   const totalAvailableCount = useMemo(() => {
     return finalBalances.reduce((sum, b) => sum + (b.available || 0), 0);
@@ -282,14 +287,14 @@ export default function LeavePage() {
   }, [finalBalances]);
 
   const pendingRequestsCount = useMemo(() => {
-    return leaves.filter((l) => l.status === 'PENDING').length;
-  }, [leaves]);
+    return myLeaves.filter((l) => l.status === 'PENDING').length;
+  }, [myLeaves]);
 
   const pastRecordsCount = useMemo(() => {
-    return leaves.filter(
+    return myLeaves.filter(
       (l) => l.status === 'APPROVED' || l.status === 'REJECTED' || l.status === 'CANCELLED'
     ).length;
-  }, [leaves]);
+  }, [myLeaves]);
 
   const handleOpenApplyModal = (preset?: {
     leaveTypeId?: string;
@@ -414,7 +419,7 @@ export default function LeavePage() {
                   />
 
                   <LeavePendingList
-                    leaves={leaves}
+                    leaves={myLeaves}
                     loading={loading}
                     onRefresh={fetchAllData}
                     onRequestLeave={() => handleOpenApplyModal()}
@@ -432,7 +437,7 @@ export default function LeavePage() {
                   ]}
                 >
                   <LeaveRecordsList
-                    leaves={leaves}
+                    leaves={myLeaves}
                     loading={loading}
                     onRefresh={fetchAllData}
                     apiUrl={apiUrl}

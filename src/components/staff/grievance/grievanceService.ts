@@ -95,6 +95,7 @@ export interface GrievanceStats {
   open: number;
   inProgress: number;
   resolved: number;
+  rejected: number;
 }
 
 const authHeaders = (token: string) => ({
@@ -336,6 +337,7 @@ export const grievanceService = {
     let open = 0;
     let inProgress = 0;
     let resolved = 0;
+    let rejected = 0;
 
     for (const g of grievances) {
       const s = (g.status || '').toUpperCase();
@@ -345,6 +347,8 @@ export const grievanceService = {
         inProgress++;
       } else if (s === 'RESOLVED' || s === 'CLOSED') {
         resolved++;
+      } else if (s === 'REJECTED') {
+        rejected++;
       }
     }
 
@@ -353,6 +357,7 @@ export const grievanceService = {
       open,
       inProgress,
       resolved,
+      rejected,
     };
   },
 

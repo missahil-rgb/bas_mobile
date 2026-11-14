@@ -1,6 +1,6 @@
 // Breadcrumb: bas_mobile/src/app/staff/complaints.tsx
 
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import {
   View,
   Text,
@@ -12,6 +12,8 @@ import {
   ActivityIndicator,
   Platform,
   BackHandler,
+  PanResponder,
+  Animated,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
@@ -37,6 +39,66 @@ export default function ComplaintsScreen() {
 
   // Mode: "assigned" (Assigned to Me) vs "raised" (Raised by Me)
   const [viewMode, setViewMode] = useState<'assigned' | 'raised'>('assigned');
+  const viewModeRef = useRef<'assigned' | 'raised'>('assigned');
+  viewModeRef.current = viewMode;
+
+  // Slide Animation for smooth tab switching
+  const slideAnim = useRef(new Animated.Value(0)).current;
+
+  const handleViewModeChange = useCallback(
+    (newMode: 'assigned' | 'raised') => {
+      if (newMode === viewModeRef.current) return;
+      const direction = newMode === 'raised' ? -1 : 1;
+      Animated.timing(slideAnim, {
+        toValue: direction * -24,
+        duration: 90,
+        useNativeDriver: true,
+      }).start(() => {
+        setViewMode(newMode);
+        slideAnim.setValue(direction * 24);
+        Animated.spring(slideAnim, {
+          toValue: 0,
+          friction: 8,
+          tension: 60,
+          useNativeDriver: true,
+        }).start();
+      });
+    },
+    [slideAnim]
+  );
+
+  // Swipe gesture: horizontal swiping switches between Assigned to Me & Raised by Me
+  const panResponder = useMemo(
+    () =>
+      PanResponder.create({
+        onStartShouldSetPanResponder: () => false,
+        onStartShouldSetPanResponderCapture: () => false,
+        onMoveShouldSetPanResponder: (_, gestureState) => {
+          return (
+            Math.abs(gestureState.dx) > 18 &&
+            Math.abs(gestureState.dx) > Math.abs(gestureState.dy) * 1.5
+          );
+        },
+        onMoveShouldSetPanResponderCapture: (_, gestureState) => {
+          return (
+            Math.abs(gestureState.dx) > 18 &&
+            Math.abs(gestureState.dx) > Math.abs(gestureState.dy) * 1.5
+          );
+        },
+        onPanResponderRelease: (_, gestureState) => {
+          if (viewModeRef.current === 'assigned') {
+            if (gestureState.dx < -35 || gestureState.vx < -0.3) {
+              handleViewModeChange('raised');
+            }
+          } else if (viewModeRef.current === 'raised') {
+            if (gestureState.dx > 35 || gestureState.vx > 0.3) {
+              handleViewModeChange('assigned');
+            }
+          }
+        },
+      }),
+    [handleViewModeChange]
+  );
 
   // Data States
   const [loading, setLoading] = useState(true);
@@ -324,50 +386,57 @@ export default function ComplaintsScreen() {
         </TouchableOpacity>
       </View>
 
-      {/* Content Container */}
-      <View style={styles.body}>
-        <FlatList
-          data={filteredComplaints}
-          keyExtractor={(item) => item.id}
-          renderItem={({ item }) => (
-            <ComplaintCard
-              complaint={item}
-              onPress={() => {
-                setSelectedComplaint(item);
-                setShowDetailModal(true);
-              }}
-            />
-          )}
-          ListHeaderComponent={
-            <>
-              {/* Header Card with Stats in Text Form */}
-              <ComplaintHeaderCard stats={stats} viewMode={viewMode} />
-
-              {/* Filter & View Mode Switcher */}
-              <ComplaintFilterBar
-                viewMode={viewMode}
-                onViewModeChange={setViewMode}
-                searchTerm={searchTerm}
-                onSearchChange={setSearchTerm}
-                selectedStatus={statusFilter}
-                onSelectStatus={setStatusFilter}
-                statusCounts={statusCounts}
-                onReset={handleResetFilters}
+      {/* Content Container with PanResponder for Swipe/Slide */}
+      <View style={styles.body} {...panResponder.panHandlers}>
+        <Animated.View
+          style={{
+            flex: 1,
+            transform: [{ translateX: slideAnim }],
+          }}
+        >
+          <FlatList
+            data={filteredComplaints}
+            keyExtractor={(item) => item.id}
+            renderItem={({ item }) => (
+              <ComplaintCard
+                complaint={item}
+                onPress={() => {
+                  setSelectedComplaint(item);
+                  setShowDetailModal(true);
+                }}
               />
-            </>
-          }
-          ListEmptyComponent={renderEmpty}
-          ListFooterComponent={<View style={{ height: 90 }} />}
-          showsVerticalScrollIndicator={false}
-          refreshControl={
-            <RefreshControl
-              refreshing={refreshing}
-              onRefresh={() => loadComplaints(true)}
-              colors={[Brand.orange]}
-              tintColor={Brand.orange}
-            />
-          }
-        />
+            )}
+            ListHeaderComponent={
+              <>
+                {/* Header Card with Stats in Text Form */}
+                <ComplaintHeaderCard stats={stats} viewMode={viewMode} />
+
+                {/* Filter & View Mode Switcher */}
+                <ComplaintFilterBar
+                  viewMode={viewMode}
+                  onViewModeChange={handleViewModeChange}
+                  searchTerm={searchTerm}
+                  onSearchChange={setSearchTerm}
+                  selectedStatus={statusFilter}
+                  onSelectStatus={setStatusFilter}
+                  statusCounts={statusCounts}
+                  onReset={handleResetFilters}
+                />
+              </>
+            }
+            ListEmptyComponent={renderEmpty}
+            ListFooterComponent={<View style={{ height: 90 }} />}
+            showsVerticalScrollIndicator={false}
+            refreshControl={
+              <RefreshControl
+                refreshing={refreshing}
+                onRefresh={() => loadComplaints(true)}
+                colors={[Brand.orange]}
+                tintColor={Brand.orange}
+              />
+            }
+          />
+        </Animated.View>
 
         {/* Floating Action Button (FAB) */}
         <View style={styles.floatingActionContainer} pointerEvents="box-none">

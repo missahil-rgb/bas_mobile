@@ -1,6 +1,6 @@
 // Breadcrumb: bas_mobile/src/app/staff/assets.tsx
 
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import {
   View,
   Text,
@@ -12,6 +12,7 @@ import {
   ActivityIndicator,
   Platform,
   BackHandler,
+  PanResponder,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
@@ -39,6 +40,41 @@ export default function AssetsScreen() {
 
   // Tab State: 'ASSETS' vs 'REQUESTS'
   const [activeTab, setActiveTab] = useState<'ASSETS' | 'REQUESTS'>('ASSETS');
+  const activeTabRef = useRef<'ASSETS' | 'REQUESTS'>('ASSETS');
+  activeTabRef.current = activeTab;
+
+  // Swipe gesture: horizontal swiping switches between My Assets & Requests
+  const panResponder = useMemo(
+    () =>
+      PanResponder.create({
+        onStartShouldSetPanResponder: () => false,
+        onStartShouldSetPanResponderCapture: () => false,
+        onMoveShouldSetPanResponder: (_, gestureState) => {
+          return (
+            Math.abs(gestureState.dx) > 18 &&
+            Math.abs(gestureState.dx) > Math.abs(gestureState.dy) * 1.5
+          );
+        },
+        onMoveShouldSetPanResponderCapture: (_, gestureState) => {
+          return (
+            Math.abs(gestureState.dx) > 18 &&
+            Math.abs(gestureState.dx) > Math.abs(gestureState.dy) * 1.5
+          );
+        },
+        onPanResponderRelease: (_, gestureState) => {
+          if (activeTabRef.current === 'ASSETS') {
+            if (gestureState.dx < -35 || gestureState.vx < -0.3) {
+              setActiveTab('REQUESTS');
+            }
+          } else if (activeTabRef.current === 'REQUESTS') {
+            if (gestureState.dx > 35 || gestureState.vx > 0.3) {
+              setActiveTab('ASSETS');
+            }
+          }
+        },
+      }),
+    []
+  );
 
   // Data States
   const [loading, setLoading] = useState(true);
@@ -510,7 +546,7 @@ export default function AssetsScreen() {
           </View>
         </View>
       ) : (
-        <View style={styles.body}>
+        <View style={styles.body} {...panResponder.panHandlers}>
           <FlatList
             data={(activeTab === 'ASSETS' ? filteredAssets : requests) as any[]}
             keyExtractor={(item: any) => item.id}

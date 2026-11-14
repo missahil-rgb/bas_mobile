@@ -46,6 +46,15 @@ export default function PaymentsScreen() {
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedFilter, setSelectedFilter] = useState('ALL');
 
+  // Pagination State (load 20 entries at a time)
+  const PAGE_SIZE = 20;
+  const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
+
+  // Reset pagination when search query or filter changes
+  useEffect(() => {
+    setVisibleCount(PAGE_SIZE);
+  }, [searchTerm, selectedFilter]);
+
   // Modal States
   const [selectedPayment, setSelectedPayment] = useState<PaymentLog | null>(null);
   const [showReceiptModal, setShowReceiptModal] = useState(false);
@@ -112,6 +121,9 @@ export default function PaymentsScreen() {
 
         setPayments(sorted);
         setTodayCollected(stats.collectedToday);
+        if (isRefresh) {
+          setVisibleCount(PAGE_SIZE);
+        }
 
         // Update selected payment if receipt modal is currently open
         if (selectedPayment) {
@@ -217,6 +229,19 @@ export default function PaymentsScreen() {
       return matchesSearch && matchesFilter;
     });
   }, [payments, searchTerm, selectedFilter]);
+
+  // Slice filtered payments down to the current visible batch (load 20 entries at a time)
+  const displayedPayments = useMemo(() => {
+    return filteredPayments.slice(0, visibleCount);
+  }, [filteredPayments, visibleCount]);
+
+  const hasMore = visibleCount < filteredPayments.length;
+
+  const handleLoadMore = useCallback(() => {
+    if (visibleCount < filteredPayments.length) {
+      setVisibleCount((prev) => Math.min(prev + PAGE_SIZE, filteredPayments.length));
+    }
+  }, [visibleCount, filteredPayments.length]);
 
   // Empty List Render Component
   const renderEmptyComponent = () => {
@@ -418,7 +443,7 @@ export default function PaymentsScreen() {
       ) : (
         <View style={styles.body}>
           <FlatList
-            data={filteredPayments}
+            data={displayedPayments}
             keyExtractor={(item) => item.id}
             renderItem={({ item }) => (
               <PaymentCard
@@ -446,7 +471,60 @@ export default function PaymentsScreen() {
               </>
             }
             ListEmptyComponent={renderEmptyComponent}
-            ListFooterComponent={<View style={{ height: 80 }} />}
+            ListFooterComponent={
+              hasMore ? (
+                <View style={styles.loadMoreWrap}>
+                  <TouchableOpacity
+                    style={[
+                      styles.loadMoreBtn,
+                      {
+                        backgroundColor: isDark ? '#141414' : '#ffffff',
+                        borderColor: isDark ? '#262626' : '#e2e8f0',
+                      },
+                    ]}
+                    onPress={handleLoadMore}
+                    activeOpacity={0.7}
+                  >
+                    <Text
+                      style={[
+                        styles.loadMoreBtnText,
+                        { color: Brand.orange },
+                      ]}
+                    >
+                      Load More Entries ({displayedPayments.length} of {filteredPayments.length})
+                    </Text>
+                    <Feather name="chevron-down" size={14} color={Brand.orange} />
+                  </TouchableOpacity>
+                </View>
+              ) : filteredPayments.length > 0 ? (
+                <View style={styles.endOfListWrap}>
+                  <View
+                    style={[
+                      styles.endOfListLine,
+                      { backgroundColor: isDark ? '#262626' : '#e2e8f0' },
+                    ]}
+                  />
+                  <Text
+                    style={[
+                      styles.endOfListText,
+                      { color: isDark ? '#737373' : '#94a3b8' },
+                    ]}
+                  >
+                    Showing all {filteredPayments.length} entries
+                  </Text>
+                  <View
+                    style={[
+                      styles.endOfListLine,
+                      { backgroundColor: isDark ? '#262626' : '#e2e8f0' },
+                    ]}
+                  />
+                </View>
+              ) : (
+                <View style={{ height: 80 }} />
+              )
+            }
+            onEndReached={handleLoadMore}
+            onEndReachedThreshold={0.3}
             showsVerticalScrollIndicator={false}
             refreshControl={
               <RefreshControl
@@ -662,6 +740,44 @@ const styles = StyleSheet.create({
     fontSize: 13.5,
     fontWeight: '800',
     letterSpacing: 0.2,
+  },
+  loadMoreWrap: {
+    paddingHorizontal: 16,
+    paddingTop: 12,
+    paddingBottom: 90,
+    alignItems: 'center',
+  },
+  loadMoreBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 12,
+    paddingHorizontal: 20,
+    borderRadius: 12,
+    borderWidth: 1,
+    gap: 8,
+    width: '100%',
+  },
+  loadMoreBtnText: {
+    fontSize: 13,
+    fontWeight: '700',
+  },
+  endOfListWrap: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 24,
+    paddingTop: 16,
+    paddingBottom: 90,
+    gap: 12,
+  },
+  endOfListLine: {
+    flex: 1,
+    height: 1,
+  },
+  endOfListText: {
+    fontSize: 11.5,
+    fontWeight: '500',
   },
 });
 

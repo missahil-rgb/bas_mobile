@@ -56,7 +56,7 @@ export const PaymentHeaderCard: React.FC<PaymentHeaderCardProps> = ({ stats }) =
         </View>
       </View>
 
-      {/* Main Title & Subtitle */}
+      {/* Main Title */}
       <Text
         style={[
           styles.title,
@@ -66,61 +66,85 @@ export const PaymentHeaderCard: React.FC<PaymentHeaderCardProps> = ({ stats }) =
         Payment Collections
       </Text>
 
-      <Text
-        style={[
-          styles.subtitle,
-          { color: isDark ? '#8c8c8c' : '#64748b' },
-        ]}
-      >
-        Track inbound customer settlements, record instant cash/online receipts,
-        and inspect real-time transaction ledgers.
-      </Text>
-
-      {/* Stats Summary in Clean Text Form */}
+      {/* 2x2 Stats Summary Grid (Row 1: Total & Cash | Row 2: Today & Count) */}
       <View
         style={[
-          styles.statsRow,
+          styles.statsGrid,
           {
             borderTopColor: isDark ? '#262626' : '#f1f5f9',
           },
         ]}
       >
-        <Text
-          style={[
-            styles.statsText,
-            { color: isDark ? '#d4d4d4' : '#334155' },
-          ]}
-        >
-          <Text style={[styles.statLabel, { color: '#10b981' }]}>Total: </Text>
-          <Text style={[styles.statBold, { color: '#10b981' }]}>
-            {paymentService.formatInr(stats.totalCollection)}
-          </Text>
-          <Text style={styles.separator}>  •  </Text>
-
-          <Text style={styles.statLabel}>Today: </Text>
-          <Text style={[styles.statBold, { color: Brand.orange }]}>
-            {paymentService.formatInr(stats.todayCollection)}
-          </Text>
-          <Text style={styles.separator}>  •  </Text>
-
-          <Text style={styles.statLabel}>Cash: </Text>
-          <Text style={styles.statBold}>
-            {paymentService.formatInr(stats.cashCollection)}
-          </Text>
-          <Text style={styles.separator}>  •  </Text>
-
-          <Text style={styles.statLabel}>Count: </Text>
-          <Text style={styles.statBold}>{stats.transactionCount}</Text>
-          {stats.cancelledCount > 0 ? (
-            <>
-              <Text style={styles.separator}>  •  </Text>
-              <Text style={[styles.statLabel, { color: '#ef4444' }]}>Cancelled: </Text>
-              <Text style={[styles.statBold, { color: '#ef4444' }]}>
-                {stats.cancelledCount}
+        {/* Row 1: Total & Cash */}
+        <View style={styles.gridRow}>
+          <View style={styles.gridCol}>
+            <Text
+              style={[
+                styles.statText,
+                { color: isDark ? '#d4d4d4' : '#334155' },
+              ]}
+              numberOfLines={1}
+            >
+              <Text style={[styles.statLabel, { color: '#10b981' }]}>Total: </Text>
+              <Text style={[styles.statBold, { color: '#10b981' }]}>
+                {paymentService.formatInr(stats.totalCollection)}
               </Text>
-            </>
-          ) : null}
-        </Text>
+            </Text>
+          </View>
+
+          <View style={[styles.gridCol, styles.gridColRight]}>
+            <Text
+              style={[
+                styles.statText,
+                { color: isDark ? '#d4d4d4' : '#334155' },
+              ]}
+              numberOfLines={1}
+            >
+              <Text style={styles.statLabel}>Cash: </Text>
+              <Text style={[styles.statBold, { color: isDark ? '#ffffff' : '#0f172a' }]}>
+                {paymentService.formatInr(stats.cashCollection)}
+              </Text>
+            </Text>
+          </View>
+        </View>
+
+        {/* Row 2: Today & Count */}
+        <View style={[styles.gridRow, { marginTop: 6 }]}>
+          <View style={styles.gridCol}>
+            <Text
+              style={[
+                styles.statText,
+                { color: isDark ? '#d4d4d4' : '#334155' },
+              ]}
+              numberOfLines={1}
+            >
+              <Text style={styles.statLabel}>Today: </Text>
+              <Text style={[styles.statBold, { color: Brand.orange }]}>
+                {paymentService.formatInr(stats.todayCollection)}
+              </Text>
+            </Text>
+          </View>
+
+          <View style={[styles.gridCol, styles.gridColRight]}>
+            <Text
+              style={[
+                styles.statText,
+                { color: isDark ? '#d4d4d4' : '#334155' },
+              ]}
+              numberOfLines={1}
+            >
+              <Text style={styles.statLabel}>Count: </Text>
+              <Text style={[styles.statBold, { color: isDark ? '#ffffff' : '#0f172a' }]}>
+                {stats.transactionCount}
+              </Text>
+              {stats.cancelledCount > 0 ? (
+                <Text style={{ fontSize: 11, color: '#ef4444', fontWeight: '500' }}>
+                  {` (${stats.cancelledCount} void)`}
+                </Text>
+              ) : null}
+            </Text>
+          </View>
+        </View>
       </View>
     </View>
   );
@@ -169,21 +193,25 @@ const styles = StyleSheet.create({
     fontSize: 18,
     fontWeight: '800',
     letterSpacing: -0.3,
-    marginBottom: 4,
+    marginBottom: 10,
   },
-  subtitle: {
-    fontSize: 12,
-    lineHeight: 18,
-    fontWeight: '400',
-    marginBottom: 12,
-  },
-  statsRow: {
+  statsGrid: {
     borderTopWidth: 1,
     paddingTop: 10,
   },
-  statsText: {
-    fontSize: 11.5,
-    lineHeight: 18,
+  gridRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  gridCol: {
+    flex: 1,
+  },
+  gridColRight: {
+    paddingLeft: 10,
+  },
+  statText: {
+    fontSize: 12,
     fontWeight: '500',
   },
   statLabel: {
@@ -191,9 +219,6 @@ const styles = StyleSheet.create({
   },
   statBold: {
     fontWeight: '700',
-  },
-  separator: {
-    color: '#94a3b8',
   },
 });
 

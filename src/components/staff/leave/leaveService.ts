@@ -132,6 +132,54 @@ export const isLeaveDatePassed = (startDateInput?: string | null, endDateInput?:
   return startStr < todayStr;
 };
 
+/**
+ * Check if a leave request or balance belongs to the currently logged-in user
+ */
+export const isUserLeave = (leave?: LeaveRequest | any | null, user?: any | null): boolean => {
+  if (!leave || !user) return false;
+
+  // Extract all possible user identifiers
+  const userIds = new Set<string>(
+    [
+      user.id,
+      user.userId,
+      user.employeeId,
+      user.employee?.id,
+      user.employee?.userId,
+    ].filter((id): id is string => typeof id === 'string' && id.trim().length > 0)
+  );
+
+  // Extract all possible leave owner identifiers
+  const leaveIds = [
+    leave.employeeId,
+    leave.userId,
+    leave.employee?.id,
+    leave.employee?.userId,
+  ].filter((id): id is string => typeof id === 'string' && id.trim().length > 0);
+
+  for (const id of leaveIds) {
+    if (userIds.has(id)) {
+      return true;
+    }
+  }
+
+  // Fallback 1: match by email
+  const userEmail = (user.email || '').trim().toLowerCase();
+  const leaveEmail = (leave.employee?.email || leave.email || '').trim().toLowerCase();
+  if (userEmail && leaveEmail && userEmail === leaveEmail) {
+    return true;
+  }
+
+  // Fallback 2: match by username
+  const userUsername = (user.username || '').trim().toLowerCase();
+  const leaveUsername = (leave.employee?.username || leave.username || '').trim().toLowerCase();
+  if (userUsername && leaveUsername && userUsername === leaveUsername) {
+    return true;
+  }
+
+  return false;
+};
+
 // In-memory cache to prevent redundant rapid requests and HTTP 429
 let cachedTypes: { data: LeaveType[]; timestamp: number } | null = null;
 let cachedBalances: { [key: string]: { data: LeaveBalance[]; timestamp: number } } = {};
@@ -236,7 +284,7 @@ export const leaveService = {
   async getLeaveRequests(
     apiUrl: string,
     token: string | null,
-    filters?: { status?: string; startDate?: string; endDate?: string },
+    filters?: { status?: string; startDate?: string; endDate?: string; employeeId?: string },
     forceRefresh: boolean = false
   ): Promise<LeaveRequest[]> {
     const cacheKey = JSON.stringify(filters || {});
@@ -255,6 +303,9 @@ export const leaveService = {
       }
       if (filters?.endDate) {
         params.append('endDate', filters.endDate);
+      }
+      if (filters?.employeeId) {
+        params.append('employeeId', filters.employeeId);
       }
 
       const url = `${apiUrl}/leave-requests${params.toString() ? `?${params.toString()}` : ''}`;

@@ -56,7 +56,7 @@ export const AssetHeaderCard: React.FC<AssetHeaderCardProps> = ({ stats }) => {
         </View>
       </View>
 
-      {/* Main Title & Subtitle */}
+      {/* Main Title */}
       <Text
         style={[
           styles.title,
@@ -64,16 +64,6 @@ export const AssetHeaderCard: React.FC<AssetHeaderCardProps> = ({ stats }) => {
         ]}
       >
         My Assigned Assets
-      </Text>
-
-      <Text
-        style={[
-          styles.subtitle,
-          { color: isDark ? '#8c8c8c' : '#64748b' },
-        ]}
-      >
-        Company hardware, laptops, and peripheral inventory assigned to your
-        custody. Report maintenance issues or request returns.
       </Text>
 
       {/* Stats Summary in Clean Text Form */}
@@ -159,7 +149,7 @@ const styles = StyleSheet.create({
     fontSize: 18,
     fontWeight: '800',
     letterSpacing: -0.3,
-    marginBottom: 4,
+    marginBottom: 10,
   },
   subtitle: {
     fontSize: 12,

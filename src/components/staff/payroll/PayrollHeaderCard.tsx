@@ -60,7 +60,7 @@ export const PayrollHeaderCard: React.FC<PayrollHeaderCardProps> = ({
         </View>
       </View>
 
-      {/* Main Title & Subtitle */}
+      {/* Main Title */}
       <Text
         style={[
           styles.title,
@@ -68,16 +68,6 @@ export const PayrollHeaderCard: React.FC<PayrollHeaderCardProps> = ({
         ]}
       >
         My Payroll & Slips
-      </Text>
-
-      <Text
-        style={[
-          styles.subtitle,
-          { color: isDark ? '#8c8c8c' : '#64748b' },
-        ]}
-      >
-        Access your salary structure, review monthly payable days, inspect
-        statutory deductions, and download signed digital payslips.
       </Text>
 
       {/* Stats Summary in Clean Text Form */}
@@ -161,7 +151,7 @@ const styles = StyleSheet.create({
     fontSize: 17,
     fontWeight: '800',
     letterSpacing: -0.3,
-    marginBottom: 4,
+    marginBottom: 10,
   },
   subtitle: {
     fontSize: 12,
