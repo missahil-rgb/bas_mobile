@@ -10,4 +10,5 @@ export * from './AttendanceTable';
 export * from './AttendanceCard';
 export * from './AttendanceDetailModal';
 export * from './attendanceExportHelper';
+export * from './AttendanceCalendarView';
 
