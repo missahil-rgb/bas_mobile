@@ -2,12 +2,12 @@ import React, { useEffect, useState, useMemo, useCallback } from 'react';
 import {
   ScrollView,
   StyleSheet,
-  SafeAreaView,
   Platform,
   RefreshControl,
   View,
   ActivityIndicator,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../hooks/useTheme';
@@ -20,6 +20,7 @@ import {
 } from '../../staff/utils/staffHelpers';
 import {
   Header,
+  StaffTaskCarousel,
   StaffShiftWidget,
   StaffMetricsGrid,
   StaffAttentionBanner,
@@ -658,9 +659,23 @@ export default function StaffHomeScreen() {
             />
           }
         >
+          {/* Priority Task Carousel: 5 Closest Due Date Delegation & FMS Tasks */}
+          <StaffTaskCarousel
+            fmsTasks={fmsTasks}
+            delegationTasks={delegationTasks}
+            onTaskPress={(task) => handleTaskAction(task.type, task.raw)}
+          />
+
           {/* 1. Mobile-Native Shift Punch & Work Control */}
           <StaffShiftWidget
-            userName={user?.firstName || 'Agent'}
+            userName={
+              user?.name ||
+              `${user?.firstName || ''} ${user?.lastName || ''}`.trim() ||
+              user?.employee?.name ||
+              `${user?.employee?.firstName || ''} ${user?.employee?.lastName || ''}`.trim() ||
+              user?.username ||
+              'Staff'
+            }
             ipAddress={ipAddress}
             currentDateDisplay={currentDateDisplay}
             selectedMarkMode={selectedMarkMode}

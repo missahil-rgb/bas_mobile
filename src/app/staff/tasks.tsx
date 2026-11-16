@@ -153,8 +153,8 @@ export default function StaffTasksScreen() {
               activeTab === 'checklist'
                 ? 'Search checklists, groups, tasks...'
                 : activeTab === 'delegation'
-                ? 'Search delegations, sheets, persons...'
-                : 'Search FMS tasks, workflows, clients...'
+                  ? 'Search delegations, sheets, persons...'
+                  : 'Search FMS tasks, workflows, clients...'
             }
             placeholderTextColor={theme.textMuted}
             value={search}
@@ -224,8 +224,8 @@ export default function StaffTasksScreen() {
                               ? 'rgba(249, 115, 22, 0.20)'
                               : '#fff7ed'
                             : isDark
-                            ? '#262626'
-                            : '#f1f5f9',
+                              ? '#262626'
+                              : '#f1f5f9',
                           borderColor: isActive
                             ? isDark
                               ? 'rgba(249, 115, 22, 0.40)'

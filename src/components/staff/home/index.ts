@@ -14,6 +14,7 @@ export * from './StatsGrid';
 export * from './Header';
 
 // New Clean & Native Mobile Staff Components
+export * from './StaffTaskCarousel';
 export * from './StaffShiftWidget';
 export * from './StaffMetricsGrid';
 export * from './StaffAttentionBanner';

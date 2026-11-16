@@ -66,6 +66,8 @@ export interface FmsHeaderField {
   type: string;
   required: boolean;
   options?: string[];
+  showInList?: boolean;
+  show?: boolean;
 }
 
 export interface FmsWorkflowTemplate {
@@ -97,6 +99,8 @@ export interface FmsTaskItem {
       name?: string;
       description?: string;
       version?: number;
+      headerSchema?: FmsHeaderField[] | string;
+      steps?: FmsStepConfig[];
     };
     headerData?: Record<string, any>;
   };
@@ -109,6 +113,7 @@ export interface AllocatedInstanceRow {
   instanceStatus: string;
   headerData: Record<string, any>;
   headerSchema?: FmsHeaderField[];
+  template?: FmsWorkflowTemplate;
   myStatus: 'PENDING_WITH_ME' | 'COMPLETED' | 'PENDING_ON_OTHERS' | 'CANCELLED' | string;
   myTaskCount: number;
   myPendingTask: {
@@ -128,6 +133,7 @@ export interface AllocatedInstanceRow {
     createdAt: string;
     stepTempId: string;
   } | null;
+  currentTask?: any;
   lastActivityAt: string;
 }
 
@@ -182,9 +188,154 @@ export interface SimpleOption {
 
 // ---------- Helper Functions ----------
 
+let cachedEmployeeMap: Record<string, string> = {};
+let cachedClientMap: Record<string, string> = {};
+let cachedClientContactMap: Record<string, string> = {};
+let cachedClientCompanyMap: Record<string, string> = {};
+let cachedDepartmentMap: Record<string, string> = {};
+let cachedTemplateMap: Record<string, FmsWorkflowTemplate> = {};
+
+const addEmployeeToMap = (emp: any, map: Record<string, string>) => {
+  if (!emp) return;
+  const name =
+    emp.name ||
+    `${emp.firstName || ''} ${emp.lastName || ''}`.trim() ||
+    emp.user?.username ||
+    emp.username ||
+    '';
+  if (!name) return;
+
+  const registerKey = (key: any) => {
+    if (!key) return;
+    const str = String(key).trim();
+    if (!str) return;
+    map[str] = name;
+    map[str.toLowerCase()] = name;
+  };
+
+  registerKey(emp.id);
+  registerKey(emp._id);
+  registerKey(emp.userId);
+  registerKey(emp.user_id);
+  registerKey(emp.employeeId);
+  registerKey(emp.employee_id);
+  registerKey(emp.code);
+  if (emp.user) {
+    registerKey(emp.user.id);
+    registerKey(emp.user._id);
+    registerKey(emp.user.username);
+  }
+};
+
+const addClientToMap = (client: any, map: Record<string, string>) => {
+  if (!client) return;
+  const name =
+    client.companyName ||
+    client.clientName ||
+    `${client.firstName || ''} ${client.lastName || ''}`.trim() ||
+    client.name ||
+    client.displayId ||
+    '';
+
+  const contact =
+    client.phoneNumber ||
+    client.contactNumber ||
+    client.alternatePhoneNumber ||
+    client.mobile ||
+    client.phone ||
+    client.contactPersonName ||
+    client.emailId ||
+    '';
+
+  const company =
+    client.companyName ||
+    client.firmName ||
+    client.tradeName ||
+    client.legalName ||
+    '';
+
+  const registerKey = (key: any) => {
+    if (!key) return;
+    const str = String(key).trim();
+    if (!str) return;
+    if (name) {
+      map[str] = name;
+      map[str.toLowerCase()] = name;
+    }
+    if (contact) {
+      cachedClientContactMap[str] = contact;
+      cachedClientContactMap[str.toLowerCase()] = contact;
+    }
+    if (company) {
+      cachedClientCompanyMap[str] = company;
+      cachedClientCompanyMap[str.toLowerCase()] = company;
+    }
+  };
+
+  registerKey(client.id);
+  registerKey(client._id);
+  registerKey(client.clientId);
+  registerKey(client.client_id);
+  registerKey(client.displayId);
+  registerKey(client.display_id);
+  registerKey(client.value);
+  registerKey(client.key);
+  registerKey(client.name);
+  registerKey(client.companyName);
+  registerKey(client.clientName);
+  const fullName = `${client.firstName || ''} ${client.lastName || ''}`.trim();
+  if (fullName) registerKey(fullName);
+};
+
+const addDepartmentToMap = (dept: any, map: Record<string, string>) => {
+  if (!dept) return;
+  const name =
+    dept.name ||
+    dept.departmentName ||
+    dept.title ||
+    dept.label ||
+    '';
+  if (!name) return;
+
+  const registerKey = (key: any) => {
+    if (!key) return;
+    const str = String(key).trim();
+    if (!str) return;
+    map[str] = name;
+    map[str.toLowerCase()] = name;
+  };
+
+  registerKey(dept.id);
+  registerKey(dept._id);
+  registerKey(dept.departmentId);
+  registerKey(dept.department_id);
+  registerKey(dept.value);
+  registerKey(dept.key);
+  registerKey(dept.code);
+};
+
+const addTemplateToMap = (tpl: any, map: Record<string, FmsWorkflowTemplate>) => {
+  if (!tpl) return;
+  if (tpl.id) {
+    map[String(tpl.id)] = tpl;
+    map[String(tpl.id).toLowerCase()] = tpl;
+  }
+  if (tpl.name) {
+    map[tpl.name] = tpl;
+    map[tpl.name.toLowerCase()] = tpl;
+  }
+  if (tpl.groupId) {
+    map[String(tpl.groupId)] = tpl;
+    map[String(tpl.groupId).toLowerCase()] = tpl;
+  }
+};
+
 const getHeaders = (token: string, contentType = 'application/json') => {
   const headers: Record<string, string> = {
     Authorization: `Bearer ${token}`,
+    'Cache-Control': 'no-cache, no-store, must-revalidate',
+    'Pragma': 'no-cache',
+    'Expires': '0',
   };
   if (contentType) {
     headers['Content-Type'] = contentType;
@@ -268,12 +419,17 @@ export const fmsService = {
    */
   getMyTasks: async (apiUrl: string, token: string): Promise<FmsTaskItem[]> => {
     try {
-      const res = await fetch(`${apiUrl}/fms/instances/my-tasks`, {
+      const res = await fetch(`${apiUrl}/fms/instances/my-tasks?_t=${Date.now()}`, {
         headers: getHeaders(token),
       });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const raw = await res.json();
       const list = Array.isArray(raw) ? raw : raw?.data || [];
+      list.forEach((item: any) => {
+        if (item?.instance?.template) {
+          addTemplateToMap(item.instance.template, cachedTemplateMap);
+        }
+      });
       return list;
     } catch (err) {
       console.warn('fmsService.getMyTasks error:', err);
@@ -286,13 +442,59 @@ export const fmsService = {
    */
   getMyAllocatedTasks: async (apiUrl: string, token: string): Promise<AllocatedInstanceRow[]> => {
     try {
-      const res = await fetch(`${apiUrl}/fms/instances/my-allocated-tasks`, {
+      const res = await fetch(`${apiUrl}/fms/instances/my-allocated-tasks?_t=${Date.now()}`, {
         headers: getHeaders(token),
       });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const raw = await res.json();
       const list = Array.isArray(raw) ? raw : raw?.data || [];
-      return list;
+
+      // Collect unique workflow names that don't have full steps (with `what` or `tempId`) in cachedTemplateMap yet
+      const instanceIdByWf = new Map<string, string>();
+      list.forEach((item: any) => {
+        if (item?.instance?.template) {
+          addTemplateToMap(item.instance.template, cachedTemplateMap);
+        }
+        const wfName = item.workflowName || item.instance?.template?.name;
+        if (wfName && item.instanceId) {
+          const cached = cachedTemplateMap[wfName] || cachedTemplateMap[wfName.toLowerCase()];
+          const hasFullSteps =
+            cached?.steps &&
+            cached.steps.length > 0 &&
+            cached.steps.some((s: any) => Boolean(s.what || s.tempId));
+          if (!hasFullSteps && !instanceIdByWf.has(wfName)) {
+            instanceIdByWf.set(wfName, item.instanceId);
+          }
+        }
+      });
+
+      // Fetch instance details for unique missing workflows in parallel to get full steps with `what` and `how`
+      if (instanceIdByWf.size > 0) {
+        await Promise.allSettled(
+          Array.from(instanceIdByWf.entries()).map(async ([, instanceId]) => {
+            try {
+              const detail = await fmsService.getInstanceDetails(apiUrl, token, instanceId);
+              if (detail?.template) {
+                addTemplateToMap(detail.template, cachedTemplateMap);
+              }
+            } catch {
+              // Ignore failure for individual instance details
+            }
+          })
+        );
+      }
+
+      // Attach template from cachedTemplateMap to each allocated item
+      return list.map((item: any) => {
+        const wfName = item.workflowName || item.instance?.template?.name;
+        const tpl = wfName
+          ? cachedTemplateMap[wfName] || cachedTemplateMap[wfName.toLowerCase()]
+          : null;
+        return {
+          ...item,
+          template: tpl || item.template,
+        };
+      });
     } catch (err) {
       console.warn('fmsService.getMyAllocatedTasks error:', err);
       return [];
@@ -462,28 +664,52 @@ export const fmsService = {
    */
   listActiveEmployees: async (apiUrl: string, token: string): Promise<SimpleOption[]> => {
     try {
-      const res = await fetch(`${apiUrl}/employees/active`, {
+      // 1. Try /employees/list (standard staff endpoint used in web frontend)
+      let list: any[] = [];
+      const res = await fetch(`${apiUrl}/employees/list?_t=${Date.now()}`, {
         headers: getHeaders(token),
       });
-      if (!res.ok) {
-        // Fallback to /employees/list or /employees
-        const fallbackRes = await fetch(`${apiUrl}/employees/list`, {
+      if (res.ok) {
+        const raw = await res.json();
+        list = Array.isArray(raw) ? raw : raw?.data?.data || raw?.data || [];
+      } else {
+        // Fallback to /employees/active or /employees
+        const fallbackRes = await fetch(`${apiUrl}/employees/active?_t=${Date.now()}`, {
           headers: getHeaders(token),
         });
-        if (!fallbackRes.ok) return [];
-        const rawFallback = await fallbackRes.json();
-        const list = Array.isArray(rawFallback) ? rawFallback : rawFallback?.data || [];
-        return list.map((e: any) => ({
-          label: `${e.firstName || ''} ${e.lastName || ''}`.trim() || e.name || e.username || 'Staff',
-          value: String(e.id || e.userId),
-        }));
+        if (fallbackRes.ok) {
+          const rawFallback = await fallbackRes.json();
+          list = Array.isArray(rawFallback) ? rawFallback : rawFallback?.data?.data || rawFallback?.data || [];
+        } else {
+          const allRes = await fetch(`${apiUrl}/employees?limit=1000&_t=${Date.now()}`, {
+            headers: getHeaders(token),
+          });
+          if (allRes.ok) {
+            const rawAll = await allRes.json();
+            list = Array.isArray(rawAll) ? rawAll : rawAll?.data?.data || rawAll?.data || [];
+          }
+        }
       }
 
-      const raw = await res.json();
-      const list = Array.isArray(raw) ? raw : raw?.data || [];
+      list.forEach((e: any) => {
+        addEmployeeToMap(e, cachedEmployeeMap);
+        if (e.department) {
+          addDepartmentToMap(e.department, cachedDepartmentMap);
+        }
+        if (Array.isArray(e.departments)) {
+          e.departments.forEach((d: any) => {
+            if (d?.department) addDepartmentToMap(d.department, cachedDepartmentMap);
+            else if (d) addDepartmentToMap(d, cachedDepartmentMap);
+          });
+        }
+        if (Array.isArray(e.allDepartments)) {
+          e.allDepartments.forEach((d: any) => addDepartmentToMap(d, cachedDepartmentMap));
+        }
+      });
+
       return list.map((e: any) => ({
         label: `${e.firstName || ''} ${e.lastName || ''}`.trim() || e.name || e.username || 'Staff',
-        value: String(e.id || e.userId),
+        value: String(e.id || e.userId || e._id),
       }));
     } catch {
       return [];
@@ -495,15 +721,43 @@ export const fmsService = {
    */
   listClients: async (apiUrl: string, token: string): Promise<SimpleOption[]> => {
     try {
-      const res = await fetch(`${apiUrl}/clients`, {
+      let list: any[] = [];
+      // 1. Fetch with limit=10000 to get all clients (matches bas_frontend clientService.listClients)
+      const res = await fetch(`${apiUrl}/clients?limit=10000&_t=${Date.now()}`, {
         headers: getHeaders(token),
       });
-      if (!res.ok) return [];
-      const raw = await res.json();
-      const list = Array.isArray(raw) ? raw : raw?.data || [];
+      if (res.ok) {
+        const raw = await res.json();
+        if (Array.isArray(raw)) {
+          list = raw;
+        } else if (raw?.data && Array.isArray(raw.data)) {
+          list = raw.data;
+        } else if (raw?.data?.data && Array.isArray(raw.data.data)) {
+          list = raw.data.data;
+        } else if (raw?.clients && Array.isArray(raw.clients)) {
+          list = raw.clients;
+        }
+      } else {
+        // Fallback: simple=true
+        const fallbackRes = await fetch(`${apiUrl}/clients?simple=true&limit=10000&_t=${Date.now()}`, {
+          headers: getHeaders(token),
+        });
+        if (fallbackRes.ok) {
+          const rawFallback = await fallbackRes.json();
+          list = Array.isArray(rawFallback) ? rawFallback : rawFallback?.data || [];
+        }
+      }
+
+      list.forEach((c: any) => addClientToMap(c, cachedClientMap));
       return list.map((c: any) => ({
-        label: c.companyName || `${c.firstName || ''} ${c.lastName || ''}`.trim() || c.clientName || 'Client',
-        value: String(c.id),
+        label:
+          c.companyName ||
+          c.clientName ||
+          `${c.firstName || ''} ${c.lastName || ''}`.trim() ||
+          c.name ||
+          c.displayId ||
+          'Client',
+        value: String(c.id || c._id || c.clientId),
       }));
     } catch {
       return [];
@@ -511,16 +765,138 @@ export const fmsService = {
   },
 
   /**
+   * Fetch departments for DEPARTMENT_SELECT dropdowns
+   */
+  listDepartments: async (apiUrl: string, token: string): Promise<SimpleOption[]> => {
+    try {
+      let list: any[] = [];
+      // 1. Try /departments?limit=1000
+      try {
+        const res = await fetch(`${apiUrl}/departments?limit=1000&_t=${Date.now()}`, {
+          headers: getHeaders(token),
+        });
+        if (res.ok) {
+          const raw = await res.json();
+          list = Array.isArray(raw)
+            ? raw
+            : raw?.data?.data && Array.isArray(raw.data.data)
+            ? raw.data.data
+            : Array.isArray(raw?.data)
+            ? raw.data
+            : [];
+        }
+      } catch {
+        // Fallback below
+      }
+
+      // 2. Fallback: /complaints/options (open to all authenticated users, includes departments)
+      if (!list || list.length === 0) {
+        try {
+          const optRes = await fetch(`${apiUrl}/complaints/options?_t=${Date.now()}`, {
+            headers: getHeaders(token),
+          });
+          if (optRes.ok) {
+            const optRaw = await optRes.json();
+            const depts = optRaw?.data?.departments || optRaw?.departments;
+            if (Array.isArray(depts) && depts.length > 0) {
+              list = depts;
+            }
+          }
+        } catch {
+          // Ignore
+        }
+      }
+
+      if (Array.isArray(list)) {
+        list.forEach((d: any) => addDepartmentToMap(d, cachedDepartmentMap));
+      }
+
+      const seen = new Set<string>();
+      const options: SimpleOption[] = [];
+      list.forEach((d: any) => {
+        const id = String(d.id || d._id || d.departmentId || d.value || '');
+        const name = d.name || d.departmentName || d.label || '';
+        if (id && name && !seen.has(id)) {
+          seen.add(id);
+          options.push({ label: name, value: id });
+        }
+      });
+
+      return options;
+    } catch {
+      return [];
+    }
+  },
+
+  /**
+   * Synchronous getters for cached lookup maps
+   */
+  getEmployeeMap: (): Record<string, string> => ({ ...cachedEmployeeMap }),
+  getClientMap: (): Record<string, string> => ({ ...cachedClientMap }),
+  getClientContactMap: (): Record<string, string> => ({ ...cachedClientContactMap }),
+  getClientCompanyMap: (): Record<string, string> => ({ ...cachedClientCompanyMap }),
+  getDepartmentMap: (): Record<string, string> => ({ ...cachedDepartmentMap }),
+  getTemplateMap: (): Record<string, FmsWorkflowTemplate> => ({ ...cachedTemplateMap }),
+
+  /**
+   * Pre-load or refresh all lookup data (employees, clients, departments, and active workflow templates)
+   */
+  loadLookups: async (
+    apiUrl: string,
+    token: string
+  ): Promise<{
+    employeeMap: Record<string, string>;
+    clientMap: Record<string, string>;
+    clientContactMap: Record<string, string>;
+    clientCompanyMap: Record<string, string>;
+    departmentMap: Record<string, string>;
+    templateMap: Record<string, FmsWorkflowTemplate>;
+  }> => {
+    try {
+      await Promise.allSettled([
+        fmsService.listActiveEmployees(apiUrl, token),
+        fmsService.listClients(apiUrl, token),
+        fmsService.listDepartments(apiUrl, token),
+        fmsService.getAllTemplates(apiUrl, token).then((templates) => {
+          if (Array.isArray(templates)) {
+            templates.forEach((t) => addTemplateToMap(t, cachedTemplateMap));
+          }
+        }),
+        fmsService.getMyTasks(apiUrl, token).then((myTasks) => {
+          if (Array.isArray(myTasks)) {
+            myTasks.forEach((item: any) => {
+              if (item?.instance?.template) {
+                addTemplateToMap(item.instance.template, cachedTemplateMap);
+              }
+            });
+          }
+        }),
+      ]);
+    } catch (err) {
+      console.warn('fmsService.loadLookups error:', err);
+    }
+    return {
+      employeeMap: { ...cachedEmployeeMap },
+      clientMap: { ...cachedClientMap },
+      clientContactMap: { ...cachedClientContactMap },
+      clientCompanyMap: { ...cachedClientCompanyMap },
+      departmentMap: { ...cachedDepartmentMap },
+      templateMap: { ...cachedTemplateMap },
+    };
+  },
+
+  /**
    * Fetch all workflow templates (for Make Entry / Start Workflow)
    */
   getAllTemplates: async (apiUrl: string, token: string): Promise<FmsWorkflowTemplate[]> => {
     try {
-      const res = await fetch(`${apiUrl}/fms/templates?isActive=true`, {
+      const res = await fetch(`${apiUrl}/fms/templates?isActive=true&_t=${Date.now()}`, {
         headers: getHeaders(token),
       });
       if (!res.ok) return [];
       const raw = await res.json();
       const list = Array.isArray(raw) ? raw : raw?.data || [];
+      list.forEach((t: any) => addTemplateToMap(t, cachedTemplateMap));
       return list;
     } catch {
       return [];

@@ -1,18 +1,19 @@
-import React, { useState } from 'react';
+import React, { useState, useCallback, useEffect } from 'react';
 import {
   View,
   Text,
   StyleSheet,
-  SafeAreaView,
   Platform,
   ScrollView,
   TouchableOpacity,
   RefreshControl,
   Alert,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { Feather } from '@expo/vector-icons';
 import { Brand } from '../../constants/theme';
 import { useTheme } from '../../hooks/useTheme';
+import { useAuth } from '../../context/AuthContext';
 import { StatusBadge } from '../../components/client';
 import { ClientServiceItem } from '../../client/types';
 
@@ -61,14 +62,51 @@ const INITIAL_SERVICES: ClientServiceItem[] = [
 
 export default function ClientServicesScreen() {
   const { theme, isDark } = useTheme();
-  const [services] = useState<ClientServiceItem[]>(INITIAL_SERVICES);
+  const { token, apiUrl } = useAuth();
+  const [services, setServices] = useState<ClientServiceItem[]>(INITIAL_SERVICES);
   const [filter, setFilter] = useState<'ALL' | 'in_progress' | 'completed'>('ALL');
   const [refreshing, setRefreshing] = useState(false);
 
-  const onRefresh = React.useCallback(() => {
+  const fetchServices = useCallback(async () => {
+    if (!apiUrl || !token) return;
+    try {
+      const res = await fetch(`${apiUrl}/consumer/services?_t=${Date.now()}`, {
+        headers: { Authorization: `Bearer ${token}`, 'Cache-Control': 'no-cache' },
+      });
+      if (res.ok) {
+        const raw = await res.json();
+        const list = Array.isArray(raw) ? raw : raw?.data || [];
+        if (list.length > 0) {
+          const mapped: ClientServiceItem[] = list.map((s: any) => ({
+            id: String(s.id),
+            name: s.name || s.workflowName || s.serviceName || 'Compliance Service',
+            category: s.category || s.department || 'GST & Tax Compliance',
+            currentStage: s.currentStage || s.stepName || 'Processing',
+            progressPercent: Number(s.progressPercent || s.progress || 50),
+            assignedManager: s.assignedManager || s.assigneeName || 'Manager',
+            targetDate: s.targetDate || s.dueDate ? new Date(s.targetDate || s.dueDate).toLocaleDateString() : 'Active',
+            status: (String(s.status || 'in_progress').toLowerCase() === 'completed' ? 'completed' : 'in_progress') as any,
+          }));
+          setServices(mapped);
+        }
+      }
+    } catch (e) {
+      console.warn('Services fetch error:', e);
+    }
+  }, [apiUrl, token]);
+
+  const onRefresh = useCallback(async () => {
     setRefreshing(true);
-    setTimeout(() => setRefreshing(false), 800);
-  }, []);
+    try {
+      await fetchServices();
+    } finally {
+      setRefreshing(false);
+    }
+  }, [fetchServices]);
+
+  useEffect(() => {
+    fetchServices();
+  }, [fetchServices]);
 
   const filtered = services.filter((s) => filter === 'ALL' || s.status === filter);
 
@@ -118,7 +156,14 @@ export default function ClientServicesScreen() {
         style={[styles.container, { backgroundColor: theme.background }]}
         contentContainerStyle={styles.content}
         showsVerticalScrollIndicator={false}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={onRefresh}
+            tintColor={Brand.orange}
+            colors={[Brand.orange]}
+          />
+        }
       >
         <View style={styles.list}>
           {filtered.map((item) => (

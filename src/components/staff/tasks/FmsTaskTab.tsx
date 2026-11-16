@@ -52,6 +52,13 @@ export const FmsTaskTab: React.FC<FmsTaskTabProps> = ({
   const [statusFilter, setStatusFilter] = useState<string>('ALL');
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
+  // Lookup dictionaries for names & templates
+  const [employeeMap, setEmployeeMap] = useState<Record<string, string>>({});
+  const [clientMap, setClientMap] = useState<Record<string, string>>({});
+  const [clientContactMap, setClientContactMap] = useState<Record<string, string>>({});
+  const [departmentMap, setDepartmentMap] = useState<Record<string, string>>({});
+  const [templateMap, setTemplateMap] = useState<Record<string, any>>({});
+
   // Pagination / Display limit for virtualization performance
   const [displayLimit, setDisplayLimit] = useState(PAGE_SIZE);
 
@@ -81,12 +88,30 @@ export const FmsTaskTab: React.FC<FmsTaskTabProps> = ({
       setErrorMessage(null);
 
       try {
-        let list: TableRow[] = [];
-        if (tabMode === 'my-tasks') {
-          list = await fmsService.getMyTasks(apiUrl, token);
+        // Pre-load lookup dictionaries (employees, clients, templates) and tasks in parallel
+        const [lookups, listResult] = await Promise.all([
+          fmsService.loadLookups(apiUrl, token).catch(() => null),
+          tabMode === 'my-tasks'
+            ? fmsService.getMyTasks(apiUrl, token)
+            : fmsService.getMyAllocatedTasks(apiUrl, token),
+        ]);
+
+        if (lookups) {
+          setEmployeeMap(lookups.employeeMap);
+          setClientMap(lookups.clientMap);
+          setClientContactMap(lookups.clientContactMap);
+          setDepartmentMap(lookups.departmentMap);
+          setTemplateMap({
+            ...lookups.templateMap,
+            ...fmsService.getTemplateMap(),
+          });
         } else {
-          list = await fmsService.getMyAllocatedTasks(apiUrl, token);
+          setClientContactMap(fmsService.getClientContactMap());
+          setDepartmentMap(fmsService.getDepartmentMap());
+          setTemplateMap(fmsService.getTemplateMap());
         }
+
+        let list: TableRow[] = listResult || [];
 
         // Sort by creation or activity date
         list.sort((a: any, b: any) => {
@@ -94,6 +119,11 @@ export const FmsTaskTab: React.FC<FmsTaskTabProps> = ({
           const bDate = tabMode === 'my-tasks' ? b.createdAt : b.lastActivityAt || b.createdAt;
           return new Date(bDate).getTime() - new Date(aDate).getTime();
         });
+
+        const latestTemplateMap = {
+          ...(lookups?.templateMap || {}),
+          ...fmsService.getTemplateMap(),
+        };
 
         // Enrich items with search index and uppercase status once on fetch to ensure 60fps scrolling & filtering
         const enrichedList = list.map((item: any) => {
@@ -104,11 +134,29 @@ export const FmsTaskTab: React.FC<FmsTaskTabProps> = ({
           const wfName = isMy
             ? item.instance?.template?.name || ''
             : item.workflowName || '';
+
+          const tpl =
+            item.template ||
+            item.instance?.template ||
+            (wfName ? latestTemplateMap[wfName] || latestTemplateMap[wfName.toLowerCase()] : null);
+          const stepTempId = isMy
+            ? item.stepTempId
+            : item.myPendingTask?.stepTempId || item.myLastCompletedTask?.stepTempId;
+          const matchedStep = tpl?.steps?.find(
+            (s: any) =>
+              (stepTempId && (s.tempId === stepTempId || s.id === stepTempId)) ||
+              (stepName && s.name && s.name.toLowerCase() === stepName.toLowerCase())
+          );
+          const stepWhat = matchedStep?.what || '';
+
           const rawHeader = isMy ? item.instance?.headerData : item.headerData;
           const headerData = parseJsonSafely(rawHeader, {});
           const headerText = Object.values(headerData).join(' ');
-          const searchIndex = `${stepName} ${wfName} ${headerText}`.toLowerCase();
-          const statusUpper = String((isMy ? item.status : item.myStatus) || '').toUpperCase();
+          const searchIndex = `${stepName} ${stepWhat} ${wfName} ${headerText}`.toLowerCase();
+          const rawStatus = String((isMy ? item.status : item.myStatus) || '').toUpperCase();
+          let statusUpper = rawStatus;
+          if (rawStatus === 'PENDING_WITH_ME') statusUpper = 'PENDING';
+          else if (rawStatus === 'PENDING_ON_OTHERS') statusUpper = 'IN_PROGRESS';
 
           return {
             ...item,
@@ -174,8 +222,18 @@ export const FmsTaskTab: React.FC<FmsTaskTabProps> = ({
       if (!t) return false;
       const s = t._statusUpper || String((tabMode === 'my-tasks' ? t.status : t.myStatus) || '').toUpperCase();
 
-      if (statusFilter !== 'ALL' && s !== statusFilter) {
-        return false;
+      if (statusFilter !== 'ALL') {
+        if (statusFilter === 'PENDING' && s !== 'PENDING' && s !== 'PENDING_WITH_ME') return false;
+        if (statusFilter === 'IN_PROGRESS' && s !== 'IN_PROGRESS' && s !== 'PENDING_ON_OTHERS') return false;
+        if (statusFilter === 'COMPLETED' && s !== 'COMPLETED') return false;
+        if (
+          statusFilter !== 'PENDING' &&
+          statusFilter !== 'IN_PROGRESS' &&
+          statusFilter !== 'COMPLETED' &&
+          s !== statusFilter
+        ) {
+          return false;
+        }
       }
 
       if (q) {
@@ -208,22 +266,15 @@ export const FmsTaskTab: React.FC<FmsTaskTabProps> = ({
     }
   }, [displayLimit, filteredTasks.length]);
 
-  // Status options for filter pills
+  // Status options for filter pills - same for both My Actions and Allocated Tasks
   const statusTabs = useMemo(() => {
-    if (tabMode === 'tracked') {
-      return [
-        { id: 'ALL', label: 'All Tracked' },
-        { id: 'PENDING_WITH_ME', label: 'With Me' },
-        { id: 'PENDING_ON_OTHERS', label: 'On Others' },
-        { id: 'COMPLETED', label: 'Completed' },
-      ];
-    }
     return [
       { id: 'ALL', label: 'All Active' },
       { id: 'PENDING', label: 'Pending' },
       { id: 'IN_PROGRESS', label: 'In Progress' },
+      { id: 'COMPLETED', label: 'Completed' },
     ];
-  }, [tabMode]);
+  }, []);
 
   const handleExecute = useCallback((task: any) => {
     if (task?.id) {
@@ -245,9 +296,14 @@ export const FmsTaskTab: React.FC<FmsTaskTabProps> = ({
         activeTab={tabMode}
         onExecute={handleExecute}
         onView={handleView}
+        employeeMap={employeeMap}
+        clientMap={clientMap}
+        clientContactMap={clientContactMap}
+        departmentMap={departmentMap}
+        templateMap={templateMap}
       />
     ),
-    [tabMode, handleExecute, handleView]
+    [tabMode, handleExecute, handleView, employeeMap, clientMap, clientContactMap, departmentMap, templateMap]
   );
 
   const keyExtractor = useCallback((item: TableRow, index: number) => {

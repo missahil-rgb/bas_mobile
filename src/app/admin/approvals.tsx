@@ -1,18 +1,19 @@
-import React, { useState } from 'react';
+import React, { useState, useCallback, useEffect } from 'react';
 import {
   View,
   Text,
   StyleSheet,
-  SafeAreaView,
   Platform,
   ScrollView,
   TouchableOpacity,
   Alert,
   RefreshControl,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { Feather } from '@expo/vector-icons';
 import { Brand } from '../../constants/theme';
 import { useTheme } from '../../hooks/useTheme';
+import { useAuth } from '../../context/AuthContext';
 import { StatusBadge } from '../../components/admin';
 import { PendingApprovalItem } from '../../admin/types';
 
@@ -65,14 +66,85 @@ const INITIAL_REQUESTS: PendingApprovalItem[] = [
 
 export default function AdminApprovalsScreen() {
   const { theme, isDark } = useTheme();
+  const { token, apiUrl } = useAuth();
   const [requests, setRequests] = useState<PendingApprovalItem[]>(INITIAL_REQUESTS);
   const [filter, setFilter] = useState<'ALL' | 'leave' | 'reimbursement' | 'penalty_waiver'>('ALL');
   const [refreshing, setRefreshing] = useState(false);
 
-  const onRefresh = React.useCallback(() => {
+  const fetchApprovals = useCallback(async () => {
+    if (!apiUrl || !token) return;
+    try {
+      const [leavesRes, reimbursementsRes] = await Promise.allSettled([
+        fetch(`${apiUrl}/leave-requests?status=PENDING&_t=${Date.now()}`, {
+          headers: { Authorization: `Bearer ${token}`, 'Cache-Control': 'no-cache' },
+        }),
+        fetch(`${apiUrl}/reimbursements?status=PENDING&_t=${Date.now()}`, {
+          headers: { Authorization: `Bearer ${token}`, 'Cache-Control': 'no-cache' },
+        }),
+      ]);
+
+      const fetchedItems: PendingApprovalItem[] = [];
+
+      if (leavesRes.status === 'fulfilled' && leavesRes.value.ok) {
+        const raw = await leavesRes.value.json();
+        const list = Array.isArray(raw) ? raw : raw?.data || [];
+        list.forEach((item: any) => {
+          const emp = item.employee || item.user;
+          const empName = emp ? `${emp.firstName || ''} ${emp.lastName || ''}`.trim() || emp.name || emp.username : 'Employee';
+          fetchedItems.push({
+            id: `leave-${item.id}`,
+            type: 'leave',
+            employeeName: empName,
+            employeeId: emp?.employeeId || (emp?.id ? String(emp?.id).substring(0, 8) : 'EMP'),
+            department: item.department?.name || emp?.department?.name || 'Operations',
+            title: `${item.leaveType?.name || 'Leave'} Request`,
+            amountOrDays: `${item.startDate ? item.startDate.split('T')[0] : ''} - ${item.endDate ? item.endDate.split('T')[0] : ''} (${item.daysCount || 1} Days)`,
+            requestedAt: item.createdAt ? new Date(item.createdAt).toLocaleDateString() : 'Recently',
+            status: 'pending',
+          });
+        });
+      }
+
+      if (reimbursementsRes.status === 'fulfilled' && reimbursementsRes.value.ok) {
+        const raw = await reimbursementsRes.value.json();
+        const list = Array.isArray(raw) ? raw : raw?.data || [];
+        list.forEach((item: any) => {
+          const emp = item.employee || item.user;
+          const empName = emp ? `${emp.firstName || ''} ${emp.lastName || ''}`.trim() || emp.name || emp.username : 'Employee';
+          fetchedItems.push({
+            id: `reimb-${item.id}`,
+            type: 'reimbursement',
+            employeeName: empName,
+            employeeId: emp?.employeeId || (emp?.id ? String(emp?.id).substring(0, 8) : 'EMP'),
+            department: item.department?.name || emp?.department?.name || 'Accounts',
+            title: item.title || item.category || 'Reimbursement Claim',
+            amountOrDays: `₹${Number(item.amount || 0).toLocaleString('en-IN')}`,
+            requestedAt: item.createdAt ? new Date(item.createdAt).toLocaleDateString() : 'Recently',
+            status: 'pending',
+          });
+        });
+      }
+
+      if (fetchedItems.length > 0) {
+        setRequests(fetchedItems);
+      }
+    } catch (e) {
+      console.warn('Approvals fetch error:', e);
+    }
+  }, [apiUrl, token]);
+
+  const onRefresh = useCallback(async () => {
     setRefreshing(true);
-    setTimeout(() => setRefreshing(false), 800);
-  }, []);
+    try {
+      await fetchApprovals();
+    } finally {
+      setRefreshing(false);
+    }
+  }, [fetchApprovals]);
+
+  useEffect(() => {
+    fetchApprovals();
+  }, [fetchApprovals]);
 
   const handleAction = (id: string, action: 'approve' | 'reject') => {
     setRequests((prev) => prev.filter((r) => r.id !== id));
@@ -139,7 +211,14 @@ export default function AdminApprovalsScreen() {
         style={[styles.container, { backgroundColor: theme.background }]}
         contentContainerStyle={styles.content}
         showsVerticalScrollIndicator={false}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={onRefresh}
+            tintColor={Brand.orange}
+            colors={[Brand.orange]}
+          />
+        }
       >
         {filtered.length === 0 ? (
           <View style={styles.emptyState}>

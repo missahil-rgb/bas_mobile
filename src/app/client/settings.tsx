@@ -1,16 +1,17 @@
-import React, { useState } from 'react';
+import React, { useState, useCallback } from 'react';
 import {
   View,
   Text,
   StyleSheet,
-  SafeAreaView,
   Platform,
   ScrollView,
   TouchableOpacity,
   Alert,
   Modal,
   TextInput,
+  RefreshControl,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { Feather } from '@expo/vector-icons';
 import { Brand } from '../../constants/theme';
@@ -19,7 +20,7 @@ import { useTheme, ThemeMode } from '../../hooks/useTheme';
 import { SettingsRow } from '../../components/client';
 
 export default function ClientSettingsScreen() {
-  const { user, logout, apiUrl, updateApiUrl } = useAuth();
+  const { user, logout, apiUrl, updateApiUrl, refreshUser, refreshPermissions } = useAuth();
   const { theme, isDark, themePreference, setThemePreference } = useTheme();
   const router = useRouter();
 
@@ -27,6 +28,19 @@ export default function ClientSettingsScreen() {
   const [showThemeModal, setShowThemeModal] = useState(false);
   const [tempApiUrl, setTempApiUrl] = useState(apiUrl);
   const [loggingOut, setLoggingOut] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
+
+  const onRefresh = useCallback(async () => {
+    setRefreshing(true);
+    try {
+      if (refreshUser) await refreshUser();
+      if (refreshPermissions) await refreshPermissions();
+    } catch (e) {
+      console.warn('Client settings refresh error:', e);
+    } finally {
+      setRefreshing(false);
+    }
+  }, [refreshUser, refreshPermissions]);
 
   const clientName =
     user?.client?.companyName ||
@@ -84,6 +98,14 @@ export default function ClientSettingsScreen() {
         style={[styles.container, { backgroundColor: theme.background }]}
         contentContainerStyle={styles.content}
         showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={onRefresh}
+            tintColor={Brand.orange}
+            colors={[Brand.orange]}
+          />
+        }
       >
         {/* Profile Card */}
         <View style={[styles.profileCard, { backgroundColor: theme.card, borderColor: theme.cardBorder }]}>

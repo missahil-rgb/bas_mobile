@@ -1,5 +1,6 @@
 import React, { useState, useCallback } from 'react';
-import { ScrollView, StyleSheet, SafeAreaView, Platform, RefreshControl } from 'react-native';
+import { ScrollView, StyleSheet, Platform, RefreshControl } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import {
   ClientHeader,
   ClientStatsGrid,
@@ -8,25 +9,43 @@ import {
   ClientSupportCard,
 } from '../../components/client';
 import { useTheme } from '../../hooks/useTheme';
+import { useAuth } from '../../context/AuthContext';
+import { Brand } from '../../constants/theme';
 
 export default function ClientDashboardScreen() {
   const { theme } = useTheme();
+  const { refreshUser, refreshPermissions } = useAuth();
+  const [refreshKey, setRefreshKey] = useState(0);
   const [refreshing, setRefreshing] = useState(false);
 
-  const onRefresh = useCallback(() => {
+  const onRefresh = useCallback(async () => {
     setRefreshing(true);
-    setTimeout(() => setRefreshing(false), 800);
-  }, []);
+    try {
+      if (refreshUser) await refreshUser();
+      if (refreshPermissions) await refreshPermissions();
+      setRefreshKey((prev) => prev + 1);
+    } catch (e) {
+      console.warn('Client dashboard refresh error:', e);
+    } finally {
+      setRefreshing(false);
+    }
+  }, [refreshUser, refreshPermissions]);
 
   return (
     <SafeAreaView style={[styles.safeArea, { backgroundColor: theme.headerBg }]}>
       <ClientHeader />
       <ScrollView
+        key={refreshKey}
         style={[styles.container, { backgroundColor: theme.background }]}
         contentContainerStyle={styles.content}
         showsVerticalScrollIndicator={false}
         refreshControl={
-          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={onRefresh}
+            tintColor={Brand.orange}
+            colors={[Brand.orange]}
+          />
         }
       >
         <ClientStatsGrid />

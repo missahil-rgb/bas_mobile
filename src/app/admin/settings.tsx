@@ -1,16 +1,17 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useCallback } from 'react';
 import {
   View,
   Text,
   StyleSheet,
-  SafeAreaView,
   Platform,
   ScrollView,
   TouchableOpacity,
   Alert,
   Modal,
   TextInput,
+  RefreshControl,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { Feather } from '@expo/vector-icons';
 import { Brand } from '../../constants/theme';
@@ -20,7 +21,7 @@ import { SettingsRow } from '../../components/admin';
 import { ADMIN_MENU_STRUCTURE, AdminMenuItem } from '../../admin/data/adminSidebarData';
 
 export default function AdminSettingsScreen() {
-  const { user, logout, apiUrl, updateApiUrl } = useAuth();
+  const { user, logout, apiUrl, updateApiUrl, refreshUser, refreshPermissions } = useAuth();
   const { theme, isDark, themePreference, setThemePreference } = useTheme();
   const router = useRouter();
 
@@ -29,6 +30,19 @@ export default function AdminSettingsScreen() {
   const [showThemeModal, setShowThemeModal] = useState(false);
   const [tempApiUrl, setTempApiUrl] = useState(apiUrl);
   const [loggingOut, setLoggingOut] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
+
+  const onRefresh = useCallback(async () => {
+    setRefreshing(true);
+    try {
+      if (refreshUser) await refreshUser();
+      if (refreshPermissions) await refreshPermissions();
+    } catch (e) {
+      console.warn('Admin settings refresh error:', e);
+    } finally {
+      setRefreshing(false);
+    }
+  }, [refreshUser, refreshPermissions]);
 
   // Quick module modal for viewing selected admin feature
   const [activeModule, setActiveModule] = useState<AdminMenuItem | null>(null);
@@ -143,6 +157,14 @@ export default function AdminSettingsScreen() {
         style={[styles.container, { backgroundColor: theme.background }]}
         contentContainerStyle={styles.content}
         showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={onRefresh}
+            tintColor={Brand.orange}
+            colors={[Brand.orange]}
+          />
+        }
       >
         {/* Profile Card */}
         <View style={[styles.profileCard, { backgroundColor: theme.card, borderColor: theme.cardBorder }]}>

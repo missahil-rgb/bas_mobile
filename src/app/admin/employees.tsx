@@ -1,18 +1,19 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useCallback, useEffect } from 'react';
 import {
   View,
   Text,
   StyleSheet,
-  SafeAreaView,
   Platform,
   ScrollView,
   TextInput,
   TouchableOpacity,
   RefreshControl,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { Feather } from '@expo/vector-icons';
 import { Brand } from '../../constants/theme';
 import { useTheme } from '../../hooks/useTheme';
+import { useAuth } from '../../context/AuthContext';
 import { StatusBadge } from '../../components/admin';
 import { AdminEmployeeItem } from '../../admin/types';
 
@@ -29,15 +30,51 @@ const INITIAL_EMPLOYEES: AdminEmployeeItem[] = [
 
 export default function AdminEmployeesScreen() {
   const { theme, isDark } = useTheme();
-  const [employees] = useState<AdminEmployeeItem[]>(INITIAL_EMPLOYEES);
+  const { token, apiUrl } = useAuth();
+  const [employees, setEmployees] = useState<AdminEmployeeItem[]>(INITIAL_EMPLOYEES);
   const [search, setSearch] = useState('');
   const [activeDept, setActiveDept] = useState('ALL');
   const [refreshing, setRefreshing] = useState(false);
 
-  const onRefresh = React.useCallback(() => {
+  const fetchEmployees = useCallback(async () => {
+    if (!apiUrl || !token) return;
+    try {
+      const res = await fetch(`${apiUrl}/employees/list?_t=${Date.now()}`, {
+        headers: { Authorization: `Bearer ${token}`, 'Cache-Control': 'no-cache' },
+      });
+      if (res.ok) {
+        const raw = await res.json();
+        const list = Array.isArray(raw) ? raw : raw?.data || [];
+        if (list.length > 0) {
+          const mapped: AdminEmployeeItem[] = list.map((e: any) => ({
+            id: String(e.id || e.userId),
+            name: `${e.firstName || ''} ${e.lastName || ''}`.trim() || e.name || e.username || 'Employee',
+            employeeId: e.employeeId || (e.id ? String(e.id).substring(0, 8).toUpperCase() : 'EMP'),
+            role: e.designation || e.role || 'Staff',
+            department: e.department?.name || 'General',
+            status: (e.status ? String(e.status).toLowerCase() : 'present') as any,
+            clockInTime: e.clockInTime || undefined,
+          }));
+          setEmployees(mapped);
+        }
+      }
+    } catch (e) {
+      console.warn('Employees fetch error:', e);
+    }
+  }, [apiUrl, token]);
+
+  const onRefresh = useCallback(async () => {
     setRefreshing(true);
-    setTimeout(() => setRefreshing(false), 800);
-  }, []);
+    try {
+      await fetchEmployees();
+    } finally {
+      setRefreshing(false);
+    }
+  }, [fetchEmployees]);
+
+  useEffect(() => {
+    fetchEmployees();
+  }, [fetchEmployees]);
 
   const departments = ['ALL', 'GST Compliance', 'Audit & Accounts', 'IT & Development', 'FMS Ops', 'Sales & Growth'];
 
@@ -119,7 +156,14 @@ export default function AdminEmployeesScreen() {
         style={[styles.container, { backgroundColor: theme.background }]}
         contentContainerStyle={styles.content}
         showsVerticalScrollIndicator={false}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={onRefresh}
+            tintColor={Brand.orange}
+            colors={[Brand.orange]}
+          />
+        }
       >
         <View style={styles.empCardsWrapper}>
           {filteredEmployees.map((emp) => (
