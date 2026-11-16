@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo, useEffect, useCallback } from 'react';
 import {
   View,
   Text,
@@ -13,6 +13,7 @@ import {
   Platform,
   ActivityIndicator,
   Linking,
+  RefreshControl,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
@@ -50,7 +51,7 @@ interface SettingSection {
 }
 
 export default function StaffSettingsScreen() {
-  const { user, portal, logout, apiUrl, updateApiUrl, hasCapability, refreshPermissions } = useAuth();
+  const { user, portal, logout, apiUrl, updateApiUrl, hasCapability, refreshPermissions, refreshUser } = useAuth();
   const { theme, isDark, themePreference, setThemePreference } = useTheme();
   const router = useRouter();
 
@@ -59,6 +60,7 @@ export default function StaffSettingsScreen() {
 
   // Toggles
   const [hapticsEnabled, setHapticsEnabled] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
 
   // Sync latest capabilities on mount
   useEffect(() => {
@@ -66,6 +68,18 @@ export default function StaffSettingsScreen() {
       refreshPermissions();
     }
   }, [refreshPermissions]);
+
+  const onRefresh = useCallback(async () => {
+    setRefreshing(true);
+    try {
+      if (refreshUser) await refreshUser();
+      if (refreshPermissions) await refreshPermissions();
+    } catch (e) {
+      console.warn('Staff settings refresh error:', e);
+    } finally {
+      setRefreshing(false);
+    }
+  }, [refreshUser, refreshPermissions]);
 
   // Modals
   const [showThemeModal, setShowThemeModal] = useState(false);
@@ -685,6 +699,14 @@ export default function StaffSettingsScreen() {
         style={[styles.scrollView, { backgroundColor: theme.background }]}
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={onRefresh}
+            tintColor={Brand.orange}
+            colors={[Brand.orange]}
+          />
+        }
       >
         {/* Instagram Accounts Center Row (Pure Flat, no outer card) */}
         {!search && (

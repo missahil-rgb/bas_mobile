@@ -1,18 +1,19 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useCallback, useEffect } from 'react';
 import {
   View,
   Text,
   StyleSheet,
-  SafeAreaView,
   Platform,
   ScrollView,
   TextInput,
   TouchableOpacity,
   RefreshControl,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { Feather } from '@expo/vector-icons';
 import { Brand } from '../../constants/theme';
 import { useTheme } from '../../hooks/useTheme';
+import { useAuth } from '../../context/AuthContext';
 import { StatusBadge } from '../../components/admin';
 import { AdminCrmLead } from '../../admin/types';
 
@@ -26,15 +27,51 @@ const INITIAL_LEADS: AdminCrmLead[] = [
 
 export default function AdminCrmScreen() {
   const { theme, isDark } = useTheme();
-  const [leads] = useState<AdminCrmLead[]>(INITIAL_LEADS);
+  const { token, apiUrl } = useAuth();
+  const [leads, setLeads] = useState<AdminCrmLead[]>(INITIAL_LEADS);
   const [search, setSearch] = useState('');
   const [activeStage, setActiveStage] = useState('ALL');
   const [refreshing, setRefreshing] = useState(false);
 
-  const onRefresh = React.useCallback(() => {
+  const fetchLeads = useCallback(async () => {
+    if (!apiUrl || !token) return;
+    try {
+      const res = await fetch(`${apiUrl}/crm/leads?_t=${Date.now()}`, {
+        headers: { Authorization: `Bearer ${token}`, 'Cache-Control': 'no-cache' },
+      });
+      if (res.ok) {
+        const raw = await res.json();
+        const list = Array.isArray(raw) ? raw : raw?.data || [];
+        if (list.length > 0) {
+          const mapped: AdminCrmLead[] = list.map((l: any) => ({
+            id: String(l.id),
+            companyName: l.companyName || l.company || l.title || 'Lead Company',
+            contactPerson: l.contactPerson || l.name || l.clientName || 'Contact Person',
+            dealValue: l.dealValue ? `₹${Number(l.dealValue).toLocaleString('en-IN')}` : '₹0',
+            stage: (l.stage || l.status || 'New') as any,
+            assignedTo: l.assignedTo?.name || l.assigneeName || 'Unassigned',
+            updatedAt: l.updatedAt ? new Date(l.updatedAt).toLocaleDateString() : 'Recently',
+          }));
+          setLeads(mapped);
+        }
+      }
+    } catch (e) {
+      console.warn('CRM leads fetch error:', e);
+    }
+  }, [apiUrl, token]);
+
+  const onRefresh = useCallback(async () => {
     setRefreshing(true);
-    setTimeout(() => setRefreshing(false), 800);
-  }, []);
+    try {
+      await fetchLeads();
+    } finally {
+      setRefreshing(false);
+    }
+  }, [fetchLeads]);
+
+  useEffect(() => {
+    fetchLeads();
+  }, [fetchLeads]);
 
   const stages = ['ALL', 'New', 'Contacted', 'Proposal', 'Negotiation', 'Won'];
 
@@ -116,7 +153,14 @@ export default function AdminCrmScreen() {
         style={[styles.container, { backgroundColor: theme.background }]}
         contentContainerStyle={styles.content}
         showsVerticalScrollIndicator={false}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={onRefresh}
+            tintColor={Brand.orange}
+            colors={[Brand.orange]}
+          />
+        }
       >
         <View style={styles.list}>
           {filteredLeads.map((lead) => (

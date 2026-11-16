@@ -1,19 +1,21 @@
-import React, { useState } from 'react';
+import React, { useState, useCallback, useEffect } from 'react';
 import {
   View,
   Text,
   StyleSheet,
-  SafeAreaView,
   Platform,
   ScrollView,
   TouchableOpacity,
   TextInput,
   Alert,
   Modal,
+  RefreshControl,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { Feather } from '@expo/vector-icons';
 import { Brand } from '../../constants/theme';
 import { useTheme } from '../../hooks/useTheme';
+import { useAuth } from '../../context/AuthContext';
 import { StatusBadge } from '../../components/client';
 import { ClientSupportTicket } from '../../client/types';
 
@@ -38,10 +40,54 @@ const INITIAL_TICKETS: ClientSupportTicket[] = [
 
 export default function ClientSupportScreen() {
   const { theme, isDark } = useTheme();
+  const { token, apiUrl } = useAuth();
   const [tickets, setTickets] = useState<ClientSupportTicket[]>(INITIAL_TICKETS);
+  const [refreshing, setRefreshing] = useState(false);
   const [showNewTicketModal, setShowNewTicketModal] = useState(false);
   const [ticketSubject, setTicketSubject] = useState('');
   const [ticketCategory, setTicketCategory] = useState<'GST' | 'Billing' | 'Tally' | 'General'>('GST');
+
+  const fetchTickets = useCallback(async () => {
+    if (!apiUrl || !token) return;
+    try {
+      const res = await fetch(`${apiUrl}/consumer/complaints?_t=${Date.now()}`, {
+        headers: {
+          Authorization: `Bearer ${token}`,
+          'Cache-Control': 'no-cache',
+        },
+      });
+      if (res.ok) {
+        const raw = await res.json();
+        const list = Array.isArray(raw) ? raw : raw?.data || [];
+        if (list.length > 0) {
+          const mapped: ClientSupportTicket[] = list.map((c: any) => ({
+            id: String(c.id),
+            ticketNumber: c.ticketNumber || `TCK-${String(c.id).substring(0, 4).toUpperCase()}`,
+            subject: c.title || c.subject || 'Support Request',
+            category: (c.category || 'General') as any,
+            status: (String(c.status || 'open').toLowerCase() === 'resolved' ? 'resolved' : 'open') as any,
+            lastUpdated: c.updatedAt ? new Date(c.updatedAt).toLocaleDateString() : 'Recently',
+          }));
+          setTickets(mapped);
+        }
+      }
+    } catch (e) {
+      console.warn('Support ticket refresh error:', e);
+    }
+  }, [apiUrl, token]);
+
+  const onRefresh = useCallback(async () => {
+    setRefreshing(true);
+    try {
+      await fetchTickets();
+    } finally {
+      setRefreshing(false);
+    }
+  }, [fetchTickets]);
+
+  useEffect(() => {
+    fetchTickets();
+  }, [fetchTickets]);
 
   const handleCreateTicket = () => {
     if (!ticketSubject.trim()) return;
@@ -86,6 +132,14 @@ export default function ClientSupportScreen() {
         style={[styles.container, { backgroundColor: theme.background }]}
         contentContainerStyle={styles.content}
         showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={onRefresh}
+            tintColor={Brand.orange}
+            colors={[Brand.orange]}
+          />
+        }
       >
         {/* Relationship Manager Contact Box */}
         <View style={[styles.rmBox, { backgroundColor: theme.card, borderColor: theme.cardBorder }]}>

@@ -1,17 +1,19 @@
-import React, { useState } from 'react';
+import React, { useState, useCallback, useEffect } from 'react';
 import {
   View,
   Text,
   StyleSheet,
-  SafeAreaView,
   Platform,
   ScrollView,
   TouchableOpacity,
   Alert,
   RefreshControl,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { Feather } from '@expo/vector-icons';
+import { Brand } from '../../constants/theme';
 import { useTheme } from '../../hooks/useTheme';
+import { useAuth } from '../../context/AuthContext';
 import { StatusBadge } from '../../components/client';
 import { ClientInvoiceItem } from '../../client/types';
 
@@ -47,13 +49,49 @@ const INITIAL_INVOICES: ClientInvoiceItem[] = [
 
 export default function ClientBillingScreen() {
   const { theme, isDark } = useTheme();
-  const [invoices] = useState<ClientInvoiceItem[]>(INITIAL_INVOICES);
+  const { token, apiUrl } = useAuth();
+  const [invoices, setInvoices] = useState<ClientInvoiceItem[]>(INITIAL_INVOICES);
   const [refreshing, setRefreshing] = useState(false);
 
-  const onRefresh = React.useCallback(() => {
+  const fetchInvoices = useCallback(async () => {
+    if (!apiUrl || !token) return;
+    try {
+      const res = await fetch(`${apiUrl}/consumer/payments?_t=${Date.now()}`, {
+        headers: { Authorization: `Bearer ${token}`, 'Cache-Control': 'no-cache' },
+      });
+      if (res.ok) {
+        const raw = await res.json();
+        const list = Array.isArray(raw) ? raw : raw?.data || [];
+        if (list.length > 0) {
+          const mapped: ClientInvoiceItem[] = list.map((p: any) => ({
+            id: String(p.id),
+            invoiceNumber: p.invoiceNumber || p.receiptNumber || `INV-${String(p.id).substring(0, 4).toUpperCase()}`,
+            description: p.notes || p.description || p.serviceName || 'Tax Consultancy Fee',
+            amount: p.amount ? `₹${Number(p.amount).toLocaleString('en-IN')}` : '₹0',
+            dueDate: p.dueDate ? `Due ${new Date(p.dueDate).toLocaleDateString()}` : (p.paidAt ? `Paid on ${new Date(p.paidAt).toLocaleDateString()}` : 'Pending'),
+            status: (String(p.status || 'pending').toLowerCase() === 'paid' ? 'paid' : 'pending') as any,
+            hasChallan: Boolean(p.challanUrl || p.hasChallan),
+          }));
+          setInvoices(mapped);
+        }
+      }
+    } catch (e) {
+      console.warn('Invoices fetch error:', e);
+    }
+  }, [apiUrl, token]);
+
+  const onRefresh = useCallback(async () => {
     setRefreshing(true);
-    setTimeout(() => setRefreshing(false), 800);
-  }, []);
+    try {
+      await fetchInvoices();
+    } finally {
+      setRefreshing(false);
+    }
+  }, [fetchInvoices]);
+
+  useEffect(() => {
+    fetchInvoices();
+  }, [fetchInvoices]);
 
   const handleDownload = (invNum: string) => {
     const msg = `Downloading certified challan and tax receipt for ${invNum}...`;
@@ -88,7 +126,14 @@ export default function ClientBillingScreen() {
         style={[styles.container, { backgroundColor: theme.background }]}
         contentContainerStyle={styles.content}
         showsVerticalScrollIndicator={false}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={onRefresh}
+            tintColor={Brand.orange}
+            colors={[Brand.orange]}
+          />
+        }
       >
         {/* Outstanding Banner */}
         <View style={[styles.dueBanner, { backgroundColor: isDark ? 'rgba(249,115,22,0.15)' : '#fff7ed', borderColor: '#f97316' }]}>

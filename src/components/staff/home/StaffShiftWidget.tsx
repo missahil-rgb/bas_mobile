@@ -8,14 +8,18 @@ import {
   Platform,
   ActivityIndicator,
 } from 'react-native';
-import { Feather, MaterialCommunityIcons } from '@expo/vector-icons';
-import { useRouter } from 'expo-router';
+import { Feather } from '@expo/vector-icons';
 import { Brand } from '../../../constants/theme';
 import { useTheme } from '../../../hooks/useTheme';
+import { useAuth } from '../../../context/AuthContext';
+import {
+  calculateMinutesDuration,
+  formatMinutesToHours,
+} from '../attendance/attendanceService';
 
 interface StaffShiftWidgetProps {
-  userName: string;
-  ipAddress: string;
+  userName?: string;
+  ipAddress?: string;
   currentDateDisplay: string;
   selectedMarkMode: string;
   allowedModes: string[];
@@ -31,7 +35,6 @@ interface StaffShiftWidgetProps {
 
 export const StaffShiftWidget: React.FC<StaffShiftWidgetProps> = ({
   userName,
-  ipAddress,
   currentDateDisplay,
   selectedMarkMode,
   allowedModes = [],
@@ -44,8 +47,8 @@ export const StaffShiftWidget: React.FC<StaffShiftWidgetProps> = ({
   onCancelCheckout,
   onConfirmCheckout,
 }) => {
-  const router = useRouter();
   const { theme, isDark } = useTheme();
+  const { user } = useAuth();
   const [modeModalVisible, setModeModalVisible] = useState(false);
 
   const hasCheckedIn = !!todaysAttendance?.checkInTime;
@@ -53,19 +56,36 @@ export const StaffShiftWidget: React.FC<StaffShiftWidgetProps> = ({
   const isShiftActive = hasCheckedIn && !hasCheckedOut;
   const isShiftCompleted = hasCheckedIn && hasCheckedOut;
 
+  // Working minutes today
+  const workingMinutes = calculateMinutesDuration(
+    todaysAttendance?.checkInTime,
+    todaysAttendance?.checkOutTime,
+    todaysAttendance?.date || new Date().toISOString()
+  );
+  const workingHoursDisplay = formatMinutesToHours(workingMinutes);
+
   const checkInFormatted = todaysAttendance?.checkInTime
     ? new Date(todaysAttendance.checkInTime).toLocaleTimeString([], {
-        hour: '2-digit',
-        minute: '2-digit',
-      })
+      hour: '2-digit',
+      minute: '2-digit',
+    })
     : '--:--';
 
   const checkOutFormatted = todaysAttendance?.checkOutTime
     ? new Date(todaysAttendance.checkOutTime).toLocaleTimeString([], {
-        hour: '2-digit',
-        minute: '2-digit',
-      })
+      hour: '2-digit',
+      minute: '2-digit',
+    })
     : '--:--';
+
+  const employeeDisplayName =
+    userName ||
+    user?.name ||
+    `${user?.firstName || ''} ${user?.lastName || ''}`.trim() ||
+    user?.employee?.name ||
+    `${user?.employee?.firstName || ''} ${user?.employee?.lastName || ''}`.trim() ||
+    user?.username ||
+    'Employee';
 
   const getModeLabel = (mode: string) => {
     switch (mode) {
@@ -95,9 +115,62 @@ export const StaffShiftWidget: React.FC<StaffShiftWidgetProps> = ({
     }
   };
 
+  // Dynamic professional theme colors for the circular punch dial (matching Mark Attendance)
+  const getCircleTheme = () => {
+    if (isShiftActive) {
+      return {
+        bg: isDark ? '#061c14' : '#f0fdf4',
+        border: '#10b981',
+        outerBorder: isDark ? 'rgba(16, 185, 129, 0.20)' : 'rgba(16, 185, 129, 0.15)',
+        iconColor: '#10b981',
+        iconBg: isDark ? 'rgba(16, 185, 129, 0.14)' : '#dcfce7',
+        titleColor: isDark ? '#ffffff' : '#0f172a',
+        badgeColor: '#10b981',
+        badgeBg: isDark ? 'rgba(16, 185, 129, 0.14)' : '#dcfce7',
+        badgeText: 'ON DUTY',
+        iconName: 'log-out' as keyof typeof Feather.glyphMap,
+        title: 'PUNCH OUT',
+        subtitle: `Working duration: ${workingHoursDisplay}`,
+      };
+    }
+    if (isShiftCompleted) {
+      return {
+        bg: isDark ? '#0c1527' : '#f8fafc',
+        border: '#3b82f6',
+        outerBorder: isDark ? 'rgba(59, 130, 246, 0.20)' : 'rgba(59, 130, 246, 0.15)',
+        iconColor: '#3b82f6',
+        iconBg: isDark ? 'rgba(59, 130, 246, 0.14)' : '#dbeafe',
+        titleColor: isDark ? '#ffffff' : '#0f172a',
+        badgeColor: '#3b82f6',
+        badgeBg: isDark ? 'rgba(59, 130, 246, 0.14)' : '#dbeafe',
+        badgeText: 'COMPLETED',
+        iconName: 'check-circle' as keyof typeof Feather.glyphMap,
+        title: 'SHIFT DONE',
+        subtitle: `Total logged: ${workingHoursDisplay}`,
+      };
+    }
+    // Professional Executive Dial (Refined, no loud overwhelming orange)
+    return {
+      bg: isDark ? '#141722' : '#ffffff',
+      border: isDark ? '#2e384d' : '#e2e8f0',
+      outerBorder: isDark ? 'rgba(255, 255, 255, 0.05)' : '#f1f5f9',
+      iconColor: Brand.orange,
+      iconBg: isDark ? 'rgba(249, 115, 22, 0.12)' : '#fff7ed',
+      titleColor: isDark ? '#ffffff' : '#0f172a',
+      badgeColor: isDark ? '#94a3b8' : '#64748b',
+      badgeBg: isDark ? 'rgba(255, 255, 255, 0.06)' : '#f1f5f9',
+      badgeText: 'READY TO CLOCK IN',
+      iconName: 'log-in' as keyof typeof Feather.glyphMap,
+      title: 'PUNCH IN',
+      subtitle: 'Tap to mark attendance',
+    };
+  };
+
+  const circleTheme = getCircleTheme();
+
   return (
     <View style={styles.container}>
-      {/* Sleek Mobile Glassmorphic Card */}
+      {/* Sleek Mobile Card */}
       <View
         style={[
           styles.card,
@@ -107,7 +180,7 @@ export const StaffShiftWidget: React.FC<StaffShiftWidgetProps> = ({
           },
         ]}
       >
-        {/* Top Metadata Pills */}
+        {/* Top Metadata Pills: Date + Office Wi-Fi shifted directly beside Date */}
         <View style={styles.topRow}>
           <View
             style={[
@@ -124,26 +197,10 @@ export const StaffShiftWidget: React.FC<StaffShiftWidgetProps> = ({
             </Text>
           </View>
 
-          <View
-            style={[
-              styles.pill,
-              {
-                backgroundColor: isDark ? 'rgba(34,197,94,0.1)' : '#f0fdf4',
-                borderColor: isDark ? 'rgba(34,197,94,0.25)' : '#bbf7d0',
-              },
-            ]}
-          >
-            <View style={styles.liveDot} />
-            <Text style={[styles.pillText, { color: '#16a34a' }]}>
-              {ipAddress && ipAddress !== 'Detecting...' ? ipAddress : 'Online'}
-            </Text>
-          </View>
-
-          {/* Mode Selector Pill */}
+          {/* Mode Selector Pill ("Office Wi-Fi") shifted directly beside Date */}
           <TouchableOpacity
             style={[
               styles.pill,
-              styles.modePill,
               {
                 backgroundColor: isDark ? 'rgba(99,102,241,0.12)' : '#e0e7ff',
                 borderColor: isDark ? 'rgba(99,102,241,0.3)' : '#c7d2fe',
@@ -164,93 +221,132 @@ export const StaffShiftWidget: React.FC<StaffShiftWidgetProps> = ({
           </TouchableOpacity>
         </View>
 
-        {/* Center Shift Status & Punch Controller */}
-        <View style={styles.centerSection}>
-          <View style={styles.statusInfo}>
+        {/* Main Welcome Row: Employee Info on Left & Professional Compact Punch In Dial on Right */}
+        <View style={styles.welcomeRow}>
+          <View style={styles.welcomeLeftCol}>
+            <Text style={[styles.welcomeLabel, { color: theme.textMuted }]}>
+              Welcome back,
+            </Text>
+            <Text
+              style={[
+                styles.employeeNameText,
+                { color: isDark ? '#ffffff' : '#0f172a' },
+              ]}
+              numberOfLines={1}
+            >
+              {employeeDisplayName}
+            </Text>
+
             <View style={styles.statusBadgeRow}>
               <View
                 style={[
                   styles.statusIndicator,
                   {
                     backgroundColor: isShiftCompleted
-                      ? '#94a3b8'
+                      ? '#3b82f6'
                       : isShiftActive
-                      ? '#22c55e'
-                      : '#f59e0b',
+                        ? '#10b981'
+                        : '#f59e0b',
                   },
                 ]}
               />
               <Text
                 style={[
-                  styles.statusTitle,
-                  {
-                    color: isShiftCompleted
-                      ? theme.textMuted
-                      : isShiftActive
-                      ? '#16a34a'
-                      : '#d97706',
-                  },
+                  styles.statusSubtitle,
+                  { color: isDark ? '#a3a3a3' : '#64748b' },
                 ]}
+                numberOfLines={2}
               >
                 {isShiftCompleted
-                  ? 'SHIFT COMPLETED'
+                  ? `Shift Completed • ${checkInFormatted} — ${checkOutFormatted}`
                   : isShiftActive
-                  ? 'SHIFT IN PROGRESS'
-                  : 'READY TO START'}
-              </Text>
-            </View>
-
-            <View style={styles.timeRow}>
-              <Text style={[styles.timeLabel, { color: theme.textMuted }]}>
-                {isShiftCompleted
-                  ? `Shift: ${checkInFormatted} — ${checkOutFormatted}`
-                  : isShiftActive
-                  ? `Clocked in at ${checkInFormatted}`
-                  : 'No punches recorded today'}
+                    ? `Shift in Progress • Clocked in at ${checkInFormatted}`
+                    : 'Ready to mark attendance'}
               </Text>
             </View>
           </View>
 
-          {/* Primary Action Button */}
-          <TouchableOpacity
-            style={[
-              styles.actionButton,
-              isShiftCompleted
-                ? styles.btnCompleted
-                : isShiftActive
-                ? styles.btnEndShift
-                : styles.btnClockIn,
-              actionLoading && { opacity: 0.7 },
-            ]}
-            onPress={onClockAction}
-            disabled={actionLoading || isShiftCompleted}
-            activeOpacity={0.8}
-          >
-            {actionLoading ? (
-              <ActivityIndicator size="small" color="#ffffff" />
-            ) : (
-              <View style={styles.btnContent}>
-                <Feather
-                  name={
-                    isShiftCompleted
-                      ? 'check-circle'
-                      : isShiftActive
-                      ? 'log-out'
-                      : 'play'
-                  }
-                  size={15}
-                  color="#ffffff"
-                />
-                <Text style={styles.btnText}>
-                  {isShiftCompleted
-                    ? 'Completed'
-                    : isShiftActive
-                    ? 'End Shift'
-                    : 'Clock In'}
-                </Text>
-              </View>
-            )}
-          </TouchableOpacity>
+          {/* Compact Executive Circular Punch In / Out Dial Beside Employee Name */}
+          <View style={styles.compactCircleChassisWrapper}>
+            <View
+              style={[
+                styles.compactCircleChassis,
+                {
+                  backgroundColor: circleTheme.outerBorder,
+                  borderColor: isDark
+                    ? 'rgba(255, 255, 255, 0.08)'
+                    : 'rgba(0, 0, 0, 0.06)',
+                },
+              ]}
+            >
+              <TouchableOpacity
+                style={[
+                  styles.compactCircleButton,
+                  {
+                    backgroundColor: circleTheme.bg,
+                    borderColor: circleTheme.border,
+                  },
+                  actionLoading && { opacity: 0.75 },
+                ]}
+                onPress={onClockAction}
+                disabled={actionLoading || isShiftCompleted}
+                activeOpacity={0.85}
+              >
+                {actionLoading ? (
+                  <ActivityIndicator size="small" color={circleTheme.iconColor} />
+                ) : (
+                  <View style={styles.compactCircleInner}>
+                    <View
+                      style={[
+                        styles.compactIconCircled,
+                        {
+                          backgroundColor: circleTheme.iconBg,
+                          borderColor: circleTheme.border,
+                        },
+                      ]}
+                    >
+                      <Feather
+                        name={circleTheme.iconName}
+                        size={19}
+                        color={circleTheme.iconColor}
+                      />
+                    </View>
+
+                    <Text
+                      style={[
+                        styles.compactCircleActionTitle,
+                        { color: circleTheme.titleColor },
+                      ]}
+                      numberOfLines={1}
+                    >
+                      {circleTheme.title}
+                    </Text>
+
+                    <View
+                      style={[
+                        styles.statusPillSmall,
+                        { backgroundColor: circleTheme.badgeBg },
+                      ]}
+                    >
+                      <Text
+                        style={[
+                          styles.statusPillSmallText,
+                          { color: circleTheme.badgeColor },
+                        ]}
+                        numberOfLines={1}
+                      >
+                        {isShiftActive
+                          ? 'ON DUTY'
+                          : isShiftCompleted
+                            ? 'COMPLETED'
+                            : 'READY'}
+                      </Text>
+                    </View>
+                  </View>
+                )}
+              </TouchableOpacity>
+            </View>
+          </View>
         </View>
 
         {/* Error notification if any */}
@@ -260,28 +356,6 @@ export const StaffShiftWidget: React.FC<StaffShiftWidgetProps> = ({
             <Text style={styles.errorText}>{attendanceError}</Text>
           </View>
         ) : null}
-
-        {/* Bottom Ledger Navigation */}
-        <TouchableOpacity
-          style={[
-            styles.bottomLedger,
-            { borderTopColor: isDark ? '#262626' : '#f1f5f9' },
-          ]}
-          onPress={() => router.push('/staff/attendance' as any)}
-          activeOpacity={0.7}
-        >
-          <View style={styles.ledgerLeft}>
-            <MaterialCommunityIcons
-              name="calendar-clock"
-              size={15}
-              color={Brand.orange}
-            />
-            <Text style={[styles.ledgerText, { color: theme.textSecondary }]}>
-              Attendance Ledger & Monthly History
-            </Text>
-          </View>
-          <Feather name="arrow-right" size={13} color={Brand.orange} />
-        </TouchableOpacity>
       </View>
 
       {/* Confirmation Modal for Checkout */}
@@ -425,7 +499,6 @@ const styles = StyleSheet.create({
   topRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    flexWrap: 'wrap',
     gap: 8,
     marginBottom: 14,
   },
@@ -433,83 +506,107 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
-    paddingHorizontal: 9,
+    paddingHorizontal: 10,
     paddingVertical: 5,
     borderRadius: 8,
     borderWidth: 1,
   },
-  modePill: {
-    marginLeft: 'auto',
-  },
   pillText: {
-    fontSize: 10,
+    fontSize: 11,
     fontWeight: '700',
     letterSpacing: 0.2,
   },
-  liveDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-    backgroundColor: '#16a34a',
-  },
-  centerSection: {
+  welcomeRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingVertical: 4,
+    gap: 12,
   },
-  statusInfo: {
+  welcomeLeftCol: {
     flex: 1,
-    paddingRight: 12,
+    paddingRight: 4,
+  },
+  welcomeLabel: {
+    fontSize: 16,
+    fontWeight: '700',
+    letterSpacing: 0.3,
+    marginBottom: 2,
+  },
+  employeeNameText: {
+    fontSize: 19,
+    fontWeight: '900',
+    letterSpacing: -0.3,
+    marginBottom: 4,
   },
   statusBadgeRow: {
     flexDirection: 'row',
-    alignItems: 'center',
+    alignItems: 'flex-start',
     gap: 6,
-    marginBottom: 4,
+    marginTop: 2,
   },
   statusIndicator: {
     width: 7,
     height: 7,
     borderRadius: 3.5,
+    marginTop: 4,
   },
-  statusTitle: {
-    fontSize: 11,
-    fontWeight: '800',
-    letterSpacing: 0.6,
-  },
-  timeRow: {
-    marginTop: 2,
-  },
-  timeLabel: {
-    fontSize: 12,
+  statusSubtitle: {
+    flex: 1,
+    fontSize: 11.5,
     fontWeight: '600',
+    lineHeight: 15,
   },
-  actionButton: {
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-    borderRadius: 12,
+  compactCircleChassisWrapper: {
     alignItems: 'center',
     justifyContent: 'center',
-    minWidth: 115,
   },
-  btnClockIn: {
-    backgroundColor: Brand.orange,
-  },
-  btnEndShift: {
-    backgroundColor: '#ef4444',
-  },
-  btnCompleted: {
-    backgroundColor: '#94a3b8',
-  },
-  btnContent: {
-    flexDirection: 'row',
+  compactCircleChassis: {
+    width: 116,
+    height: 116,
+    borderRadius: 58,
+    borderWidth: 1.5,
     alignItems: 'center',
-    gap: 6,
+    justifyContent: 'center',
   },
-  btnText: {
-    color: '#ffffff',
+  compactCircleButton: {
+    width: 102,
+    height: 102,
+    borderRadius: 51,
+    borderWidth: 2,
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.12,
+    shadowRadius: 8,
+    elevation: 4,
+  },
+  compactCircleInner: {
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  compactIconCircled: {
+    width: 38,
+    height: 38,
+    borderRadius: 12,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 4,
+  },
+  compactCircleActionTitle: {
     fontSize: 12,
+    fontWeight: '900',
+    letterSpacing: 0.6,
+    marginBottom: 3,
+  },
+  statusPillSmall: {
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+    borderRadius: 5,
+  },
+  statusPillSmallText: {
+    fontSize: 8,
     fontWeight: '800',
     letterSpacing: 0.3,
   },
@@ -528,23 +625,6 @@ const styles = StyleSheet.create({
     fontSize: 11,
     fontWeight: '600',
     flex: 1,
-  },
-  bottomLedger: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    borderTopWidth: 1,
-    marginTop: 14,
-    paddingTop: 12,
-  },
-  ledgerLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 7,
-  },
-  ledgerText: {
-    fontSize: 11,
-    fontWeight: '600',
   },
   modalOverlay: {
     flex: 1,
@@ -641,4 +721,3 @@ const styles = StyleSheet.create({
     fontSize: 13,
   },
 });
-

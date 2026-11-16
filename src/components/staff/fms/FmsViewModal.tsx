@@ -314,12 +314,19 @@ export const FmsViewModal: React.FC<FmsViewModalProps> = ({
           assigneeDisplay = task.assigneeName;
         } else if (task.assignedTo) {
           assigneeId = task.assignedTo;
-          assigneeDisplay = task.assignedTo;
+          const mapped =
+            fmsService.getEmployeeMap()[task.assignedTo] ||
+            fmsService.getEmployeeMap()[task.assignedTo.toLowerCase()];
+          assigneeDisplay = mapped || task.assignedTo;
         } else if (
           step.assigneeHeaderKey &&
           parsedHeaderData?.[step.assigneeHeaderKey]
         ) {
-          assigneeDisplay = String(parsedHeaderData[step.assigneeHeaderKey]);
+          const rawAss = String(parsedHeaderData[step.assigneeHeaderKey]);
+          const mapped =
+            fmsService.getEmployeeMap()[rawAss] ||
+            fmsService.getEmployeeMap()[rawAss.toLowerCase()];
+          assigneeDisplay = mapped || rawAss;
         }
 
         mergedTimeline.push({
@@ -351,7 +358,11 @@ export const FmsViewModal: React.FC<FmsViewModalProps> = ({
           step.assigneeHeaderKey &&
           parsedHeaderData?.[step.assigneeHeaderKey]
         ) {
-          assigneeDisplay = String(parsedHeaderData[step.assigneeHeaderKey]);
+          const rawAss = String(parsedHeaderData[step.assigneeHeaderKey]);
+          const mapped =
+            fmsService.getEmployeeMap()[rawAss] ||
+            fmsService.getEmployeeMap()[rawAss.toLowerCase()];
+          assigneeDisplay = mapped || rawAss;
         }
 
         mergedTimeline.push({
@@ -436,12 +447,62 @@ export const FmsViewModal: React.FC<FmsViewModalProps> = ({
 
     const key =
       Object.keys(headerData).find((k) =>
-        ['client', 'clientname', 'company', 'entity', 'person', 'project'].includes(
+        ['client', 'clientname', 'company', 'department', 'dept', 'entity', 'person', 'project'].includes(
           k.toLowerCase()
         )
       ) || Object.keys(headerData)[0];
 
-    return key ? { label: key, value: String(headerData[key]) } : null;
+    if (!key) return null;
+    const rawVal = String(headerData[key]);
+
+    const isContact =
+      key.toLowerCase().includes('contact') ||
+      key.toLowerCase().includes('phone') ||
+      key.toLowerCase().includes('mobile');
+    if (isContact) {
+      const isRawPhone = /^\+?[\d\s\-()]{7,20}$/.test(rawVal) && !/^[a-zA-Z]/.test(rawVal);
+      if (isRawPhone) {
+        return { label: key, value: rawVal };
+      }
+      const mappedContact =
+        fmsService.getClientContactMap()[rawVal] ||
+        fmsService.getClientContactMap()[rawVal.toLowerCase()] ||
+        (headerData.clientId ? fmsService.getClientContactMap()[String(headerData.clientId)] : null) ||
+        headerData['clientContact'] ||
+        headerData['client_contact'] ||
+        headerData['contact'] ||
+        headerData['contactNumber'] ||
+        headerData['phoneNumber'] ||
+        null;
+      if (mappedContact && String(mappedContact).trim() !== rawVal) {
+        return { label: key, value: String(mappedContact) };
+      }
+    }
+
+    const mappedClient =
+      fmsService.getClientMap()[rawVal] ||
+      fmsService.getClientMap()[rawVal.toLowerCase()] ||
+      headerData['clientName'] ||
+      headerData['client_name'] ||
+      headerData['companyName'] ||
+      headerData['company_name'];
+    const mappedDept =
+      fmsService.getDepartmentMap()[rawVal] ||
+      fmsService.getDepartmentMap()[rawVal.toLowerCase()] ||
+      headerData['departmentName'] ||
+      headerData['department_name'] ||
+      headerData['deptName'] ||
+      headerData['dept_name'];
+    const mappedEmp =
+      fmsService.getEmployeeMap()[rawVal] ||
+      fmsService.getEmployeeMap()[rawVal.toLowerCase()];
+
+    let finalVal = mappedClient || mappedDept || mappedEmp || rawVal;
+    if (finalVal.length > 14 && (/^cl[a-z0-9]+/i.test(finalVal) || /^cm[a-z0-9]+/i.test(finalVal))) {
+      finalVal = 'Not provided';
+    }
+
+    return { label: key, value: finalVal };
   }, [instanceData]);
 
   const toggleItem = (id: string) => {
@@ -469,10 +530,10 @@ export const FmsViewModal: React.FC<FmsViewModalProps> = ({
   const headerContext = pendingWithDisplay
     ? { label: 'Pending With', value: pendingWithDisplay }
     : allCompleted
-    ? { label: 'Status', value: 'Completed' }
-    : contextInfo
-    ? contextInfo
-    : null;
+      ? { label: 'Status', value: 'Completed' }
+      : contextInfo
+        ? contextInfo
+        : null;
 
   return (
     <Modal
@@ -487,6 +548,27 @@ export const FmsViewModal: React.FC<FmsViewModalProps> = ({
       >
         {/* 1. Header Banner matching bas_frontend */}
         <View style={styles.headerBanner}>
+          <View style={styles.headerTopNav}>
+            <TouchableOpacity
+              onPress={onClose}
+              style={styles.headerBackBtn}
+              activeOpacity={0.7}
+              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+            >
+              <Feather name="arrow-left" size={18} color="#ffffff" />
+              <Text style={styles.headerBackBtnText}>Back</Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              onPress={onClose}
+              style={styles.closeRoundBtn}
+              activeOpacity={0.7}
+              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+            >
+              <Feather name="x" size={18} color="#ffffff" />
+            </TouchableOpacity>
+          </View>
+
           <View style={styles.headerTopRow}>
             <View style={styles.headerLeftTitle}>
               <View style={styles.timelineBadge}>
@@ -515,14 +597,6 @@ export const FmsViewModal: React.FC<FmsViewModalProps> = ({
                 </View>
               )}
             </View>
-
-            <TouchableOpacity
-              onPress={onClose}
-              style={styles.closeRoundBtn}
-              activeOpacity={0.7}
-            >
-              <Feather name="x" size={18} color="#ffffff" />
-            </TouchableOpacity>
           </View>
 
           {/* Progress Bar Track */}
@@ -601,10 +675,10 @@ export const FmsViewModal: React.FC<FmsViewModalProps> = ({
                               isCompleted
                                 ? styles.circleCompleted
                                 : isRejected
-                                ? styles.circleRejected
-                                : isActive
-                                ? styles.circleActive
-                                : styles.circlePending,
+                                  ? styles.circleRejected
+                                  : isActive
+                                    ? styles.circleActive
+                                    : styles.circlePending,
                             ]}
                           >
                             {isActive ? (
@@ -723,10 +797,10 @@ export const FmsViewModal: React.FC<FmsViewModalProps> = ({
                             isCompleted
                               ? styles.circleCompleted
                               : isRejected
-                              ? styles.circleRejected
-                              : isActive
-                              ? styles.circleActive
-                              : styles.circlePending,
+                                ? styles.circleRejected
+                                : isActive
+                                  ? styles.circleActive
+                                  : styles.circlePending,
                           ]}
                         >
                           {isCompleted ? (
@@ -750,8 +824,8 @@ export const FmsViewModal: React.FC<FmsViewModalProps> = ({
                             borderColor: isActive
                               ? Brand.orange
                               : isDark
-                              ? '#262626'
-                              : '#e2e8f0',
+                                ? '#262626'
+                                : '#e2e8f0',
                           },
                         ]}
                       >
@@ -806,10 +880,10 @@ export const FmsViewModal: React.FC<FmsViewModalProps> = ({
                                 isCompleted
                                   ? styles.badgeCompleted
                                   : isRejected
-                                  ? styles.badgeRejected
-                                  : isActive
-                                  ? styles.badgeActive
-                                  : styles.badgeUpcoming,
+                                    ? styles.badgeRejected
+                                    : isActive
+                                      ? styles.badgeActive
+                                      : styles.badgeUpcoming,
                               ]}
                             >
                               <Text
@@ -818,19 +892,19 @@ export const FmsViewModal: React.FC<FmsViewModalProps> = ({
                                   isCompleted
                                     ? styles.textCompleted
                                     : isRejected
-                                    ? styles.textRejected
-                                    : isActive
-                                    ? styles.textActive
-                                    : styles.textUpcoming,
+                                      ? styles.textRejected
+                                      : isActive
+                                        ? styles.textActive
+                                        : styles.textUpcoming,
                                 ]}
                               >
                                 {isCompleted
                                   ? 'Completed'
                                   : isRejected
-                                  ? item.decisionDisplay || 'Rejected'
-                                  : isActive
-                                  ? 'Active'
-                                  : 'Upcoming'}
+                                    ? item.decisionDisplay || 'Rejected'
+                                    : isActive
+                                      ? 'Active'
+                                      : 'Upcoming'}
                               </Text>
                             </View>
 
@@ -934,21 +1008,21 @@ export const FmsViewModal: React.FC<FmsViewModalProps> = ({
                                     >
                                       {item.actualDate
                                         ? new Date(
-                                            item.actualDate
-                                          ).toLocaleDateString([], {
-                                            month: 'short',
-                                            day: 'numeric',
-                                            hour: '2-digit',
-                                            minute: '2-digit',
-                                          })
+                                          item.actualDate
+                                        ).toLocaleDateString([], {
+                                          month: 'short',
+                                          day: 'numeric',
+                                          hour: '2-digit',
+                                          minute: '2-digit',
+                                        })
                                         : item.plannedDate
-                                        ? new Date(
+                                          ? new Date(
                                             item.plannedDate
                                           ).toLocaleDateString([], {
                                             month: 'short',
                                             day: 'numeric',
                                           })
-                                        : 'Not set'}
+                                          : 'Not set'}
                                     </Text>
                                   </View>
                                 </View>
@@ -1056,6 +1130,33 @@ export const FmsViewModal: React.FC<FmsViewModalProps> = ({
                   );
                 })}
               </View>
+
+              {/* Bottom Back Button - Commented out */}
+
+              <View style={styles.bottomBackWrapper}>
+                <TouchableOpacity
+                  style={[
+                    styles.bottomBackBtn,
+                    {
+                      backgroundColor: isDark ? '#141414' : '#ffffff',
+                      borderColor: isDark ? '#262626' : '#e2e8f0',
+                    },
+                  ]}
+                  onPress={onClose}
+                  activeOpacity={0.7}
+                >
+                  <Feather name="arrow-left" size={16} color={Brand.orange} />
+                  <Text
+                    style={[
+                      styles.bottomBackBtnText,
+                      { color: isDark ? '#f1f5f9' : '#0f172a' },
+                    ]}
+                  >
+                    Back to Tasks
+                  </Text>
+                </TouchableOpacity>
+              </View>
+
             </View>
           </ScrollView>
         )}
@@ -1117,6 +1218,27 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingTop: 14,
     paddingBottom: 16,
+  },
+  headerTopNav: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 12,
+  },
+  headerBackBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: 'rgba(255,255,255,0.22)',
+    paddingVertical: 5,
+    paddingHorizontal: 11,
+    borderRadius: 14,
+  },
+  headerBackBtnText: {
+    color: '#ffffff',
+    fontSize: 12,
+    fontWeight: '800',
+    letterSpacing: 0.2,
   },
   headerTopRow: {
     flexDirection: 'row',
@@ -1583,5 +1705,27 @@ const styles = StyleSheet.create({
   },
   webView: {
     flex: 1,
+  },
+  bottomBackWrapper: {
+    marginTop: 20,
+    marginBottom: 36,
+    alignItems: 'center',
+    paddingHorizontal: 16,
+  },
+  bottomBackBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    paddingVertical: 12,
+    paddingHorizontal: 24,
+    borderRadius: 12,
+    borderWidth: 1,
+    width: '100%',
+    maxWidth: 280,
+  },
+  bottomBackBtnText: {
+    fontSize: 14,
+    fontWeight: '700',
   },
 });

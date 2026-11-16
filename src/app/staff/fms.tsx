@@ -80,6 +80,13 @@ export default function StaffFmsScreen() {
   const [isViewModalOpen, setIsViewModalOpen] = useState(false);
   const [isStartModalOpen, setIsStartModalOpen] = useState(false);
 
+  // Lookups state
+  const [employeeMap, setEmployeeMap] = useState<Record<string, string>>({});
+  const [clientMap, setClientMap] = useState<Record<string, string>>({});
+  const [clientContactMap, setClientContactMap] = useState<Record<string, string>>({});
+  const [departmentMap, setDepartmentMap] = useState<Record<string, string>>({});
+  const [templateMap, setTemplateMap] = useState<Record<string, any>>({});
+
   const fetchTasks = useCallback(
     async (isBackground = false) => {
       if (!token || !apiUrl) {
@@ -92,12 +99,29 @@ export default function StaffFmsScreen() {
       setError(null);
 
       try {
-        let list: TableRow[] = [];
-        if (activeTab === 'my-tasks') {
-          list = await fmsService.getMyTasks(apiUrl, token);
+        const [lookups, listResult] = await Promise.all([
+          fmsService.loadLookups(apiUrl, token).catch(() => null),
+          activeTab === 'my-tasks'
+            ? fmsService.getMyTasks(apiUrl, token)
+            : fmsService.getMyAllocatedTasks(apiUrl, token),
+        ]);
+
+        if (lookups) {
+          setEmployeeMap(lookups.employeeMap);
+          setClientMap(lookups.clientMap);
+          setClientContactMap(lookups.clientContactMap);
+          setDepartmentMap(lookups.departmentMap);
+          setTemplateMap({
+            ...lookups.templateMap,
+            ...fmsService.getTemplateMap(),
+          });
         } else {
-          list = await fmsService.getMyAllocatedTasks(apiUrl, token);
+          setClientContactMap(fmsService.getClientContactMap());
+          setDepartmentMap(fmsService.getDepartmentMap());
+          setTemplateMap(fmsService.getTemplateMap());
         }
+
+        let list: TableRow[] = listResult || [];
 
         // Sort latest first
         list.sort((a: any, b: any) => {
@@ -265,9 +289,14 @@ export default function StaffFmsScreen() {
         activeTab={activeTab}
         onExecute={handleExecute}
         onView={handleView}
+        employeeMap={employeeMap}
+        clientMap={clientMap}
+        clientContactMap={clientContactMap}
+        departmentMap={departmentMap}
+        templateMap={templateMap}
       />
     ),
-    [activeTab, handleExecute, handleView]
+    [activeTab, handleExecute, handleView, employeeMap, clientMap, clientContactMap, departmentMap, templateMap]
   );
 
   const keyExtractor = useCallback((item: TableRow, index: number) => {
