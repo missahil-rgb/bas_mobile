@@ -329,100 +329,37 @@ export default function StaffSettingsScreen() {
             id: 'leads',
             title: 'Leads',
             icon: 'target',
-            onPress: () =>
-              setActiveModule({
-                title: 'Leads',
-                subtitle: 'Manage inbound and outreach customer leads.',
-                icon: 'target',
-                tag: 'CRM Pipeline',
-                details: [
-                  { label: 'Pipeline', value: 'Active Sales Leads' },
-                  { label: 'Assignment', value: 'Assigned to you' },
-                ],
-                actionLabel: 'View Leads',
-              }),
+            onPress: () => router.push('/staff/leads' as any),
           },
           {
             id: 'opportunities',
             title: 'Opportunities',
             icon: 'trending-up',
-            onPress: () =>
-              setActiveModule({
-                title: 'Opportunities',
-                subtitle: 'Track deal stages, values, and client milestones.',
-                icon: 'trending-up',
-                tag: 'Sales Deals',
-                details: [
-                  { label: 'Pipeline', value: 'Qualified Opportunities' },
-                  { label: 'Focus', value: 'Revenue Generation' },
-                ],
-                actionLabel: 'View Deals',
-              }),
+            onPress: () => router.push('/staff/opportunities' as any),
           },
           {
             id: 'contacts',
             title: 'Contacts',
             icon: 'book-open',
-            onPress: () =>
-              setActiveModule({
-                title: 'Contacts',
-                subtitle: 'Directory of enterprise and individual client stakeholders.',
-                icon: 'book-open',
-                tag: 'CRM Directory',
-                details: [
-                  { label: 'Records', value: 'Verified Contacts' },
-                  { label: 'Type', value: 'Clients & Prospects' },
-                ],
-                actionLabel: 'Open Directory',
-              }),
+            onPress: () => router.push('/staff/contacts' as any),
           },
           {
             id: 'followups',
             title: 'Follow-ups',
             icon: 'phone-call',
-            onPress: () =>
-              setActiveModule({
-                title: 'Follow-ups',
-                subtitle: 'Scheduled calls, emails, and client meetings.',
-                icon: 'phone-call',
-                tag: 'Scheduling',
-                details: [
-                  { label: 'Status', value: 'Pending & Upcoming' },
-                  { label: 'Sync', value: 'Calendar Integrated' },
-                ],
-                actionLabel: 'View Follow-ups',
-              }),
+            onPress: () => router.push('/staff/followups' as any),
           },
           {
             id: 'proposals',
             title: 'Proposals',
-            icon: 'file-plus',
-            onPress: () =>
-              setActiveModule({
-                title: 'Proposals',
-                subtitle: 'Draft, review, and send quotes and proposals.',
-                icon: 'file-plus',
-                tag: 'Sales Documents',
-                details: [
-                  { label: 'Proposals', value: 'Commercial Quotes' },
-                  { label: 'Approval', value: 'Standard Review' },
-                ],
-                actionLabel: 'Open Proposals',
-              }),
+            icon: 'file-text',
+            onPress: () => router.push('/staff/proposals' as any),
           },
           {
             id: 'activities',
             title: 'Activities',
             icon: 'activity',
-            onPress: () =>
-              setActiveModule({
-                title: 'Activities',
-                subtitle: 'Log of recent sales calls, meetings, and interactions.',
-                icon: 'activity',
-                tag: 'Audit Log',
-                details: [{ label: 'Tracking', value: 'Recent interactions' }],
-                actionLabel: 'View Activity Log',
-              }),
+            onPress: () => router.push('/staff/activities' as any),
           },
         ].filter((i) => {
           if (i.id === 'leads') return hasCap('list_crm_leads');
