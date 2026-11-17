@@ -94,6 +94,16 @@ export const ActiveChatScreen: React.FC<ActiveChatScreenProps> = ({
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
+  // Track expanded message IDs for long messages (View more / View less)
+  const [expandedMessages, setExpandedMessages] = useState<Record<string, boolean>>({});
+
+  const toggleExpandMessage = useCallback((messageId: string) => {
+    setExpandedMessages((prev) => ({
+      ...prev,
+      [messageId]: !prev[messageId],
+    }));
+  }, []);
+
   const showToast = useCallback((msg: string) => {
     if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
     setToastMessage(msg);
@@ -483,6 +493,11 @@ export const ActiveChatScreen: React.FC<ActiveChatScreenProps> = ({
   const renderMessageItem = ({ item }: { item: Message }) => {
     const isMe = item.senderId === currentUserId;
     const isDeleted = !!item.deletedAt;
+    const isLongMessage =
+      !isDeleted &&
+      !!item.content &&
+      (item.content.length > 200 || item.content.split('\n').length > 5);
+    const isExpanded = !!expandedMessages[item.id];
 
     const attachmentUrl = item.filePath ? buildFileUrl(item.filePath, apiUrl) : null;
     const isImageAttachment =
@@ -652,14 +667,43 @@ export const ActiveChatScreen: React.FC<ActiveChatScreenProps> = ({
 
                 {/* Message text content */}
                 {item.content ? (
-                  <Text
-                    style={[
-                      styles.messageText,
-                      { color: isMe ? '#ffffff' : theme.text },
-                    ]}
-                  >
-                    {item.content}
-                  </Text>
+                  <View style={styles.textContentWrap}>
+                    <Text
+                      style={[
+                        styles.messageText,
+                        { color: isMe ? '#ffffff' : theme.text },
+                      ]}
+                      numberOfLines={isLongMessage && !isExpanded ? 5 : undefined}
+                    >
+                      {item.content}
+                    </Text>
+
+                    {isLongMessage && (
+                      <TouchableOpacity
+                        onPress={() => toggleExpandMessage(item.id)}
+                        hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+                        style={[
+                          styles.viewMoreBtn,
+                          isMe ? styles.viewMoreBtnMe : styles.viewMoreBtnOther,
+                        ]}
+                        activeOpacity={0.7}
+                      >
+                        <Text
+                          style={[
+                            styles.viewMoreText,
+                            { color: isMe ? '#ffffff' : Brand.orange },
+                          ]}
+                        >
+                          {isExpanded ? 'View less' : 'View more'}
+                        </Text>
+                        <Feather
+                          name={isExpanded ? 'chevron-up' : 'chevron-down'}
+                          size={12}
+                          color={isMe ? '#ffffff' : Brand.orange}
+                        />
+                      </TouchableOpacity>
+                    )}
+                  </View>
                 ) : null}
               </>
             )}
@@ -1319,6 +1363,31 @@ const styles = StyleSheet.create({
   messageText: {
     fontSize: 14,
     lineHeight: 19,
+  },
+  textContentWrap: {
+    width: '100%',
+  },
+  viewMoreBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    alignSelf: 'flex-start',
+    marginTop: 6,
+    marginBottom: 2,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 6,
+  },
+  viewMoreBtnMe: {
+    backgroundColor: 'rgba(0, 0, 0, 0.16)',
+  },
+  viewMoreBtnOther: {
+    backgroundColor: 'rgba(249, 115, 22, 0.1)',
+  },
+  viewMoreText: {
+    fontSize: 11.5,
+    fontWeight: '700',
+    letterSpacing: 0.1,
   },
   deletedText: {
     fontSize: 13,

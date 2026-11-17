@@ -52,12 +52,51 @@ export default function StaffHomeScreen() {
   const [attendanceError, setAttendanceError] = useState<string | null>(null);
   const [employeeScore, setEmployeeScore] = useState<number | null>(null);
   const [scoreLoading, setScoreLoading] = useState<boolean>(true);
+  const [scoreDateRange, setScoreDateRange] = useState<{
+    fromStr: string;
+    toStr: string;
+    display: string;
+  }>({
+    fromStr: '',
+    toStr: '',
+    display: '',
+  });
+
+  const [todaysTasks, setTodaysTasks] = useState<{
+    total: number;
+    completed: number;
+    delayed: number;
+    pending: number;
+  }>({
+    total: 0,
+    completed: 0,
+    delayed: 0,
+    pending: 0,
+  });
 
   const currentDateDisplay = new Date().toLocaleDateString('en-US', {
     weekday: 'short',
     month: 'short',
     day: 'numeric',
   });
+
+  const formatRangeDisplay = useCallback((fromStr: string, toStr: string) => {
+    if (!fromStr || !toStr) return '';
+    const d1 = new Date(fromStr);
+    const d2 = new Date(toStr);
+    if (isNaN(d1.getTime()) || isNaN(d2.getTime())) {
+      return `${fromStr} - ${toStr}`;
+    }
+    const m1 = d1.toLocaleDateString('en-US', { month: 'short' });
+    const day1 = d1.getDate();
+    const m2 = d2.toLocaleDateString('en-US', { month: 'short' });
+    const day2 = d2.getDate();
+    const y = d2.getFullYear();
+    if (m1 === m2) {
+      return `${day1} – ${day2} ${m2} ${y}`;
+    }
+    return `${day1} ${m1} – ${day2} ${m2} ${y}`;
+  }, []);
 
   const getCurrentWeekRange = useCallback(() => {
     const now = new Date();
@@ -334,6 +373,75 @@ export default function StaffHomeScreen() {
         )
       );
 
+      // Calculate Today's Tasks (strictly for today)
+      const todayKey = new Date().toLocaleDateString('en-CA');
+      const nowTime = Date.now();
+      let tTotal = 0;
+      let tCompleted = 0;
+      let tDelayed = 0;
+
+      // 1. Checklist items (fetched with today's date parameter)
+      const rawChecklist = checklistRes.status === 'fulfilled'
+        ? (Array.isArray(checklistRes.value) ? checklistRes.value : (checklistRes.value as any)?.data || [])
+        : [];
+      rawChecklist.forEach((t: any) => {
+        tTotal++;
+        const st = String(t.status || '').toUpperCase();
+        if (st === 'COMPLETED') {
+          tCompleted++;
+        } else if (st === 'MISSED' || st === 'DELAYED' || st === 'OVERDUE') {
+          tDelayed++;
+        } else if (t.time || t.scheduledTime) {
+          const timeParts = (t.time || t.scheduledTime).split(':');
+          if (timeParts.length >= 2) {
+            const scheduledDate = new Date();
+            scheduledDate.setHours(parseInt(timeParts[0], 10), parseInt(timeParts[1], 10), 0, 0);
+            if (scheduledDate.getTime() < nowTime) {
+              tDelayed++;
+            }
+          }
+        }
+      });
+
+      // 2. FMS items for today
+      const rawFms = fmsRes.status === 'fulfilled'
+        ? (Array.isArray(fmsRes.value) ? fmsRes.value : (fmsRes.value as any)?.data || [])
+        : [];
+      rawFms.forEach((t: any) => {
+        const dStr = t.plannedDate || t.dueDate || t.createdAt;
+        if (!dStr || !String(dStr).startsWith(todayKey)) return;
+        tTotal++;
+        const st = String(t.status || '').toUpperCase();
+        if (st === 'COMPLETED' || st === 'DONE') {
+          tCompleted++;
+        } else if (st === 'DELAYED' || st === 'OVERDUE' || (t.dueDate && new Date(t.dueDate).getTime() < nowTime)) {
+          tDelayed++;
+        }
+      });
+
+      // 3. Delegation items for today
+      const rawDelegation = delegationRes.status === 'fulfilled'
+        ? (Array.isArray(delegationRes.value) ? delegationRes.value : (delegationRes.value as any)?.data || [])
+        : [];
+      rawDelegation.forEach((t: any) => {
+        const dStr = t.deadline || t.dueDate || t.createdAt;
+        if (!dStr || !String(dStr).startsWith(todayKey)) return;
+        tTotal++;
+        const st = String(t.status || '').toUpperCase();
+        if (st === 'COMPLETED' || st === 'DONE' || st === 'APPROVED') {
+          tCompleted++;
+        } else if (st === 'DELAYED' || st === 'OVERDUE' || (t.deadline && new Date(t.deadline).getTime() < nowTime)) {
+          tDelayed++;
+        }
+      });
+
+      setTodaysTasks({
+        total: tTotal,
+        completed: tCompleted,
+        delayed: tDelayed,
+        pending: Math.max(0, tTotal - tCompleted),
+      });
+
       // Process Calendar Events
       const calVal: any =
         calData.status === 'fulfilled' ? calData.value : { data: [] };
@@ -437,7 +545,13 @@ export default function StaffHomeScreen() {
       setData({
         attendanceHistory: records,
         todaysAttendance: todayRecord || null,
-        leaveBalances: balances,
+        leaveBalances: validLeaves.map((b: any) => ({
+          id: b.id || b.leaveTypeId || b.leaveType?.id,
+          name: b.leaveType?.name || b.name || 'Leave',
+          entitled: Number(b.entitled ?? b.balance ?? b.available ?? b.leaveType?.annualEntitlement ?? 0),
+          used: Number(b.used ?? 0),
+          available: Number(b.available ?? b.balance ?? 0),
+        })),
         leaveBreakdown: validLeaves.map((b: any) => ({
           name: b.leaveType?.name || 'Leave',
           count: Number(b.balance ?? b.available ?? 0),
@@ -455,9 +569,17 @@ export default function StaffHomeScreen() {
         officeLocations: fetchedLocs,
       });
 
-      // Process Current Week Employee Score
+      // Process Current Week Employee Score & Date Range
       if (scoreRes.status === 'fulfilled') {
         const scoreVal: any = scoreRes.value;
+        const activeFrom = scoreVal?.dateRange?.from || fromStr;
+        const activeTo = scoreVal?.dateRange?.to || toStr;
+        setScoreDateRange({
+          fromStr: activeFrom,
+          toStr: activeTo,
+          display: formatRangeDisplay(activeFrom, activeTo),
+        });
+
         const employees: any[] =
           scoreVal?.data?.employees ||
           (Array.isArray(scoreVal?.data) ? scoreVal.data : []) ||
@@ -508,6 +630,11 @@ export default function StaffHomeScreen() {
           setEmployeeScore(0);
         }
       } else {
+        setScoreDateRange({
+          fromStr,
+          toStr,
+          display: formatRangeDisplay(fromStr, toStr),
+        });
         setEmployeeScore(0);
       }
       setScoreLoading(false);
@@ -520,7 +647,7 @@ export default function StaffHomeScreen() {
       setRefreshing(false);
       setScoreLoading(false);
     }
-  }, [token, user, apiUrl, safeFetch, fetchAttendanceConfig, getCurrentWeekRange]);
+  }, [token, user, apiUrl, safeFetch, fetchAttendanceConfig, getCurrentWeekRange, formatRangeDisplay]);
 
   // Initial load, IP address fetch, and periodic 60s refresh
   useEffect(() => {
@@ -674,6 +801,58 @@ export default function StaffHomeScreen() {
     helpTasks.length +
     grievanceTasks.length;
 
+  const currentMonthAttendance = useMemo(() => {
+    const now = new Date();
+    const curYear = now.getFullYear();
+    const curMonth = now.getMonth();
+    const monthName = now.toLocaleDateString('en-US', {
+      month: 'short',
+      year: 'numeric',
+    });
+
+    const daysInMonth = new Date(curYear, curMonth + 1, 0).getDate();
+    let workingDays = 0;
+    for (let d = 1; d <= daysInMonth; d++) {
+      const dayOfWeek = new Date(curYear, curMonth, d).getDay();
+      if (dayOfWeek !== 0) {
+        workingDays++;
+      }
+    }
+
+    const history = data.attendanceHistory || [];
+    let present = 0;
+    let late = 0;
+    let absent = 0;
+
+    history.forEach((rec: any) => {
+      if (!rec?.date) return;
+      const recDate = new Date(rec.date);
+      if (isNaN(recDate.getTime())) return;
+      if (
+        recDate.getFullYear() === curYear &&
+        recDate.getMonth() === curMonth
+      ) {
+        const st = String(rec.status || '').toUpperCase();
+        if (st === 'PRESENT') {
+          present++;
+        } else if (st === 'LATE' || st === 'HALF_DAY') {
+          late++;
+        } else if (st === 'ABSENT') {
+          absent++;
+        }
+      }
+    });
+
+    return {
+      monthName,
+      workingDays,
+      present,
+      late,
+      absent,
+      totalRecorded: present + late + absent,
+    };
+  }, [data.attendanceHistory]);
+
   const handleTaskAction = (type: string, task: any) => {
     switch (type) {
       case 'FMS':
@@ -779,12 +958,18 @@ export default function StaffHomeScreen() {
           <StaffMetricsGrid
             employeeScore={employeeScore}
             scoreLoading={scoreLoading}
+            scoreDateRange={scoreDateRange}
+            currentMonthAttendance={currentMonthAttendance}
+            todaysTasks={todaysTasks}
+            leaveBalances={data.leaveBalances}
             totalLeaveQuota={data.totalLeaveQuota}
             totalLeaveUsed={data.totalLeaveUsed}
             claimsAmount={data.claimAmount}
             pendingTasksCount={totalPendingTasks}
             penaltiesCount={data.penalties}
             onTasksPress={handleViewAllWorkflow}
+            onLeavePress={() => router.push('/staff/leave' as any)}
+            onAttendancePress={() => router.push('/staff/attendance' as any)}
           />
 
           {/* 4. Quick Services Hub (8-Icon App Grid) */}
