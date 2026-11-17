@@ -194,25 +194,20 @@ export const Header: React.FC<HeaderProps> = ({
             </TouchableOpacity>
           )}
 
-          {/* Notification Bell (shifted to the right) */}
+          {/* Notification Bell (no background, only bell icon visible) */}
           <TouchableOpacity
-            style={[
-              styles.iconBtn,
-              {
-                backgroundColor: isDark ? theme.cardAlt : '#f8fafc',
-                borderColor: theme.border,
-              },
-            ]}
+            style={styles.bellBtn}
             onPress={openNotificationModal}
             activeOpacity={0.7}
+            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
             accessibilityLabel="Notifications"
           >
-            <Feather name="bell" size={17} color={theme.text} />
+            <Feather name="bell" size={20} color={theme.text} />
             {unreadCount > 0 ? (
               <View
                 style={[
                   styles.notificationBadge,
-                  { borderColor: theme.headerBg },
+                  { borderColor: isDark ? '#1a1a1a' : '#ffffff' },
                 ]}
               >
                 <Text style={styles.notificationBadgeText}>
@@ -323,6 +318,13 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     position: 'relative',
   },
+  bellBtn: {
+    width: 36,
+    height: 36,
+    alignItems: 'center',
+    justifyContent: 'center',
+    position: 'relative',
+  },
   notificationDot: {
     width: 7,
     height: 7,
@@ -334,12 +336,12 @@ const styles = StyleSheet.create({
   },
   notificationBadge: {
     position: 'absolute',
-    top: -4,
-    right: -4,
+    top: 1,
+    right: 2,
     backgroundColor: Brand.orange,
-    minWidth: 17,
-    height: 17,
-    borderRadius: 8.5,
+    minWidth: 16,
+    height: 16,
+    borderRadius: 8,
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 3,

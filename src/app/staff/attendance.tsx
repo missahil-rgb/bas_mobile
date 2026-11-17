@@ -22,6 +22,7 @@ import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../hooks/useTheme';
 import { Brand } from '../../constants/theme';
 import { getCurrentLocation } from '../../utils/locationHelper';
+import { hapticFeedback } from '../../utils/haptics';
 import {
   AttendanceRecord,
   AttendanceMode,
@@ -171,8 +172,10 @@ export default function StaffAttendanceScreen() {
 
   // Clock In Action
   const handleClockIn = async () => {
+    if (actionLoading) return;
     if (!token || !apiUrl) return;
     if (!canMarkAttendance) {
+      hapticFeedback.error();
       Alert.alert(
         'Permission Denied',
         'You do not have permission to mark attendance.'
@@ -180,6 +183,8 @@ export default function StaffAttendanceScreen() {
       return;
     }
 
+    // Immediate Press: Medium for Punch In before API call starts
+    hapticFeedback.punchIn();
     setActionLoading(true);
     try {
       let locationPayload: any = {};
@@ -202,9 +207,13 @@ export default function StaffAttendanceScreen() {
         ...locationPayload,
       });
 
+      // Confirmation Result: Success
+      hapticFeedback.success();
       Alert.alert('Success', 'Punch in recorded successfully!');
       loadData(true);
     } catch (err: any) {
+      // Confirmation Result: Error
+      hapticFeedback.error();
       Alert.alert('Check-In Failed', err.message || 'Unable to record punch in.');
     } finally {
       setIsGpsLocating(false);
@@ -214,8 +223,10 @@ export default function StaffAttendanceScreen() {
 
   // Clock Out Action
   const handleClockOut = async () => {
+    if (actionLoading) return;
     if (!token || !apiUrl || !todayRecord) return;
     if (!canMarkAttendance) {
+      hapticFeedback.error();
       Alert.alert(
         'Permission Denied',
         'You do not have permission to mark attendance.'
@@ -223,6 +234,8 @@ export default function StaffAttendanceScreen() {
       return;
     }
 
+    // Immediate Press: Heavy for Punch Out before API call starts
+    hapticFeedback.punchOut();
     setActionLoading(true);
     try {
       let locationPayload: any = {};
@@ -245,9 +258,13 @@ export default function StaffAttendanceScreen() {
         ...locationPayload,
       });
 
+      // Confirmation Result: Success
+      hapticFeedback.success();
       Alert.alert('Success', 'Punch out recorded successfully!');
       loadData(true);
     } catch (err: any) {
+      // Confirmation Result: Error
+      hapticFeedback.error();
       Alert.alert('Check-Out Failed', err.message || 'Unable to record punch out.');
     } finally {
       setIsGpsLocating(false);

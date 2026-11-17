@@ -71,7 +71,7 @@ export default function StaffChatScreen() {
   // Pre-sync conversations messages one by one into local storage file on chat page open
   useEffect(() => {
     if (apiUrl && token && conversations && conversations.length > 0) {
-      chatStorageService.syncAllConversationsOneByOne(apiUrl, token, conversations).catch(() => {});
+      chatStorageService.syncAllConversationsOneByOne(apiUrl, token, conversations).catch(() => { });
     }
   }, [apiUrl, token, conversations]);
 
@@ -255,231 +255,231 @@ export default function StaffChatScreen() {
         </View>
       ) : (
         <View style={[styles.rootContainer, { backgroundColor: theme.headerBg }]}>
-      {/* Top Header Bar */}
-      <View
-        style={[
-          styles.headerBar,
-          {
-            backgroundColor: theme.headerBg,
-            borderBottomColor: theme.headerBorder,
-            paddingTop: topInset > 0 ? topInset + 6 : 14,
-          },
-        ]}
-      >
-        <View style={styles.headerTitleRow}>
-          <Text style={[styles.pageTitle, { color: theme.text }]}>Messages</Text>
-          {stats.unreadTotal > 0 && (
-            <View style={styles.totalUnreadBadge}>
-              <Text style={styles.totalUnreadText}>
-                {stats.unreadTotal > 99 ? '99+' : stats.unreadTotal}
-              </Text>
-            </View>
-          )}
-        </View>
-
-        {/* Action button to create new chat or group */}
-        <TouchableOpacity
-          style={[
-            styles.newChatBtn,
-            { backgroundColor: Brand.orange },
-          ]}
-          onPress={() => setIsNewChatOpen(true)}
-          activeOpacity={0.7}
-        >
-          <Feather name="plus" size={19} color="#ffffff" />
-        </TouchableOpacity>
-      </View>
-
-      {/* Search Input Bar */}
-      <View style={[styles.searchWrapper, { backgroundColor: theme.headerBg }]}>
-        <View
-          style={[
-            styles.searchBar,
-            {
-              backgroundColor: theme.inputBg,
-              borderColor: theme.border,
-            },
-          ]}
-        >
-          <Feather name="search" size={16} color={theme.textMuted} />
-          <TextInput
-            style={[styles.searchInput, { color: theme.text }]}
-            placeholder="Search conversations, members..."
-            placeholderTextColor={theme.textMuted}
-            value={search}
-            onChangeText={setSearch}
-          />
-          {search.length > 0 && (
-            <TouchableOpacity onPress={() => setSearch('')}>
-              <Feather name="x" size={16} color={theme.textMuted} />
-            </TouchableOpacity>
-          )}
-        </View>
-      </View>
-
-      {/* Filter Tabs (Chats / Groups / Unread) */}
-      <View
-        style={[
-          styles.tabsRow,
-          {
-            backgroundColor: theme.headerBg,
-            borderBottomColor: theme.headerBorder,
-          },
-        ]}
-      >
-        <TouchableOpacity
-          style={[
-            styles.tabItem,
-            activeTab === 'CHATS' && [
-              styles.tabItemActive,
-              { borderBottomColor: Brand.orange },
-            ],
-          ]}
-          onPress={() => setActiveTab('CHATS')}
-          activeOpacity={0.7}
-        >
-          <Text
+          {/* Top Header Bar */}
+          <View
             style={[
-              styles.tabItemText,
+              styles.headerBar,
               {
-                color: activeTab === 'CHATS' ? Brand.orange : theme.textSecondary,
-                fontWeight: activeTab === 'CHATS' ? '800' : '600',
+                backgroundColor: theme.headerBg,
+                borderBottomColor: theme.headerBorder,
+                paddingTop: topInset > 0 ? topInset + 6 : 14,
               },
             ]}
           >
-            Direct Chats
-          </Text>
-          {stats.chatsUnread > 0 && (
-            <View style={styles.tabDotBadge}>
-              <Text style={styles.tabDotText}>{stats.chatsUnread}</Text>
+            <View style={styles.headerTitleRow}>
+              <Text style={[styles.pageTitle, { color: theme.text }]}>Messages</Text>
+              {stats.unreadTotal > 0 && (
+                <View style={styles.totalUnreadBadge}>
+                  <Text style={styles.totalUnreadText}>
+                    {stats.unreadTotal > 99 ? '99+' : stats.unreadTotal}
+                  </Text>
+                </View>
+              )}
             </View>
-          )}
-        </TouchableOpacity>
 
-        <TouchableOpacity
-          style={[
-            styles.tabItem,
-            activeTab === 'GROUPS' && [
-              styles.tabItemActive,
-              { borderBottomColor: Brand.orange },
-            ],
-          ]}
-          onPress={() => setActiveTab('GROUPS')}
-          activeOpacity={0.7}
-        >
-          <Text
-            style={[
-              styles.tabItemText,
-              {
-                color: activeTab === 'GROUPS' ? Brand.orange : theme.textSecondary,
-                fontWeight: activeTab === 'GROUPS' ? '800' : '600',
-              },
-            ]}
-          >
-            Groups
-          </Text>
-          {stats.groupsUnread > 0 && (
-            <View style={styles.tabDotBadge}>
-              <Text style={styles.tabDotText}>{stats.groupsUnread}</Text>
-            </View>
-          )}
-        </TouchableOpacity>
-
-        <TouchableOpacity
-          style={[
-            styles.tabItem,
-            activeTab === 'UNREAD' && [
-              styles.tabItemActive,
-              { borderBottomColor: Brand.orange },
-            ],
-          ]}
-          onPress={() => setActiveTab('UNREAD')}
-          activeOpacity={0.7}
-        >
-          <Text
-            style={[
-              styles.tabItemText,
-              {
-                color: activeTab === 'UNREAD' ? Brand.orange : theme.textSecondary,
-                fontWeight: activeTab === 'UNREAD' ? '800' : '600',
-              },
-            ]}
-          >
-            Unread
-          </Text>
-        </TouchableOpacity>
-      </View>
-
-      {/* Main Conversation Feed */}
-      <View style={[styles.feedContainer, { backgroundColor: theme.background }]}>
-        {loading ? (
-          <View style={styles.centerLoading}>
-            <ActivityIndicator size="large" color={Brand.orange} />
-            <Text style={[styles.loadingText, { color: theme.textMuted }]}>
-              Loading conversations...
-            </Text>
-          </View>
-        ) : filteredConversations.length === 0 ? (
-          <View style={styles.emptyContainer}>
-            <View
-              style={[
-                styles.emptyIconCircle,
-                { backgroundColor: isDark ? '#141414' : '#fff7ed' },
-              ]}
-            >
-              <Feather name="message-square" size={34} color={Brand.orange} />
-            </View>
-            <Text style={[styles.emptyTitle, { color: theme.text }]}>
-              {search ? 'No matches found' : 'No conversations yet'}
-            </Text>
-            <Text style={[styles.emptySubtitle, { color: theme.textSecondary }]}>
-              {search
-                ? 'Try a different search keyword'
-                : 'Start a direct chat with your team or create a project group'}
-            </Text>
+            {/* Action button to create new chat or group */}
             <TouchableOpacity
-              style={styles.emptyActionBtn}
+              style={[
+                styles.newChatBtn,
+                { backgroundColor: Brand.orange },
+              ]}
               onPress={() => setIsNewChatOpen(true)}
               activeOpacity={0.7}
             >
-              <Feather name="plus" size={16} color="#ffffff" />
-              <Text style={styles.emptyActionBtnText}>Start New Chat</Text>
+              <Feather name="plus" size={19} color="#ffffff" />
             </TouchableOpacity>
           </View>
-        ) : (
-          <FlatList
-            data={filteredConversations}
-            keyExtractor={(item) => item.id}
-            renderItem={({ item }) => (
-              <ChatConversationRow
-                conversation={item}
-                currentUserId={user?.id || user?.userId}
-                isOnline={isOtherUserOnline(item)}
-                onPress={() => setActiveChatId(item.id)}
-                onAvatarPress={(data) => setPreviewProfile(data)}
-                apiUrl={apiUrl}
+
+          {/* Search Input Bar */}
+          <View style={[styles.searchWrapper, { backgroundColor: theme.headerBg }]}>
+            <View
+              style={[
+                styles.searchBar,
+                {
+                  backgroundColor: theme.inputBg,
+                  borderColor: theme.border,
+                },
+              ]}
+            >
+              <Feather name="search" size={16} color={theme.textMuted} />
+              <TextInput
+                style={[styles.searchInput, { color: theme.text }]}
+                placeholder="Search conversations, members..."
+                placeholderTextColor={theme.textMuted}
+                value={search}
+                onChangeText={setSearch}
+              />
+              {search.length > 0 && (
+                <TouchableOpacity onPress={() => setSearch('')}>
+                  <Feather name="x" size={16} color={theme.textMuted} />
+                </TouchableOpacity>
+              )}
+            </View>
+          </View>
+
+          {/* Filter Tabs (Chats / Groups / Unread) */}
+          <View
+            style={[
+              styles.tabsRow,
+              {
+                backgroundColor: theme.headerBg,
+                borderBottomColor: theme.headerBorder,
+              },
+            ]}
+          >
+            <TouchableOpacity
+              style={[
+                styles.tabItem,
+                activeTab === 'CHATS' && [
+                  styles.tabItemActive,
+                  { borderBottomColor: Brand.orange },
+                ],
+              ]}
+              onPress={() => setActiveTab('CHATS')}
+              activeOpacity={0.7}
+            >
+              <Text
+                style={[
+                  styles.tabItemText,
+                  {
+                    color: activeTab === 'CHATS' ? Brand.orange : theme.textSecondary,
+                    fontWeight: activeTab === 'CHATS' ? '800' : '600',
+                  },
+                ]}
+              >
+                Direct Chats
+              </Text>
+              {stats.chatsUnread > 0 && (
+                <View style={styles.tabDotBadge}>
+                  <Text style={styles.tabDotText}>{stats.chatsUnread}</Text>
+                </View>
+              )}
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={[
+                styles.tabItem,
+                activeTab === 'GROUPS' && [
+                  styles.tabItemActive,
+                  { borderBottomColor: Brand.orange },
+                ],
+              ]}
+              onPress={() => setActiveTab('GROUPS')}
+              activeOpacity={0.7}
+            >
+              <Text
+                style={[
+                  styles.tabItemText,
+                  {
+                    color: activeTab === 'GROUPS' ? Brand.orange : theme.textSecondary,
+                    fontWeight: activeTab === 'GROUPS' ? '800' : '600',
+                  },
+                ]}
+              >
+                Groups
+              </Text>
+              {stats.groupsUnread > 0 && (
+                <View style={styles.tabDotBadge}>
+                  <Text style={styles.tabDotText}>{stats.groupsUnread}</Text>
+                </View>
+              )}
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={[
+                styles.tabItem,
+                activeTab === 'UNREAD' && [
+                  styles.tabItemActive,
+                  { borderBottomColor: Brand.orange },
+                ],
+              ]}
+              onPress={() => setActiveTab('UNREAD')}
+              activeOpacity={0.7}
+            >
+              <Text
+                style={[
+                  styles.tabItemText,
+                  {
+                    color: activeTab === 'UNREAD' ? Brand.orange : theme.textSecondary,
+                    fontWeight: activeTab === 'UNREAD' ? '800' : '600',
+                  },
+                ]}
+              >
+                Unread
+              </Text>
+            </TouchableOpacity>
+          </View>
+
+          {/* Main Conversation Feed */}
+          <View style={[styles.feedContainer, { backgroundColor: theme.background }]}>
+            {loading ? (
+              <View style={styles.centerLoading}>
+                <ActivityIndicator size="large" color={Brand.orange} />
+                <Text style={[styles.loadingText, { color: theme.textMuted }]}>
+                  Loading conversations...
+                </Text>
+              </View>
+            ) : filteredConversations.length === 0 ? (
+              <View style={styles.emptyContainer}>
+                <View
+                  style={[
+                    styles.emptyIconCircle,
+                    { backgroundColor: isDark ? '#141414' : '#fff7ed' },
+                  ]}
+                >
+                  <Feather name="message-square" size={34} color={Brand.orange} />
+                </View>
+                <Text style={[styles.emptyTitle, { color: theme.text }]}>
+                  {search ? 'No matches found' : 'No conversations yet'}
+                </Text>
+                <Text style={[styles.emptySubtitle, { color: theme.textSecondary }]}>
+                  {search
+                    ? 'Try a different search keyword'
+                    : 'Start a direct chat with your team or create a project group'}
+                </Text>
+                <TouchableOpacity
+                  style={styles.emptyActionBtn}
+                  onPress={() => setIsNewChatOpen(true)}
+                  activeOpacity={0.7}
+                >
+                  <Feather name="plus" size={16} color="#ffffff" />
+                  <Text style={styles.emptyActionBtnText}>Start New Chat</Text>
+                </TouchableOpacity>
+              </View>
+            ) : (
+              <FlatList
+                data={filteredConversations}
+                keyExtractor={(item) => item.id}
+                renderItem={({ item }) => (
+                  <ChatConversationRow
+                    conversation={item}
+                    currentUserId={user?.id || user?.userId}
+                    isOnline={isOtherUserOnline(item)}
+                    onPress={() => setActiveChatId(item.id)}
+                    onAvatarPress={(data) => setPreviewProfile(data)}
+                    apiUrl={apiUrl}
+                  />
+                )}
+                refreshControl={
+                  <RefreshControl
+                    refreshing={refreshing}
+                    onRefresh={() => fetchConversations(true)}
+                    tintColor={Brand.orange}
+                    colors={[Brand.orange]}
+                  />
+                }
               />
             )}
-            refreshControl={
-              <RefreshControl
-                refreshing={refreshing}
-                onRefresh={() => fetchConversations(true)}
-                tintColor={Brand.orange}
-                colors={[Brand.orange]}
-              />
-            }
-          />
-        )}
-      </View>
+          </View>
 
-      {/* Floating Action Button (FAB) */}
-      <TouchableOpacity
-        style={styles.fabBtn}
-        onPress={() => setIsNewChatOpen(true)}
-        activeOpacity={0.85}
-      >
-        <Feather name="edit" size={20} color="#ffffff" />
-      </TouchableOpacity>
+          {/* Floating Action Button (FAB) */}
+          <TouchableOpacity
+            style={styles.fabBtn}
+            onPress={() => setIsNewChatOpen(true)}
+            activeOpacity={0.85}
+          >
+            <Feather name="edit" size={20} color="#ffffff" />
+          </TouchableOpacity>
         </View>
       )}
 

@@ -200,7 +200,7 @@ export const ActiveChatScreen: React.FC<ActiveChatScreenProps> = ({
           setLoadingHistory(false);
         }
         // Mark as read in background without blocking
-        chatService.markRead(apiUrl, token, conversation.id).catch(() => {});
+        chatService.markRead(apiUrl, token, conversation.id).catch(() => { });
       } catch (err) {
         if (isMounted) {
           setLoadingHistory(false);

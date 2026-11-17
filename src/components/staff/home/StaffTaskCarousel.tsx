@@ -24,7 +24,7 @@ import { fmsService } from '../../../services/fmsService';
 export interface UnifiedSlideTask {
   id: string;
   originalId: string;
-  type: 'FMS' | 'DELEGATION';
+  type: 'FMS' | 'DELEGATION' | 'CHECKLIST' | string;
   title: string;
   subtitle: string;
   dueDateStr: string;
@@ -41,12 +41,14 @@ export interface UnifiedSlideTask {
 interface StaffTaskCarouselProps {
   fmsTasks?: EnhancedFmsTask[];
   delegationTasks?: any[];
+  checklistTasks?: any[];
   onTaskPress?: (task: UnifiedSlideTask) => void;
 }
 
 export const StaffTaskCarousel: React.FC<StaffTaskCarouselProps> = ({
   fmsTasks = [],
   delegationTasks = [],
+  checklistTasks = [],
   onTaskPress,
 }) => {
   const router = useRouter();
@@ -64,7 +66,7 @@ export const StaffTaskCarousel: React.FC<StaffTaskCarouselProps> = ({
   // Pre-load lookups for client/department name resolution
   useEffect(() => {
     if (token && apiUrl) {
-      fmsService.loadLookups(apiUrl, token).catch(() => {});
+      fmsService.loadLookups(apiUrl, token).catch(() => { });
     }
   }, [token, apiUrl]);
 
@@ -193,12 +195,35 @@ export const StaffTaskCarousel: React.FC<StaffTaskCarouselProps> = ({
       });
     });
 
-    // 3. Sort ascending by timestamp (closest due date first)
+    // 3. Process Checklist Tasks
+    checklistTasks.forEach((t: any) => {
+      const effectiveDue = t.scheduledAt || t.dueDate || t.createdAt || '';
+      const timestamp = effectiveDue ? new Date(effectiveDue).getTime() : Number.MAX_SAFE_INTEGER;
+
+      list.push({
+        id: `chk_${t.id}`,
+        originalId: t.id,
+        type: 'CHECKLIST',
+        title: t.master?.taskName || t.taskName || t.title || 'Checklist Item',
+        subtitle: t.scheduledAt
+          ? `Scheduled: ${new Date(t.scheduledAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`
+          : 'Daily Checklist Execution',
+        dueDateStr: effectiveDue,
+        timestamp: isNaN(timestamp) ? Number.MAX_SAFE_INTEGER : timestamp,
+        dueFormatted: formatDueDateTime(effectiveDue),
+        clientName: t.clientName || t.client?.name || '',
+        status: t.status,
+        route: '/staff/tasks',
+        raw: t,
+      });
+    });
+
+    // 4. Sort ascending by timestamp (closest due date first)
     list.sort((a, b) => a.timestamp - b.timestamp);
 
-    // 4. Return top 5 closest due date tasks
+    // 5. Return top 5 closest due date tasks
     return list.slice(0, 5);
-  }, [fmsTasks, delegationTasks]);
+  }, [fmsTasks, delegationTasks, checklistTasks]);
 
   // Automatic sliding timer (every 5 seconds)
   useEffect(() => {
@@ -224,11 +249,11 @@ export const StaffTaskCarousel: React.FC<StaffTaskCarouselProps> = ({
     if (!dateStr || timestamp === Number.MAX_SAFE_INTEGER) {
       return {
         label: 'Upcoming',
-        color: isDark ? '#94a3b8' : '#64748b',
-        bg: isDark ? '#1e2430' : '#f1f5f9',
-        border: isDark ? '#2e384d' : '#e2e8f0',
-        accentColor: '#94a3b8',
-        dotColor: '#94a3b8',
+        color: isDark ? '#93c5fd' : '#1d4ed8',
+        bg: isDark ? 'rgba(59, 130, 246, 0.22)' : '#ffffff',
+        border: isDark ? 'rgba(59, 130, 246, 0.45)' : '#bfdbfe',
+        accentColor: '#3b82f6',
+        dotColor: '#3b82f6',
         isOverdue: false,
       };
     }
@@ -243,9 +268,9 @@ export const StaffTaskCarousel: React.FC<StaffTaskCarouselProps> = ({
 
       return {
         label: overdueText,
-        color: '#dc2626',
-        bg: isDark ? 'rgba(239, 68, 68, 0.14)' : '#fee2e2',
-        border: isDark ? 'rgba(239, 68, 68, 0.28)' : '#fecaca',
+        color: isDark ? '#fca5a5' : '#b91c1c',
+        bg: isDark ? 'rgba(239, 68, 68, 0.22)' : '#ffffff',
+        border: isDark ? 'rgba(239, 68, 68, 0.45)' : '#fca5a5',
         accentColor: '#ef4444',
         dotColor: '#ef4444',
         isOverdue: true,
@@ -266,9 +291,9 @@ export const StaffTaskCarousel: React.FC<StaffTaskCarouselProps> = ({
       });
       return {
         label: `Today • ${timeFormatted}`,
-        color: '#d97706',
-        bg: isDark ? 'rgba(245, 158, 11, 0.14)' : '#fef3c7',
-        border: isDark ? 'rgba(245, 158, 11, 0.28)' : '#fde68a',
+        color: isDark ? '#fde68a' : '#b45309',
+        bg: isDark ? 'rgba(245, 158, 11, 0.22)' : '#ffffff',
+        border: isDark ? 'rgba(245, 158, 11, 0.45)' : '#fcd34d',
         accentColor: '#f59e0b',
         dotColor: '#f59e0b',
         isOverdue: false,
@@ -285,9 +310,9 @@ export const StaffTaskCarousel: React.FC<StaffTaskCarouselProps> = ({
     if (isTomorrow) {
       return {
         label: 'Tomorrow',
-        color: '#2563eb',
-        bg: isDark ? 'rgba(59, 130, 246, 0.14)' : '#eff6ff',
-        border: isDark ? 'rgba(59, 130, 246, 0.28)' : '#bfdbfe',
+        color: isDark ? '#93c5fd' : '#1d4ed8',
+        bg: isDark ? 'rgba(59, 130, 246, 0.22)' : '#ffffff',
+        border: isDark ? 'rgba(59, 130, 246, 0.45)' : '#bfdbfe',
         accentColor: '#3b82f6',
         dotColor: '#3b82f6',
         isOverdue: false,
@@ -300,11 +325,11 @@ export const StaffTaskCarousel: React.FC<StaffTaskCarouselProps> = ({
     });
     return {
       label: `Due ${formatted}`,
-      color: isDark ? '#94a3b8' : '#64748b',
-      bg: isDark ? '#1e2430' : '#f1f5f9',
-      border: isDark ? '#2e384d' : '#e2e8f0',
+      color: isDark ? '#cbd5e1' : '#334155',
+      bg: isDark ? 'rgba(255, 255, 255, 0.12)' : '#ffffff',
+      border: isDark ? 'rgba(255, 255, 255, 0.2)' : '#fed7aa',
       accentColor: '#94a3b8',
-      dotColor: '#94a3b8',
+      dotColor: '#f97316',
       isOverdue: false,
     };
   };
@@ -339,6 +364,27 @@ export const StaffTaskCarousel: React.FC<StaffTaskCarouselProps> = ({
     }
   };
 
+  // Branded Type Label: Plain text (no card container), 15pt bold, with last 2 letters in Bizzomation color (#F97316)
+  const renderBrandedTypeLabel = (type: string) => {
+    const upper = (type || 'TASK').toUpperCase().trim();
+    if (upper.length <= 2) {
+      return (
+        <Text style={styles.brandedTypeText}>
+          <Text style={{ color: isDark ? '#fb923c' : Brand.orange }}>{upper}</Text>
+        </Text>
+      );
+    }
+    const prefix = upper.slice(0, -2);
+    const suffix = upper.slice(-2);
+
+    return (
+      <Text style={styles.brandedTypeText}>
+        <Text style={{ color: isDark ? '#ffffff' : '#0f172a' }}>{prefix}</Text>
+        <Text style={{ color: isDark ? '#fb923c' : Brand.orange }}>{suffix}</Text>
+      </Text>
+    );
+  };
+
   // Caught up minimal card
   if (slides.length === 0) {
     return (
@@ -346,13 +392,13 @@ export const StaffTaskCarousel: React.FC<StaffTaskCarouselProps> = ({
         style={[
           styles.emptyCard,
           {
-            backgroundColor: isDark ? '#141414' : '#ffffff',
-            borderColor: isDark ? '#262626' : '#e2e8f0',
+            backgroundColor: isDark ? '#1a1614' : '#fff7ed',
+            borderColor: isDark ? 'rgba(249, 115, 22, 0.28)' : '#fed7aa',
           },
         ]}
       >
         <Feather name="check-circle" size={15} color="#10b981" />
-        <Text style={[styles.emptyText, { color: isDark ? '#a3a3a3' : '#64748b' }]}>
+        <Text style={[styles.emptyText, { color: isDark ? '#cbd5e1' : '#334155' }]}>
           All caught up — no urgent tasks due right now
         </Text>
       </View>
@@ -368,8 +414,17 @@ export const StaffTaskCarousel: React.FC<StaffTaskCarouselProps> = ({
           <Text style={[styles.sectionTitle, { color: isDark ? '#ffffff' : '#0f172a' }]}>
             Closest Due Tasks
           </Text>
-          <View style={[styles.countBadge, { backgroundColor: isDark ? '#1e2430' : '#f1f5f9' }]}>
-            <Text style={[styles.countBadgeText, { color: isDark ? '#94a3b8' : '#64748b' }]}>
+          <View
+            style={[
+              styles.countBadge,
+              {
+                backgroundColor: isDark ? 'rgba(249, 115, 22, 0.15)' : '#fff7ed',
+                borderColor: isDark ? 'rgba(249, 115, 22, 0.28)' : '#fed7aa',
+                borderWidth: 1,
+              },
+            ]}
+          >
+            <Text style={[styles.countBadgeText, { color: isDark ? '#fb923c' : Brand.orange }]}>
               {slides.length}
             </Text>
           </View>
@@ -381,8 +436,8 @@ export const StaffTaskCarousel: React.FC<StaffTaskCarouselProps> = ({
             style={[
               styles.pagerCapsule,
               {
-                backgroundColor: isDark ? '#141824' : '#ffffff',
-                borderColor: isDark ? 'rgba(255, 255, 255, 0.08)' : '#e2e8f0',
+                backgroundColor: isDark ? '#1a1614' : '#fff7ed',
+                borderColor: isDark ? 'rgba(249, 115, 22, 0.28)' : '#fed7aa',
               },
             ]}
           >
@@ -392,10 +447,10 @@ export const StaffTaskCarousel: React.FC<StaffTaskCarouselProps> = ({
               activeOpacity={0.65}
               style={styles.pagerArrowBtn}
             >
-              <Feather name="chevron-left" size={13} color={isDark ? '#94a3b8' : '#64748b'} />
+              <Feather name="chevron-left" size={13} color={isDark ? '#fb923c' : Brand.orange} />
             </TouchableOpacity>
 
-            <Text style={[styles.pagerText, { color: isDark ? '#e2e8f0' : '#334155' }]}>
+            <Text style={[styles.pagerText, { color: isDark ? '#ffffff' : '#0f172a' }]}>
               {activeIndex + 1}/{slides.length}
             </Text>
 
@@ -405,7 +460,7 @@ export const StaffTaskCarousel: React.FC<StaffTaskCarouselProps> = ({
               activeOpacity={0.65}
               style={styles.pagerArrowBtn}
             >
-              <Feather name="chevron-right" size={13} color={isDark ? '#94a3b8' : '#64748b'} />
+              <Feather name="chevron-right" size={13} color={isDark ? '#fb923c' : Brand.orange} />
             </TouchableOpacity>
           </View>
         )}
@@ -443,7 +498,6 @@ export const StaffTaskCarousel: React.FC<StaffTaskCarouselProps> = ({
         }}
         onMomentumScrollEnd={onMomentumScrollEnd}
         renderItem={({ item }) => {
-          const isFms = item.type === 'FMS';
           const urgency = getUrgencyInfo(item.timestamp, item.dueDateStr);
           const contextLabel = item.clientName || item.departmentName || '';
 
@@ -453,8 +507,8 @@ export const StaffTaskCarousel: React.FC<StaffTaskCarouselProps> = ({
                 styles.taskCard,
                 {
                   width: cardWidth,
-                  backgroundColor: isDark ? '#141824' : '#ffffff',
-                  borderColor: isDark ? 'rgba(255, 255, 255, 0.08)' : '#e2e8f0',
+                  backgroundColor: isDark ? '#1a1614' : '#fff7ed',
+                  borderColor: isDark ? 'rgba(249, 115, 22, 0.28)' : '#fed7aa',
                   borderLeftColor: urgency.accentColor,
                   borderLeftWidth: 3.5,
                 },
@@ -462,52 +516,15 @@ export const StaffTaskCarousel: React.FC<StaffTaskCarouselProps> = ({
               activeOpacity={0.82}
               onPress={() => handleCardPress(item)}
             >
-              {/* Row 1: Type Tag + Context Name + Urgency Pill */}
+              {/* Row 1: Type Tag (Plain text, 15pt bold, last 2 letters in Bizzomation color) + Context + Urgency Pill */}
               <View style={styles.cardTopRow}>
                 <View style={styles.cardTopLeft}>
-                  <View
-                    style={[
-                      styles.typeBadge,
-                      {
-                        backgroundColor: isFms
-                          ? isDark
-                            ? 'rgba(139, 92, 246, 0.14)'
-                            : '#f5f3ff'
-                          : isDark
-                            ? 'rgba(59, 130, 246, 0.14)'
-                            : '#eff6ff',
-                        borderColor: isFms
-                          ? isDark
-                            ? 'rgba(139, 92, 246, 0.28)'
-                            : '#ddd6fe'
-                          : isDark
-                            ? 'rgba(59, 130, 246, 0.28)'
-                            : '#bfdbfe',
-                      },
-                    ]}
-                  >
-                    <Text
-                      style={[
-                        styles.typeTag,
-                        {
-                          color: isFms
-                            ? isDark
-                              ? '#a78bfa'
-                              : '#7c3aed'
-                            : isDark
-                              ? '#60a5fa'
-                              : '#2563eb',
-                        },
-                      ]}
-                    >
-                      {isFms ? 'FMS' : 'DELEGATION'}
-                    </Text>
-                  </View>
+                  {renderBrandedTypeLabel(item.type)}
                   {contextLabel ? (
                     <>
-                      <Text style={[styles.metaDot, { color: isDark ? '#52525b' : '#cbd5e1' }]}>•</Text>
+                      <Text style={[styles.metaDot, { color: isDark ? '#64748b' : '#94a3b8' }]}>•</Text>
                       <Text
-                        style={[styles.contextText, { color: isDark ? '#94a3b8' : '#64748b' }]}
+                        style={[styles.contextText, { color: isDark ? '#cbd5e1' : '#334155' }]}
                         numberOfLines={1}
                       >
                         {contextLabel}
@@ -548,15 +565,15 @@ export const StaffTaskCarousel: React.FC<StaffTaskCarouselProps> = ({
                   style={[
                     styles.actionCircle,
                     {
-                      backgroundColor: isDark ? 'rgba(255, 255, 255, 0.06)' : '#f8fafc',
-                      borderColor: isDark ? 'rgba(255, 255, 255, 0.08)' : '#e2e8f0',
+                      backgroundColor: isDark ? 'rgba(255, 255, 255, 0.1)' : '#ffffff',
+                      borderColor: isDark ? 'rgba(249, 115, 22, 0.3)' : '#fed7aa',
                     },
                   ]}
                 >
                   <Feather
                     name="arrow-up-right"
                     size={12}
-                    color={isDark ? '#94a3b8' : '#64748b'}
+                    color={isDark ? '#fb923c' : '#ea580c'}
                   />
                 </View>
               </View>
@@ -564,15 +581,21 @@ export const StaffTaskCarousel: React.FC<StaffTaskCarouselProps> = ({
               {/* Row 3: Subtitle / Stage / Assignor info with icon */}
               <View style={styles.cardBottomRow}>
                 <Feather
-                  name={isFms ? 'git-commit' : 'user'}
-                  size={11}
-                  color={isDark ? '#64748b' : '#94a3b8'}
-                  style={{ marginRight: 5 }}
+                  name={
+                    item.type === 'FMS'
+                      ? 'git-commit'
+                      : item.type === 'CHECKLIST'
+                      ? 'check-square'
+                      : 'user'
+                  }
+                  size={12}
+                  color={isDark ? '#fb923c' : '#ea580c'}
+                  style={{ marginRight: 6 }}
                 />
                 <Text
                   style={[
                     styles.taskSubtitle,
-                    { color: isDark ? '#94a3b8' : '#64748b' },
+                    { color: isDark ? '#cbd5e1' : '#334155' },
                   ]}
                   numberOfLines={1}
                 >
@@ -642,19 +665,22 @@ const styles = StyleSheet.create({
   taskCard: {
     borderRadius: 14,
     borderWidth: 1,
-    paddingVertical: 12,
-    paddingHorizontal: 14,
-    minHeight: 104,
+    paddingVertical: 13,
+    paddingHorizontal: 15,
+    minHeight: 125,
     justifyContent: 'space-between',
     ...Platform.select({
       ios: {
-        shadowColor: '#000',
-        shadowOffset: { width: 0, height: 2 },
-        shadowOpacity: 0.05,
-        shadowRadius: 6,
+        shadowColor: '#ea580c',
+        shadowOffset: { width: 0, height: 3 },
+        shadowOpacity: 0.08,
+        shadowRadius: 8,
       },
       android: {
         elevation: 2,
+      },
+      web: {
+        boxShadow: '0 3px 12px rgba(234, 88, 12, 0.07)',
       },
     }),
   },
@@ -669,26 +695,20 @@ const styles = StyleSheet.create({
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 5,
+    gap: 6,
   },
-  typeBadge: {
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-    borderRadius: 5,
-    borderWidth: 1,
-  },
-  typeTag: {
-    fontSize: 9,
+  brandedTypeText: {
+    fontSize: 15,
     fontWeight: '800',
     letterSpacing: 0.5,
   },
   metaDot: {
-    fontSize: 10,
+    fontSize: 11,
     fontWeight: '700',
   },
   contextText: {
-    fontSize: 11.5,
-    fontWeight: '600',
+    fontSize: 12,
+    fontWeight: '700',
     flexShrink: 1,
   },
   urgencyBadge: {
@@ -719,8 +739,8 @@ const styles = StyleSheet.create({
   },
   taskTitle: {
     flex: 1,
-    fontSize: 14.5,
-    fontWeight: '700',
+    fontSize: 15,
+    fontWeight: '800',
     letterSpacing: -0.2,
   },
   actionCircle: {
@@ -736,8 +756,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   taskSubtitle: {
-    fontSize: 11.5,
-    fontWeight: '500',
+    fontSize: 12,
+    fontWeight: '600',
     flexShrink: 1,
   },
   emptyCard: {
@@ -752,6 +772,6 @@ const styles = StyleSheet.create({
   },
   emptyText: {
     fontSize: 12,
-    fontWeight: '500',
+    fontWeight: '600',
   },
 });

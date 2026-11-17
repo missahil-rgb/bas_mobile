@@ -2,6 +2,7 @@ import '../utils/nativePolyfills';
 import '@/global.css';
 
 import React, { useEffect, useState, useCallback } from 'react';
+import { Platform } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
@@ -25,14 +26,41 @@ function AppContent() {
         screenOptions={{
           headerShown: false,
           contentStyle: { backgroundColor: theme.background },
-          animation: 'none',
+          gestureEnabled: Platform.OS === 'ios',
+          animation: Platform.OS === 'ios' ? 'default' : 'none',
+          animationMatchesGesture: true,
         }}
       >
-        <Stack.Screen name="index" />
-        <Stack.Screen name="admin" />
-        <Stack.Screen name="staff" />
-        <Stack.Screen name="client" />
-        <Stack.Screen name="profile" />
+        <Stack.Screen
+          name="index"
+          options={{
+            gestureEnabled: false,
+          }}
+        />
+        <Stack.Screen
+          name="admin"
+          options={{
+            gestureEnabled: Platform.OS === 'ios',
+          }}
+        />
+        <Stack.Screen
+          name="staff"
+          options={{
+            gestureEnabled: Platform.OS === 'ios',
+          }}
+        />
+        <Stack.Screen
+          name="client"
+          options={{
+            gestureEnabled: Platform.OS === 'ios',
+          }}
+        />
+        <Stack.Screen
+          name="profile"
+          options={{
+            gestureEnabled: Platform.OS === 'ios',
+          }}
+        />
       </Stack>
     </>
   );

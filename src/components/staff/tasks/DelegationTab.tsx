@@ -770,7 +770,7 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   listContent: {
-    paddingBottom: 40,
+    paddingBottom: Platform.OS === 'ios' ? 140 : 120,
   },
   centerBox: {
     paddingVertical: 40,

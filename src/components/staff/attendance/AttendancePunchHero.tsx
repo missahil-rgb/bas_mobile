@@ -22,6 +22,7 @@ import {
   calculateMinutesDuration,
   formatMinutesToHours,
 } from './attendanceService';
+import { hapticFeedback } from '../../../utils/haptics';
 
 interface AttendancePunchHeroProps {
   todayRecord: AttendanceRecord | null;
@@ -133,7 +134,10 @@ export const AttendancePunchHero: React.FC<AttendancePunchHeroProps> = ({
   };
 
   const handleCirclePress = () => {
+    if (actionLoading) return; // Prevent duplicate taps while loading
+
     if (!canMarkAttendance) {
+      hapticFeedback.error();
       Alert.alert(
         'Permission Required',
         'Your role does not have the capability to mark attendance (mark_attendance).'
@@ -142,6 +146,7 @@ export const AttendancePunchHero: React.FC<AttendancePunchHeroProps> = ({
     }
 
     if (isShiftCompleted) {
+      hapticFeedback.error();
       Alert.alert(
         'Shift Already Completed',
         'You have already punched in and out for today.'
@@ -150,13 +155,19 @@ export const AttendancePunchHero: React.FC<AttendancePunchHeroProps> = ({
     }
 
     if (isClockedIn) {
+      // Immediate Press: Heavy for Punch Out before API starts
+      hapticFeedback.punchOut();
       setShowCheckoutModal(true);
     } else {
+      // Immediate Press: Medium for Punch In before API starts
+      hapticFeedback.punchIn();
       onClockIn();
     }
   };
 
   const confirmCheckout = () => {
+    if (actionLoading) return;
+    hapticFeedback.punchOut();
     setShowCheckoutModal(false);
     onClockOut();
   };
@@ -261,13 +272,13 @@ export const AttendancePunchHero: React.FC<AttendancePunchHeroProps> = ({
                         ? 'rgba(249, 115, 22, 0.18)'
                         : '#fff7ed'
                       : isDark
-                      ? '#1a1a1a'
-                      : '#f8fafc',
+                        ? '#1a1a1a'
+                        : '#f8fafc',
                     borderColor: isSelected
                       ? Brand.orange
                       : isDark
-                      ? '#2b2b2b'
-                      : '#e2e8f0',
+                        ? '#2b2b2b'
+                        : '#e2e8f0',
                   },
                 ]}
                 onPress={() => onSelectMode(mode)}
@@ -280,8 +291,8 @@ export const AttendancePunchHero: React.FC<AttendancePunchHeroProps> = ({
                     isSelected
                       ? Brand.orange
                       : isDark
-                      ? '#a3a3a3'
-                      : '#64748b'
+                        ? '#a3a3a3'
+                        : '#64748b'
                   }
                 />
                 <Text
@@ -293,8 +304,8 @@ export const AttendancePunchHero: React.FC<AttendancePunchHeroProps> = ({
                           ? '#ffffff'
                           : Brand.orange
                         : isDark
-                        ? '#a3a3a3'
-                        : '#64748b',
+                          ? '#a3a3a3'
+                          : '#64748b',
                       fontWeight: isSelected ? '800' : '600',
                     },
                   ]}
@@ -307,31 +318,31 @@ export const AttendancePunchHero: React.FC<AttendancePunchHeroProps> = ({
 
           {(selectedMode === 'GEO_FENCE' ||
             selectedMode === 'FIELD_LOCATION') && (
-            <TouchableOpacity
-              style={[
-                styles.modeChip,
-                {
-                  backgroundColor: isDark ? '#1a1a1a' : '#f8fafc',
-                  borderColor: isDark ? '#2b2b2b' : '#e2e8f0',
-                },
-              ]}
-              onPress={onRefreshGps}
-            >
-              <Feather
-                name="crosshair"
-                size={12}
-                color={isGpsLocating ? Brand.orange : '#10b981'}
-              />
-              <Text
+              <TouchableOpacity
                 style={[
-                  styles.modeChipText,
-                  { color: isGpsLocating ? Brand.orange : '#10b981' },
+                  styles.modeChip,
+                  {
+                    backgroundColor: isDark ? '#1a1a1a' : '#f8fafc',
+                    borderColor: isDark ? '#2b2b2b' : '#e2e8f0',
+                  },
                 ]}
+                onPress={onRefreshGps}
               >
-                {isGpsLocating ? 'Calibrating...' : 'GPS Verified'}
-              </Text>
-            </TouchableOpacity>
-          )}
+                <Feather
+                  name="crosshair"
+                  size={12}
+                  color={isGpsLocating ? Brand.orange : '#10b981'}
+                />
+                <Text
+                  style={[
+                    styles.modeChipText,
+                    { color: isGpsLocating ? Brand.orange : '#10b981' },
+                  ]}
+                >
+                  {isGpsLocating ? 'Calibrating...' : 'GPS Verified'}
+                </Text>
+              </TouchableOpacity>
+            )}
         </View>
       )}
 
@@ -459,15 +470,15 @@ export const AttendancePunchHero: React.FC<AttendancePunchHeroProps> = ({
             styles.shiftStatusPill,
             isClockedIn
               ? {
-                  backgroundColor: isDark ? '#052e16' : '#dcfce7',
-                  borderColor: isDark ? '#166534' : '#bbf7d0',
-                }
+                backgroundColor: isDark ? '#052e16' : '#dcfce7',
+                borderColor: isDark ? '#166534' : '#bbf7d0',
+              }
               : isShiftCompleted
-              ? {
+                ? {
                   backgroundColor: isDark ? '#172554' : '#dbeafe',
                   borderColor: isDark ? '#1e40af' : '#bfdbfe',
                 }
-              : {
+                : {
                   backgroundColor: isDark ? '#222222' : '#f1f5f9',
                   borderColor: isDark ? '#333333' : '#e2e8f0',
                 },
@@ -480,18 +491,18 @@ export const AttendancePunchHero: React.FC<AttendancePunchHeroProps> = ({
                 color: isClockedIn
                   ? '#10b981'
                   : isShiftCompleted
-                  ? '#3b82f6'
-                  : isDark
-                  ? '#a3a3a3'
-                  : '#64748b',
+                    ? '#3b82f6'
+                    : isDark
+                      ? '#a3a3a3'
+                      : '#64748b',
               },
             ]}
           >
             {isClockedIn
               ? 'ON DUTY'
               : isShiftCompleted
-              ? 'COMPLETED'
-              : 'NOT CHECKED IN'}
+                ? 'COMPLETED'
+                : 'NOT CHECKED IN'}
           </Text>
         </View>
       </View>
@@ -569,8 +580,8 @@ export const AttendancePunchHero: React.FC<AttendancePunchHeroProps> = ({
                     color: isClockedIn
                       ? '#10b981'
                       : isDark
-                      ? '#ffffff'
-                      : '#0f172a',
+                        ? '#ffffff'
+                        : '#0f172a',
                   },
                 ]}
               >
@@ -704,6 +715,7 @@ export const AttendancePunchHero: React.FC<AttendancePunchHeroProps> = ({
                   },
                 ]}
                 onPress={() => setShowCheckoutModal(false)}
+                disabled={actionLoading}
               >
                 <Text
                   style={[
@@ -716,8 +728,12 @@ export const AttendancePunchHero: React.FC<AttendancePunchHeroProps> = ({
               </TouchableOpacity>
 
               <TouchableOpacity
-                style={styles.modalConfirmBtn}
+                style={[
+                  styles.modalConfirmBtn,
+                  actionLoading && { opacity: 0.7 },
+                ]}
                 onPress={confirmCheckout}
+                disabled={actionLoading}
               >
                 <Text style={styles.modalConfirmText}>Punch Out</Text>
               </TouchableOpacity>
