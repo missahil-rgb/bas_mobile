@@ -258,8 +258,29 @@ export default function StaffPenaltyScreen() {
           </Text>
         </View>
 
-        {/* Right Symmetrical Placeholder */}
-        <View style={styles.headerPlaceholder} />
+        {/* Right Corner Refresh Button - Matches Leave Page */}
+        <View style={styles.headerRightWrap}>
+          <TouchableOpacity
+            style={[
+              styles.refreshNavBtn,
+              { backgroundColor: isDark ? '#222222' : '#f1f5f9' },
+            ]}
+            activeOpacity={0.7}
+            onPress={onRefresh}
+            disabled={refreshing}
+            accessibilityLabel="Refresh Penalties"
+          >
+            {refreshing ? (
+              <ActivityIndicator size="small" color={Brand.orange} />
+            ) : (
+              <Feather
+                name="refresh-cw"
+                size={13}
+                color={theme.textSecondary}
+              />
+            )}
+          </TouchableOpacity>
+        </View>
       </View>
 
       {/* Swipe gesture container: horizontal swiping switches between My Penalties & All Staff */}
@@ -449,8 +470,17 @@ const styles = StyleSheet.create({
     fontWeight: '800',
     letterSpacing: -0.2,
   },
-  headerPlaceholder: {
-    width: 50,
+  headerRightWrap: {
+    minWidth: 50,
+    alignItems: 'flex-end',
+    justifyContent: 'center',
+  },
+  refreshNavBtn: {
+    width: 32,
+    height: 32,
+    borderRadius: 8,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   scrollContainer: {
     paddingHorizontal: 16,
