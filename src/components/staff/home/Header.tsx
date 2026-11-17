@@ -14,6 +14,7 @@ interface HeaderProps {
   subtitle?: string;
   rightAction?: React.ReactNode;
   onProfilePress?: () => void;
+  transparentBg?: boolean;
 }
 
 export const Header: React.FC<HeaderProps> = ({
@@ -21,6 +22,7 @@ export const Header: React.FC<HeaderProps> = ({
   subtitle,
   rightAction,
   onProfilePress,
+  transparentBg,
 }) => {
   const { user, portal, refreshUser, apiUrl, isAdministrator, switchPortal } = useAuth();
   const { unreadCount, openNotificationModal } = useNotifications();
@@ -97,8 +99,12 @@ export const Header: React.FC<HeaderProps> = ({
       style={[
         styles.container,
         {
-          backgroundColor: theme.headerBg,
-          borderBottomColor: theme.headerBorder,
+          backgroundColor: transparentBg ? 'transparent' : theme.headerBg,
+          borderBottomColor: transparentBg
+            ? isDark
+              ? 'rgba(255, 255, 255, 0.08)'
+              : 'rgba(249, 115, 22, 0.14)'
+            : theme.headerBorder,
         },
       ]}
     >
@@ -227,8 +233,8 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'center',
     paddingHorizontal: 16,
-    paddingTop: 12,
-    paddingBottom: 12,
+    paddingTop: 8,
+    paddingBottom: 8,
     borderBottomWidth: 1,
   },
   leftRow: {

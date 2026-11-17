@@ -1,3 +1,5 @@
+// Breadcrumb: bas_mobile/src/components/staff/home/StaffShiftWidget.tsx
+
 import React, { useState } from 'react';
 import {
   View,
@@ -66,26 +68,17 @@ export const StaffShiftWidget: React.FC<StaffShiftWidgetProps> = ({
 
   const checkInFormatted = todaysAttendance?.checkInTime
     ? new Date(todaysAttendance.checkInTime).toLocaleTimeString([], {
-      hour: '2-digit',
-      minute: '2-digit',
-    })
+        hour: '2-digit',
+        minute: '2-digit',
+      })
     : '--:--';
 
   const checkOutFormatted = todaysAttendance?.checkOutTime
     ? new Date(todaysAttendance.checkOutTime).toLocaleTimeString([], {
-      hour: '2-digit',
-      minute: '2-digit',
-    })
+        hour: '2-digit',
+        minute: '2-digit',
+      })
     : '--:--';
-
-  const employeeDisplayName =
-    userName ||
-    user?.name ||
-    `${user?.firstName || ''} ${user?.lastName || ''}`.trim() ||
-    user?.employee?.name ||
-    `${user?.employee?.firstName || ''} ${user?.employee?.lastName || ''}`.trim() ||
-    user?.username ||
-    'Employee';
 
   const getModeLabel = (mode: string) => {
     switch (mode) {
@@ -115,29 +108,28 @@ export const StaffShiftWidget: React.FC<StaffShiftWidgetProps> = ({
     }
   };
 
-  // Dynamic professional theme colors for the circular punch dial (matching Mark Attendance)
+  // Dynamic theme colors for the circular punch dial
   const getCircleTheme = () => {
     if (isShiftActive) {
       return {
         bg: isDark ? '#061c14' : '#f0fdf4',
         border: '#10b981',
-        outerBorder: isDark ? 'rgba(16, 185, 129, 0.20)' : 'rgba(16, 185, 129, 0.15)',
+        outerBorder: isDark ? 'rgba(16, 185, 129, 0.18)' : 'rgba(16, 185, 129, 0.12)',
         iconColor: '#10b981',
-        iconBg: isDark ? 'rgba(16, 185, 129, 0.14)' : '#dcfce7',
+        iconBg: isDark ? 'rgba(16, 185, 129, 0.15)' : '#dcfce7',
         titleColor: isDark ? '#ffffff' : '#0f172a',
         badgeColor: '#10b981',
         badgeBg: isDark ? 'rgba(16, 185, 129, 0.14)' : '#dcfce7',
         badgeText: 'ON DUTY',
         iconName: 'log-out' as keyof typeof Feather.glyphMap,
         title: 'PUNCH OUT',
-        subtitle: `Working duration: ${workingHoursDisplay}`,
       };
     }
     if (isShiftCompleted) {
       return {
         bg: isDark ? '#0c1527' : '#f8fafc',
         border: '#3b82f6',
-        outerBorder: isDark ? 'rgba(59, 130, 246, 0.20)' : 'rgba(59, 130, 246, 0.15)',
+        outerBorder: isDark ? 'rgba(59, 130, 246, 0.18)' : 'rgba(59, 130, 246, 0.12)',
         iconColor: '#3b82f6',
         iconBg: isDark ? 'rgba(59, 130, 246, 0.14)' : '#dbeafe',
         titleColor: isDark ? '#ffffff' : '#0f172a',
@@ -146,23 +138,20 @@ export const StaffShiftWidget: React.FC<StaffShiftWidgetProps> = ({
         badgeText: 'COMPLETED',
         iconName: 'check-circle' as keyof typeof Feather.glyphMap,
         title: 'SHIFT DONE',
-        subtitle: `Total logged: ${workingHoursDisplay}`,
       };
     }
-    // Professional Executive Dial (Refined, no loud overwhelming orange)
     return {
-      bg: isDark ? '#141722' : '#ffffff',
-      border: isDark ? '#2e384d' : '#e2e8f0',
-      outerBorder: isDark ? 'rgba(255, 255, 255, 0.05)' : '#f1f5f9',
+      bg: isDark ? '#161922' : '#ffffff',
+      border: isDark ? '#334155' : '#cbd5e1',
+      outerBorder: isDark ? 'rgba(249, 115, 22, 0.14)' : '#fff7ed',
       iconColor: Brand.orange,
       iconBg: isDark ? 'rgba(249, 115, 22, 0.12)' : '#fff7ed',
       titleColor: isDark ? '#ffffff' : '#0f172a',
-      badgeColor: isDark ? '#94a3b8' : '#64748b',
-      badgeBg: isDark ? 'rgba(255, 255, 255, 0.06)' : '#f1f5f9',
-      badgeText: 'READY TO CLOCK IN',
+      badgeColor: Brand.orange,
+      badgeBg: isDark ? 'rgba(249, 115, 22, 0.12)' : '#fff7ed',
+      badgeText: 'READY',
       iconName: 'log-in' as keyof typeof Feather.glyphMap,
       title: 'PUNCH IN',
-      subtitle: 'Tap to mark attendance',
     };
   };
 
@@ -170,195 +159,218 @@ export const StaffShiftWidget: React.FC<StaffShiftWidgetProps> = ({
 
   return (
     <View style={styles.container}>
-      {/* Sleek Mobile Card */}
-      <View
-        style={[
-          styles.card,
-          {
-            backgroundColor: isDark ? '#141414' : '#ffffff',
-            borderColor: isDark ? '#262626' : '#e2e8f0',
-          },
-        ]}
-      >
-        {/* Top Metadata Pills: Date + Office Wi-Fi shifted directly beside Date */}
-        <View style={styles.topRow}>
+      {/* 1. Direct Section Header: Title, Live Status Badge & Verification Mode Picker */}
+      <View style={styles.sectionHeader}>
+        <View style={styles.sectionTitleRow}>
+          <Feather name="check-circle" size={13} color={Brand.orange} />
+          <Text style={[styles.sectionTitle, { color: isDark ? '#ffffff' : '#0f172a' }]}>
+            Shift Attendance
+          </Text>
           <View
             style={[
-              styles.pill,
-              {
-                backgroundColor: isDark ? '#1f1f1f' : '#f8fafc',
-                borderColor: isDark ? '#2a2a2a' : '#e2e8f0',
-              },
+              styles.liveBadge,
+              { backgroundColor: circleTheme.badgeBg },
             ]}
           >
-            <Feather name="calendar" size={11} color={Brand.orange} />
-            <Text style={[styles.pillText, { color: theme.textSecondary }]}>
-              {currentDateDisplay}
+            <View style={[styles.liveDot, { backgroundColor: circleTheme.badgeColor }]} />
+            <Text style={[styles.liveBadgeText, { color: circleTheme.badgeColor }]}>
+              {circleTheme.badgeText}
             </Text>
           </View>
-
-          {/* Mode Selector Pill ("Office Wi-Fi") shifted directly beside Date */}
-          <TouchableOpacity
-            style={[
-              styles.pill,
-              {
-                backgroundColor: isDark ? 'rgba(99,102,241,0.12)' : '#e0e7ff',
-                borderColor: isDark ? 'rgba(99,102,241,0.3)' : '#c7d2fe',
-              },
-            ]}
-            onPress={() => setModeModalVisible(true)}
-            activeOpacity={0.7}
-          >
-            <Feather
-              name={getModeIcon(selectedMarkMode)}
-              size={11}
-              color="#6366f1"
-            />
-            <Text style={[styles.pillText, { color: '#4f46e5' }]}>
-              {getModeLabel(selectedMarkMode)}
-            </Text>
-            <Feather name="chevron-down" size={11} color="#4f46e5" />
-          </TouchableOpacity>
         </View>
 
-        {/* Main Welcome Row: Employee Info on Left & Professional Compact Punch In Dial on Right */}
-        <View style={styles.welcomeRow}>
-          <View style={styles.welcomeLeftCol}>
-            <Text style={[styles.welcomeLabel, { color: theme.textMuted }]}>
-              Welcome back,
-            </Text>
-            <Text
-              style={[
-                styles.employeeNameText,
-                { color: isDark ? '#ffffff' : '#0f172a' },
-              ]}
-              numberOfLines={1}
-            >
-              {employeeDisplayName}
-            </Text>
+        {/* Mode Selector Pill (Tap to Switch Mode) */}
+        <TouchableOpacity
+          style={[
+            styles.modePill,
+            {
+              backgroundColor: isDark ? 'rgba(99,102,241,0.12)' : '#eef2ff',
+              borderColor: isDark ? 'rgba(99,102,241,0.28)' : '#c7d2fe',
+            },
+          ]}
+          onPress={() => setModeModalVisible(true)}
+          activeOpacity={0.7}
+        >
+          <Feather
+            name={getModeIcon(selectedMarkMode)}
+            size={11}
+            color="#6366f1"
+          />
+          <Text style={[styles.modePillText, { color: '#4f46e5' }]}>
+            {getModeLabel(selectedMarkMode)}
+          </Text>
+          <Feather name="chevron-down" size={10} color="#4f46e5" />
+        </TouchableOpacity>
+      </View>
 
-            <View style={styles.statusBadgeRow}>
+      {/* 2. Direct Main Content (No Card Container): Status & Timings on Left, Tactile Dial on Right */}
+      <View style={styles.directContentRow}>
+        {/* Left: Date, Live Shift Headline, Duration & Direct Timing Chips */}
+        <View style={styles.directInfoCol}>
+          <Text style={[styles.dateText, { color: isDark ? '#737373' : '#64748b' }]}>
+            {currentDateDisplay}
+          </Text>
+
+          <Text
+            style={[
+              styles.headlineText,
+              { color: isDark ? '#ffffff' : '#0f172a' },
+            ]}
+            numberOfLines={1}
+          >
+            {isShiftCompleted
+              ? 'Workday Completed'
+              : isShiftActive
+                ? 'Shift in Progress'
+                : 'Ready to Punch In'}
+          </Text>
+
+          <Text
+            style={[
+              styles.statusSubtitle,
+              { color: isDark ? '#a3a3a3' : '#64748b' },
+            ]}
+            numberOfLines={2}
+          >
+            {isShiftCompleted
+              ? `Total logged: ${workingHoursDisplay}`
+              : isShiftActive
+                ? `Clocked in at ${checkInFormatted} • ${workingHoursDisplay}`
+                : 'Tap dial to record your shift start'}
+          </Text>
+
+          {/* Clean Direct Timing Chips (Shown when clocked in or completed) */}
+          {(hasCheckedIn || isShiftCompleted) && (
+            <View style={styles.timeChipsRow}>
               <View
                 style={[
-                  styles.statusIndicator,
+                  styles.timeChip,
                   {
-                    backgroundColor: isShiftCompleted
-                      ? '#3b82f6'
-                      : isShiftActive
-                        ? '#10b981'
-                        : '#f59e0b',
+                    backgroundColor: isDark ? '#1a1a1a' : '#f1f5f9',
+                    borderColor: isDark ? '#262626' : '#e2e8f0',
                   },
                 ]}
-              />
-              <Text
-                style={[
-                  styles.statusSubtitle,
-                  { color: isDark ? '#a3a3a3' : '#64748b' },
-                ]}
-                numberOfLines={2}
               >
-                {isShiftCompleted
-                  ? `Shift Completed • ${checkInFormatted} — ${checkOutFormatted}`
-                  : isShiftActive
-                    ? `Shift in Progress • Clocked in at ${checkInFormatted}`
-                    : 'Ready to mark attendance'}
-              </Text>
+                <Feather name="arrow-down-left" size={11} color="#10b981" />
+                <Text style={[styles.timeChipLabel, { color: isDark ? '#737373' : '#64748b' }]}>
+                  IN
+                </Text>
+                <Text style={[styles.timeChipValue, { color: isDark ? '#ffffff' : '#0f172a' }]}>
+                  {checkInFormatted}
+                </Text>
+              </View>
+
+              {hasCheckedOut && (
+                <View
+                  style={[
+                    styles.timeChip,
+                    {
+                      backgroundColor: isDark ? '#1a1a1a' : '#f1f5f9',
+                      borderColor: isDark ? '#262626' : '#e2e8f0',
+                    },
+                  ]}
+                >
+                  <Feather name="arrow-up-right" size={11} color="#3b82f6" />
+                  <Text style={[styles.timeChipLabel, { color: isDark ? '#737373' : '#64748b' }]}>
+                    OUT
+                  </Text>
+                  <Text style={[styles.timeChipValue, { color: isDark ? '#ffffff' : '#0f172a' }]}>
+                    {checkOutFormatted}
+                  </Text>
+                </View>
+              )}
             </View>
-          </View>
+          )}
+        </View>
 
-          {/* Compact Executive Circular Punch In / Out Dial Beside Employee Name */}
-          <View style={styles.compactCircleChassisWrapper}>
-            <View
+        {/* Right: Tactile Circular Punch Dial Sitting Directly on the Dashboard */}
+        <View style={styles.dialChassisWrapper}>
+          <View
+            style={[
+              styles.dialChassis,
+              {
+                backgroundColor: circleTheme.outerBorder,
+                borderColor: isDark
+                  ? 'rgba(255, 255, 255, 0.08)'
+                  : 'rgba(0, 0, 0, 0.06)',
+              },
+            ]}
+          >
+            <TouchableOpacity
               style={[
-                styles.compactCircleChassis,
+                styles.dialButton,
                 {
-                  backgroundColor: circleTheme.outerBorder,
-                  borderColor: isDark
-                    ? 'rgba(255, 255, 255, 0.08)'
-                    : 'rgba(0, 0, 0, 0.06)',
+                  backgroundColor: circleTheme.bg,
+                  borderColor: circleTheme.border,
                 },
+                actionLoading && { opacity: 0.75 },
               ]}
+              onPress={onClockAction}
+              disabled={actionLoading || isShiftCompleted}
+              activeOpacity={0.82}
             >
-              <TouchableOpacity
-                style={[
-                  styles.compactCircleButton,
-                  {
-                    backgroundColor: circleTheme.bg,
-                    borderColor: circleTheme.border,
-                  },
-                  actionLoading && { opacity: 0.75 },
-                ]}
-                onPress={onClockAction}
-                disabled={actionLoading || isShiftCompleted}
-                activeOpacity={0.85}
-              >
-                {actionLoading ? (
-                  <ActivityIndicator size="small" color={circleTheme.iconColor} />
-                ) : (
-                  <View style={styles.compactCircleInner}>
-                    <View
-                      style={[
-                        styles.compactIconCircled,
-                        {
-                          backgroundColor: circleTheme.iconBg,
-                          borderColor: circleTheme.border,
-                        },
-                      ]}
-                    >
-                      <Feather
-                        name={circleTheme.iconName}
-                        size={19}
-                        color={circleTheme.iconColor}
-                      />
-                    </View>
+              {actionLoading ? (
+                <ActivityIndicator size="small" color={circleTheme.iconColor} />
+              ) : (
+                <View style={styles.dialInner}>
+                  <View
+                    style={[
+                      styles.dialIconWrap,
+                      {
+                        backgroundColor: circleTheme.iconBg,
+                        borderColor: circleTheme.border,
+                      },
+                    ]}
+                  >
+                    <Feather
+                      name={circleTheme.iconName}
+                      size={18}
+                      color={circleTheme.iconColor}
+                    />
+                  </View>
 
+                  <Text
+                    style={[
+                      styles.dialActionTitle,
+                      { color: circleTheme.titleColor },
+                    ]}
+                    numberOfLines={1}
+                  >
+                    {circleTheme.title}
+                  </Text>
+
+                  <View
+                    style={[
+                      styles.dialMiniBadge,
+                      { backgroundColor: circleTheme.badgeBg },
+                    ]}
+                  >
                     <Text
                       style={[
-                        styles.compactCircleActionTitle,
-                        { color: circleTheme.titleColor },
+                        styles.dialMiniBadgeText,
+                        { color: circleTheme.badgeColor },
                       ]}
                       numberOfLines={1}
                     >
-                      {circleTheme.title}
+                      {circleTheme.badgeText}
                     </Text>
-
-                    <View
-                      style={[
-                        styles.statusPillSmall,
-                        { backgroundColor: circleTheme.badgeBg },
-                      ]}
-                    >
-                      <Text
-                        style={[
-                          styles.statusPillSmallText,
-                          { color: circleTheme.badgeColor },
-                        ]}
-                        numberOfLines={1}
-                      >
-                        {isShiftActive
-                          ? 'ON DUTY'
-                          : isShiftCompleted
-                            ? 'COMPLETED'
-                            : 'READY'}
-                      </Text>
-                    </View>
                   </View>
-                )}
-              </TouchableOpacity>
-            </View>
+                </View>
+              )}
+            </TouchableOpacity>
           </View>
         </View>
-
-        {/* Error notification if any */}
-        {attendanceError ? (
-          <View style={styles.errorBanner}>
-            <Feather name="alert-triangle" size={13} color="#ef4444" />
-            <Text style={styles.errorText}>{attendanceError}</Text>
-          </View>
-        ) : null}
       </View>
 
-      {/* Confirmation Modal for Checkout */}
+      {/* Inline Attendance Error Banner (Direct, No Card Box) */}
+      {attendanceError ? (
+        <View style={styles.errorBanner}>
+          <Feather name="alert-triangle" size={13} color="#ef4444" />
+          <Text style={styles.errorText}>{attendanceError}</Text>
+        </View>
+      ) : null}
+
+      {/* Checkout Confirmation Modal */}
       <Modal
         visible={showCheckoutConfirm}
         transparent
@@ -480,133 +492,165 @@ const styles = StyleSheet.create({
   container: {
     marginBottom: 16,
   },
-  card: {
-    borderRadius: 20,
-    borderWidth: 1,
-    padding: 16,
-    ...Platform.select({
-      ios: {
-        shadowColor: '#000',
-        shadowOffset: { width: 0, height: 3 },
-        shadowOpacity: 0.05,
-        shadowRadius: 8,
-      },
-      android: {
-        elevation: 2,
-      },
-    }),
-  },
-  topRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    marginBottom: 14,
-  },
-  pill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 8,
-    borderWidth: 1,
-  },
-  pillText: {
-    fontSize: 11,
-    fontWeight: '700',
-    letterSpacing: 0.2,
-  },
-  welcomeRow: {
+  sectionHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    marginBottom: 8,
+    paddingHorizontal: 2,
+  },
+  sectionTitleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  sectionTitle: {
+    fontSize: 12.5,
+    fontWeight: '700',
+    letterSpacing: -0.2,
+  },
+  liveBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 6,
+  },
+  liveDot: {
+    width: 5,
+    height: 5,
+    borderRadius: 2.5,
+  },
+  liveBadgeText: {
+    fontSize: 9,
+    fontWeight: '800',
+    letterSpacing: 0.3,
+  },
+  modePill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 8,
+    paddingVertical: 3.5,
+    borderRadius: 12,
+    borderWidth: 1,
+  },
+  modePillText: {
+    fontSize: 10.5,
+    fontWeight: '700',
+    letterSpacing: 0.2,
+  },
+  directContentRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 2,
+    paddingVertical: 4,
     gap: 12,
   },
-  welcomeLeftCol: {
+  directInfoCol: {
     flex: 1,
     paddingRight: 4,
   },
-  welcomeLabel: {
-    fontSize: 16,
-    fontWeight: '700',
-    letterSpacing: 0.3,
+  dateText: {
+    fontSize: 11,
+    fontWeight: '600',
+    letterSpacing: 0.2,
     marginBottom: 2,
   },
-  employeeNameText: {
-    fontSize: 19,
-    fontWeight: '900',
+  headlineText: {
+    fontSize: 18,
+    fontWeight: '800',
     letterSpacing: -0.3,
-    marginBottom: 4,
-  },
-  statusBadgeRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: 6,
-    marginTop: 2,
-  },
-  statusIndicator: {
-    width: 7,
-    height: 7,
-    borderRadius: 3.5,
-    marginTop: 4,
+    marginBottom: 2,
   },
   statusSubtitle: {
-    flex: 1,
     fontSize: 11.5,
-    fontWeight: '600',
-    lineHeight: 15,
+    fontWeight: '500',
+    lineHeight: 16,
   },
-  compactCircleChassisWrapper: {
+  timeChipsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    marginTop: 8,
+  },
+  timeChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 7,
+    paddingVertical: 3,
+    borderRadius: 6,
+    borderWidth: 1,
+  },
+  timeChipLabel: {
+    fontSize: 9,
+    fontWeight: '800',
+    letterSpacing: 0.2,
+  },
+  timeChipValue: {
+    fontSize: 10.5,
+    fontWeight: '700',
+  },
+  dialChassisWrapper: {
     alignItems: 'center',
     justifyContent: 'center',
   },
-  compactCircleChassis: {
-    width: 116,
-    height: 116,
-    borderRadius: 58,
+  dialChassis: {
+    width: 98,
+    height: 98,
+    borderRadius: 49,
     borderWidth: 1.5,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  compactCircleButton: {
-    width: 102,
-    height: 102,
-    borderRadius: 51,
+  dialButton: {
+    width: 86,
+    height: 86,
+    borderRadius: 43,
     borderWidth: 2,
     alignItems: 'center',
     justifyContent: 'center',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 3 },
-    shadowOpacity: 0.12,
-    shadowRadius: 8,
-    elevation: 4,
+    ...Platform.select({
+      ios: {
+        shadowColor: '#000',
+        shadowOffset: { width: 0, height: 2 },
+        shadowOpacity: 0.1,
+        shadowRadius: 6,
+      },
+      android: {
+        elevation: 3,
+      },
+    }),
   },
-  compactCircleInner: {
+  dialInner: {
     alignItems: 'center',
     justifyContent: 'center',
   },
-  compactIconCircled: {
-    width: 38,
-    height: 38,
-    borderRadius: 12,
+  dialIconWrap: {
+    width: 30,
+    height: 30,
+    borderRadius: 15,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 4,
+    marginBottom: 2,
   },
-  compactCircleActionTitle: {
-    fontSize: 12,
+  dialActionTitle: {
+    fontSize: 10.5,
     fontWeight: '900',
-    letterSpacing: 0.6,
-    marginBottom: 3,
+    letterSpacing: 0.4,
+    marginBottom: 2,
   },
-  statusPillSmall: {
-    paddingHorizontal: 7,
-    paddingVertical: 2,
-    borderRadius: 5,
+  dialMiniBadge: {
+    paddingHorizontal: 5,
+    paddingVertical: 1,
+    borderRadius: 4,
   },
-  statusPillSmallText: {
-    fontSize: 8,
+  dialMiniBadgeText: {
+    fontSize: 7.5,
     fontWeight: '800',
     letterSpacing: 0.3,
   },
@@ -618,7 +662,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 6,
     borderRadius: 8,
-    marginTop: 10,
+    marginTop: 8,
   },
   errorText: {
     color: '#ef4444',

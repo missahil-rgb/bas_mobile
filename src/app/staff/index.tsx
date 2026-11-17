@@ -6,6 +6,7 @@ import {
   RefreshControl,
   View,
   ActivityIndicator,
+  Image,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
@@ -637,9 +638,21 @@ export default function StaffHomeScreen() {
 
   return (
     <SafeAreaView
-      style={[styles.safeArea, { backgroundColor: theme.headerBg }]}
+      style={styles.safeArea}
+      edges={['top', 'left', 'right']}
     >
-      <Header />
+      {/* Light orange and white mix gradient behind the home page items */}
+      <Image
+        source={
+          isDark
+            ? require('../../../assets/images/home-gradient-bg-dark.png')
+            : require('../../../assets/images/home-gradient-bg.png')
+        }
+        style={StyleSheet.absoluteFill}
+        resizeMode="cover"
+      />
+
+      <Header transparentBg={!isDark} />
 
       {isLoading ? (
         <View style={styles.loadingContainer}>
@@ -647,7 +660,7 @@ export default function StaffHomeScreen() {
         </View>
       ) : (
         <ScrollView
-          style={[styles.container, { backgroundColor: theme.background }]}
+          style={styles.container}
           contentContainerStyle={styles.content}
           showsVerticalScrollIndicator={false}
           refreshControl={
@@ -748,7 +761,6 @@ export default function StaffHomeScreen() {
 const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
-    paddingTop: Platform.OS === 'android' ? 25 : 0,
   },
   container: {
     flex: 1,
