@@ -68,6 +68,6 @@ const styles = StyleSheet.create({
     backgroundColor: '#f8fafc',
   },
   content: {
-    paddingBottom: 40,
+    paddingBottom: 96,
   },
 });

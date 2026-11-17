@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import {
   View,
   Text,
@@ -10,6 +10,7 @@ import {
   ActivityIndicator,
   Platform,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Feather } from '@expo/vector-icons';
 import { Brand } from '../../../constants/theme';
 import { useTheme } from '../../../hooks/useTheme';
@@ -44,7 +45,10 @@ export const FmsTaskTab: React.FC<FmsTaskTabProps> = ({
   onCountsChange,
 }) => {
   const { theme, isDark } = useTheme();
+  const insets = useSafeAreaInsets();
+  const bottomPadding = Math.max(insets.bottom + 104, 130);
 
+  const flatListRef = useRef<FlatList<TableRow>>(null);
   const [tabMode, setTabMode] = useState<TabMode>('my-tasks');
   const [tasks, setTasks] = useState<TableRow[]>([]);
   const [loading, setLoading] = useState(false);
@@ -289,13 +293,27 @@ export const FmsTaskTab: React.FC<FmsTaskTabProps> = ({
     setIsViewModalOpen(true);
   }, []);
 
+  const handleToggleExpand = useCallback((expanded: boolean, index?: number) => {
+    if (expanded && typeof index === 'number' && index >= 0) {
+      setTimeout(() => {
+        flatListRef.current?.scrollToIndex({
+          index,
+          animated: true,
+          viewPosition: 0,
+        });
+      }, 150);
+    }
+  }, []);
+
   const renderTaskItem = useCallback(
-    ({ item }: { item: TableRow }) => (
+    ({ item, index }: { item: TableRow; index: number }) => (
       <FmsTaskCard
         item={item}
+        index={index}
         activeTab={tabMode}
         onExecute={handleExecute}
         onView={handleView}
+        onToggleExpand={handleToggleExpand}
         employeeMap={employeeMap}
         clientMap={clientMap}
         clientContactMap={clientContactMap}
@@ -303,7 +321,7 @@ export const FmsTaskTab: React.FC<FmsTaskTabProps> = ({
         templateMap={templateMap}
       />
     ),
-    [tabMode, handleExecute, handleView, employeeMap, clientMap, clientContactMap, departmentMap, templateMap]
+    [tabMode, handleExecute, handleView, handleToggleExpand, employeeMap, clientMap, clientContactMap, departmentMap, templateMap]
   );
 
   const keyExtractor = useCallback((item: TableRow, index: number) => {
@@ -455,10 +473,14 @@ export const FmsTaskTab: React.FC<FmsTaskTabProps> = ({
         </View>
       ) : (
         <FlatList
+          ref={flatListRef}
           data={displayedTasks}
           renderItem={renderTaskItem}
           keyExtractor={keyExtractor}
-          contentContainerStyle={styles.listContent}
+          contentContainerStyle={[
+            styles.listContent,
+            { paddingBottom: bottomPadding },
+          ]}
           showsVerticalScrollIndicator={false}
           onEndReached={handleEndReached}
           onEndReachedThreshold={0.4}
@@ -467,6 +489,12 @@ export const FmsTaskTab: React.FC<FmsTaskTabProps> = ({
           updateCellsBatchingPeriod={50}
           windowSize={7}
           removeClippedSubviews={Platform.OS !== 'web'}
+          onScrollToIndexFailed={(info) => {
+            flatListRef.current?.scrollToOffset({
+              offset: Math.max(0, info.highestMeasuredFrameIndex * 140),
+              animated: true,
+            });
+          }}
           refreshControl={
             <RefreshControl
               refreshing={refreshing}
@@ -557,7 +585,7 @@ const styles = StyleSheet.create({
   },
   listContent: {
     padding: 16,
-    paddingBottom: 30,
+    paddingBottom: 130,
   },
   centerBox: {
     flex: 1,

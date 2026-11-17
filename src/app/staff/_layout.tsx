@@ -7,6 +7,7 @@ import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../context/ThemeContext';
 import { useChat } from '../../context/ChatContext';
 import { Brand } from '../../constants/theme';
+import { LiquidGlassTabBar } from '../../components/navigation/LiquidGlassTabBar';
 
 export default function StaffTabLayout() {
   const { isAuthenticated, isLoading, portal } = useAuth();
@@ -36,39 +37,9 @@ export default function StaffTabLayout() {
   return (
     <Tabs
       backBehavior="history"
+      tabBar={(props) => <LiquidGlassTabBar {...props} />}
       screenOptions={{
         headerShown: false,
-        tabBarActiveTintColor: theme.primary,
-        tabBarInactiveTintColor: theme.textMuted,
-        tabBarStyle: {
-          backgroundColor: theme.tabBarBg,
-          borderTopColor: theme.tabBarBorder,
-          borderTopWidth: 1,
-          height: tabHeight,
-          paddingBottom: bottomPadding,
-          paddingTop: 8,
-          ...Platform.select({
-            ios: {
-              shadowColor: '#000',
-              shadowOffset: { width: 0, height: -2 },
-              shadowOpacity: isDark ? 0.35 : 0.05,
-              shadowRadius: 8,
-            },
-            android: {
-              elevation: 8,
-            },
-            web: {
-              boxShadow: isDark
-                ? '0 -2px 10px rgba(0,0,0,0.4)'
-                : '0 -2px 10px rgba(0,0,0,0.04)',
-            },
-          }),
-        },
-        tabBarLabelStyle: {
-          fontSize: 11,
-          fontWeight: '700',
-          letterSpacing: 0.2,
-        },
       }}
     >
       <Tabs.Screen

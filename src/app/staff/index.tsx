@@ -6,7 +6,6 @@ import {
   RefreshControl,
   View,
   ActivityIndicator,
-  Image,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
@@ -16,19 +15,19 @@ import { Brand } from '../../constants/theme';
 import { getCurrentLocation } from '../../utils/locationHelper';
 import {
   EnhancedFmsTask,
-  TaskStats,
   normalizeEvent,
 } from '../../staff/utils/staffHelpers';
 import {
   Header,
+  HomeGradientBackground,
   StaffTaskCarousel,
   StaffShiftWidget,
   StaffMetricsGrid,
   StaffAttentionBanner,
-  StaffWorkflowsDeck,
   StaffQuickHub,
   StaffAgendaTimeline,
 } from '../../components/staff/home';
+import { hapticFeedback } from '../../utils/haptics';
 
 export default function StaffHomeScreen() {
   const { token, user, apiUrl, hasCapability } = useAuth();
@@ -51,6 +50,8 @@ export default function StaffHomeScreen() {
   const [grievanceTasks, setGrievanceTasks] = useState<any[]>([]);
 
   const [attendanceError, setAttendanceError] = useState<string | null>(null);
+  const [employeeScore, setEmployeeScore] = useState<number | null>(null);
+  const [scoreLoading, setScoreLoading] = useState<boolean>(true);
 
   const currentDateDisplay = new Date().toLocaleDateString('en-US', {
     weekday: 'short',
@@ -58,11 +59,33 @@ export default function StaffHomeScreen() {
     day: 'numeric',
   });
 
+  const getCurrentWeekRange = useCallback(() => {
+    const now = new Date();
+    const day = now.getDay();
+    const diffToMonday = day === 0 ? -6 : 1 - day;
+    const monday = new Date(now);
+    monday.setDate(now.getDate() + diffToMonday);
+
+    const sunday = new Date(monday);
+    sunday.setDate(monday.getDate() + 6);
+
+    const pad = (n: number) => String(n).padStart(2, '0');
+    const format = (d: Date) =>
+      `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+
+    return {
+      fromStr: format(monday),
+      toStr: format(sunday),
+    };
+  }, []);
+
   const [data, setData] = useState({
     attendanceHistory: [] as any[],
     todaysAttendance: null as any,
     leaveBalances: [] as any[],
     leaveBreakdown: [] as any[],
+    totalLeaveQuota: 0,
+    totalLeaveUsed: 0,
     claimAmount: 0,
     penalties: 0,
     activePenaltiesList: [] as any[],
@@ -156,6 +179,9 @@ export default function StaffHomeScreen() {
         ? `${apiUrl}/attendance?employeeId=${empId}`
         : `${apiUrl}/attendance`;
 
+      const { fromStr, toStr } = getCurrentWeekRange();
+      const scoreUrl = `${apiUrl}/admin-score/overview?from=${fromStr}&to=${toStr}`;
+
       const [
         attData,
         balData,
@@ -171,6 +197,7 @@ export default function StaffHomeScreen() {
         helpRes,
         grievanceOwnRes,
         grievanceAssignedRes,
+        scoreRes,
       ] = await Promise.allSettled([
         safeFetch(attUrl),
         safeFetch(`${apiUrl}/leave-balances`),
@@ -190,6 +217,7 @@ export default function StaffHomeScreen() {
         safeFetch(`${apiUrl}/help/dashboard`),
         safeFetch(`${apiUrl}/grievances/mine`),
         safeFetch(`${apiUrl}/grievances/assigned`),
+        safeFetch(scoreUrl),
       ]);
 
       // Process FMS Tasks
@@ -266,8 +294,8 @@ export default function StaffHomeScreen() {
         const todo = Array.isArray(val?.todo)
           ? val.todo
           : Array.isArray(val?.data?.todo)
-          ? val.data.todo
-          : [];
+            ? val.data.todo
+            : [];
         setHelpTasks(
           todo.filter((t: any) => {
             const st = String(t.status || '').toUpperCase();
@@ -354,7 +382,7 @@ export default function StaffHomeScreen() {
       const activeTypes = Array.isArray(types)
         ? types.filter((t: any) => t.isActive && !t.isArchived)
         : [];
-      const currentUserId = user?.userId || user?.id;
+      const currentUserId = user?.userId || user?.id || (user as any)?.employeeId;
 
       const mergedLeaves = activeTypes.map((type: any) => {
         const existing = balances.find((b: any) => {
@@ -363,9 +391,17 @@ export default function StaffHomeScreen() {
             : true;
           return b.leaveTypeId === type.id && belongsToUser;
         });
-        if (existing) return existing;
+        if (existing) {
+          return {
+            ...existing,
+            entitled: Number(existing.entitled ?? existing.balance ?? type.annualEntitlement ?? 0),
+            used: Number(existing.used ?? 0),
+          };
+        }
         return {
           leaveType: type,
+          entitled: Number(type.annualEntitlement ?? 0),
+          used: 0,
           balance: type.annualEntitlement || 0,
           available: type.annualEntitlement || 0,
           virtual: true,
@@ -380,6 +416,16 @@ export default function StaffHomeScreen() {
           name.includes('loss of pay')
         );
       });
+
+      const totalLeaveQuota = validLeaves.reduce(
+        (acc: number, curr: any) =>
+          acc + Number(curr.entitled ?? curr.balance ?? curr.available ?? curr.leaveType?.annualEntitlement ?? 0),
+        0
+      );
+      const totalLeaveUsed = validLeaves.reduce(
+        (acc: number, curr: any) => acc + Number(curr.used ?? 0),
+        0
+      );
 
       const fetchedIps = Array.isArray(ipsVal)
         ? ipsVal
@@ -396,6 +442,8 @@ export default function StaffHomeScreen() {
           name: b.leaveType?.name || 'Leave',
           count: Number(b.balance ?? b.available ?? 0),
         })),
+        totalLeaveQuota,
+        totalLeaveUsed,
         claimAmount: claims.reduce(
           (acc: number, c: any) => acc + (Number(c.amount) || 0),
           0
@@ -407,14 +455,72 @@ export default function StaffHomeScreen() {
         officeLocations: fetchedLocs,
       });
 
+      // Process Current Week Employee Score
+      if (scoreRes.status === 'fulfilled') {
+        const scoreVal: any = scoreRes.value;
+        const employees: any[] =
+          scoreVal?.data?.employees ||
+          (Array.isArray(scoreVal?.data) ? scoreVal.data : []) ||
+          (Array.isArray(scoreVal) ? scoreVal : []);
+
+        const authUser: any = user;
+        const myEmpId =
+          authUser?.employee?.id || authUser?.employeeId || authUser?.id;
+        const myName = (
+          authUser?.name ||
+          `${authUser?.firstName || ''} ${authUser?.lastName || ''}`
+        ).trim().toLowerCase();
+        const username = authUser?.username?.toLowerCase();
+
+        const myEmp = employees.find((e: any) => {
+          if (
+            myEmpId &&
+            (String(e.id) === String(myEmpId) ||
+              String(e.dbId) === String(myEmpId))
+          ) {
+            return true;
+          }
+          if (e.name && myName && e.name.trim().toLowerCase() === myName) {
+            return true;
+          }
+          if (
+            e.user?.id &&
+            authUser?.id &&
+            String(e.user.id) === String(authUser.id)
+          ) {
+            return true;
+          }
+          if (
+            e.user?.username &&
+            username &&
+            e.user.username.toLowerCase() === username
+          ) {
+            return true;
+          }
+          return false;
+        });
+
+        if (myEmp) {
+          const calcScore =
+            myEmp.totalTasks > 0 ? (myEmp.overallScore ?? 0) : 0;
+          setEmployeeScore(calcScore);
+        } else {
+          setEmployeeScore(0);
+        }
+      } else {
+        setEmployeeScore(0);
+      }
+      setScoreLoading(false);
+
       await fetchAttendanceConfig();
     } catch {
       // Keep existing state
     } finally {
       setIsLoading(false);
       setRefreshing(false);
+      setScoreLoading(false);
     }
-  }, [token, user, apiUrl, safeFetch, fetchAttendanceConfig]);
+  }, [token, user, apiUrl, safeFetch, fetchAttendanceConfig, getCurrentWeekRange]);
 
   // Initial load, IP address fetch, and periodic 60s refresh
   useEffect(() => {
@@ -437,57 +543,6 @@ export default function StaffHomeScreen() {
     fetchData();
   }, [fetchData]);
 
-  // Calculate Urgent Approaching Deadline Task
-  const urgentTask = useMemo(() => {
-    const all = [
-      ...fmsTasks.map((t) => ({
-        ...t,
-        _type: 'FMS Workflow',
-        _date: t.plannedDate || t.createdAt,
-        _title: t.uiTitle || 'Pending Step',
-        _url: '/staff/tasks',
-      })),
-      ...delegationTasks.map((t) => ({
-        ...t,
-        _type: 'Delegation',
-        _date: t.dueDate || t.createdAt,
-        _title: t.title || 'Delegation Task',
-        _url: '/staff/tasks',
-      })),
-      ...checklistTasks.map((t) => ({
-        ...t,
-        _type: 'Checklist',
-        _date: t.scheduledAt || t.createdAt,
-        _title: t.master?.taskName || 'Checklist Execution',
-        _url: '/staff/tasks',
-      })),
-      ...helpTasks.map((t) => ({
-        ...t,
-        _type: 'Help Ticket',
-        _date: t.dueDate || t.createdAt,
-        _title: t.title || t.ticketNumber || 'Help Request',
-        _url: '/staff/chat',
-      })),
-      ...grievanceTasks.map((t) => ({
-        ...t,
-        _type: 'Grievance',
-        _date: t.createdAt,
-        _title: t.subject || t.title || t.issue || 'Grievance Ticket',
-        _url: '/staff/tasks',
-      })),
-    ];
-
-    const now = Date.now();
-    const upcomingTasks = all
-      .filter((t) => t._date)
-      .map((t) => ({ ...t, _ts: new Date(t._date).getTime() }))
-      .filter((t) => t._ts > now);
-
-    if (upcomingTasks.length === 0) return null;
-    upcomingTasks.sort((a, b) => a._ts - b._ts);
-    return upcomingTasks[0];
-  }, [fmsTasks, delegationTasks, checklistTasks, helpTasks, grievanceTasks]);
-
   // Attendance Clock Action Handlers
   const todaysAttendance = data.todaysAttendance;
   const hasCheckedIn = !!todaysAttendance?.checkInTime;
@@ -506,7 +561,9 @@ export default function StaffHomeScreen() {
   }, [selectedMarkMode]);
 
   const triggerClockAction = () => {
+    if (actionLoading) return;
     if (isCheckoutPending) {
+      hapticFeedback.punchOut();
       setShowCheckoutConfirm(true);
     } else {
       executeClockAction();
@@ -514,21 +571,32 @@ export default function StaffHomeScreen() {
   };
 
   const executeClockAction = async () => {
+    if (actionLoading) return;
     setShowCheckoutConfirm(false);
     if (!token) return;
     if (isAttendanceClosedForToday) {
+      hapticFeedback.error();
       return setAttendanceError('Attendance already completed for today.');
     }
     if (!selectedMarkMode || selectedMarkMode === 'NOT_SELECTED') {
+      hapticFeedback.error();
       return setAttendanceError('Please select a valid attendance mode first.');
     }
     if (requiresFaceVerification) {
+      hapticFeedback.error();
       return setAttendanceError(
         'Face verification is required. Please use web attendance.'
       );
     }
 
     const isOut = isCheckoutPending;
+    // Immediate Press: Medium for Punch In, Heavy for Punch Out before the API call starts
+    if (isOut) {
+      hapticFeedback.punchOut();
+    } else {
+      hapticFeedback.punchIn();
+    }
+
     setActionLoading(true);
     setAttendanceError(null);
 
@@ -561,18 +629,18 @@ export default function StaffHomeScreen() {
 
       const requestBody = isOut
         ? {
-            checkOutTime: new Date().toISOString(),
-            markMode: selectedMarkMode,
-            clientIp: ipAddress,
-            ...locationPayload,
-          }
+          checkOutTime: new Date().toISOString(),
+          markMode: selectedMarkMode,
+          clientIp: ipAddress,
+          ...locationPayload,
+        }
         : {
-            checkInTime: new Date().toISOString(),
-            markMode: selectedMarkMode,
-            clientIp: ipAddress,
-            status: 'PRESENT',
-            ...locationPayload,
-          };
+          checkInTime: new Date().toISOString(),
+          markMode: selectedMarkMode,
+          clientIp: ipAddress,
+          status: 'PRESENT',
+          ...locationPayload,
+        };
 
       const response = await fetch(url, {
         method: isOut ? 'PATCH' : 'POST',
@@ -587,8 +655,12 @@ export default function StaffHomeScreen() {
         );
       }
 
+      // Confirmation Result: Success
+      hapticFeedback.success();
       await fetchData();
     } catch (e: any) {
+      // Confirmation Result: Error
+      hapticFeedback.error();
       setAttendanceError(e.message || 'Connection Error');
     } finally {
       setActionLoading(false);
@@ -601,14 +673,6 @@ export default function StaffHomeScreen() {
     checklistTasks.length +
     helpTasks.length +
     grievanceTasks.length;
-
-  const taskStats: TaskStats = {
-    fms: fmsTasks.length,
-    delegation: delegationTasks.length,
-    checklist: checklistTasks.length,
-    help: helpTasks.length,
-    grievance: grievanceTasks.length,
-  };
 
   const handleTaskAction = (type: string, task: any) => {
     switch (type) {
@@ -641,18 +705,10 @@ export default function StaffHomeScreen() {
       style={styles.safeArea}
       edges={['top', 'left', 'right']}
     >
-      {/* Light orange and white mix gradient behind the home page items */}
-      <Image
-        source={
-          isDark
-            ? require('../../../assets/images/home-gradient-bg-dark.png')
-            : require('../../../assets/images/home-gradient-bg.png')
-        }
-        style={StyleSheet.absoluteFill}
-        resizeMode="cover"
-      />
+      {/* 100% Vector Code Gradient: Eliminates image decoding lag and screen flicker */}
+      <HomeGradientBackground isDark={isDark} />
 
-      <Header transparentBg={!isDark} />
+      <Header transparentBg={true} />
 
       {isLoading ? (
         <View style={styles.loadingContainer}>
@@ -672,10 +728,11 @@ export default function StaffHomeScreen() {
             />
           }
         >
-          {/* Priority Task Carousel: 5 Closest Due Date Delegation & FMS Tasks */}
+          {/* Priority Task Carousel: 5 Closest Due Date Delegation, FMS & Checklist Tasks */}
           <StaffTaskCarousel
             fmsTasks={fmsTasks}
             delegationTasks={delegationTasks}
+            checklistTasks={checklistTasks}
             onTaskPress={(task) => handleTaskAction(task.type, task.raw)}
           />
 
@@ -709,9 +766,8 @@ export default function StaffHomeScreen() {
             onConfirmCheckout={executeClockAction}
           />
 
-          {/* 2. Immediate Attention Notice (if deadline or violation exists) */}
+          {/* 2. Immediate Attention Notice (if violation exists) */}
           <StaffAttentionBanner
-            urgentTask={urgentTask}
             activePenalties={
               hasCapability('view_own_penalties')
                 ? data.activePenaltiesList
@@ -721,11 +777,10 @@ export default function StaffHomeScreen() {
 
           {/* 3. Daily Vital Metrics (Clean 2x2 Grid) */}
           <StaffMetricsGrid
-            availableLeaves={data.leaveBreakdown.reduce(
-              (acc: number, curr: any) => acc + curr.count,
-              0
-            )}
-            leaveBreakdown={data.leaveBreakdown}
+            employeeScore={employeeScore}
+            scoreLoading={scoreLoading}
+            totalLeaveQuota={data.totalLeaveQuota}
+            totalLeaveUsed={data.totalLeaveUsed}
             claimsAmount={data.claimAmount}
             pendingTasksCount={totalPendingTasks}
             penaltiesCount={data.penalties}
@@ -735,19 +790,7 @@ export default function StaffHomeScreen() {
           {/* 4. Quick Services Hub (8-Icon App Grid) */}
           <StaffQuickHub />
 
-          {/* 5. Mobile Workflows Deck (Filter Pills + Task Cards) */}
-          <StaffWorkflowsDeck
-            stats={taskStats}
-            fmsTasks={fmsTasks}
-            delegationTasks={delegationTasks}
-            checklistTasks={checklistTasks}
-            helpTasks={helpTasks}
-            grievanceTasks={grievanceTasks}
-            onTaskAction={handleTaskAction}
-            onViewAll={handleViewAllWorkflow}
-          />
-
-          {/* 6. Upcoming Agenda & Timeline */}
+          {/* 5. Upcoming Agenda & Timeline */}
           <StaffAgendaTimeline
             events={data.upcomingEvents}
             onViewCalendar={() => router.push('/staff/calendar')}
@@ -768,7 +811,7 @@ const styles = StyleSheet.create({
   content: {
     paddingHorizontal: 16,
     paddingTop: 12,
-    paddingBottom: 40,
+    paddingBottom: 96,
   },
   loadingContainer: {
     flex: 1,

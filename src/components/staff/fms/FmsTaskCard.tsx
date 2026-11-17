@@ -14,9 +14,11 @@ import {
 
 interface FmsTaskCardProps {
   item: FmsTaskItem | AllocatedInstanceRow;
+  index?: number;
   activeTab: 'my-tasks' | 'tracked';
   onExecute: (task: any) => void;
   onView: (taskId: string, instanceId?: string) => void;
+  onToggleExpand?: (isExpanded: boolean, index?: number) => void;
   employeeMap?: Record<string, string>;
   clientMap?: Record<string, string>;
   clientContactMap?: Record<string, string>;
@@ -27,9 +29,11 @@ interface FmsTaskCardProps {
 
 const FmsTaskCardComponent: React.FC<FmsTaskCardProps> = ({
   item,
+  index,
   activeTab,
   onExecute,
   onView,
+  onToggleExpand,
   employeeMap,
   clientMap,
   clientContactMap,
@@ -39,6 +43,16 @@ const FmsTaskCardComponent: React.FC<FmsTaskCardProps> = ({
 }) => {
   const { theme, isDark } = useTheme();
   const [isExpanded, setIsExpanded] = useState(false);
+
+  const handleToggleExpand = useCallback(() => {
+    setIsExpanded((prev) => {
+      const next = !prev;
+      if (onToggleExpand) {
+        onToggleExpand(next, index);
+      }
+      return next;
+    });
+  }, [onToggleExpand, index]);
 
   const isTracked = activeTab === 'tracked' && 'myStatus' in item;
 
@@ -803,7 +817,7 @@ const FmsTaskCardComponent: React.FC<FmsTaskCardProps> = ({
     >
       {/* Top Header Section (Clickable to toggle expand/collapse) */}
       <TouchableOpacity
-        onPress={() => setIsExpanded((prev) => !prev)}
+        onPress={handleToggleExpand}
         activeOpacity={0.7}
         style={styles.cardHeaderTouchable}
       >

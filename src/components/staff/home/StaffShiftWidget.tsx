@@ -18,6 +18,7 @@ import {
   calculateMinutesDuration,
   formatMinutesToHours,
 } from '../attendance/attendanceService';
+import { hapticFeedback } from '../../../utils/haptics';
 
 interface StaffShiftWidgetProps {
   userName?: string;
@@ -58,6 +59,32 @@ export const StaffShiftWidget: React.FC<StaffShiftWidgetProps> = ({
   const isShiftActive = hasCheckedIn && !hasCheckedOut;
   const isShiftCompleted = hasCheckedIn && hasCheckedOut;
 
+  // Immediate Press: Medium for Punch In, Heavy for Punch Out before API starts
+  const handleDialPress = () => {
+    if (actionLoading) return;
+    if (isShiftCompleted) {
+      hapticFeedback.error();
+      return;
+    }
+    if (isShiftActive) {
+      hapticFeedback.punchOut();
+    } else {
+      hapticFeedback.punchIn();
+    }
+    onClockAction();
+  };
+
+  const handleConfirmCheckout = () => {
+    if (actionLoading) return;
+    hapticFeedback.punchOut();
+    onConfirmCheckout();
+  };
+
+  const handleCancelCheckout = () => {
+    hapticFeedback.selection();
+    onCancelCheckout();
+  };
+
   // Working minutes today
   const workingMinutes = calculateMinutesDuration(
     todaysAttendance?.checkInTime,
@@ -68,16 +95,16 @@ export const StaffShiftWidget: React.FC<StaffShiftWidgetProps> = ({
 
   const checkInFormatted = todaysAttendance?.checkInTime
     ? new Date(todaysAttendance.checkInTime).toLocaleTimeString([], {
-        hour: '2-digit',
-        minute: '2-digit',
-      })
+      hour: '2-digit',
+      minute: '2-digit',
+    })
     : '--:--';
 
   const checkOutFormatted = todaysAttendance?.checkOutTime
     ? new Date(todaysAttendance.checkOutTime).toLocaleTimeString([], {
-        hour: '2-digit',
-        minute: '2-digit',
-      })
+      hour: '2-digit',
+      minute: '2-digit',
+    })
     : '--:--';
 
   const getModeLabel = (mode: string) => {
@@ -305,7 +332,7 @@ export const StaffShiftWidget: React.FC<StaffShiftWidgetProps> = ({
                 },
                 actionLoading && { opacity: 0.75 },
               ]}
-              onPress={onClockAction}
+              onPress={handleDialPress}
               disabled={actionLoading || isShiftCompleted}
               activeOpacity={0.82}
             >
@@ -400,15 +427,21 @@ export const StaffShiftWidget: React.FC<StaffShiftWidgetProps> = ({
                   styles.modalCancelBtn,
                   { backgroundColor: isDark ? '#262626' : '#f1f5f9' },
                 ]}
-                onPress={onCancelCheckout}
+                onPress={handleCancelCheckout}
+                disabled={actionLoading}
               >
                 <Text style={[styles.modalCancelText, { color: theme.text }]}>
                   Keep Active
                 </Text>
               </TouchableOpacity>
               <TouchableOpacity
-                style={[styles.modalBtn, styles.modalConfirmBtn]}
-                onPress={onConfirmCheckout}
+                style={[
+                  styles.modalBtn,
+                  styles.modalConfirmBtn,
+                  actionLoading && { opacity: 0.7 },
+                ]}
+                onPress={handleConfirmCheckout}
+                disabled={actionLoading}
               >
                 <Text style={styles.modalConfirmText}>Confirm Clock Out</Text>
               </TouchableOpacity>
