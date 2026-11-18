@@ -1,6 +1,6 @@
 // Breadcrumb: bas_mobile/src/components/navigation/LiquidGlassTabBar.tsx
 
-import React from 'react';
+import React, { useRef, useEffect, useState, useCallback, useMemo } from 'react';
 import {
   View,
   Text,
@@ -8,6 +8,9 @@ import {
   TouchableOpacity,
   Platform,
   ViewStyle,
+  Animated,
+  PanResponder,
+  Dimensions,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Feather } from '@expo/vector-icons';
@@ -54,7 +57,7 @@ export const LiquidGlassTabBar: React.FC<LiquidGlassTabBarProps> = ({
   navigation,
   insets: propInsets,
 }) => {
-  const { theme, isDark } = useTheme();
+  const { isDark } = useTheme();
   const contextInsets = useSafeAreaInsets();
   const insets = propInsets || contextInsets;
 
@@ -67,16 +70,28 @@ export const LiquidGlassTabBar: React.FC<LiquidGlassTabBarProps> = ({
   }
 
   // Filter only visible navigation tabs (Home, Tasks, Calendar, Chat, Settings)
-  const visibleRoutes = state.routes.filter((route: TabRoute) => {
-    const { options } = descriptors[route.key];
-    if (options.tabBarButton && typeof options.tabBarButton === 'function') {
-      const btnResult = options.tabBarButton({} as any);
-      if (btnResult === null) return false;
-    }
-    if ((options.tabBarItemStyle as any)?.display === 'none') return false;
-    if ((options as any).href === null) return false;
-    return true;
-  });
+  const visibleRoutes = useMemo(() => {
+    return state.routes.filter((route: TabRoute) => {
+      const { options } = descriptors[route.key];
+      if (options.tabBarButton && typeof options.tabBarButton === 'function') {
+        const btnResult = options.tabBarButton({} as any);
+        if (btnResult === null) return false;
+      }
+      if ((options.tabBarItemStyle as any)?.display === 'none') return false;
+      if ((options as any).href === null) return false;
+      return true;
+    });
+  }, [state.routes, descriptors]);
+
+  const activeVisibleIndex = visibleRoutes.findIndex(
+    (r: TabRoute) => r.key === currentRoute?.key
+  );
+
+  const lastValidIndexRef = useRef(activeVisibleIndex >= 0 ? activeVisibleIndex : 0);
+  if (activeVisibleIndex >= 0) {
+    lastValidIndexRef.current = activeVisibleIndex;
+  }
+  const currentIndex = activeVisibleIndex >= 0 ? activeVisibleIndex : lastValidIndexRef.current;
 
   const bottomInset = Platform.OS === 'web'
     ? (insets.bottom > 0 ? insets.bottom + 6 : 14)
@@ -105,6 +120,219 @@ export const LiquidGlassTabBar: React.FC<LiquidGlassTabBarProps> = ({
     } as any)
     : {};
 
+  // Row measurement for calculating exact pixel offsets
+  const tabsRowRef = useRef<any>(null);
+  const rowWidthRef = useRef(0);
+  const rowPageXRef = useRef(0);
+  const [rowWidth, setRowWidth] = useState(0);
+
+  const measureRow = useCallback(() => {
+    tabsRowRef.current?.measure((_x: number, _y: number, width: number, _height: number, pageX: number) => {
+      if (width > 0) {
+        rowWidthRef.current = width;
+        rowPageXRef.current = pageX;
+        setRowWidth((prev) => (Math.abs(prev - width) > 1 ? width : prev));
+      }
+    });
+  }, []);
+
+  // Animation values for the fluid liquid droplet bubble
+  const translateX = useRef(new Animated.Value(0)).current;
+  const scaleX = useRef(new Animated.Value(1)).current;
+  const isDraggingRef = useRef(false);
+  const hasInitializedRef = useRef(false);
+
+  const totalTabs = visibleRoutes.length;
+  const effectiveWidth = Math.max(0, rowWidth - 8);
+  const tabWidth = totalTabs > 0 ? effectiveWidth / totalTabs : 0;
+
+  // Reusable tab navigation trigger
+  const navigateToRoute = useCallback(
+    (targetRoute: TabRoute) => {
+      if (targetRoute.key === currentRoute?.key) return;
+
+      hapticFeedback.selection();
+
+      let isPrevented = false;
+      if (emitter?.emit) {
+        const event = emitter.emit({
+          type: 'tabPress',
+          target: targetRoute.key,
+          canPreventDefault: true,
+        });
+        isPrevented = !!event?.defaultPrevented;
+      } else if (navigation?.emit) {
+        const event = navigation.emit({
+          type: 'tabPress',
+          target: targetRoute.key,
+          canPreventDefault: true,
+        });
+        isPrevented = !!event?.defaultPrevented;
+      }
+
+      if (!isPrevented) {
+        if (navigateToTab) {
+          navigateToTab(targetRoute.key);
+        } else if (navigation?.navigate) {
+          navigation.navigate(targetRoute.name, targetRoute.params);
+        }
+      }
+    },
+    [currentRoute?.key, emitter, navigation, navigateToTab]
+  );
+
+  // Smooth fluid spring animation when tab changes
+  useEffect(() => {
+    if (tabWidth > 0 && totalTabs > 0 && currentIndex >= 0) {
+      const targetX = currentIndex * tabWidth;
+
+      if (!hasInitializedRef.current) {
+        translateX.setValue(targetX);
+        hasInitializedRef.current = true;
+        return;
+      }
+
+      if (isDraggingRef.current) return;
+
+      Animated.parallel([
+        Animated.spring(translateX, {
+          toValue: targetX,
+          damping: 18,
+          mass: 0.8,
+          stiffness: 170,
+          overshootClamping: false,
+          restDisplacementThreshold: 0.5,
+          restSpeedThreshold: 0.5,
+          useNativeDriver: Platform.OS !== 'web',
+        }),
+        Animated.sequence([
+          Animated.timing(scaleX, {
+            toValue: 1.10,
+            duration: 85,
+            useNativeDriver: Platform.OS !== 'web',
+          }),
+          Animated.spring(scaleX, {
+            toValue: 1.0,
+            damping: 14,
+            stiffness: 220,
+            useNativeDriver: Platform.OS !== 'web',
+          }),
+        ]),
+      ]).start();
+    }
+  }, [currentIndex, tabWidth, totalTabs, scaleX, translateX]);
+
+  // Swipe / Scrub Gesture across the tab bar dock
+  const currentHoverIndexRef = useRef(currentIndex);
+
+  const panResponder = useMemo(() => {
+    return PanResponder.create({
+      onStartShouldSetPanResponder: () => false,
+      onStartShouldSetPanResponderCapture: () => false,
+      onMoveShouldSetPanResponder: (_, gestureState) => {
+        return (
+          Math.abs(gestureState.dx) > 8 &&
+          Math.abs(gestureState.dx) > Math.abs(gestureState.dy)
+        );
+      },
+      onMoveShouldSetPanResponderCapture: (_, gestureState) => {
+        return (
+          Math.abs(gestureState.dx) > 8 &&
+          Math.abs(gestureState.dx) > Math.abs(gestureState.dy)
+        );
+      },
+      onPanResponderGrant: () => {
+        isDraggingRef.current = true;
+        currentHoverIndexRef.current = currentIndex;
+        measureRow();
+      },
+      onPanResponderMove: (evt) => {
+        const numTabs = visibleRoutes.length;
+        const currentWidth = rowWidthRef.current || rowWidth;
+        if (numTabs <= 0 || currentWidth <= 0) return;
+
+        const innerWidth = Math.max(1, currentWidth - 8);
+        const tWidth = innerWidth / numTabs;
+
+        const fallbackPageX = Math.max(
+          14,
+          (Dimensions.get('window').width - currentWidth) / 2
+        );
+        const originX = rowPageXRef.current > 0 ? rowPageXRef.current : fallbackPageX;
+        const touchX = evt.nativeEvent.pageX - originX - 4;
+
+        const targetIndex = Math.max(
+          0,
+          Math.min(Math.floor(touchX / tWidth), numTabs - 1)
+        );
+
+        if (targetIndex !== currentHoverIndexRef.current) {
+          currentHoverIndexRef.current = targetIndex;
+          hapticFeedback.selection();
+        }
+
+        // Real-time track finger clamped inside dock
+        const clampedBubbleX = Math.max(
+          0,
+          Math.min(touchX - tWidth / 2, (numTabs - 1) * tWidth)
+        );
+        translateX.setValue(clampedBubbleX);
+      },
+      onPanResponderRelease: (_, gestureState) => {
+        isDraggingRef.current = false;
+        const numTabs = visibleRoutes.length;
+        const currentWidth = rowWidthRef.current || rowWidth;
+        if (numTabs <= 0 || currentWidth <= 0) return;
+
+        const innerWidth = Math.max(1, currentWidth - 8);
+        const tWidth = innerWidth / numTabs;
+
+        let finalIndex = currentHoverIndexRef.current;
+
+        // Quick flick velocity detection
+        if (Math.abs(gestureState.vx) > 0.4) {
+          if (gestureState.vx > 0.4 && currentIndex < numTabs - 1) {
+            finalIndex = Math.min(currentIndex + 1, numTabs - 1);
+          } else if (gestureState.vx < -0.4 && currentIndex > 0) {
+            finalIndex = Math.max(currentIndex - 1, 0);
+          }
+        }
+
+        finalIndex = Math.max(0, Math.min(finalIndex, numTabs - 1));
+
+        // Animate bubble into final slot
+        const targetX = finalIndex * tWidth;
+        Animated.spring(translateX, {
+          toValue: targetX,
+          damping: 18,
+          mass: 0.8,
+          stiffness: 170,
+          useNativeDriver: Platform.OS !== 'web',
+        }).start();
+
+        // Open the swiped-to tab page
+        const targetRoute = visibleRoutes[finalIndex];
+        if (targetRoute) {
+          navigateToRoute(targetRoute);
+        }
+      },
+      onPanResponderTerminate: () => {
+        isDraggingRef.current = false;
+        const numTabs = visibleRoutes.length;
+        const currentWidth = rowWidthRef.current || rowWidth;
+        if (numTabs > 0 && currentWidth > 0) {
+          const tWidth = Math.max(1, currentWidth - 8) / numTabs;
+          Animated.spring(translateX, {
+            toValue: currentIndex * tWidth,
+            damping: 18,
+            stiffness: 170,
+            useNativeDriver: Platform.OS !== 'web',
+          }).start();
+        }
+      },
+    });
+  }, [visibleRoutes, currentIndex, rowWidth, navigateToRoute, translateX, measureRow]);
+
   return (
     <View
       style={[
@@ -124,14 +352,15 @@ export const LiquidGlassTabBar: React.FC<LiquidGlassTabBarProps> = ({
               styles.dockGlassContent,
               {
                 backgroundColor: isDark
-                  ? 'rgba(15, 23, 42, 0.88)'
+                  ? 'rgba(20, 20, 20, 0.94)'
                   : 'rgba(255, 255, 255, 0.90)',
                 borderColor: isDark
-                  ? 'rgba(255, 255, 255, 0.14)'
+                  ? '#262626'
                   : 'rgba(255, 255, 255, 0.78)',
                 borderTopColor: isDark
-                  ? 'rgba(255, 255, 255, 0.30)'
+                  ? '#262626'
                   : 'rgba(255, 255, 255, 0.98)',
+                borderTopWidth: isDark ? 1.2 : 1.6,
               },
               webGlassBackdropStyle,
             ]}
@@ -145,24 +374,66 @@ export const LiquidGlassTabBar: React.FC<LiquidGlassTabBarProps> = ({
               />
             ) : null}
 
-            {/* Ambient Top Specular Light Reflection */}
-            <View
-              style={[
-                styles.specularSheen,
-                {
-                  backgroundColor: isDark
-                    ? 'rgba(255, 255, 255, 0.20)'
-                    : 'rgba(255, 255, 255, 0.95)',
-                },
-              ]}
-              pointerEvents="none"
-            />
+            {/* Ambient Top Specular Light Reflection (hidden in dark mode to remove gradient sheen) */}
+            {!isDark && (
+              <View
+                style={[
+                  styles.specularSheen,
+                  {
+                    backgroundColor: 'rgba(255, 255, 255, 0.95)',
+                  },
+                ]}
+                pointerEvents="none"
+              />
+            )}
 
-            {/* Tab Items Row */}
-            <View style={styles.tabsRow}>
-              {visibleRoutes.map((route: TabRoute) => {
+            {/* Tab Items Row with Animated Sliding Droplet & Swipe Gesture */}
+            <View
+              ref={tabsRowRef}
+              style={styles.tabsRow}
+              onLayout={(e) => {
+                const w = e.nativeEvent.layout.width;
+                if (w > 0 && Math.abs(w - rowWidthRef.current) > 1) {
+                  rowWidthRef.current = w;
+                  setRowWidth(w);
+                  measureRow();
+                }
+              }}
+              {...panResponder.panHandlers}
+            >
+              {/* Fluid Animated Sliding Liquid Glass Droplet Bubble */}
+              {tabWidth > 0 && (
+                <Animated.View
+                  style={[
+                    styles.activeDropletBubble,
+                    {
+                      left: 6,
+                      width: Math.max(0, tabWidth - 4),
+                      opacity: rowWidth > 0 ? 1 : 0,
+                      transform: [
+                        { translateX },
+                        { scaleX },
+                      ],
+                      backgroundColor: isDark
+                        ? 'rgba(255, 255, 255, 0.08)'
+                        : 'rgba(255, 255, 255, 0.95)',
+                      borderColor: isDark
+                        ? '#333333'
+                        : 'rgba(255, 255, 255, 0.98)',
+                      borderTopColor: isDark
+                        ? '#333333'
+                        : 'rgba(255, 255, 255, 1)',
+                      borderTopWidth: isDark ? 1.2 : 1.5,
+                    },
+                    webDropletBackdropStyle,
+                  ]}
+                  pointerEvents="none"
+                />
+              )}
+
+              {visibleRoutes.map((route: TabRoute, index: number) => {
                 const { options } = descriptors[route.key];
-                const isFocused = state.index === state.routes.indexOf(route);
+                const isFocused = currentIndex === index;
 
                 const rawLabel =
                   options.tabBarLabel !== undefined
@@ -198,39 +469,6 @@ export const LiquidGlassTabBar: React.FC<LiquidGlassTabBarProps> = ({
 
                 const badge = options.tabBarBadge;
 
-                const onPress = () => {
-                  // Haptic feedback on every tab press (iOS & Android)
-                  hapticFeedback.selection();
-
-                  // Prevent duplicate navigation if already focused
-                  if (isFocused) return;
-
-                  let isPrevented = false;
-                  if (emitter?.emit) {
-                    const event = emitter.emit({
-                      type: 'tabPress',
-                      target: route.key,
-                      canPreventDefault: true,
-                    });
-                    isPrevented = !!event?.defaultPrevented;
-                  } else if (navigation?.emit) {
-                    const event = navigation.emit({
-                      type: 'tabPress',
-                      target: route.key,
-                      canPreventDefault: true,
-                    });
-                    isPrevented = !!event?.defaultPrevented;
-                  }
-
-                  if (!isFocused && !isPrevented) {
-                    if (navigateToTab) {
-                      navigateToTab(route.key);
-                    } else if (navigation?.navigate) {
-                      navigation.navigate(route.name, route.params);
-                    }
-                  }
-                };
-
                 const onLongPress = () => {
                   hapticFeedback.medium();
 
@@ -254,7 +492,7 @@ export const LiquidGlassTabBar: React.FC<LiquidGlassTabBarProps> = ({
                     accessibilityState={isFocused ? { selected: true } : {}}
                     accessibilityLabel={options.tabBarAccessibilityLabel || label}
                     testID={options.tabBarButtonTestID}
-                    onPress={onPress}
+                    onPress={() => navigateToRoute(route)}
                     onLongPress={onLongPress}
                     style={[
                       styles.tabButton,
@@ -264,27 +502,6 @@ export const LiquidGlassTabBar: React.FC<LiquidGlassTabBarProps> = ({
                     ]}
                     activeOpacity={0.8}
                   >
-                    {/* Active Liquid Glass Droplet Bubble (matching Image 2) */}
-                    {isFocused && (
-                      <View
-                        style={[
-                          styles.activeDropletBubble,
-                          {
-                            backgroundColor: isDark
-                              ? 'rgba(255, 255, 255, 0.16)'
-                              : 'rgba(255, 255, 255, 0.95)',
-                            borderColor: isDark
-                              ? 'rgba(255, 255, 255, 0.22)'
-                              : 'rgba(255, 255, 255, 0.98)',
-                            borderTopColor: isDark
-                              ? 'rgba(255, 255, 255, 0.35)'
-                              : 'rgba(255, 255, 255, 1)',
-                          },
-                          webDropletBackdropStyle,
-                        ]}
-                      />
-                    )}
-
                     <View style={styles.iconContainer}>
                       {iconElement}
                       {badge !== undefined && badge !== null && (
@@ -374,6 +591,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-around',
     paddingHorizontal: 4,
+    position: 'relative',
   },
   tabButton: {
     flex: 1,
@@ -382,16 +600,15 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     position: 'relative',
     paddingVertical: 4,
+    zIndex: 2,
   },
   activeDropletBubble: {
     position: 'absolute',
     top: 5,
     bottom: 5,
-    left: 2,
-    right: 2,
     borderRadius: 28,
     borderWidth: 1.2,
-    borderTopWidth: 1.5,
+    zIndex: 1,
     ...Platform.select({
       ios: {
         shadowColor: 'rgba(249, 115, 22, 0.3)',
