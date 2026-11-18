@@ -91,7 +91,7 @@ export const CreateLeadModal: React.FC<CreateLeadModalProps> = ({
   const [notes, setNotes] = useState('');
 
   // Sources dropdown
-  const [sources, setSources] = useState<LeadSource[]>(FALLBACK_LEAD_SOURCES);
+  const [sources, setSources] = useState<LeadSource[]>([]);
   const [submitting, setSubmitting] = useState(false);
 
   // Active Picker Modal State (Source / Country / State / City)
@@ -104,16 +104,13 @@ export const CreateLeadModal: React.FC<CreateLeadModalProps> = ({
       crmLeadService
         .fetchLeadSources(apiUrl, token)
         .then((list) => {
-          if (list && list.length > 0) {
+          if (Array.isArray(list)) {
             setSources(list);
-            if (!initialLead && !sourceId) {
-              setSourceId(list[0].id);
-            }
           }
         })
         .catch(() => {});
     }
-  }, [visible, apiUrl, token, initialLead]);
+  }, [visible, apiUrl, token]);
 
   // Initialize or reset form values
   useEffect(() => {
@@ -157,7 +154,7 @@ export const CreateLeadModal: React.FC<CreateLeadModalProps> = ({
         setCompanyName('');
         setPhoneNumber('');
         setEmailId('');
-        setSourceId(sources[0]?.id || '');
+        setSourceId('');
         setCountry('India');
         setCountryCode('IN');
         setStateName('');
@@ -355,7 +352,7 @@ export const CreateLeadModal: React.FC<CreateLeadModalProps> = ({
       }
     }
 
-    if (!sourceId) {
+    if (!sourceId && sources.length > 0) {
       Alert.alert('Validation Error', 'Please select a Source Type.');
       return;
     }
@@ -367,8 +364,8 @@ export const CreateLeadModal: React.FC<CreateLeadModalProps> = ({
         companyName: companyName.trim() || undefined,
         phoneNumber: phoneNumber.trim(),
         emailId: emailId.trim() || undefined,
-        sourceId,
-        crmLeadSourceId: sourceId,
+        sourceId: sourceId || undefined,
+        crmLeadSourceId: sourceId || undefined,
         country: country.trim() || 'India',
         state: stateName.trim() || undefined,
         city: city.trim() || undefined,
@@ -389,7 +386,7 @@ export const CreateLeadModal: React.FC<CreateLeadModalProps> = ({
     }
   };
 
-  const selectedSourceObj = sources.find((s) => s.id === sourceId) || sources[0];
+  const selectedSourceObj = sources.find((s) => s.id === sourceId);
 
   const getPickerMeta = () => {
     switch (activePicker) {
@@ -645,10 +642,14 @@ export const CreateLeadModal: React.FC<CreateLeadModalProps> = ({
                   <Text
                     style={[
                       styles.dropdownSelectText,
-                      { color: isDark ? '#ffffff' : '#0f172a' },
+                      {
+                        color: selectedSourceObj
+                          ? isDark ? '#ffffff' : '#0f172a'
+                          : isDark ? '#737373' : '#94a3b8',
+                      },
                     ]}
                   >
-                    {selectedSourceObj?.name || 'Select Source...'}
+                    {selectedSourceObj?.name || (sources.length > 0 ? 'Select Source...' : 'No sources configured')}
                   </Text>
                 </View>
                 <Feather
@@ -799,57 +800,6 @@ export const CreateLeadModal: React.FC<CreateLeadModalProps> = ({
                     color={isDark ? '#a3a3a3' : '#64748b'}
                   />
                 </TouchableOpacity>
-              </View>
-            </View>
-
-            {/* Status Selector */}
-            <View style={styles.formGroup}>
-              <Text style={[styles.label, { color: isDark ? '#d4d4d4' : '#334155' }]}>
-                Initial Pipeline Status
-              </Text>
-              <View style={styles.statusPillsRow}>
-                {(['NEW', 'CONTACTED', 'QUALIFIED'] as LeadStatus[]).map((st) => {
-                  const isSel = status === st;
-                  const themeObj = crmLeadService.getStatusTheme(st);
-                  return (
-                    <TouchableOpacity
-                      key={st}
-                      style={[
-                        styles.statusPill,
-                        {
-                          backgroundColor: isSel
-                            ? themeObj.bg
-                            : isDark
-                            ? '#1a1a1a'
-                            : '#f8fafc',
-                          borderColor: isSel
-                            ? themeObj.color
-                            : isDark
-                            ? '#2e2e2e'
-                            : '#e2e8f0',
-                        },
-                      ]}
-                      onPress={() => setStatus(st)}
-                      activeOpacity={0.7}
-                    >
-                      <Text
-                        style={[
-                          styles.statusPillText,
-                          {
-                            color: isSel
-                              ? themeObj.color
-                              : isDark
-                              ? '#a3a3a3'
-                              : '#64748b',
-                            fontWeight: isSel ? '800' : '600',
-                          },
-                        ]}
-                      >
-                        {themeObj.label}
-                      </Text>
-                    </TouchableOpacity>
-                  );
-                })}
               </View>
             </View>
 

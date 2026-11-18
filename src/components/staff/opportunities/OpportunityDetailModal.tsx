@@ -26,17 +26,21 @@ interface OpportunityDetailModalProps {
   visible: boolean;
   onClose: () => void;
   opportunity: CrmOpportunity | null;
-  onEdit: (opp: CrmOpportunity) => void;
-  onCloseOpportunity: (opp: CrmOpportunity, action: 'WON' | 'LOST') => void;
-  onChangeStage: (opp: CrmOpportunity) => void;
-  onConvertToClient: (opp: CrmOpportunity) => void;
-  onDelete: (id: string) => void;
+  onViewHistory?: (opp: CrmOpportunity) => void;
+  canEdit?: boolean;
+  onEdit?: (opp: CrmOpportunity) => void;
+  onCloseOpportunity?: (opp: CrmOpportunity, action: 'WON' | 'LOST') => void;
+  onChangeStage?: (opp: CrmOpportunity) => void;
+  onConvertToClient?: (opp: CrmOpportunity) => void;
+  onDelete?: (id: string) => void;
 }
 
 export const OpportunityDetailModal: React.FC<OpportunityDetailModalProps> = ({
   visible,
   onClose,
   opportunity,
+  onViewHistory,
+  canEdit = false,
   onEdit,
   onCloseOpportunity,
   onChangeStage,
@@ -118,7 +122,7 @@ export const OpportunityDetailModal: React.FC<OpportunityDetailModalProps> = ({
           style: 'destructive',
           onPress: () => {
             closeWithAnimation();
-            onDelete(opportunity.id);
+            onDelete?.(opportunity.id);
           },
         },
       ]
@@ -192,61 +196,69 @@ export const OpportunityDetailModal: React.FC<OpportunityDetailModalProps> = ({
             </TouchableOpacity>
           </View>
 
-          {/* Quick Actions Bar */}
-          <View style={[styles.quickBar, { borderBottomColor: isDark ? '#262626' : '#f1f5f9' }]}>
-            {opportunity.status === 'OPEN' ? (
-              <>
-                <TouchableOpacity
-                  style={[styles.quickBtn, { backgroundColor: isDark ? '#1e1b4b' : '#eef2ff' }]}
-                  onPress={() => {
-                    closeWithAnimation();
-                    onChangeStage(opportunity);
-                  }}
-                >
-                  <Feather name="layers" size={14} color="#6366f1" />
-                  <Text style={[styles.quickBtnText, { color: '#6366f1' }]}>Move Stage</Text>
-                </TouchableOpacity>
+          {/* Quick Actions Bar (Only if canEdit is enabled) */}
+          {canEdit && (
+            <View style={[styles.quickBar, { borderBottomColor: isDark ? '#262626' : '#f1f5f9' }]}>
+              {opportunity.status === 'OPEN' ? (
+                <>
+                  {onChangeStage && (
+                    <TouchableOpacity
+                      style={[styles.quickBtn, { backgroundColor: isDark ? '#1e1b4b' : '#eef2ff' }]}
+                      onPress={() => {
+                        closeWithAnimation();
+                        onChangeStage(opportunity);
+                      }}
+                    >
+                      <Feather name="layers" size={14} color="#6366f1" />
+                      <Text style={[styles.quickBtnText, { color: '#6366f1' }]}>Move Stage</Text>
+                    </TouchableOpacity>
+                  )}
 
-                <TouchableOpacity
-                  style={[styles.quickBtn, { backgroundColor: isDark ? 'rgba(16, 185, 129, 0.12)' : '#ecfdf5' }]}
-                  onPress={() => {
-                    closeWithAnimation();
-                    onCloseOpportunity(opportunity, 'WON');
-                  }}
-                >
-                  <Feather name="check-circle" size={14} color="#10b981" />
-                  <Text style={[styles.quickBtnText, { color: '#10b981' }]}>Mark Won</Text>
-                </TouchableOpacity>
+                  {onCloseOpportunity && (
+                    <>
+                      <TouchableOpacity
+                        style={[styles.quickBtn, { backgroundColor: isDark ? 'rgba(16, 185, 129, 0.12)' : '#ecfdf5' }]}
+                        onPress={() => {
+                          closeWithAnimation();
+                          onCloseOpportunity(opportunity, 'WON');
+                        }}
+                      >
+                        <Feather name="check-circle" size={14} color="#10b981" />
+                        <Text style={[styles.quickBtnText, { color: '#10b981' }]}>Mark Won</Text>
+                      </TouchableOpacity>
 
+                      <TouchableOpacity
+                        style={[styles.quickBtn, { backgroundColor: isDark ? 'rgba(239, 68, 68, 0.12)' : '#fef2f2' }]}
+                        onPress={() => {
+                          closeWithAnimation();
+                          onCloseOpportunity(opportunity, 'LOST');
+                        }}
+                      >
+                        <Feather name="x-circle" size={14} color="#ef4444" />
+                        <Text style={[styles.quickBtnText, { color: '#ef4444' }]}>Mark Lost</Text>
+                      </TouchableOpacity>
+                    </>
+                  )}
+                </>
+              ) : opportunity.status === 'WON' && onConvertToClient ? (
                 <TouchableOpacity
-                  style={[styles.quickBtn, { backgroundColor: isDark ? 'rgba(239, 68, 68, 0.12)' : '#fef2f2' }]}
+                  style={[
+                    styles.quickBtn,
+                    { backgroundColor: isDark ? 'rgba(168, 85, 247, 0.15)' : '#faf5ff', flex: 1 },
+                  ]}
                   onPress={() => {
                     closeWithAnimation();
-                    onCloseOpportunity(opportunity, 'LOST');
+                    onConvertToClient(opportunity);
                   }}
                 >
-                  <Feather name="x-circle" size={14} color="#ef4444" />
-                  <Text style={[styles.quickBtnText, { color: '#ef4444' }]}>Mark Lost</Text>
+                  <Feather name="user-check" size={15} color="#a855f7" />
+                  <Text style={[styles.quickBtnText, { color: '#a855f7' }]}>
+                    Convert into Client Account
+                  </Text>
                 </TouchableOpacity>
-              </>
-            ) : opportunity.status === 'WON' ? (
-              <TouchableOpacity
-                style={[
-                  styles.quickBtn,
-                  { backgroundColor: isDark ? 'rgba(168, 85, 247, 0.15)' : '#faf5ff', flex: 1 },
-                ]}
-                onPress={() => {
-                  closeWithAnimation();
-                  onConvertToClient(opportunity);
-                }}
-              >
-                <Feather name="user-check" size={15} color="#a855f7" />
-                <Text style={[styles.quickBtnText, { color: '#a855f7' }]}>
-                  Convert into Client Account
-                </Text>
-              </TouchableOpacity>
-            ) : null}
-          </View>
+              ) : null}
+            </View>
+          )}
 
           {/* Details Scroll Body */}
           <ScrollView
@@ -416,24 +428,87 @@ export const OpportunityDetailModal: React.FC<OpportunityDetailModalProps> = ({
 
           {/* Bottom Actions Footer */}
           <View style={[styles.footer, { borderTopColor: isDark ? '#262626' : '#f1f5f9' }]}>
-            <TouchableOpacity
-              style={[styles.deleteBtn, { backgroundColor: isDark ? 'rgba(239, 68, 68, 0.12)' : '#fef2f2' }]}
-              onPress={handleDeleteConfirm}
-            >
-              <Feather name="trash-2" size={15} color="#ef4444" />
-              <Text style={styles.deleteBtnText}>Delete</Text>
-            </TouchableOpacity>
+            {canEdit ? (
+              <>
+                {onDelete && (
+                  <TouchableOpacity
+                    style={[
+                      styles.deleteBtn,
+                      {
+                        backgroundColor: isDark
+                          ? 'rgba(239, 68, 68, 0.12)'
+                          : '#fef2f2',
+                      },
+                    ]}
+                    onPress={handleDeleteConfirm}
+                  >
+                    <Feather name="trash-2" size={15} color="#ef4444" />
+                    <Text style={styles.deleteBtnText}>Delete</Text>
+                  </TouchableOpacity>
+                )}
 
-            <TouchableOpacity
-              style={[styles.editBtn, { backgroundColor: Brand.orange }]}
-              onPress={() => {
-                closeWithAnimation();
-                onEdit(opportunity);
-              }}
-            >
-              <Feather name="edit-2" size={15} color="#ffffff" />
-              <Text style={styles.editBtnText}>Edit Deal</Text>
-            </TouchableOpacity>
+                {onEdit && (
+                  <TouchableOpacity
+                    style={[styles.editBtn, { backgroundColor: Brand.orange }]}
+                    onPress={() => {
+                      closeWithAnimation();
+                      onEdit(opportunity);
+                    }}
+                  >
+                    <Feather name="edit-2" size={15} color="#ffffff" />
+                    <Text style={styles.editBtnText}>Edit Deal</Text>
+                  </TouchableOpacity>
+                )}
+              </>
+            ) : (
+              <>
+                {onViewHistory && (
+                  <TouchableOpacity
+                    style={[
+                      styles.historyFooterBtn,
+                      {
+                        backgroundColor: isDark
+                          ? 'rgba(99, 102, 241, 0.15)'
+                          : '#eef2ff',
+                        borderColor: isDark
+                          ? 'rgba(99, 102, 241, 0.3)'
+                          : '#c7d2fe',
+                      },
+                    ]}
+                    onPress={() => {
+                      closeWithAnimation();
+                      onViewHistory(opportunity);
+                    }}
+                    activeOpacity={0.7}
+                  >
+                    <Feather name="clock" size={14} color="#6366f1" />
+                    <Text style={styles.historyFooterBtnText}>
+                      Transfer & Activity History
+                    </Text>
+                  </TouchableOpacity>
+                )}
+
+                <TouchableOpacity
+                  style={[
+                    styles.closeFooterBtn,
+                    {
+                      backgroundColor: isDark ? '#262626' : '#f1f5f9',
+                    },
+                  ]}
+                  onPress={closeWithAnimation}
+                  activeOpacity={0.7}
+                >
+                  <Text
+                    style={[
+                      styles.closeFooterBtnText,
+                      { color: isDark ? '#ffffff' : '#0f172a' },
+                    ]}
+                  >
+                    Close
+                  </Text>
+                </TouchableOpacity>
+              </>
+            )}
           </View>
         </Animated.View>
       </View>
@@ -610,6 +685,32 @@ const styles = StyleSheet.create({
   },
   editBtnText: {
     color: '#ffffff',
+    fontSize: 13,
+    fontWeight: '700',
+  },
+  historyFooterBtn: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    height: 42,
+    borderRadius: 10,
+    borderWidth: 1,
+  },
+  historyFooterBtnText: {
+    color: '#6366f1',
+    fontSize: 13,
+    fontWeight: '700',
+  },
+  closeFooterBtn: {
+    height: 42,
+    paddingHorizontal: 20,
+    borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  closeFooterBtnText: {
     fontSize: 13,
     fontWeight: '700',
   },

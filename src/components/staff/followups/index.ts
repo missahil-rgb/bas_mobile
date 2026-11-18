@@ -7,4 +7,7 @@ export * from './FollowupDetailModal';
 export * from './ScheduleFollowupModal';
 export * from './CompleteFollowupModal';
 export * from './RescheduleFollowupModal';
-
+export * from './ResetPhaseModal';
+export * from './FollowupLogActivityModal';
+export * from './FollowupRequestProposalModal';
+export * from './FollowupCloseOpportunityModal';

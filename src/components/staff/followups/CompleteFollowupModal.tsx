@@ -17,7 +17,6 @@ import { Feather } from '@expo/vector-icons';
 import { useTheme } from '../../../hooks/useTheme';
 import { Brand } from '../../../constants/theme';
 import { useBottomSheetDismiss } from '../../../hooks/useBottomSheetDismiss';
-import { Calendar } from '../../common/Calendar';
 import { CrmFollowup, CrmStageInfo } from '../../../services/crmFollowupService';
 
 interface CompleteFollowupModalProps {
@@ -63,20 +62,12 @@ export const CompleteFollowupModal: React.FC<CompleteFollowupModalProps> = ({
 
   const [communicationMode, setCommunicationMode] = useState('Call');
   const [notes, setNotes] = useState('');
-  const [nextDueDateStr, setNextDueDateStr] = useState('');
-  const [actionIntent, setActionIntent] = useState<'REPEAT' | 'ADVANCE' | null>(null);
   const [submitting, setSubmitting] = useState(false);
-
-  // Calendar for next action
-  const [showCalendar, setShowCalendar] = useState(false);
 
   useEffect(() => {
     if (visible && followup) {
       setCommunicationMode('Call');
       setNotes('');
-      setNextDueDateStr('');
-      setShowCalendar(false);
-      setActionIntent(null);
     }
   }, [visible, followup]);
 
@@ -105,34 +96,26 @@ export const CompleteFollowupModal: React.FC<CompleteFollowupModalProps> = ({
     }
   }
 
-  const handleSubmit = async (intent: 'REPEAT' | 'ADVANCE') => {
+  const handleSubmit = async () => {
     if (!notes.trim()) {
       Alert.alert('Required Field', 'Please enter Meeting / Call Notes before completing.');
       return;
     }
 
-    setActionIntent(intent);
     setSubmitting(true);
     try {
-      let isoNextDue: string | undefined = undefined;
-      if (nextDueDateStr) {
-        isoNextDue = new Date(`${nextDueDateStr}T11:00:00`).toISOString();
-      }
-
       await onSubmit(
         {
           communicationMode,
           description: notes.trim(),
-          nextDueAt: isoNextDue,
         },
-        intent
+        'ADVANCE'
       );
       closeWithAnimation();
     } catch (err: any) {
       Alert.alert('Error', err.message || 'Failed to complete task.');
     } finally {
       setSubmitting(false);
-      setActionIntent(null);
     }
   };
 
@@ -141,19 +124,13 @@ export const CompleteFollowupModal: React.FC<CompleteFollowupModalProps> = ({
       visible={visible}
       animationType="none"
       transparent
-      onRequestClose={() => {
-        if (showCalendar) setShowCalendar(false);
-        else closeWithAnimation();
-      }}
+      onRequestClose={closeWithAnimation}
     >
       <View style={styles.overlay}>
         <TouchableOpacity
           style={styles.dismissArea}
           activeOpacity={1}
-          onPress={() => {
-            if (showCalendar) setShowCalendar(false);
-            else handleBackdropPress();
-          }}
+          onPress={handleBackdropPress}
         />
 
         <Animated.View
@@ -308,76 +285,26 @@ export const CompleteFollowupModal: React.FC<CompleteFollowupModalProps> = ({
                 onChangeText={setNotes}
               />
             </View>
-
-            {/* Optional Next Action Due Date */}
-            <View
-              style={[
-                styles.nextActionBox,
-                {
-                  backgroundColor: isDark ? '#1a1815' : '#fffbeb',
-                  borderColor: isDark ? '#3d2e14' : '#fef3c7',
-                },
-              ]}
-            >
-              <Text style={[styles.nextActionLabel, { color: isDark ? '#fbbf24' : '#b45309' }]}>
-                Schedule Next Action (Optional)
-              </Text>
-              <TouchableOpacity
-                activeOpacity={0.7}
-                onPress={() => setShowCalendar(true)}
-                style={[
-                  styles.nextDatePickerBtn,
-                  {
-                    backgroundColor: isDark ? '#261f10' : '#ffffff',
-                    borderColor: isDark ? '#523e1b' : '#fde68a',
-                  },
-                ]}
-              >
-                <View style={styles.nextDateLeft}>
-                  <Feather name="calendar" size={14} color="#f59e0b" style={{ marginRight: 6 }} />
-                  <Text
-                    style={[
-                      styles.nextDateText,
-                      { color: nextDueDateStr ? (isDark ? '#ffffff' : '#0f172a') : '#94a3b8' },
-                    ]}
-                  >
-                    {nextDueDateStr || 'Tap to choose next due date...'}
-                  </Text>
-                </View>
-                {nextDueDateStr ? (
-                  <TouchableOpacity
-                    onPress={() => setNextDueDateStr('')}
-                    hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                  >
-                    <Feather name="x-circle" size={14} color="#94a3b8" />
-                  </TouchableOpacity>
-                ) : (
-                  <Feather name="chevron-down" size={14} color="#94a3b8" />
-                )}
-              </TouchableOpacity>
-              <Text style={[styles.nextActionHint, { color: isDark ? '#d97706' : '#92400e' }]}>
-                If left blank, the next due date automatically follows the pipeline's stage timeline.
-              </Text>
-            </View>
           </ScrollView>
 
-          {/* Dual Action Buttons Footer (Repeat Phase vs Complete & Advance) */}
+          {/* Action Buttons Footer: Cancel & Complete & Advance */}
           <View style={[styles.footer, { borderTopColor: isDark ? '#262626' : '#f1f5f9' }]}>
             <TouchableOpacity
               style={[
-                styles.repeatBtn,
-                {
-                  backgroundColor: isDark ? '#1e293b' : '#f1f5f9',
-                  borderColor: isDark ? '#334155' : '#cbd5e1',
-                },
+                styles.cancelBtn,
+                { backgroundColor: isDark ? '#22222b' : '#f1f5f9' },
               ]}
-              onPress={() => handleSubmit('REPEAT')}
+              onPress={closeWithAnimation}
               disabled={submitting}
-              activeOpacity={0.8}
+              activeOpacity={0.7}
             >
-              <Feather name="refresh-cw" size={14} color={isDark ? '#cbd5e1' : '#475569'} />
-              <Text style={[styles.repeatBtnText, { color: isDark ? '#cbd5e1' : '#334155' }]}>
-                {submitting && actionIntent === 'REPEAT' ? 'Saving...' : 'Repeat Phase'}
+              <Text
+                style={[
+                  styles.cancelBtnText,
+                  { color: isDark ? '#d4d4d8' : '#475569' },
+                ]}
+              >
+                Cancel
               </Text>
             </TouchableOpacity>
 
@@ -386,47 +313,17 @@ export const CompleteFollowupModal: React.FC<CompleteFollowupModalProps> = ({
                 styles.advanceBtn,
                 { backgroundColor: '#059669', opacity: submitting ? 0.6 : 1 },
               ]}
-              onPress={() => handleSubmit('ADVANCE')}
+              onPress={handleSubmit}
               disabled={submitting}
               activeOpacity={0.8}
             >
               <Feather name="check-circle" size={15} color="#ffffff" />
               <Text style={styles.advanceBtnText}>
-                {submitting && actionIntent === 'ADVANCE' ? 'Saving...' : 'Complete & Advance'}
+                {submitting ? 'Saving...' : 'Complete & Advance'}
               </Text>
             </TouchableOpacity>
           </View>
         </Animated.View>
-
-        {/* Interactive Calendar Overlay */}
-        {showCalendar && (
-          <View style={styles.calendarOverlayBackdrop}>
-            <TouchableOpacity
-              style={styles.calendarOverlayDismiss}
-              activeOpacity={1}
-              onPress={() => setShowCalendar(false)}
-            />
-            <View
-              style={[
-                styles.calendarModalCard,
-                {
-                  backgroundColor: isDark ? '#1a1a1a' : '#ffffff',
-                  borderColor: isDark ? '#2e2e2e' : '#e2e8f0',
-                },
-              ]}
-            >
-              <Calendar
-                selectedDate={nextDueDateStr || new Date().toISOString().split('T')[0]}
-                onSelectDate={(dt) => {
-                  setNextDueDateStr(dt);
-                  setShowCalendar(false);
-                }}
-                onClose={() => setShowCalendar(false)}
-                title="Next Action Due Date"
-              />
-            </View>
-          </View>
-        )}
       </View>
     </Modal>
   );
@@ -593,12 +490,17 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     gap: 6,
   },
-  repeatBtnText: {
+  cancelBtn: {
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    borderRadius: 10,
+  },
+  cancelBtnText: {
     fontSize: 12.5,
     fontWeight: '700',
   },
   advanceBtn: {
-    flex: 1.5,
+    flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
@@ -610,40 +512,6 @@ const styles = StyleSheet.create({
     color: '#ffffff',
     fontSize: 12.5,
     fontWeight: '800',
-  },
-
-  /* Calendar Overlay Backdrop */
-  calendarOverlayBackdrop: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
-    backgroundColor: 'rgba(0, 0, 0, 0.65)',
-    zIndex: 9999,
-    elevation: 30,
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: 16,
-  },
-  calendarOverlayDismiss: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
-  },
-  calendarModalCard: {
-    width: '100%',
-    maxWidth: 360,
-    borderRadius: 20,
-    borderWidth: 1,
-    padding: 12,
-    elevation: 12,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.2,
-    shadowRadius: 12,
   },
 });
 

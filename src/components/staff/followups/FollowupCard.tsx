@@ -4,14 +4,16 @@ import React from 'react';
 import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { useTheme } from '../../../hooks/useTheme';
-import { Brand } from '../../../constants/theme';
 import { CrmFollowup } from '../../../services/crmFollowupService';
 
-interface FollowupCardProps {
+export interface FollowupCardProps {
   followup: CrmFollowup;
   onPress: (followup: CrmFollowup) => void;
   onComplete: (followup: CrmFollowup) => void;
-  onReschedule: (followup: CrmFollowup) => void;
+  onResetPhase: (followup: CrmFollowup) => void;
+  onLogExtraActivity: (followup: CrmFollowup) => void;
+  onRequestProposal: (followup: CrmFollowup) => void;
+  onCloseDeal?: (followup: CrmFollowup) => void;
   onCancel: (followup: CrmFollowup) => void;
 }
 
@@ -19,7 +21,10 @@ export const FollowupCard: React.FC<FollowupCardProps> = ({
   followup,
   onPress,
   onComplete,
-  onReschedule,
+  onResetPhase,
+  onLogExtraActivity,
+  onRequestProposal,
+  onCloseDeal,
   onCancel,
 }) => {
   const { isDark } = useTheme();
@@ -299,90 +304,164 @@ export const FollowupCard: React.FC<FollowupCardProps> = ({
                 )}
           </Text>
         </View>
-
-        {/* Remarks preview if present */}
-        {followup.remarks ? (
-          <View style={styles.remarksRow}>
-            <Feather
-              name="message-square"
-              size={11.5}
-              color={isDark ? '#737373' : '#94a3b8'}
-              style={{ marginTop: 2 }}
-            />
-            <Text
-              style={[
-                styles.remarksText,
-                { color: isDark ? '#d4d4d4' : '#475569' },
-              ]}
-              numberOfLines={2}
-            >
-              {followup.remarks}
-            </Text>
-          </View>
-        ) : null}
       </View>
 
       {/* Action Footer for PENDING tasks */}
       {followup.status === 'PENDING' && (
         <View style={styles.actionFooter}>
-          {/* Complete Button */}
-          <TouchableOpacity
-            style={[
-              styles.actionBtn,
-              {
-                backgroundColor: isDark
-                  ? 'rgba(16, 185, 129, 0.18)'
-                  : '#dcfce7',
-                borderColor: isDark ? '#059669' : '#86efac',
-              },
-            ]}
-            onPress={() => onComplete(followup)}
-            activeOpacity={0.7}
-          >
-            <Feather name="check-circle" size={13.5} color="#10b981" />
-            <Text style={[styles.actionBtnText, { color: '#10b981' }]}>
-              Complete
-            </Text>
-          </TouchableOpacity>
+          {/* Primary Row: Complete & Reset Phase */}
+          <View style={styles.primaryActionRow}>
+            {/* Complete Button */}
+            <TouchableOpacity
+              style={[
+                styles.actionBtn,
+                {
+                  backgroundColor: isDark
+                    ? 'rgba(16, 185, 129, 0.18)'
+                    : '#dcfce7',
+                  borderColor: isDark ? '#059669' : '#86efac',
+                },
+              ]}
+              onPress={() => onComplete(followup)}
+              activeOpacity={0.7}
+            >
+              <Feather name="check-circle" size={13.5} color="#10b981" />
+              <Text style={[styles.actionBtnText, { color: '#10b981' }]}>
+                Complete
+              </Text>
+            </TouchableOpacity>
 
-          {/* Reschedule Button */}
-          <TouchableOpacity
-            style={[
-              styles.actionBtn,
-              {
-                backgroundColor: isDark
-                  ? 'rgba(59, 130, 246, 0.15)'
-                  : '#eff6ff',
-                borderColor: isDark ? '#2563eb' : '#bfdbfe',
-              },
-            ]}
-            onPress={() => onReschedule(followup)}
-            activeOpacity={0.7}
-          >
-            <Feather name="clock" size={13.5} color="#3b82f6" />
-            <Text style={[styles.actionBtnText, { color: '#3b82f6' }]}>
-              Reschedule
-            </Text>
-          </TouchableOpacity>
+            {/* Reset Phase Button */}
+            <TouchableOpacity
+              style={[
+                styles.actionBtn,
+                {
+                  backgroundColor: isDark
+                    ? 'rgba(99, 102, 241, 0.15)'
+                    : '#e0e7ff',
+                  borderColor: isDark ? '#6366f1' : '#818cf8',
+                },
+              ]}
+              onPress={() => onResetPhase(followup)}
+              activeOpacity={0.7}
+            >
+              <Feather
+                name="rotate-ccw"
+                size={13.5}
+                color={isDark ? '#a5b4fc' : '#4f46e5'}
+              />
+              <Text
+                style={[
+                  styles.actionBtnText,
+                  { color: isDark ? '#a5b4fc' : '#4f46e5' },
+                ]}
+              >
+                Reset Phase
+              </Text>
+            </TouchableOpacity>
+          </View>
 
-          {/* Cancel Button */}
-          <TouchableOpacity
-            style={[
-              styles.iconActionBtn,
-              {
-                backgroundColor: isDark ? '#222222' : '#f1f5f9',
-                borderColor: isDark ? '#2e2e2e' : '#e2e8f0',
-              },
-            ]}
-            onPress={() => onCancel(followup)}
-            activeOpacity={0.7}
-          >
-            <Feather
-              name="x"
-              size={14}
-              color={isDark ? '#ef4444' : '#dc2626'}
-            />
-          </TouchableOpacity>
+          {/* Secondary Row: Log Activity, Request Proposal, Close Deal, Cancel */}
+          <View style={styles.secondaryActionRow}>
+            {/* Log Extra Activity */}
+            <TouchableOpacity
+              style={[
+                styles.secondaryActionBtn,
+                {
+                  backgroundColor: isDark
+                    ? 'rgba(59, 130, 246, 0.12)'
+                    : '#eff6ff',
+                  borderColor: isDark ? '#2563eb' : '#bfdbfe',
+                },
+              ]}
+              onPress={() => onLogExtraActivity(followup)}
+              activeOpacity={0.7}
+            >
+              <Feather name="activity" size={12.5} color="#3b82f6" />
+              <Text style={[styles.secondaryActionText, { color: '#3b82f6' }]}>
+                Log Activity
+              </Text>
+            </TouchableOpacity>
+
+            {/* Request Proposal */}
+            <TouchableOpacity
+              style={[
+                styles.secondaryActionBtn,
+                {
+                  backgroundColor: isDark
+                    ? 'rgba(139, 92, 246, 0.12)'
+                    : '#f5f3ff',
+                  borderColor: isDark ? '#7c3aed' : '#ddd6fe',
+                },
+              ]}
+              onPress={() => onRequestProposal(followup)}
+              activeOpacity={0.7}
+            >
+              <Feather
+                name="file-text"
+                size={12.5}
+                color={isDark ? '#c084fc' : '#7c3aed'}
+              />
+              <Text
+                style={[
+                  styles.secondaryActionText,
+                  { color: isDark ? '#c084fc' : '#7c3aed' },
+                ]}
+              >
+                Proposal
+              </Text>
+            </TouchableOpacity>
+
+            {/* Close Deal (Won/Lost) - for Opportunities */}
+            {isOpportunity && onCloseDeal && (
+              <TouchableOpacity
+                style={[
+                  styles.secondaryActionBtn,
+                  {
+                    backgroundColor: isDark
+                      ? 'rgba(249, 115, 22, 0.12)'
+                      : '#fff7ed',
+                    borderColor: isDark ? '#ea580c' : '#fed7aa',
+                  },
+                ]}
+                onPress={() => onCloseDeal(followup)}
+                activeOpacity={0.7}
+              >
+                <Feather
+                  name="target"
+                  size={12.5}
+                  color={isDark ? '#fb923c' : '#ea580c'}
+                />
+                <Text
+                  style={[
+                    styles.secondaryActionText,
+                    { color: isDark ? '#fb923c' : '#ea580c' },
+                  ]}
+                >
+                  Close Deal
+                </Text>
+              </TouchableOpacity>
+            )}
+
+            {/* Cancel Button */}
+            <TouchableOpacity
+              style={[
+                styles.iconActionBtn,
+                {
+                  backgroundColor: isDark ? '#222222' : '#f1f5f9',
+                  borderColor: isDark ? '#2e2e2e' : '#e2e8f0',
+                },
+              ]}
+              onPress={() => onCancel(followup)}
+              activeOpacity={0.7}
+            >
+              <Feather
+                name="x"
+                size={14}
+                color={isDark ? '#ef4444' : '#dc2626'}
+              />
+            </TouchableOpacity>
+          </View>
         </View>
       )}
     </TouchableOpacity>
@@ -489,46 +568,57 @@ const styles = StyleSheet.create({
   timingValue: {
     fontSize: 11.5,
   },
-  remarksRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: 6,
-    paddingTop: 4,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: 'rgba(150, 150, 150, 0.15)',
-  },
-  remarksText: {
-    fontSize: 11.5,
-    flex: 1,
-    lineHeight: 16,
-  },
   actionFooter: {
+    gap: 8,
+    paddingTop: 6,
+  },
+  primaryActionRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    paddingTop: 4,
   },
   actionBtn: {
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    height: 34,
+    height: 36,
+    borderRadius: 8,
+    borderWidth: 1,
+    gap: 6,
+  },
+  actionBtnText: {
+    fontSize: 12,
+    fontWeight: '800',
+  },
+  secondaryActionRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    flexWrap: 'wrap',
+  },
+  secondaryActionBtn: {
+    flex: 1,
+    minWidth: 80,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    height: 32,
+    paddingHorizontal: 8,
     borderRadius: 8,
     borderWidth: 1,
     gap: 5,
   },
-  actionBtnText: {
-    fontSize: 11.5,
-    fontWeight: '800',
+  secondaryActionText: {
+    fontSize: 11,
+    fontWeight: '700',
   },
   iconActionBtn: {
-    width: 34,
-    height: 34,
+    width: 32,
+    height: 32,
     borderRadius: 8,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
   },
 });
-

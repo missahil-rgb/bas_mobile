@@ -316,6 +316,30 @@ export const crmOpportunityService = {
     }
   },
 
+  // 11. Fetch Timeline / Transfer & Activity History for Opportunity
+  async fetchTimeline(
+    apiUrl: string,
+    token: string,
+    opportunityId: string
+  ): Promise<any[]> {
+    try {
+      const res = await fetch(
+        `${apiUrl}/crm/timeline?entityType=OPPORTUNITY&entityId=${opportunityId}`,
+        {
+          headers: authHeaders(token),
+        }
+      );
+      if (!res.ok) return [];
+      const json = await res.json();
+      if (Array.isArray(json)) return json;
+      if (Array.isArray(json.data)) return json.data;
+      if (Array.isArray(json.data?.data)) return json.data.data;
+      return [];
+    } catch {
+      return [];
+    }
+  },
+
   // Helpers: Currency formatting
   formatCurrency(amount?: number | string): string {
     const val = Number(amount) || 0;
