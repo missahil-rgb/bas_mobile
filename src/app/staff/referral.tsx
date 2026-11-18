@@ -19,6 +19,7 @@ import { Feather } from '@expo/vector-icons';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../hooks/useTheme';
 import { Brand } from '../../constants/theme';
+import { SkeletonLoader } from '../../components/common';
 import {
   ReferralCandidate,
   ReferralStats,
@@ -146,19 +147,7 @@ export default function ReferralScreen() {
   // Render Empty State
   const renderEmpty = () => {
     if (loading) {
-      return (
-        <View style={styles.loadingContainer}>
-          <ActivityIndicator size="large" color={Brand.orange} />
-          <Text
-            style={[
-              styles.loadingText,
-              { color: isDark ? '#a3a3a3' : '#64748b' },
-            ]}
-          >
-            Loading your referrals...
-          </Text>
-        </View>
-      );
+      return <SkeletonLoader type="list" count={4} />;
     }
 
     return (

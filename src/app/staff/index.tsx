@@ -27,6 +27,7 @@ import {
   StaffQuickHub,
 } from '../../components/staff/home';
 import { isUserLeave } from '../../components/staff/leave';
+import { SkeletonLoader } from '../../components/common';
 import { hapticFeedback } from '../../utils/haptics';
 import { connectSocket } from '../../utils/socketClient';
 
@@ -1098,9 +1099,7 @@ export default function StaffHomeScreen() {
       <Header transparentBg={true} />
 
       {isLoading ? (
-        <View style={styles.loadingContainer}>
-          <ActivityIndicator size="large" color={Brand.orange} />
-        </View>
+        <SkeletonLoader type="home" />
       ) : (
         <ScrollView
           style={styles.container}

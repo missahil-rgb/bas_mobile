@@ -15,7 +15,7 @@ import {
   Linking,
   RefreshControl,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { Feather } from '@expo/vector-icons';
 import { Brand } from '../../constants/theme';
@@ -54,6 +54,7 @@ export default function StaffSettingsScreen() {
   const { user, portal, logout, apiUrl, updateApiUrl, hasCapability, refreshPermissions, refreshUser } = useAuth();
   const { theme, isDark, themePreference, setThemePreference } = useTheme();
   const router = useRouter();
+  const insets = useSafeAreaInsets();
 
   // Search state
   const [search, setSearch] = useState('');
@@ -634,7 +635,10 @@ export default function StaffSettingsScreen() {
 
       <ScrollView
         style={[styles.scrollView, { backgroundColor: theme.background }]}
-        contentContainerStyle={styles.scrollContent}
+        contentContainerStyle={[
+          styles.scrollContent,
+          { paddingBottom: Math.max(130, insets.bottom + 95) },
+        ]}
         showsVerticalScrollIndicator={false}
         refreshControl={
           <RefreshControl
@@ -975,7 +979,7 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   scrollContent: {
-    paddingBottom: 36,
+    paddingBottom: 130,
   },
 
   /* Instagram Accounts Center Row */

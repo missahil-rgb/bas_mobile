@@ -19,6 +19,7 @@ import { Feather } from '@expo/vector-icons';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../hooks/useTheme';
 import { Brand } from '../../constants/theme';
+import { SkeletonLoader } from '../../components/common';
 import {
   CrmOpportunity,
   CrmStage,
@@ -337,17 +338,7 @@ export default function StaffOpportunitiesScreen() {
 
         {/* 3. Main Views (Kanban vs Closed Deals) */}
         {loading ? (
-          <View style={styles.loadingContainer}>
-            <ActivityIndicator size="large" color="#6366f1" />
-            <Text
-              style={[
-                styles.loadingText,
-                { color: isDark ? '#a3a3a3' : '#64748b' },
-              ]}
-            >
-              Loading pipeline deals...
-            </Text>
-          </View>
+          <SkeletonLoader type="list" count={4} />
         ) : viewMode === 'OPEN' ? (
           <OpportunityKanbanBoard
             pipelines={sortedPipelines}

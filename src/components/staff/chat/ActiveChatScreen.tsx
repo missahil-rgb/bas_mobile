@@ -21,6 +21,7 @@ import { Feather } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
 import * as DocumentPicker from 'expo-document-picker';
 import { Brand } from '../../../constants/theme';
+import { SkeletonLoader } from '../../common';
 import { useTheme } from '../../../hooks/useTheme';
 import {
   chatService,
@@ -873,12 +874,7 @@ export const ActiveChatScreen: React.FC<ActiveChatScreenProps> = ({
         {/* Message Feed */}
         <View style={[styles.feedContainer, { backgroundColor: theme.background }]}>
           {loadingHistory ? (
-            <View style={styles.centerLoading}>
-              <ActivityIndicator size="large" color={Brand.orange} />
-              <Text style={[styles.loadingText, { color: theme.textMuted }]}>
-                Loading messages...
-              </Text>
-            </View>
+            <SkeletonLoader type="chat-messages" />
           ) : messages.length === 0 ? (
             <View style={styles.emptyFeed}>
               <View

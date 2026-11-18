@@ -14,6 +14,7 @@ import { Feather } from '@expo/vector-icons';
 import { Brand } from '../../../constants/theme';
 import { useTheme } from '../../../hooks/useTheme';
 import { useAuth } from '../../../context/AuthContext';
+import { SkeletonLoader } from '../../common';
 import {
   DelegationTask,
   taskTabService,
@@ -428,12 +429,7 @@ export const DelegationTab: React.FC<DelegationTabProps> = ({
         }
       >
         {loading && !refreshing ? (
-          <View style={styles.centerBox}>
-            <ActivityIndicator size="small" color={Brand.orange} />
-            <Text style={[styles.loadingText, { color: theme.textSecondary }]}>
-              Loading delegations...
-            </Text>
-          </View>
+          <SkeletonLoader type="list" count={4} />
         ) : filteredTasks.length === 0 ? (
           <View style={styles.emptyState}>
             <View style={[styles.emptyIconBox, { backgroundColor: isDark ? '#141414' : '#f8fafc' }]}>

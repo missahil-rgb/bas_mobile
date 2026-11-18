@@ -22,6 +22,7 @@ import { Feather } from '@expo/vector-icons';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../hooks/useTheme';
 import { Brand } from '../../constants/theme';
+import { SkeletonLoader } from '../../components/common';
 import {
   PayslipSummary,
   SalaryMaster,
@@ -202,19 +203,7 @@ export default function PayrollScreen() {
   // Render Empty State for Payslips
   const renderEmptyPayslips = () => {
     if (loading) {
-      return (
-        <View style={styles.loadingContainer}>
-          <ActivityIndicator size="large" color={Brand.orange} />
-          <Text
-            style={[
-              styles.loadingText,
-              { color: isDark ? '#a3a3a3' : '#64748b' },
-            ]}
-          >
-            Fetching verified payslips...
-          </Text>
-        </View>
-      );
+      return <SkeletonLoader type="list" count={4} />;
     }
 
     return (

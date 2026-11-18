@@ -25,6 +25,7 @@ import { useRouter } from 'expo-router';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../hooks/useTheme';
 import { Brand } from '../../constants/theme';
+import { SkeletonLoader } from '../../components/common';
 import {
   HelpTicket,
   HelpBackendStats,
@@ -393,19 +394,7 @@ export default function StaffHelpScreen() {
   // Empty State
   const renderEmpty = () => {
     if (loading) {
-      return (
-        <View style={styles.initialLoadingContainer}>
-          <ActivityIndicator size="large" color={Brand.orange} />
-          <Text
-            style={[
-              styles.loadingText,
-              { color: isDark ? '#a3a3a3' : '#64748b' },
-            ]}
-          >
-            Loading support tickets...
-          </Text>
-        </View>
-      );
+      return <SkeletonLoader type="list" count={4} />;
     }
 
     const isPending = activeSubTab === 'pending';

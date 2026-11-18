@@ -23,6 +23,7 @@ import { useTheme } from '../../hooks/useTheme';
 import { Brand } from '../../constants/theme';
 import { getCurrentLocation } from '../../utils/locationHelper';
 import { hapticFeedback } from '../../utils/haptics';
+import { SkeletonLoader } from '../../components/common';
 import {
   AttendanceRecord,
   AttendanceMode,
@@ -908,17 +909,7 @@ export default function StaffAttendanceScreen() {
 
             {/* Attendance Records Table */}
             {loading && !refreshing ? (
-              <View style={styles.loadingContainer}>
-                <ActivityIndicator size="large" color={Brand.orange} />
-                <Text
-                  style={[
-                    styles.loadingText,
-                    { color: isDark ? '#a3a3a3' : '#64748b' },
-                  ]}
-                >
-                  Loading attendance timeline...
-                </Text>
-              </View>
+              <SkeletonLoader type="attendance" />
             ) : filteredRecords.length === 0 ? (
               <View
                 style={[

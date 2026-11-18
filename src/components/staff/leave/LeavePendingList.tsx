@@ -16,6 +16,7 @@ import {
 } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { Brand } from '../../../constants/theme';
+import { SkeletonLoader } from '../../common';
 import { useTheme } from '../../../hooks/useTheme';
 import { useAuth } from '../../../context/AuthContext';
 import { buildFileUrl } from '../../../utils/fileHelper';
@@ -291,11 +292,9 @@ export const LeavePendingList: React.FC<LeavePendingListProps> = ({
         </Text>
       </View>
 
-      {/* Loading State */}
+      {/* Loading Skeleton */}
       {loading && pendingLeaves.length === 0 ? (
-        <View style={styles.centerBox}>
-          <ActivityIndicator size="small" color={Brand.orange} />
-        </View>
+        <SkeletonLoader type="list" count={3} />
       ) : pendingLeaves.length === 0 ? (
         /* Empty State */
         <View

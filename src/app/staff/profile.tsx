@@ -25,6 +25,7 @@ import * as WebBrowser from 'expo-web-browser';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../hooks/useTheme';
 import { Brand } from '../../constants/theme';
+import { SkeletonLoader } from '../../components/common';
 import { buildFileUrl, getProductionFileUrl } from '../../utils/fileHelper';
 import { uploadMultipart } from '../../utils/uploadHelper';
 
@@ -1001,9 +1002,7 @@ export default function StaffProfileScreen() {
       </View>
 
       {loading ? (
-        <View style={styles.loadingBox}>
-          <ActivityIndicator size="large" color={orangeAccent} />
-        </View>
+        <SkeletonLoader type="profile" />
       ) : (
         <ScrollView
           style={[styles.scrollView, { backgroundColor: bg }]}

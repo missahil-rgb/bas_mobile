@@ -12,6 +12,7 @@ import {
 } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { Brand } from '../../../constants/theme';
+import { SkeletonLoader } from '../../common';
 import { useTheme } from '../../../hooks/useTheme';
 import { useAuth } from '../../../context/AuthContext';
 import { buildFileUrl } from '../../../utils/fileHelper';
@@ -353,11 +354,9 @@ export const LeaveRecordsList: React.FC<LeaveRecordsListProps> = ({
         })}
       </View>
 
-      {/* Loading Indicator */}
+      {/* Loading Skeleton */}
       {loading && processedLeaves.length === 0 ? (
-        <View style={styles.centerBox}>
-          <ActivityIndicator size="small" color={theme.textSecondary} />
-        </View>
+        <SkeletonLoader type="list" count={4} />
       ) : filteredRecords.length === 0 ? (
         /* Empty State */
         <View
