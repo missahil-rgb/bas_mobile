@@ -294,14 +294,13 @@ export const DelegationTab: React.FC<DelegationTabProps> = ({
 
   return (
     <View style={[styles.container, { backgroundColor: theme.background }]}>
-      {/* Scope Selector: Received / Given / All + New Delegation Action */}
+      {/* Scope Selector: Received / Assign + New Delegation Action */}
       <View style={[styles.topActionBar, { backgroundColor: isDark ? '#000000' : '#ffffff', borderBottomColor: theme.border }]}>
         <View style={[styles.scopeSegment, { backgroundColor: isDark ? '#141414' : '#f1f5f9' }]}>
           {(
             [
               { id: 'received', label: 'Received' },
-              { id: 'assigned', label: 'Given' },
-              { id: 'all', label: 'All' },
+              { id: 'assigned', label: 'Assign' },
             ] as const
           ).map((item) => {
             const isSelected = scope === item.id;

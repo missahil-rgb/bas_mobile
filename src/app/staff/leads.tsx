@@ -388,8 +388,8 @@ export default function StaffLeadsScreen() {
                 {searchTerm
                   ? `No leads match "${searchTerm}".`
                   : selectedStatus !== 'ALL'
-                  ? `No leads under the ${selectedStatus.toLowerCase()} status.`
-                  : 'Start capturing prospective leads to track your sales pipeline.'}
+                    ? `No leads under the ${selectedStatus.toLowerCase()} status.`
+                    : 'Start capturing prospective leads to track your sales pipeline.'}
               </Text>
               <TouchableOpacity
                 style={[styles.emptyAddBtn, { backgroundColor: Brand.orange }]}

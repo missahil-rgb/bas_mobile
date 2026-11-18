@@ -448,8 +448,8 @@ export default function StaffHelpScreen() {
               ? 'No Incoming Tickets'
               : 'No Accepted Tickets'
             : isPending
-            ? 'No Pending Tickets'
-            : 'No Active Tickets'}
+              ? 'No Pending Tickets'
+              : 'No Active Tickets'}
         </Text>
         <Text
           style={[
@@ -460,12 +460,12 @@ export default function StaffHelpScreen() {
           {searchTerm
             ? 'No tickets match your search query.'
             : isTodo
-            ? isPending
-              ? 'You have no incoming pending tickets awaiting your action.'
-              : 'You have no accepted support tickets in progress.'
-            : isPending
-            ? 'You have not submitted any pending support tickets.'
-            : 'You have no tickets currently being worked on.'}
+              ? isPending
+                ? 'You have no incoming pending tickets awaiting your action.'
+                : 'You have no accepted support tickets in progress.'
+              : isPending
+                ? 'You have not submitted any pending support tickets.'
+                : 'You have no tickets currently being worked on.'}
         </Text>
 
         {searchTerm ? (

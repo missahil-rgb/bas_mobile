@@ -260,8 +260,8 @@ export default function StaffProposalsScreen() {
       actionModal.actionType === 'SUBMIT'
         ? 'Proposal submitted for requester verification!'
         : actionModal.actionType === 'APPROVE'
-        ? 'Proposal approved and marked as completed!'
-        : 'Proposal rejected and sent back for rework.';
+          ? 'Proposal approved and marked as completed!'
+          : 'Proposal rejected and sent back for rework.';
 
     Alert.alert('Success', actionText);
     loadProposals(true, 1);
@@ -439,12 +439,12 @@ export default function StaffProposalsScreen() {
                 {searchTerm || dateRange.start
                   ? 'No records match your active search or date filter.'
                   : activeTab === 'ACTIVE'
-                  ? 'You have no active or rework proposals assigned.'
-                  : activeTab === 'PENDING_REVIEW'
-                  ? 'No proposals currently waiting for your review.'
-                  : activeTab === 'MY_REQUESTS'
-                  ? 'You have not requested any proposals yet.'
-                  : 'No proposals recorded under this filter.'}
+                    ? 'You have no active or rework proposals assigned.'
+                    : activeTab === 'PENDING_REVIEW'
+                      ? 'No proposals currently waiting for your review.'
+                      : activeTab === 'MY_REQUESTS'
+                        ? 'You have not requested any proposals yet.'
+                        : 'No proposals recorded under this filter.'}
               </Text>
 
               {searchTerm || dateRange.start ? (

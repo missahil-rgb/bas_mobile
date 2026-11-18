@@ -424,7 +424,7 @@ export default function StaffFollowupsScreen() {
     await crmFollowupService.updateFollowup(apiUrl, token, selectedFollowup.id, {
       status: 'COMPLETED',
       remarks: `[Deal Closed: ${payload.status}] ${combinedRemarks}`.trim(),
-    }).catch(() => {});
+    }).catch(() => { });
 
     Alert.alert(
       'Opportunity Closed',
@@ -616,10 +616,10 @@ export default function StaffFollowupsScreen() {
                 {searchTerm || dateRange.start
                   ? 'No matching follow-ups'
                   : activeTab === 'OVERDUE'
-                  ? 'No overdue follow-ups!'
-                  : activeTab === 'PENDING'
-                  ? 'You are all caught up!'
-                  : 'No follow-up records found'}
+                    ? 'No overdue follow-ups!'
+                    : activeTab === 'PENDING'
+                      ? 'You are all caught up!'
+                      : 'No follow-up records found'}
               </Text>
               <Text
                 style={[
@@ -630,8 +630,8 @@ export default function StaffFollowupsScreen() {
                 {searchTerm || dateRange.start
                   ? 'Try changing your search terms or date filter.'
                   : activeTab === 'OVERDUE'
-                  ? 'Great job keeping all client communications on track.'
-                  : 'All client communications are organized and up to date.'}
+                    ? 'Great job keeping all client communications on track.'
+                    : 'All client communications are organized and up to date.'}
               </Text>
 
               {(searchTerm || dateRange.start) && (
@@ -730,18 +730,18 @@ export default function StaffFollowupsScreen() {
         opportunity={
           selectedFollowup?.opportunity
             ? ({
-                id: selectedFollowup.opportunityId,
-                title: selectedFollowup.opportunity.title || selectedFollowup.contextLabel,
-                value: (selectedFollowup.opportunity as any)?.value,
-                status: 'OPEN',
-              } as any)
+              id: selectedFollowup.opportunityId,
+              title: selectedFollowup.opportunity.title || selectedFollowup.contextLabel,
+              value: (selectedFollowup.opportunity as any)?.value,
+              status: 'OPEN',
+            } as any)
             : selectedFollowup?.opportunityId
-            ? ({
+              ? ({
                 id: selectedFollowup.opportunityId,
                 title: selectedFollowup.contextLabel,
                 status: 'OPEN',
               } as any)
-            : null
+              : null
         }
         lostReasons={lostReasons}
         onClose={() => {

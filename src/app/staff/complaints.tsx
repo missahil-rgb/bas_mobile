@@ -279,8 +279,8 @@ export default function ComplaintsScreen() {
           {searchTerm || statusFilter !== 'ALL'
             ? 'No Escalations Found'
             : viewMode === 'assigned'
-            ? 'No Assigned Complaints'
-            : 'No Complaints Logged'}
+              ? 'No Assigned Complaints'
+              : 'No Complaints Logged'}
         </Text>
 
         <Text
@@ -295,8 +295,8 @@ export default function ComplaintsScreen() {
           {searchTerm || statusFilter !== 'ALL'
             ? 'No recorded client complaints match your current search and filter criteria.'
             : viewMode === 'assigned'
-            ? 'You have zero pending customer complaints assigned to your desk or department.'
-            : 'You have not logged any client service escalations yet.'}
+              ? 'You have zero pending customer complaints assigned to your desk or department.'
+              : 'You have not logged any client service escalations yet.'}
         </Text>
 
         {Boolean(searchTerm || statusFilter !== 'ALL') && (

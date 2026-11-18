@@ -32,6 +32,7 @@ import {
   isHolidayOrWeekend,
   getPreviousWorkingDay,
 } from '../../../services/fmsService';
+import { getSocket, emitFmsTaskCompleted } from '../../../utils/socketClient';
 
 const MONTH_NAMES = [
   'January',
@@ -601,7 +602,22 @@ export const FmsExecutionModal: React.FC<FmsExecutionModalProps> = ({
     setError(null);
 
     try {
-      await fmsService.submitTask(apiUrl, token, taskId, actionToSubmit, cleanedData);
+      const submitResult = await fmsService.submitTask(
+        apiUrl,
+        token,
+        taskId,
+        actionToSubmit,
+        cleanedData
+      );
+
+      // Emit real-time WebSocket event for FMS task completion
+      emitFmsTaskCompleted({
+        taskId,
+        action: actionToSubmit,
+        data: cleanedData,
+        result: submitResult,
+      });
+
       Alert.alert('Task Completed', 'The task step has been submitted successfully!', [
         {
           text: 'OK',

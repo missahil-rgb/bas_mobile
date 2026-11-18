@@ -482,10 +482,10 @@ export default function StaffActivitiesScreen() {
                 {searchTerm || dateRange.start
                   ? 'No records match your active search or date filter.'
                   : activeTab === 'PENDING'
-                  ? 'You have no pending tasks or upcoming follow-ups.'
-                  : activeTab === 'COMPLETED'
-                  ? 'No completed interactions logged yet.'
-                  : 'No CRM activity records found.'}
+                    ? 'You have no pending tasks or upcoming follow-ups.'
+                    : activeTab === 'COMPLETED'
+                      ? 'No completed interactions logged yet.'
+                      : 'No CRM activity records found.'}
               </Text>
 
               {searchTerm || dateRange.start ? (

@@ -146,7 +146,11 @@ export const isUserLeave = (leave?: LeaveRequest | any | null, user?: any | null
       user.employeeId,
       user.employee?.id,
       user.employee?.userId,
-    ].filter((id): id is string => typeof id === 'string' && id.trim().length > 0)
+      user.employee?.employeeId,
+      (user as any)?._id,
+    ]
+      .filter((id) => id !== undefined && id !== null && String(id).trim().length > 0)
+      .map((id) => String(id).trim().toLowerCase())
   );
 
   // Extract all possible leave owner identifiers
@@ -155,7 +159,11 @@ export const isUserLeave = (leave?: LeaveRequest | any | null, user?: any | null
     leave.userId,
     leave.employee?.id,
     leave.employee?.userId,
-  ].filter((id): id is string => typeof id === 'string' && id.trim().length > 0);
+    leave.employee?.employeeId,
+    (leave as any)?._id,
+  ]
+    .filter((id) => id !== undefined && id !== null && String(id).trim().length > 0)
+    .map((id) => String(id).trim().toLowerCase());
 
   for (const id of leaveIds) {
     if (userIds.has(id)) {

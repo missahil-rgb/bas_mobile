@@ -726,7 +726,7 @@ export default function StaffProfileScreen() {
             {
               text: 'Open Settings',
               onPress: () => {
-                Linking.openSettings().catch(() => {});
+                Linking.openSettings().catch(() => { });
               },
             },
           ]
@@ -771,7 +771,7 @@ export default function StaffProfileScreen() {
             {
               text: 'Open Settings',
               onPress: () => {
-                Linking.openSettings().catch(() => {});
+                Linking.openSettings().catch(() => { });
               },
             },
           ]

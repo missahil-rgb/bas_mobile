@@ -180,9 +180,9 @@ export const StaffMetricsGrid: React.FC<StaffMetricsGridProps> = ({
       return leaveBalances;
     }
     return [
-      { name: 'Casual Leave', entitled: 12, used: Math.min(totalLeaveUsed, 12), available: Math.max(0, 12 - totalLeaveUsed) },
-      { name: 'Sick Leave', entitled: 6, used: 0, available: 6 },
-      { name: 'Privilege Leave', entitled: 6, used: 0, available: 6 },
+      { name: 'Casual Leave', entitled: 10, used: Math.min(totalLeaveUsed, 10), available: Math.max(0, 10 - totalLeaveUsed) },
+      { name: 'Emergency Leave', entitled: 6, used: 0, available: 6 },
+      { name: 'Sick Leave', entitled: 10, used: 0, available: 10 },
     ];
   }, [leaveBalances, totalLeaveUsed]);
 

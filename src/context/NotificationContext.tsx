@@ -14,10 +14,12 @@ import { useAuth } from './AuthContext';
 import {
   AppNotification,
   notificationService,
+  stripHtml,
 } from '../services/notificationService';
 import { ShutterNotificationBanner } from '../common/ui/ShutterNotificationBanner';
 import { NotificationModal } from '../common/ui/NotificationModal';
 import { triggerSystemShutterNotification } from '../components/staff/chat/chatNotificationHelper';
+import { connectSocket } from '../utils/socketClient';
 
 export interface NotificationContextType {
   notifications: AppNotification[];
@@ -73,9 +75,11 @@ export const NotificationProvider: React.FC<{ children: ReactNode }> = ({
     (notification: AppNotification) => {
       setActiveShutterNotification(notification);
       setIsShutterVisible(true);
+      const cleanBody =
+        stripHtml(notification.message) || 'You have a new update.';
       triggerSystemShutterNotification(
         notification.title || 'BAS Notification',
-        notification.message || 'You have a new update.',
+        cleanBody,
         { type: 'announcement', id: notification.id },
         () => {
           openNotificationModal();
@@ -134,12 +138,99 @@ export const NotificationProvider: React.FC<{ children: ReactNode }> = ({
     [token, apiUrl, isAuthenticated, showShutterNotification]
   );
 
-  // Initial fetch and auto-refresh interval
+  // WebSocket real-time notification listener (instant in-app delivery matching desktop)
+  useEffect(() => {
+    if (!isAuthenticated || !token || !apiUrl) return;
+
+    const socket = connectSocket(token, apiUrl);
+    if (!socket) return;
+
+    const handleIncomingNotification = (rawNote: any) => {
+      if (!rawNote) return;
+
+      const noteId = String(rawNote.id || `notif_${Date.now()}`);
+
+      // Deduplicate so we never double trigger
+      if (knownNotificationIdsRef.current.has(noteId)) {
+        return;
+      }
+      knownNotificationIdsRef.current.add(noteId);
+
+      const isRead = Boolean(rawNote.isRead);
+      const note: AppNotification = {
+        id: noteId,
+        userId: String(rawNote.userId || ''),
+        title: String(rawNote.title || 'BAS Notification'),
+        message: String(
+          rawNote.message || rawNote.body || 'You have a new update.'
+        ),
+        type: rawNote.type || 'INFO',
+        isRead,
+        link: rawNote.link || null,
+        createdAt: rawNote.createdAt
+          ? new Date(rawNote.createdAt).toISOString()
+          : new Date().toISOString(),
+        attachments: Array.isArray(rawNote.attachments)
+          ? rawNote.attachments
+          : [],
+      };
+
+      // Instantly inject into active notification state (< 50ms)
+      setNotifications((prev) =>
+        [note, ...prev.filter((n) => n.id !== noteId)].slice(0, 50)
+      );
+
+      if (!isRead) {
+        setUnreadCount((prev) => prev + 1);
+        // Instantly display top shutter banner, vibrate, and sound alert
+        showShutterNotification(note);
+      }
+    };
+
+    const handleNotificationRead = (data: any) => {
+      if (!data) return;
+      if (data.all) {
+        setNotifications((prev) => prev.map((n) => ({ ...n, isRead: true })));
+        setUnreadCount(0);
+      } else if (data.id || data.notificationId) {
+        const targetId = String(data.id || data.notificationId);
+        setNotifications((prev) =>
+          prev.map((n) => (n.id === targetId ? { ...n, isRead: true } : n))
+        );
+        setUnreadCount((prev) => Math.max(0, prev - 1));
+      }
+    };
+
+    const handleSocketConnect = () => {
+      // Re-fetch quietly to catch any notifications missed during reconnect
+      fetchNotifications(false);
+    };
+
+    socket.on('notification', handleIncomingNotification);
+    socket.on('notification:new', handleIncomingNotification);
+    socket.on('notification_read', handleNotificationRead);
+    socket.on('connect', handleSocketConnect);
+
+    return () => {
+      socket.off('notification', handleIncomingNotification);
+      socket.off('notification:new', handleIncomingNotification);
+      socket.off('notification_read', handleNotificationRead);
+      socket.off('connect', handleSocketConnect);
+    };
+  }, [
+    isAuthenticated,
+    token,
+    apiUrl,
+    showShutterNotification,
+    fetchNotifications,
+  ]);
+
+  // Initial fetch and auto-refresh fallback interval
   useEffect(() => {
     if (isAuthenticated && token) {
       fetchNotifications(true);
 
-      // Periodic check every 30s to catch new incoming notifications
+      // Periodic safety check every 30s to catch any missed updates
       const timer = setInterval(() => {
         fetchNotifications(false);
       }, 30000);

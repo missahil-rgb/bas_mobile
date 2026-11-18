@@ -28,6 +28,7 @@ import {
 } from '../../components/staff/home';
 import { isUserLeave } from '../../components/staff/leave';
 import { hapticFeedback } from '../../utils/haptics';
+import { connectSocket } from '../../utils/socketClient';
 
 export default function StaffHomeScreen() {
   const { token, user, apiUrl, hasCapability } = useAuth();
@@ -215,10 +216,11 @@ export default function StaffHomeScreen() {
       const endDate = new Date();
       endDate.setMonth(endDate.getMonth() + 3);
 
+      const userId = user?.id || (user as any)?.userId || '';
       const empId =
         (user as any)?.employee?.id ||
         (user as any)?.employeeId ||
-        '';
+        userId;
       const attUrl = empId
         ? `${apiUrl}/attendance?employeeId=${encodeURIComponent(empId)}&limit=1000`
         : `${apiUrl}/attendance?limit=1000`;
@@ -246,7 +248,7 @@ export default function StaffHomeScreen() {
         leaveReqsRes,
       ] = await Promise.allSettled([
         safeFetch(attUrl),
-        safeFetch(`${apiUrl}/leave-balances?year=${startDate.getFullYear()}${empId ? `&employeeId=${encodeURIComponent(empId)}` : ''}`),
+        safeFetch(`${apiUrl}/leave-balances?year=${startDate.getFullYear()}${userId ? `&employeeId=${encodeURIComponent(userId)}` : empId ? `&employeeId=${encodeURIComponent(empId)}` : ''}`),
         safeFetch(`${apiUrl}/leave-types`),
         safeFetch(`${apiUrl}/reimbursements/mine?status=PENDING`),
         safeFetch(`${apiUrl}/penalties/my-penalties`),
@@ -508,17 +510,44 @@ export default function StaffHomeScreen() {
       // Strictly filter leave balances belonging to the logged-in user
       const userBalances = balances.filter((b: any) => isUserLeave(b, user));
 
-      const activeTypes = Array.isArray(types)
-        ? types.filter((t: any) => t.isActive && !t.isArchived)
+      // Active leave types from API
+      const rawActiveTypes = Array.isArray(types)
+        ? types.filter((t: any) => t.isActive !== false && !t.isArchived)
         : [];
+
+      // Combine leave types from activeTypes, user balances, and system defaults
+      const typeMap = new Map<string, any>();
+      for (const t of rawActiveTypes) {
+        if (t && t.name) typeMap.set(t.name.trim().toLowerCase(), t);
+      }
+      for (const b of userBalances.length > 0 ? userBalances : balances) {
+        const t = b.leaveType || { id: b.leaveTypeId, name: b.name || 'Leave', annualEntitlement: b.entitled };
+        if (t && t.name && !typeMap.has(t.name.trim().toLowerCase())) {
+          typeMap.set(t.name.trim().toLowerCase(), t);
+        }
+      }
+      // If none found, provide standard BAS company leave types
+      if (typeMap.size === 0) {
+        typeMap.set('casual leave', { id: 'default-cl', name: 'Casual Leave', annualEntitlement: 10, isPaid: true });
+        typeMap.set('emergency leave', { id: 'default-el', name: 'Emergency Leave', annualEntitlement: 6, isPaid: true });
+        typeMap.set('sick leave', { id: 'default-sl', name: 'Sick Leave', annualEntitlement: 10, isPaid: true });
+      }
+
+      const activeTypes = Array.from(typeMap.values());
       const currentUserId = user?.userId || user?.id || (user as any)?.employeeId;
 
       const mergedLeaves = activeTypes.map((type: any) => {
+        const typeNameLower = (type.name || '').trim().toLowerCase();
         const existing =
-          userBalances.find((b: any) => b.leaveTypeId === type.id) ||
+          userBalances.find(
+            (b: any) =>
+              b.leaveTypeId === type.id ||
+              (b.leaveType?.name && b.leaveType.name.trim().toLowerCase() === typeNameLower) ||
+              (b.name && b.name.trim().toLowerCase() === typeNameLower)
+          ) ||
           balances.find(
             (b: any) =>
-              b.leaveTypeId === type.id &&
+              (b.leaveTypeId === type.id || (b.leaveType?.name && b.leaveType.name.trim().toLowerCase() === typeNameLower)) &&
               (!currentUserId || String(b.employeeId) === String(currentUserId))
           );
 
@@ -526,7 +555,7 @@ export default function StaffHomeScreen() {
         const approvedDays = myLeaveRequests
           .filter(
             (l: any) =>
-              l.leaveTypeId === type.id &&
+              (l.leaveTypeId === type.id || (l.leaveType?.name && l.leaveType.name.trim().toLowerCase() === typeNameLower)) &&
               (l.status === 'APPROVED' || !l.status)
           )
           .reduce(
@@ -536,7 +565,9 @@ export default function StaffHomeScreen() {
 
         const pendingDays = myLeaveRequests
           .filter(
-            (l: any) => l.leaveTypeId === type.id && l.status === 'PENDING'
+            (l: any) =>
+              (l.leaveTypeId === type.id || (l.leaveType?.name && l.leaveType.name.trim().toLowerCase() === typeNameLower)) &&
+              l.status === 'PENDING'
           )
           .reduce(
             (sum: number, l: any) => sum + (Number(l.totalDays) || 0),
@@ -556,8 +587,8 @@ export default function StaffHomeScreen() {
 
         const available =
           existing?.available !== undefined &&
-          existing.available !== null &&
-          Number(existing.available) > 0
+            existing.available !== null &&
+            Number(existing.available) > 0
             ? Number(existing.available)
             : Math.max(0, entitled - used - pendingDays);
 
@@ -730,6 +761,27 @@ export default function StaffHomeScreen() {
 
     return () => clearInterval(interval);
   }, [token, fetchData]);
+
+  // Real-time WebSocket listener: refresh home data on FMS task completion or update
+  useEffect(() => {
+    if (!token || !apiUrl) return;
+    const socket = connectSocket(token, apiUrl);
+
+    const handleFmsSocketUpdate = (payload: any) => {
+      console.log('⚡ [Staff Home] Real-time FMS socket event received:', payload?.event || payload?.action || 'fms_update');
+      fetchData();
+    };
+
+    socket.on('fms_task_completed', handleFmsSocketUpdate);
+    socket.on('fms_task_updated', handleFmsSocketUpdate);
+    socket.on('fms_event', handleFmsSocketUpdate);
+
+    return () => {
+      socket.off('fms_task_completed', handleFmsSocketUpdate);
+      socket.off('fms_task_updated', handleFmsSocketUpdate);
+      socket.off('fms_event', handleFmsSocketUpdate);
+    };
+  }, [token, apiUrl, fetchData]);
 
   const onRefresh = useCallback(() => {
     setRefreshing(true);

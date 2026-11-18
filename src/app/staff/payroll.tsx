@@ -429,8 +429,8 @@ export default function PayrollScreen() {
                             activeTab === 'slips'
                               ? Brand.orange
                               : isDark
-                              ? '#a3a3a3'
-                              : '#64748b',
+                                ? '#a3a3a3'
+                                : '#64748b',
                           fontWeight: activeTab === 'slips' ? '800' : '600',
                         },
                       ]}
@@ -452,8 +452,8 @@ export default function PayrollScreen() {
                             activeTab === 'structure'
                               ? Brand.orange
                               : isDark
-                              ? '#a3a3a3'
-                              : '#64748b',
+                                ? '#a3a3a3'
+                                : '#64748b',
                           fontWeight:
                             activeTab === 'structure' ? '800' : '600',
                         },

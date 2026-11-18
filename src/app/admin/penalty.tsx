@@ -98,8 +98,8 @@ export default function AdminPenaltyScreen() {
         const matchesId = (p.uniqueId || '').toLowerCase().includes(q);
         const matchesEmp = p.employee
           ? `${p.employee.firstName} ${p.employee.lastName || ''}`
-              .toLowerCase()
-              .includes(q)
+            .toLowerCase()
+            .includes(q)
           : false;
         if (!matchesReason && !matchesId && !matchesEmp) return false;
       }

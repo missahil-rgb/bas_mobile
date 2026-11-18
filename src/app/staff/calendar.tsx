@@ -1311,11 +1311,11 @@ export default function StaffCalendarScreen() {
                     Present
                     {selectedDayAttendanceRecord?.checkInTime
                       ? ` (${new Date(
-                          selectedDayAttendanceRecord.checkInTime
-                        ).toLocaleTimeString([], {
-                          hour: '2-digit',
-                          minute: '2-digit',
-                        })})`
+                        selectedDayAttendanceRecord.checkInTime
+                      ).toLocaleTimeString([], {
+                        hour: '2-digit',
+                        minute: '2-digit',
+                      })})`
                       : ''}
                   </Text>
                 </View>

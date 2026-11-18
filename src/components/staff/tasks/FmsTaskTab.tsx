@@ -20,6 +20,7 @@ import {
   AllocatedInstanceRow,
   parseJsonSafely,
 } from '../../../services/fmsService';
+import { connectSocket } from '../../../utils/socketClient';
 import {
   FmsTaskCard,
   FmsExecutionModal,
@@ -186,6 +187,27 @@ export const FmsTaskTab: React.FC<FmsTaskTabProps> = ({
   useEffect(() => {
     fetchFmsTasks();
   }, [fetchFmsTasks]);
+
+  // Real-time WebSocket listener: reload FMS tasks on completion or update
+  useEffect(() => {
+    if (!token || !apiUrl) return;
+    const socket = connectSocket(token, apiUrl);
+
+    const handleFmsSocketUpdate = (payload: any) => {
+      console.log('⚡ [Mobile FMS Tab] Real-time socket event received:', payload?.event || payload?.action || 'fms_update');
+      fetchFmsTasks(true);
+    };
+
+    socket.on('fms_task_completed', handleFmsSocketUpdate);
+    socket.on('fms_task_updated', handleFmsSocketUpdate);
+    socket.on('fms_event', handleFmsSocketUpdate);
+
+    return () => {
+      socket.off('fms_task_completed', handleFmsSocketUpdate);
+      socket.off('fms_task_updated', handleFmsSocketUpdate);
+      socket.off('fms_event', handleFmsSocketUpdate);
+    };
+  }, [token, apiUrl, fetchFmsTasks]);
 
   // Report counts to parent
   useEffect(() => {
