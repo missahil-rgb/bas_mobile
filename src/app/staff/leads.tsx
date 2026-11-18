@@ -19,6 +19,7 @@ import { Feather } from '@expo/vector-icons';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../hooks/useTheme';
 import { Brand } from '../../constants/theme';
+import { SkeletonLoader } from '../../components/common';
 import {
   CrmLead,
   LeadStatsSummary,
@@ -370,12 +371,7 @@ export default function StaffLeadsScreen() {
         }
         ListEmptyComponent={
           loading ? (
-            <View style={styles.loadingBox}>
-              <ActivityIndicator size="small" color={Brand.orange} />
-              <Text style={[styles.loadingText, { color: isDark ? '#a3a3a3' : '#64748b' }]}>
-                Syncing prospective leads...
-              </Text>
-            </View>
+            <SkeletonLoader type="list" count={4} />
           ) : (
             <View style={styles.emptyBox}>
               <View style={[styles.emptyIconBox, { backgroundColor: isDark ? '#141414' : '#f1f5f9' }]}>

@@ -13,6 +13,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Feather } from '@expo/vector-icons';
 import { Brand } from '../../constants/theme';
 import { useAuth } from '../../context/AuthContext';
@@ -23,6 +24,7 @@ export default function ClientSettingsScreen() {
   const { user, logout, apiUrl, updateApiUrl, refreshUser, refreshPermissions } = useAuth();
   const { theme, isDark, themePreference, setThemePreference } = useTheme();
   const router = useRouter();
+  const insets = useSafeAreaInsets();
 
   const [showApiModal, setShowApiModal] = useState(false);
   const [showThemeModal, setShowThemeModal] = useState(false);
@@ -96,7 +98,10 @@ export default function ClientSettingsScreen() {
 
       <ScrollView
         style={[styles.container, { backgroundColor: theme.background }]}
-        contentContainerStyle={styles.content}
+        contentContainerStyle={[
+          styles.content,
+          { paddingBottom: Math.max(130, insets.bottom + 95) },
+        ]}
         showsVerticalScrollIndicator={false}
         refreshControl={
           <RefreshControl
@@ -310,7 +315,7 @@ const styles = StyleSheet.create({
   },
   content: {
     padding: 20,
-    paddingBottom: 50,
+    paddingBottom: 130,
   },
   profileCard: {
     flexDirection: 'row',

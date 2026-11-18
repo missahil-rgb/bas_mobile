@@ -17,6 +17,7 @@ import {
 } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { Brand } from '../../constants/theme';
+import { SkeletonLoader } from '../../components/common';
 import { useTheme } from '../../hooks/useTheme';
 import { useNotifications } from '../../context/NotificationContext';
 import {
@@ -397,12 +398,7 @@ export const NotificationModal: React.FC<NotificationModalProps> = ({
             }}
           >
             {isLoading && notifications.length === 0 ? (
-              <View style={styles.loadingBox}>
-                <ActivityIndicator size="small" color={Brand.orange} />
-                <Text style={[styles.loadingText, { color: theme.textSecondary }]}>
-                  Loading notifications...
-                </Text>
-              </View>
+              <SkeletonLoader type="list" count={4} />
             ) : filteredList.length === 0 ? (
               <View style={styles.emptyContainer}>
                 <View

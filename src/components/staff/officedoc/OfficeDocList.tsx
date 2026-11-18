@@ -11,6 +11,7 @@ import {
 import { Feather } from '@expo/vector-icons';
 import { useTheme } from '../../../hooks/useTheme';
 import { Brand } from '../../../constants/theme';
+import { SkeletonLoader } from '../../common';
 import { OfficeDoc } from './officeDocService';
 import { OfficeDocCard } from './OfficeDocCard';
 
@@ -40,14 +41,7 @@ export const OfficeDocList: React.FC<OfficeDocListProps> = ({
   const { theme, isDark } = useTheme();
 
   if (isLoading && docs.length === 0) {
-    return (
-      <View style={styles.loadingContainer}>
-        <ActivityIndicator size="large" color={Brand.orange} />
-        <Text style={[styles.loadingText, { color: theme.textMuted }]}>
-          Loading documents...
-        </Text>
-      </View>
-    );
+    return <SkeletonLoader type="list" count={4} />;
   }
 
   if (docs.length === 0) {

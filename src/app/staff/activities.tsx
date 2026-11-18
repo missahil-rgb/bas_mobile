@@ -1,4 +1,4 @@
-// Breadcrumb: bas_mobile/src/app/staff/activities.tsx
+  // Breadcrumb: bas_mobile/src/app/staff/activities.tsx
 
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import {
@@ -20,6 +20,7 @@ import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../hooks/useTheme';
 import { Brand } from '../../constants/theme';
 import { Calendar } from '../../components/common/Calendar';
+import { SkeletonLoader } from '../../components/common';
 import {
   CrmActivity,
   ActivityTabKey,
@@ -437,17 +438,7 @@ export default function StaffActivitiesScreen() {
         }
         ListEmptyComponent={
           loading ? (
-            <View style={styles.centerLoading}>
-              <ActivityIndicator size="large" color={Brand.orange} />
-              <Text
-                style={[
-                  styles.loadingText,
-                  { color: isDark ? '#a3a3a3' : '#64748b' },
-                ]}
-              >
-                Loading activities...
-              </Text>
-            </View>
+            <SkeletonLoader type="list" count={4} />
           ) : (
             <View style={styles.emptyContainer}>
               <View

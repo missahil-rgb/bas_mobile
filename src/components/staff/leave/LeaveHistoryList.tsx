@@ -12,6 +12,7 @@ import {
 } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { Brand } from '../../../constants/theme';
+import { SkeletonLoader } from '../../common';
 import { useTheme } from '../../../hooks/useTheme';
 import { useAuth } from '../../../context/AuthContext';
 import { buildFileUrl } from '../../../utils/fileHelper';
@@ -250,13 +251,13 @@ export const LeaveHistoryList: React.FC<LeaveHistoryListProps> = ({
                   backgroundColor: isActive
                     ? Brand.orange
                     : isDark
-                    ? '#1a1a1a'
-                    : '#f1f5f9',
+                      ? '#1a1a1a'
+                      : '#f1f5f9',
                   borderColor: isActive
                     ? Brand.orange
                     : isDark
-                    ? '#262626'
-                    : '#e2e8f0',
+                      ? '#262626'
+                      : '#e2e8f0',
                 },
               ]}
               onPress={() => setStatusFilter(tab.value)}
@@ -308,9 +309,7 @@ export const LeaveHistoryList: React.FC<LeaveHistoryListProps> = ({
 
       {/* 4. Requests Feed */}
       {loading && leaves.length === 0 ? (
-        <View style={styles.centerBox}>
-          <ActivityIndicator size="large" color={Brand.orange} />
-        </View>
+        <SkeletonLoader type="list" count={4} />
       ) : filteredLeaves.length === 0 ? (
         <View
           style={[

@@ -14,6 +14,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Feather } from '@expo/vector-icons';
 import { Brand } from '../../../constants/theme';
 import { useTheme } from '../../../hooks/useTheme';
+import { SkeletonLoader } from '../../common';
 import {
   fmsService,
   FmsTaskItem,
@@ -444,12 +445,7 @@ export const FmsTaskTab: React.FC<FmsTaskTabProps> = ({
 
       {/* Virtualized Task List */}
       {loading && !refreshing ? (
-        <View style={styles.centerBox}>
-          <ActivityIndicator size="small" color={Brand.orange} />
-          <Text style={[styles.loadingText, { color: theme.textMuted }]}>
-            Syncing workflow tasks...
-          </Text>
-        </View>
+        <SkeletonLoader type="list" count={4} />
       ) : errorMessage ? (
         <View style={styles.centerBox}>
           <Feather name="alert-circle" size={24} color="#ef4444" />

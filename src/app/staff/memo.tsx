@@ -19,6 +19,7 @@ import { useRouter } from 'expo-router';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../hooks/useTheme';
 import { Brand } from '../../constants/theme';
+import { SkeletonLoader } from '../../components/common';
 import {
   WorkMemo,
   MemoStatus,
@@ -306,19 +307,7 @@ export default function StaffMemoScreen() {
   // Empty State Component
   const renderEmpty = () => {
     if (loading) {
-      return (
-        <View style={styles.initialLoadingContainer}>
-          <ActivityIndicator size="large" color={Brand.orange} />
-          <Text
-            style={[
-              styles.loadingText,
-              { color: isDark ? '#a3a3a3' : '#64748b' },
-            ]}
-          >
-            Loading work memos...
-          </Text>
-        </View>
-      );
+      return <SkeletonLoader type="list" count={4} />;
     }
 
     return (

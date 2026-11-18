@@ -10,6 +10,7 @@ import {
 } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { Brand } from '../../../constants/theme';
+import { SkeletonLoader } from '../../common';
 import { useTheme } from '../../../hooks/useTheme';
 import { TaxChallan } from './challanService';
 import { TYPE_CONFIG } from './challanConstants';
@@ -77,14 +78,9 @@ export const ChallanList: React.FC<ChallanListProps> = ({
 
   return (
     <View style={styles.container}>
-      {/* Loading State when list is empty */}
+      {/* Loading Skeleton when list is empty */}
       {isLoading && safeList.length === 0 ? (
-        <View style={styles.centerBox}>
-          <ActivityIndicator size="small" color={Brand.orange} />
-          <Text style={[styles.loadingText, { color: theme.textMuted }]}>
-            Loading challans...
-          </Text>
-        </View>
+        <SkeletonLoader type="list" count={4} />
       ) : safeList.length === 0 ? (
         /* Empty State */
         <View

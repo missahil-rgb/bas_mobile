@@ -15,6 +15,7 @@ import {
 import { Feather } from '@expo/vector-icons';
 import { useTheme } from '../../../hooks/useTheme';
 import { Brand } from '../../../constants/theme';
+import { SkeletonLoader } from '../../common';
 import { useBottomSheetDismiss } from '../../../hooks/useBottomSheetDismiss';
 import { CrmOpportunity } from '../../../services/crmOpportunityService';
 
@@ -143,17 +144,7 @@ export const OpportunityHistoryModal: React.FC<OpportunityHistoryModalProps> = (
             showsVerticalScrollIndicator={false}
           >
             {loading ? (
-              <View style={styles.loadingBox}>
-                <ActivityIndicator size="small" color="#6366f1" />
-                <Text
-                  style={[
-                    styles.loadingText,
-                    { color: isDark ? '#a3a3a3' : '#64748b' },
-                  ]}
-                >
-                  Loading timeline history...
-                </Text>
-              </View>
+              <SkeletonLoader type="list" count={3} />
             ) : events.length === 0 ? (
               <View style={styles.emptyBox}>
                 <Feather

@@ -15,6 +15,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { Feather } from '@expo/vector-icons';
 import { Brand } from '../../constants/theme';
+import { SkeletonLoader } from '../../components/common';
 import { useTheme } from '../../hooks/useTheme';
 import { useAuth } from '../../context/AuthContext';
 import {
@@ -515,12 +516,7 @@ export default function StaffFmsScreen() {
 
       {/* Task List Body */}
       {loading && !refreshing ? (
-        <View style={styles.centerContainer}>
-          <ActivityIndicator size="large" color={Brand.orange} />
-          <Text style={[styles.loadingText, { color: theme.textMuted }]}>
-            Syncing workflow tasks...
-          </Text>
-        </View>
+        <SkeletonLoader type="list" count={4} />
       ) : error ? (
         <View style={styles.centerContainer}>
           <Feather name="alert-triangle" size={32} color="#ef4444" />
