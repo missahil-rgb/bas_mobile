@@ -251,13 +251,13 @@ export const LeaveHistoryList: React.FC<LeaveHistoryListProps> = ({
                   backgroundColor: isActive
                     ? Brand.orange
                     : isDark
-                    ? '#1a1a1a'
-                    : '#f1f5f9',
+                      ? '#1a1a1a'
+                      : '#f1f5f9',
                   borderColor: isActive
                     ? Brand.orange
                     : isDark
-                    ? '#262626'
-                    : '#e2e8f0',
+                      ? '#262626'
+                      : '#e2e8f0',
                 },
               ]}
               onPress={() => setStatusFilter(tab.value)}
