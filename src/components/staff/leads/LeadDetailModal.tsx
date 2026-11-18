@@ -27,7 +27,7 @@ export interface LeadDetailModalProps {
   onQualify: (lead: CrmLead) => void;
   onDisqualify: (lead: CrmLead) => void;
   onConvert: (lead: CrmLead) => void;
-  onDelete: (lead: CrmLead) => void;
+  onDelete?: (lead: CrmLead) => void;
 }
 
 export const LeadDetailModal: React.FC<LeadDetailModalProps> = ({
@@ -78,7 +78,7 @@ export const LeadDetailModal: React.FC<LeadDetailModalProps> = ({
   };
 
   const isNewOrContacted = lead.status === 'NEW' || lead.status === 'CONTACTED';
-  const isQualifiable = lead.status === 'QUALIFIED' || lead.status === 'CONTACTED';
+  const isConvertible = lead.status !== 'DISQUALIFIED' && lead.status !== 'CONVERTED';
   const isEditable = lead.status !== 'DISQUALIFIED' && lead.status !== 'CONVERTED';
 
   return (
@@ -240,9 +240,10 @@ export const LeadDetailModal: React.FC<LeadDetailModalProps> = ({
                 <TouchableOpacity
                   style={[styles.primaryActionBtn, { backgroundColor: '#10b981' }]}
                   onPress={() => {
-                    closeWithAnimation();
+                    onClose();
                     onQualify(lead);
                   }}
+                  activeOpacity={0.7}
                 >
                   <Feather name="check" size={15} color="#ffffff" />
                   <Text style={styles.primaryActionBtnText}>Qualify</Text>
@@ -251,9 +252,10 @@ export const LeadDetailModal: React.FC<LeadDetailModalProps> = ({
                 <TouchableOpacity
                   style={[styles.secondaryActionBtn, { borderColor: '#ef4444' }]}
                   onPress={() => {
-                    closeWithAnimation();
+                    onClose();
                     onDisqualify(lead);
                   }}
+                  activeOpacity={0.7}
                 >
                   <Feather name="x" size={15} color="#ef4444" />
                   <Text style={[styles.secondaryActionBtnText, { color: '#ef4444' }]}>Disqualify</Text>
@@ -261,16 +263,20 @@ export const LeadDetailModal: React.FC<LeadDetailModalProps> = ({
               </>
             )}
 
-            {isQualifiable && (
+            {isConvertible && (
               <TouchableOpacity
-                style={[styles.primaryActionBtn, { backgroundColor: Brand.orange }]}
+                style={[
+                  styles.primaryActionBtn,
+                  { backgroundColor: Brand.orange, flex: isNewOrContacted ? 1.4 : 2 },
+                ]}
                 onPress={() => {
-                  closeWithAnimation();
+                  onClose();
                   onConvert(lead);
                 }}
+                activeOpacity={0.7}
               >
                 <Feather name="arrow-right-circle" size={15} color="#ffffff" />
-                <Text style={styles.primaryActionBtnText}>Convert to Opportunity</Text>
+                <Text style={styles.primaryActionBtnText}>Convert</Text>
               </TouchableOpacity>
             )}
 
@@ -278,25 +284,15 @@ export const LeadDetailModal: React.FC<LeadDetailModalProps> = ({
               <TouchableOpacity
                 style={[styles.iconButton, { backgroundColor: isDark ? '#1f1f1f' : '#f1f5f9' }]}
                 onPress={() => {
-                  closeWithAnimation();
+                  onClose();
                   onEdit(lead);
                 }}
                 accessibilityLabel="Edit Lead"
+                activeOpacity={0.7}
               >
                 <Feather name="edit-2" size={16} color={isDark ? '#ffffff' : '#0f172a'} />
               </TouchableOpacity>
             )}
-
-            <TouchableOpacity
-              style={[styles.iconButton, { backgroundColor: isDark ? 'rgba(239, 68, 68, 0.15)' : '#fee2e2' }]}
-              onPress={() => {
-                closeWithAnimation();
-                onDelete(lead);
-              }}
-              accessibilityLabel="Delete Lead"
-            >
-              <Feather name="trash-2" size={16} color="#ef4444" />
-            </TouchableOpacity>
           </View>
         </Animated.View>
       </View>

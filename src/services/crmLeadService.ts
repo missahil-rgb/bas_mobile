@@ -154,12 +154,17 @@ export const crmLeadService = {
     apiUrl: string,
     token: string,
     id: string,
-    payload: { ownerEmployeeId: string; remarks?: string }
+    payload: { ownerEmployeeId?: string; remarks?: string; notes?: string }
   ): Promise<any> {
+    const bodyPayload = {
+      ...payload,
+      notes: payload.notes || payload.remarks || '',
+      remarks: payload.remarks || payload.notes || '',
+    };
     const res = await fetch(`${apiUrl}/crm/leads/${id}/qualify`, {
       method: 'PATCH',
       headers: authHeaders(token),
-      body: JSON.stringify(payload),
+      body: JSON.stringify(bodyPayload),
     });
     if (!res.ok) {
       const err = await res.json().catch(() => ({}));
@@ -224,13 +229,58 @@ export const crmLeadService = {
       const res = await fetch(`${apiUrl}/crm/config/lead-sources`, {
         headers: authHeaders(token),
       });
-      if (!res.ok) return FALLBACK_LEAD_SOURCES;
+      if (!res.ok) return [];
       const json = await res.json();
       const list = Array.isArray(json) ? json : json.data || [];
       const active = list.filter((s: any) => s.isActive !== false);
-      return active.length > 0 ? active : FALLBACK_LEAD_SOURCES;
+      return active;
     } catch {
-      return FALLBACK_LEAD_SOURCES;
+      return [];
+    }
+  },
+
+  // Fetch pre-conversion questions
+  async fetchPreConversionQuestions(apiUrl: string, token: string): Promise<any[]> {
+    try {
+      const res = await fetch(`${apiUrl}/crm/config/pre-conversion-questions`, {
+        headers: authHeaders(token),
+      });
+      if (!res.ok) return [];
+      const json = await res.json();
+      return Array.isArray(json) ? json : json.data || [];
+    } catch {
+      return [];
+    }
+  },
+
+  // Fetch pipelines
+  async fetchPipelines(apiUrl: string, token: string): Promise<any[]> {
+    try {
+      const res = await fetch(`${apiUrl}/crm/config/pipelines`, {
+        headers: authHeaders(token),
+      });
+      if (!res.ok) return [];
+      const json = await res.json();
+      return Array.isArray(json) ? json : json.data || [];
+    } catch {
+      return [];
+    }
+  },
+
+  // Fetch stages
+  async fetchStages(apiUrl: string, token: string, pipelineId?: string): Promise<any[]> {
+    try {
+      const url = pipelineId
+        ? `${apiUrl}/crm/config/stages?pipelineId=${encodeURIComponent(pipelineId)}`
+        : `${apiUrl}/crm/config/stages`;
+      const res = await fetch(url, {
+        headers: authHeaders(token),
+      });
+      if (!res.ok) return [];
+      const json = await res.json();
+      return Array.isArray(json) ? json : json.data || [];
+    } catch {
+      return [];
     }
   },
 
@@ -299,14 +349,5 @@ export const crmLeadService = {
   },
 };
 
-export const FALLBACK_LEAD_SOURCES: LeadSource[] = [
-  { id: 'src-direct', name: 'Direct Inbound' },
-  { id: 'src-website', name: 'Website' },
-  { id: 'src-referral', name: 'Referral' },
-  { id: 'src-cold', name: 'Cold Outreach' },
-  { id: 'src-campaign', name: 'Marketing Campaign' },
-  { id: 'src-social', name: 'Social Media' },
-  { id: 'src-partner', name: 'Partner Network' },
-  { id: 'src-exhibition', name: 'Exhibition / Event' },
-];
+export const FALLBACK_LEAD_SOURCES: LeadSource[] = [];
 

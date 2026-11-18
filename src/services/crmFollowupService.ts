@@ -260,6 +260,27 @@ export const crmFollowupService = {
     return json.data;
   },
 
+  // 6b. Update Followup (Status / Remarks)
+  async updateFollowup(
+    apiUrl: string,
+    token: string,
+    id: string,
+    payload: { status?: string; remarks?: string }
+  ): Promise<any> {
+    const res = await fetch(`${apiUrl}/crm/followups/${id}`, {
+      method: 'PATCH',
+      headers: authHeaders(token),
+      body: JSON.stringify(payload),
+    });
+
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.message || 'Failed to update follow-up');
+    }
+
+    return res.json();
+  },
+
   // 7. Fetch Target Leads for Picker
   async fetchLeadsOptions(apiUrl: string, token: string): Promise<TargetOption[]> {
     try {

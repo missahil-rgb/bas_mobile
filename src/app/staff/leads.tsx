@@ -60,7 +60,7 @@ export default function StaffLeadsScreen() {
   const [showDisqualifyModal, setShowDisqualifyModal] = useState(false);
   const [showConvertModal, setShowConvertModal] = useState(false);
 
-  const currentUserEmployeeId = user?.employeeId || user?.id;
+  const currentUserEmployeeId = user?.employeeId || (user as any)?.employee?.id || user?.id || '';
   const currentUserName = user?.firstName
     ? `${user.firstName} ${user.lastName || ''}`.trim()
     : user?.name || user?.username || 'Staff Member';
@@ -193,22 +193,42 @@ export default function StaffLeadsScreen() {
       return;
     }
     setSelectedLead(lead);
-    setShowCreateModal(true);
+    if (showDetailModal) {
+      setShowDetailModal(false);
+      setTimeout(() => setShowCreateModal(true), Platform.OS === 'ios' ? 250 : 100);
+    } else {
+      setShowCreateModal(true);
+    }
   };
 
   const handleOpenQualify = (lead: CrmLead) => {
     setSelectedLead(lead);
-    setShowQualifyModal(true);
+    if (showDetailModal) {
+      setShowDetailModal(false);
+      setTimeout(() => setShowQualifyModal(true), Platform.OS === 'ios' ? 250 : 100);
+    } else {
+      setShowQualifyModal(true);
+    }
   };
 
   const handleOpenDisqualify = (lead: CrmLead) => {
     setSelectedLead(lead);
-    setShowDisqualifyModal(true);
+    if (showDetailModal) {
+      setShowDetailModal(false);
+      setTimeout(() => setShowDisqualifyModal(true), Platform.OS === 'ios' ? 250 : 100);
+    } else {
+      setShowDisqualifyModal(true);
+    }
   };
 
   const handleOpenConvert = (lead: CrmLead) => {
     setSelectedLead(lead);
-    setShowConvertModal(true);
+    if (showDetailModal) {
+      setShowDetailModal(false);
+      setTimeout(() => setShowConvertModal(true), Platform.OS === 'ios' ? 250 : 100);
+    } else {
+      setShowConvertModal(true);
+    }
   };
 
   const handleOpenDetail = (lead: CrmLead) => {
@@ -449,6 +469,7 @@ export default function StaffLeadsScreen() {
         lead={selectedLead}
         apiUrl={apiUrl || ''}
         token={token || ''}
+        currentUserEmployeeId={currentUserEmployeeId}
         onSuccess={() => loadLeads(true, 1)}
       />
     </SafeAreaView>

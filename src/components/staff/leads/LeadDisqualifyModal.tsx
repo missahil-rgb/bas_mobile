@@ -79,6 +79,7 @@ export const LeadDisqualifyModal: React.FC<LeadDisqualifyModalProps> = ({
         disqualifiedByName: currentUserName || 'Staff Member',
         disqualifiedByDesignation: currentUserDesignation || 'Staff',
       });
+      Alert.alert('Success', 'Lead marked as disqualified.');
       onSuccess();
       closeWithAnimation();
     } catch (err: any) {

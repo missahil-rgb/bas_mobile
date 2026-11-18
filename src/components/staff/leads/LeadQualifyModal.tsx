@@ -67,10 +67,17 @@ export const LeadQualifyModal: React.FC<LeadQualifyModalProps> = ({
 
     setSubmitting(true);
     try {
+      const ownerId =
+        currentUserEmployeeId ||
+        lead.ownerEmployeeId ||
+        (lead as any).ownerEmployee?.id ||
+        '';
       await crmLeadService.qualifyLead(apiUrl, token, lead.id, {
-        ownerEmployeeId: currentUserEmployeeId || '',
+        ownerEmployeeId: ownerId,
         remarks: remarks.trim(),
+        notes: remarks.trim(),
       });
+      Alert.alert('Success', 'Lead qualified successfully!');
       onSuccess();
       closeWithAnimation();
     } catch (err: any) {

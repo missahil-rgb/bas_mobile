@@ -81,6 +81,7 @@ export interface CreateProposalPayload {
   opportunityId?: string | null;
   leadId?: string | null;
   assignedToEmployeeId?: string | null;
+  requestedByEmployeeId?: string | null;
 }
 
 export interface ProcessProposalActionPayload {

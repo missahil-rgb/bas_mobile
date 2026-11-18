@@ -23,7 +23,8 @@ interface FollowupDetailModalProps {
   followup: CrmFollowup | null;
   onClose: () => void;
   onComplete: (followup: CrmFollowup) => void;
-  onReschedule: (followup: CrmFollowup) => void;
+  onReschedule?: (followup: CrmFollowup) => void;
+  onResetPhase?: (followup: CrmFollowup) => void;
   onCancel: (followup: CrmFollowup) => void;
 }
 
@@ -33,6 +34,7 @@ export const FollowupDetailModal: React.FC<FollowupDetailModalProps> = ({
   onClose,
   onComplete,
   onReschedule,
+  onResetPhase,
   onCancel,
 }) => {
   const { isDark } = useTheme();
@@ -369,22 +371,43 @@ export const FollowupDetailModal: React.FC<FollowupDetailModalProps> = ({
                 <Text style={styles.btnTextWhite}>Complete Task</Text>
               </TouchableOpacity>
 
-              <TouchableOpacity
-                style={[
-                  styles.rescheduleBtn,
-                  {
-                    backgroundColor: isDark ? '#1e293b' : '#eff6ff',
-                    borderColor: isDark ? '#3b82f6' : '#bfdbfe',
-                  },
-                ]}
-                onPress={() => {
-                  closeWithAnimation();
-                  onReschedule(followup);
-                }}
-              >
-                <Feather name="clock" size={14} color="#3b82f6" />
-                <Text style={[styles.btnText, { color: '#3b82f6' }]}>Reschedule</Text>
-              </TouchableOpacity>
+              {onResetPhase ? (
+                <TouchableOpacity
+                  style={[
+                    styles.rescheduleBtn,
+                    {
+                      backgroundColor: isDark ? 'rgba(99, 102, 241, 0.15)' : '#e0e7ff',
+                      borderColor: isDark ? '#6366f1' : '#818cf8',
+                    },
+                  ]}
+                  onPress={() => {
+                    closeWithAnimation();
+                    onResetPhase(followup);
+                  }}
+                >
+                  <Feather name="rotate-ccw" size={14} color={isDark ? '#a5b4fc' : '#4f46e5'} />
+                  <Text style={[styles.btnText, { color: isDark ? '#a5b4fc' : '#4f46e5' }]}>
+                    Reset Phase
+                  </Text>
+                </TouchableOpacity>
+              ) : onReschedule ? (
+                <TouchableOpacity
+                  style={[
+                    styles.rescheduleBtn,
+                    {
+                      backgroundColor: isDark ? '#1e293b' : '#eff6ff',
+                      borderColor: isDark ? '#3b82f6' : '#bfdbfe',
+                    },
+                  ]}
+                  onPress={() => {
+                    closeWithAnimation();
+                    onReschedule(followup);
+                  }}
+                >
+                  <Feather name="clock" size={14} color="#3b82f6" />
+                  <Text style={[styles.btnText, { color: '#3b82f6' }]}>Reschedule</Text>
+                </TouchableOpacity>
+              ) : null}
 
               <TouchableOpacity
                 style={[

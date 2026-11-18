@@ -35,8 +35,23 @@ import {
   ScheduleFollowupModal,
   CompleteFollowupModal,
   RescheduleFollowupModal,
+  ResetPhaseModal,
+  FollowupLogActivityModal,
+  FollowupRequestProposalModal,
+  FollowupCloseOpportunityModal,
   FollowupTabKey,
 } from '../../components/staff/followups';
+import {
+  ActivityConfigItem,
+  crmActivityService,
+} from '../../services/crmActivityService';
+import {
+  crmProposalService,
+} from '../../services/crmProposalService';
+import {
+  CrmLostReason,
+  crmOpportunityService,
+} from '../../services/crmOpportunityService';
 
 export default function StaffFollowupsScreen() {
   const router = useRouter();
@@ -60,6 +75,9 @@ export default function StaffFollowupsScreen() {
   const [leadsOptions, setLeadsOptions] = useState<TargetOption[]>([]);
   const [opportunitiesOptions, setOpportunitiesOptions] = useState<TargetOption[]>([]);
   const [stages, setStages] = useState<CrmStageInfo[]>([]);
+  const [activityTypes, setActivityTypes] = useState<ActivityConfigItem[]>([]);
+  const [employeesList, setEmployeesList] = useState<{ id: string; label: string }[]>([]);
+  const [lostReasons, setLostReasons] = useState<CrmLostReason[]>([]);
 
   // Pagination & Filtering
   const [activeTab, setActiveTab] = useState<FollowupTabKey>('PENDING');
@@ -76,21 +94,31 @@ export default function StaffFollowupsScreen() {
   const [showScheduleModal, setShowScheduleModal] = useState(false);
   const [showCompleteModal, setShowCompleteModal] = useState(false);
   const [showRescheduleModal, setShowRescheduleModal] = useState(false);
+  const [showResetPhaseModal, setShowResetPhaseModal] = useState(false);
+  const [showLogActivityModal, setShowLogActivityModal] = useState(false);
+  const [showProposalModal, setShowProposalModal] = useState(false);
+  const [showCloseDealModal, setShowCloseDealModal] = useState(false);
 
-  // 1. Fetch metadata (stats, leads, opps, stages)
+  // 1. Fetch metadata (stats, leads, opps, stages, activity types, employees, lost reasons)
   const loadMetadata = useCallback(async () => {
     if (!apiUrl || !token) return;
     try {
-      const [statsRes, leadsRes, oppsRes, stagesRes] = await Promise.all([
+      const [statsRes, leadsRes, oppsRes, stagesRes, actTypesRes, empsRes, lostRes] = await Promise.all([
         crmFollowupService.fetchStatsSummary(apiUrl, token, currentEmployeeId),
         crmFollowupService.fetchLeadsOptions(apiUrl, token),
         crmFollowupService.fetchOpportunitiesOptions(apiUrl, token),
         crmFollowupService.fetchStages(apiUrl, token),
+        crmActivityService.fetchActivityTypes(apiUrl, token),
+        crmActivityService.fetchEmployees(apiUrl, token),
+        crmOpportunityService.fetchLostReasons(apiUrl, token),
       ]);
       setStats(statsRes);
       setLeadsOptions(leadsRes);
       setOpportunitiesOptions(oppsRes);
       setStages(stagesRes);
+      setActivityTypes(actTypesRes);
+      setEmployeesList(empsRes.map((e) => ({ id: e.id, label: e.name })));
+      setLostReasons(lostRes);
     } catch {
       // Graceful fallback
     }
@@ -205,6 +233,26 @@ export default function StaffFollowupsScreen() {
     setShowRescheduleModal(true);
   };
 
+  const handleOpenResetPhase = (followup: CrmFollowup) => {
+    setSelectedFollowup(followup);
+    setShowResetPhaseModal(true);
+  };
+
+  const handleOpenLogActivity = (followup: CrmFollowup) => {
+    setSelectedFollowup(followup);
+    setShowLogActivityModal(true);
+  };
+
+  const handleOpenProposal = (followup: CrmFollowup) => {
+    setSelectedFollowup(followup);
+    setShowProposalModal(true);
+  };
+
+  const handleOpenCloseDeal = (followup: CrmFollowup) => {
+    setSelectedFollowup(followup);
+    setShowCloseDealModal(true);
+  };
+
   const handleCancelFollowup = (followup: CrmFollowup) => {
     Alert.alert(
       'Cancel Follow-up',
@@ -270,6 +318,120 @@ export default function StaffFollowupsScreen() {
       'Task Completed',
       `Follow-up concluded & record ${intent === 'REPEAT' ? 'maintained in current phase' : 'advanced to next stage'}!`
     );
+    setShowCompleteModal(false);
+    setSelectedFollowup(null);
+    loadFollowups(true, 1);
+    loadMetadata();
+  };
+
+  // Submit: Reset Phase
+  const handleResetPhaseSubmit = async (payload: {
+    communicationMode?: string;
+    description: string;
+    nextDueAt?: string;
+  }) => {
+    if (!apiUrl || !token || !selectedFollowup) return;
+    const modePrefix = payload.communicationMode ? `[${payload.communicationMode}] ` : '';
+    const finalRemarks = modePrefix + payload.description;
+
+    await crmFollowupService.completeFollowup(apiUrl, token, selectedFollowup.id, {
+      remarks: finalRemarks,
+      intent: 'REPEAT',
+      nextDueAt: payload.nextDueAt,
+    });
+
+    Alert.alert('Phase Reset', 'Current phase has been reset with your follow-up note.');
+    setShowResetPhaseModal(false);
+    setSelectedFollowup(null);
+    loadFollowups(true, 1);
+    loadMetadata();
+  };
+
+  // Submit: Log Extra Activity (Screenshot 1)
+  const handleLogActivitySubmit = async (payload: {
+    activityTypeId: string;
+    priority: string;
+    status: 'COMPLETED' | 'PENDING';
+    entityType: 'OPPORTUNITY' | 'LEAD';
+    entityId: string;
+    assignedEmployeeId: string;
+    dueAt: string;
+    remarks: string;
+  }) => {
+    if (!apiUrl || !token) return;
+    await crmActivityService.createActivity(apiUrl, token, {
+      activityTypeId: payload.activityTypeId,
+      priority: payload.priority,
+      status: payload.status,
+      entityType: payload.entityType,
+      entityId: payload.entityId,
+      assignedEmployeeId: payload.assignedEmployeeId,
+      dueAt: payload.dueAt,
+      remarks: payload.remarks,
+    });
+
+    Alert.alert('Activity Logged', 'Activity has been recorded successfully.');
+    setShowLogActivityModal(false);
+    setSelectedFollowup(null);
+    loadFollowups(true, 1);
+    loadMetadata();
+  };
+
+  // Submit: Request Proposal (Screenshot 2)
+  const handleProposalSubmit = async (payload: {
+    subject: string;
+    details?: string;
+    dueAt?: string | null;
+    opportunityId?: string | null;
+    leadId?: string | null;
+    assignedToEmployeeId?: string | null;
+  }) => {
+    if (!apiUrl || !token) return;
+    await crmProposalService.createProposal(apiUrl, token, {
+      subject: payload.subject,
+      details: payload.details,
+      dueAt: payload.dueAt || undefined,
+      opportunityId: payload.opportunityId || undefined,
+      leadId: payload.leadId || undefined,
+      assignedToEmployeeId: payload.assignedToEmployeeId || undefined,
+      requestedByEmployeeId: currentEmployeeId || undefined,
+    });
+
+    Alert.alert('Proposal Requested', 'New proposal request created successfully.');
+    setShowProposalModal(false);
+    setSelectedFollowup(null);
+    loadFollowups(true, 1);
+    loadMetadata();
+  };
+
+  // Submit: Close Deal (Screenshot 3)
+  const handleCloseDealSubmit = async (payload: {
+    status: 'WON' | 'LOST';
+    lostReasonId?: string;
+    remarks?: string;
+  }) => {
+    if (!apiUrl || !token || !selectedFollowup?.opportunityId) return;
+    const oppId = selectedFollowup.opportunityId;
+    const combinedRemarks = payload.remarks || `Deal finalized as ${payload.status}`;
+
+    await crmOpportunityService.closeOpportunity(apiUrl, token, oppId, {
+      status: payload.status,
+      lostReasonId: payload.status === 'LOST' ? payload.lostReasonId : undefined,
+      remarks: combinedRemarks,
+    });
+
+    // Mark active follow-up as COMPLETED
+    await crmFollowupService.updateFollowup(apiUrl, token, selectedFollowup.id, {
+      status: 'COMPLETED',
+      remarks: `[Deal Closed: ${payload.status}] ${combinedRemarks}`.trim(),
+    }).catch(() => {});
+
+    Alert.alert(
+      'Opportunity Closed',
+      `Opportunity marked as ${payload.status === 'WON' ? 'WON 🎉' : 'LOST'}.`
+    );
+    setShowCloseDealModal(false);
+    setSelectedFollowup(null);
     loadFollowups(true, 1);
     loadMetadata();
   };
@@ -366,7 +528,10 @@ export default function StaffFollowupsScreen() {
             followup={item}
             onPress={handleOpenDetail}
             onComplete={handleOpenComplete}
-            onReschedule={handleOpenReschedule}
+            onResetPhase={handleOpenResetPhase}
+            onLogExtraActivity={handleOpenLogActivity}
+            onRequestProposal={handleOpenProposal}
+            onCloseDeal={item.opportunityId ? handleOpenCloseDeal : undefined}
             onCancel={handleCancelFollowup}
           />
         )}
@@ -496,6 +661,7 @@ export default function StaffFollowupsScreen() {
           setSelectedFollowup(null);
         }}
         onComplete={handleOpenComplete}
+        onResetPhase={handleOpenResetPhase}
         onReschedule={handleOpenReschedule}
         onCancel={handleCancelFollowup}
       />
@@ -522,7 +688,70 @@ export default function StaffFollowupsScreen() {
         stages={stages}
       />
 
-      {/* 4. Reschedule Follow-up Modal */}
+      {/* 4. Reset Phase Modal */}
+      <ResetPhaseModal
+        visible={showResetPhaseModal}
+        followup={selectedFollowup}
+        onClose={() => {
+          setShowResetPhaseModal(false);
+          setSelectedFollowup(null);
+        }}
+        onSubmit={handleResetPhaseSubmit}
+      />
+
+      {/* 5. Log Extra Activity Modal (Screenshot 1) */}
+      <FollowupLogActivityModal
+        visible={showLogActivityModal}
+        followup={selectedFollowup}
+        activityTypes={activityTypes}
+        currentUser={user}
+        onClose={() => {
+          setShowLogActivityModal(false);
+          setSelectedFollowup(null);
+        }}
+        onSubmit={handleLogActivitySubmit}
+      />
+
+      {/* 6. Request Proposal Modal (Screenshot 2) */}
+      <FollowupRequestProposalModal
+        visible={showProposalModal}
+        followup={selectedFollowup}
+        employees={employeesList}
+        onClose={() => {
+          setShowProposalModal(false);
+          setSelectedFollowup(null);
+        }}
+        onSubmit={handleProposalSubmit}
+      />
+
+      {/* 7. Close Opportunity Modal (Screenshot 3) */}
+      <FollowupCloseOpportunityModal
+        visible={showCloseDealModal}
+        opportunity={
+          selectedFollowup?.opportunity
+            ? ({
+                id: selectedFollowup.opportunityId,
+                title: selectedFollowup.opportunity.title || selectedFollowup.contextLabel,
+                value: (selectedFollowup.opportunity as any)?.value,
+                status: 'OPEN',
+              } as any)
+            : selectedFollowup?.opportunityId
+            ? ({
+                id: selectedFollowup.opportunityId,
+                title: selectedFollowup.contextLabel,
+                status: 'OPEN',
+              } as any)
+            : null
+        }
+        lostReasons={lostReasons}
+        onClose={() => {
+          setShowCloseDealModal(false);
+          setSelectedFollowup(null);
+        }}
+        onSubmit={handleCloseDealSubmit}
+      />
+
+      {/* 8. Reschedule Follow-up Modal */}
       <RescheduleFollowupModal
         visible={showRescheduleModal}
         followup={selectedFollowup}
