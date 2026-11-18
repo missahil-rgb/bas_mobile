@@ -16,6 +16,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Feather } from '@expo/vector-icons';
 import { Brand } from '../../constants/theme';
+import { SkeletonLoader } from '../../components/common';
 import { useTheme } from '../../hooks/useTheme';
 import { useAuth } from '../../context/AuthContext';
 import {
@@ -700,6 +701,17 @@ export default function StaffCalendarScreen() {
       },
     };
   };
+
+  if (loading && !refreshing && events.length === 0) {
+    return (
+      <SafeAreaView
+        edges={['top']}
+        style={[styles.safeArea, { backgroundColor: theme.headerBg }]}
+      >
+        <SkeletonLoader type="calendar" />
+      </SafeAreaView>
+    );
+  }
 
   return (
     <SafeAreaView

@@ -19,6 +19,7 @@ import { useRouter } from 'expo-router';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../hooks/useTheme';
 import { Brand } from '../../constants/theme';
+import { SkeletonLoader } from '../../components/common';
 import {
   LeaveType,
   LeaveBalance,
@@ -390,9 +391,7 @@ export default function LeavePage() {
 
           {/* Loading Indicator or Selected View */}
           {loading && !refreshing ? (
-            <View style={styles.loadingWrap}>
-              <ActivityIndicator size="large" color={Brand.orange} />
-            </View>
+            <SkeletonLoader type="list" count={4} />
           ) : (
             <View style={[styles.tabContentWrapper, { width: screenWidth }]}>
               <Animated.View

@@ -19,6 +19,7 @@ import { useRouter } from 'expo-router';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../hooks/useTheme';
 import { Brand } from '../../constants/theme';
+import { SkeletonLoader } from '../../components/common';
 import {
   Penalty,
   penaltyService,
@@ -319,17 +320,7 @@ export default function StaffPenaltyScreen() {
 
           {/* Penalties Content */}
           {loading && !refreshing ? (
-            <View style={styles.loadingContainer}>
-              <ActivityIndicator size="large" color="#ef4444" />
-              <Text
-                style={[
-                  styles.loadingText,
-                  { color: isDark ? '#a3a3a3' : '#64748b' },
-                ]}
-              >
-                Loading disciplinary records...
-              </Text>
-            </View>
+            <SkeletonLoader type="list" count={4} />
           ) : filteredPenalties.length === 0 ? (
             <View
               style={[

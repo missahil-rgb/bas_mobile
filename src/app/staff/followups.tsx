@@ -20,6 +20,7 @@ import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../hooks/useTheme';
 import { Brand } from '../../constants/theme';
 import { Calendar } from '../../components/common/Calendar';
+import { SkeletonLoader } from '../../components/common';
 import {
   CrmFollowup,
   FollowupStatsSummary,
@@ -574,17 +575,7 @@ export default function StaffFollowupsScreen() {
         }
         ListEmptyComponent={
           loading ? (
-            <View style={styles.loadingContainer}>
-              <ActivityIndicator size="large" color={Brand.orange} />
-              <Text
-                style={[
-                  styles.loadingText,
-                  { color: isDark ? '#a3a3a3' : '#64748b' },
-                ]}
-              >
-                Loading follow-ups...
-              </Text>
-            </View>
+            <SkeletonLoader type="list" count={4} />
           ) : (
             <View
               style={[

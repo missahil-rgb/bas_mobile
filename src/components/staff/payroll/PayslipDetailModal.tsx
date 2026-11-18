@@ -14,6 +14,7 @@ import {
 import { Feather } from '@expo/vector-icons';
 import { useTheme } from '../../../hooks/useTheme';
 import { Brand } from '../../../constants/theme';
+import { SkeletonLoader } from '../../common';
 import {
   PayslipDetail,
   payrollService,
@@ -148,17 +149,7 @@ export const PayslipDetailModal: React.FC<PayslipDetailModalProps> = ({
           </View>
 
           {loading ? (
-            <View style={styles.loaderContainer}>
-              <ActivityIndicator size="large" color={Brand.orange} />
-              <Text
-                style={[
-                  styles.loaderText,
-                  { color: isDark ? '#a3a3a3' : '#64748b' },
-                ]}
-              >
-                Loading secure payroll breakdown...
-              </Text>
-            </View>
+            <SkeletonLoader type="list" count={3} />
           ) : detail ? (
             <>
               <ScrollView

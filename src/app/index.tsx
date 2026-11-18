@@ -7,6 +7,7 @@ import { useTheme } from '../hooks/useTheme';
 import { LoginForm } from '../common/auth/LoginForm';
 import { Brand } from '../constants/theme';
 import { WorkspaceSetupModal } from '../components/workspace/WorkspaceSetupModal';
+import { SkeletonLoader } from '../components/common';
 
 export default function AppIndex() {
   const { isAuthenticated, isLoading, portal, isWorkspaceConfigured } = useAuth();
@@ -14,9 +15,9 @@ export default function AppIndex() {
 
   if (isLoading) {
     return (
-      <View style={[styles.loadingContainer, { backgroundColor: theme.background }]}>
-        <ActivityIndicator size="large" color={Brand.orange} />
-      </View>
+      <SafeAreaView style={[styles.safeArea, { backgroundColor: theme.background }]} edges={['top', 'left', 'right', 'bottom']}>
+        <SkeletonLoader type="home" />
+      </SafeAreaView>
     );
   }
 

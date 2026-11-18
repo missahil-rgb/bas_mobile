@@ -18,6 +18,7 @@ import { Brand } from '../../constants/theme';
 import { useTheme } from '../../hooks/useTheme';
 import { useAuth } from '../../context/AuthContext';
 import { useChat } from '../../context/ChatContext';
+import { SkeletonLoader } from '../../components/common';
 import { chatStorageService } from '../../services/chatStorageService';
 import {
   ChatConversationRow,
@@ -413,12 +414,7 @@ export default function StaffChatScreen() {
           {/* Main Conversation Feed */}
           <View style={[styles.feedContainer, { backgroundColor: theme.background }]}>
             {loading ? (
-              <View style={styles.centerLoading}>
-                <ActivityIndicator size="large" color={Brand.orange} />
-                <Text style={[styles.loadingText, { color: theme.textMuted }]}>
-                  Loading conversations...
-                </Text>
-              </View>
+              <SkeletonLoader type="chat" />
             ) : filteredConversations.length === 0 ? (
               <View style={styles.emptyContainer}>
                 <View

@@ -13,6 +13,7 @@ import {
 } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { Brand } from '../../../constants/theme';
+import { SkeletonLoader } from '../../common';
 import { useTheme } from '../../../hooks/useTheme';
 import { Appointment } from './appointmentService';
 import {
@@ -365,11 +366,9 @@ export const AppointmentList: React.FC<AppointmentListProps> = ({
         })}
       </ScrollView>
 
-      {/* Loading Spinner */}
+      {/* Loading Skeleton */}
       {loading && data.length === 0 ? (
-        <View style={styles.centerBox}>
-          <ActivityIndicator size="small" color={Brand.orange} />
-        </View>
+        <SkeletonLoader type="list" count={4} />
       ) : filteredData.length === 0 ? (
         /* Empty State */
         <View
