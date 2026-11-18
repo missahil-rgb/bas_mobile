@@ -36,6 +36,7 @@ export default function ClientTabLayout() {
       tabBar={(props) => <LiquidGlassTabBar {...props} />}
       screenOptions={{
         headerShown: false,
+        animation: 'shift',
       }}
     >
       <Tabs.Screen

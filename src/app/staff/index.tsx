@@ -25,8 +25,8 @@ import {
   StaffMetricsGrid,
   StaffAttentionBanner,
   StaffQuickHub,
-  StaffAgendaTimeline,
 } from '../../components/staff/home';
+import { isUserLeave } from '../../components/staff/leave';
 import { hapticFeedback } from '../../utils/haptics';
 
 export default function StaffHomeScreen() {
@@ -131,6 +131,8 @@ export default function StaffHomeScreen() {
     upcomingEvents: [] as any[],
     allowedIps: [] as any[],
     officeLocations: [] as any[],
+    holidays: [] as any[],
+    approvedLeaves: [] as any[],
   });
 
   const getHeaders = useCallback(
@@ -213,10 +215,13 @@ export default function StaffHomeScreen() {
       const endDate = new Date();
       endDate.setMonth(endDate.getMonth() + 3);
 
-      const empId = (user as any)?.employee?.id || (user as any)?.employeeId;
+      const empId =
+        (user as any)?.employee?.id ||
+        (user as any)?.employeeId ||
+        '';
       const attUrl = empId
-        ? `${apiUrl}/attendance?employeeId=${empId}`
-        : `${apiUrl}/attendance`;
+        ? `${apiUrl}/attendance?employeeId=${encodeURIComponent(empId)}&limit=1000`
+        : `${apiUrl}/attendance?limit=1000`;
 
       const { fromStr, toStr } = getCurrentWeekRange();
       const scoreUrl = `${apiUrl}/admin-score/overview?from=${fromStr}&to=${toStr}`;
@@ -237,9 +242,11 @@ export default function StaffHomeScreen() {
         grievanceOwnRes,
         grievanceAssignedRes,
         scoreRes,
+        holidaysRes,
+        leaveReqsRes,
       ] = await Promise.allSettled([
         safeFetch(attUrl),
-        safeFetch(`${apiUrl}/leave-balances`),
+        safeFetch(`${apiUrl}/leave-balances?year=${startDate.getFullYear()}${empId ? `&employeeId=${encodeURIComponent(empId)}` : ''}`),
         safeFetch(`${apiUrl}/leave-types`),
         safeFetch(`${apiUrl}/reimbursements/mine?status=PENDING`),
         safeFetch(`${apiUrl}/penalties/my-penalties`),
@@ -257,6 +264,8 @@ export default function StaffHomeScreen() {
         safeFetch(`${apiUrl}/grievances/mine`),
         safeFetch(`${apiUrl}/grievances/assigned`),
         safeFetch(scoreUrl),
+        safeFetch(`${apiUrl}/holidays?year=${startDate.getFullYear()}`),
+        safeFetch(`${apiUrl}/leave-requests${empId ? `?employeeId=${encodeURIComponent(empId)}` : ''}`),
       ]);
 
       // Process FMS Tasks
@@ -487,51 +496,100 @@ export default function StaffHomeScreen() {
         return (r.date.includes('T') ? r.date.split('T')[0] : r.date) === todayStr;
       });
 
+      const leaveReqVal: any =
+        leaveReqsRes.status === 'fulfilled' ? leaveReqsRes.value : { data: [] };
+      const rawLeaveReqs = Array.isArray(leaveReqVal)
+        ? leaveReqVal
+        : leaveReqVal?.data || [];
+
+      // Strictly filter leave requests belonging to the logged-in user
+      const myLeaveRequests = rawLeaveReqs.filter((l: any) => isUserLeave(l, user));
+
+      // Strictly filter leave balances belonging to the logged-in user
+      const userBalances = balances.filter((b: any) => isUserLeave(b, user));
+
       const activeTypes = Array.isArray(types)
         ? types.filter((t: any) => t.isActive && !t.isArchived)
         : [];
       const currentUserId = user?.userId || user?.id || (user as any)?.employeeId;
 
       const mergedLeaves = activeTypes.map((type: any) => {
-        const existing = balances.find((b: any) => {
-          const belongsToUser = currentUserId
-            ? String(b.employeeId) === String(currentUserId)
-            : true;
-          return b.leaveTypeId === type.id && belongsToUser;
-        });
-        if (existing) {
-          return {
-            ...existing,
-            entitled: Number(existing.entitled ?? existing.balance ?? type.annualEntitlement ?? 0),
-            used: Number(existing.used ?? 0),
-          };
-        }
+        const existing =
+          userBalances.find((b: any) => b.leaveTypeId === type.id) ||
+          balances.find(
+            (b: any) =>
+              b.leaveTypeId === type.id &&
+              (!currentUserId || String(b.employeeId) === String(currentUserId))
+          );
+
+        // Sum real used days from approved leave requests
+        const approvedDays = myLeaveRequests
+          .filter(
+            (l: any) =>
+              l.leaveTypeId === type.id &&
+              (l.status === 'APPROVED' || !l.status)
+          )
+          .reduce(
+            (sum: number, l: any) => sum + (Number(l.totalDays) || 0),
+            0
+          );
+
+        const pendingDays = myLeaveRequests
+          .filter(
+            (l: any) => l.leaveTypeId === type.id && l.status === 'PENDING'
+          )
+          .reduce(
+            (sum: number, l: any) => sum + (Number(l.totalDays) || 0),
+            0
+          );
+
+        const annualEntitlement = Number(type.annualEntitlement || 0);
+        const carriedForward = Number(existing?.carriedForward || 0);
+        const adjustments = Number(existing?.adjustments || 0);
+
+        const entitled =
+          existing?.entitled !== undefined && existing.entitled !== null
+            ? Number(existing.entitled)
+            : annualEntitlement + carriedForward + adjustments;
+
+        const used = Math.max(Number(existing?.used || 0), approvedDays);
+
+        const available =
+          existing?.available !== undefined &&
+          existing.available !== null &&
+          Number(existing.available) > 0
+            ? Number(existing.available)
+            : Math.max(0, entitled - used - pendingDays);
+
         return {
+          id: existing?.id || `virt-${type.id}`,
+          leaveTypeId: type.id,
           leaveType: type,
-          entitled: Number(type.annualEntitlement ?? 0),
-          used: 0,
-          balance: type.annualEntitlement || 0,
-          available: type.annualEntitlement || 0,
-          virtual: true,
+          name: type.name || 'Leave',
+          entitled,
+          used,
+          available,
         };
       });
 
       const validLeaves = mergedLeaves.filter((b: any) => {
-        const name = b.leaveType?.name?.toLowerCase() || '';
-        return !(
+        const name = (b.leaveType?.name || b.name || '').toLowerCase();
+        const isPaid = b.leaveType?.isPaid !== false;
+        const isExcluded =
           name.includes('unpaid') ||
           name.includes('lwp') ||
-          name.includes('loss of pay')
-        );
+          name.includes('loss of pay');
+        return isPaid && !isExcluded;
       });
 
-      const totalLeaveQuota = validLeaves.reduce(
-        (acc: number, curr: any) =>
-          acc + Number(curr.entitled ?? curr.balance ?? curr.available ?? curr.leaveType?.annualEntitlement ?? 0),
+      const finalLeaves = validLeaves.length > 0 ? validLeaves : mergedLeaves;
+
+      const totalLeaveQuota = finalLeaves.reduce(
+        (acc: number, curr: any) => acc + (Number(curr.entitled) || 0),
         0
       );
-      const totalLeaveUsed = validLeaves.reduce(
-        (acc: number, curr: any) => acc + Number(curr.used ?? 0),
+      const totalLeaveUsed = finalLeaves.reduce(
+        (acc: number, curr: any) => acc + (Number(curr.used) || 0),
         0
       );
 
@@ -542,19 +600,25 @@ export default function StaffHomeScreen() {
         ? locsVal
         : locsVal.data || [];
 
+      const holidayVal: any =
+        holidaysRes.status === 'fulfilled' ? holidaysRes.value : { data: [] };
+      const rawHolidays = Array.isArray(holidayVal)
+        ? holidayVal
+        : holidayVal?.data || [];
+
       setData({
         attendanceHistory: records,
         todaysAttendance: todayRecord || null,
-        leaveBalances: validLeaves.map((b: any) => ({
+        leaveBalances: finalLeaves.map((b: any) => ({
           id: b.id || b.leaveTypeId || b.leaveType?.id,
           name: b.leaveType?.name || b.name || 'Leave',
-          entitled: Number(b.entitled ?? b.balance ?? b.available ?? b.leaveType?.annualEntitlement ?? 0),
-          used: Number(b.used ?? 0),
-          available: Number(b.available ?? b.balance ?? 0),
+          entitled: Number(b.entitled || 0),
+          used: Number(b.used || 0),
+          available: Number(b.available || 0),
         })),
-        leaveBreakdown: validLeaves.map((b: any) => ({
-          name: b.leaveType?.name || 'Leave',
-          count: Number(b.balance ?? b.available ?? 0),
+        leaveBreakdown: finalLeaves.map((b: any) => ({
+          name: b.leaveType?.name || b.name || 'Leave',
+          count: Number(b.available || 0),
         })),
         totalLeaveQuota,
         totalLeaveUsed,
@@ -567,6 +631,8 @@ export default function StaffHomeScreen() {
         upcomingEvents: processedEvents,
         allowedIps: fetchedIps,
         officeLocations: fetchedLocs,
+        holidays: rawHolidays,
+        approvedLeaves: rawLeaveReqs,
       });
 
       // Process Current Week Employee Score & Date Range
@@ -804,42 +870,127 @@ export default function StaffHomeScreen() {
   const currentMonthAttendance = useMemo(() => {
     const now = new Date();
     const curYear = now.getFullYear();
-    const curMonth = now.getMonth();
+    const curMonth = now.getMonth(); // 0-indexed (0 = Jan, 10 = Nov)
     const monthName = now.toLocaleDateString('en-US', {
       month: 'short',
       year: 'numeric',
     });
 
     const daysInMonth = new Date(curYear, curMonth + 1, 0).getDate();
+
+    // 1. Build set of official holiday dates for this month
+    const holidayDates = new Set<string>();
+    (data.holidays || []).forEach((h: any) => {
+      const dStr = String(h.date || '').split('T')[0];
+      if (/^\d{4}-\d{2}-\d{2}$/.test(dStr)) {
+        holidayDates.add(dStr);
+      }
+    });
+
+    (data.upcomingEvents || []).forEach((ev: any) => {
+      const isHol =
+        ev.type === 'HOLIDAY' ||
+        ev.category === 'HOLIDAY' ||
+        String(ev.title || '').toLowerCase().includes('holiday');
+      if (isHol && ev.rawDate) {
+        const dStr = String(ev.rawDate).split('T')[0];
+        if (/^\d{4}-\d{2}-\d{2}$/.test(dStr)) {
+          holidayDates.add(dStr);
+        }
+      }
+    });
+
+    // 2. Calculate working days in the month (excluding Sundays & official holidays)
     let workingDays = 0;
     for (let d = 1; d <= daysInMonth; d++) {
-      const dayOfWeek = new Date(curYear, curMonth, d).getDay();
-      if (dayOfWeek !== 0) {
+      const dateKey = `${curYear}-${String(curMonth + 1).padStart(2, '0')}-${String(d).padStart(
+        2,
+        '0'
+      )}`;
+      const dayOfWeek = new Date(curYear, curMonth, d).getDay(); // 0 is Sunday
+      const isSunday = dayOfWeek === 0;
+      const isHoliday = holidayDates.has(dateKey);
+      if (!isSunday && !isHoliday) {
         workingDays++;
       }
     }
 
+    // 3. Map employee's attendance records in the current month by dateKey
     const history = data.attendanceHistory || [];
+    const attendanceByDate = new Map<string, any>();
+    const empId =
+      (user as any)?.employee?.id || (user as any)?.employeeId || '';
+
+    history.forEach((rec: any) => {
+      if (!rec?.date) return;
+      if (
+        empId &&
+        rec.employeeId &&
+        String(rec.employeeId) !== String(empId)
+      ) {
+        return;
+      }
+
+      // Extract accurate date key (prefer checkInTime local date, fallback to date string)
+      let dateKey = '';
+      if (rec.checkInTime) {
+        const d = new Date(rec.checkInTime);
+        if (!isNaN(d.getTime())) {
+          dateKey = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(
+            d.getDate()
+          ).padStart(2, '0')}`;
+        }
+      }
+      if (!dateKey && rec.date) {
+        const s = String(rec.date).split('T')[0];
+        if (/^\d{4}-\d{2}-\d{2}$/.test(s)) {
+          dateKey = s;
+        } else {
+          const d = new Date(rec.date);
+          if (!isNaN(d.getTime())) {
+            dateKey = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(
+              d.getDate()
+            ).padStart(2, '0')}`;
+          }
+        }
+      }
+
+      if (!dateKey) return;
+      const [rY, rM] = dateKey.split('-').map(Number);
+      if (rY === curYear && rM === curMonth + 1) {
+        const existing = attendanceByDate.get(dateKey);
+        if (!existing) {
+          attendanceByDate.set(dateKey, rec);
+        } else {
+          if (rec.checkInTime && !existing.checkInTime) {
+            attendanceByDate.set(dateKey, rec);
+          }
+        }
+      }
+    });
+
+    // 4. Calculate attendance stats strictly based on records
     let present = 0;
     let late = 0;
     let absent = 0;
 
-    history.forEach((rec: any) => {
-      if (!rec?.date) return;
-      const recDate = new Date(rec.date);
-      if (isNaN(recDate.getTime())) return;
-      if (
-        recDate.getFullYear() === curYear &&
-        recDate.getMonth() === curMonth
+    attendanceByDate.forEach((rec: any) => {
+      const st = String(rec.status || '').toUpperCase();
+      const hasPunch = !!rec.checkInTime;
+
+      if (st === 'ABSENT') {
+        absent++;
+      } else if (st === 'LATE' || st === 'HALF_DAY') {
+        late++;
+      } else if (
+        st === 'PRESENT' ||
+        st === 'COMPLETED' ||
+        st === 'ON_DUTY' ||
+        st === 'WFH' ||
+        st === 'EARLY_LEAVE' ||
+        hasPunch
       ) {
-        const st = String(rec.status || '').toUpperCase();
-        if (st === 'PRESENT') {
-          present++;
-        } else if (st === 'LATE' || st === 'HALF_DAY') {
-          late++;
-        } else if (st === 'ABSENT') {
-          absent++;
-        }
+        present++;
       }
     });
 
@@ -851,7 +1002,12 @@ export default function StaffHomeScreen() {
       absent,
       totalRecorded: present + late + absent,
     };
-  }, [data.attendanceHistory]);
+  }, [
+    data.attendanceHistory,
+    data.holidays,
+    data.upcomingEvents,
+    user,
+  ]);
 
   const handleTaskAction = (type: string, task: any) => {
     switch (type) {
@@ -881,10 +1037,10 @@ export default function StaffHomeScreen() {
 
   return (
     <SafeAreaView
-      style={styles.safeArea}
+      style={[styles.safeArea, isDark && { backgroundColor: theme.background }]}
       edges={['top', 'left', 'right']}
     >
-      {/* 100% Vector Code Gradient: Eliminates image decoding lag and screen flicker */}
+      {/* 100% Vector Code Gradient: Eliminates image decoding lag and screen flicker (disabled in dark mode) */}
       <HomeGradientBackground isDark={isDark} />
 
       <Header transparentBg={true} />
@@ -974,12 +1130,6 @@ export default function StaffHomeScreen() {
 
           {/* 4. Quick Services Hub (8-Icon App Grid) */}
           <StaffQuickHub />
-
-          {/* 5. Upcoming Agenda & Timeline */}
-          <StaffAgendaTimeline
-            events={data.upcomingEvents}
-            onViewCalendar={() => router.push('/staff/calendar')}
-          />
         </ScrollView>
       )}
     </SafeAreaView>

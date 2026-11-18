@@ -42,10 +42,12 @@ export const HomeGradientBackground: React.FC<HomeGradientBackgroundProps> = ({
   const { isDark: themeIsDark } = useTheme();
   const isDark = propIsDark !== undefined ? propIsDark : themeIsDark;
 
-  const stops = useMemo(
-    () => (isDark ? DARK_GRADIENT_STOPS : LIGHT_GRADIENT_STOPS),
-    [isDark]
-  );
+  // In dark mode, completely remove the gradient background per user request
+  if (isDark) {
+    return null;
+  }
+
+  const stops = LIGHT_GRADIENT_STOPS;
 
   return (
     <View

@@ -37,6 +37,7 @@ export default function AdminTabLayout() {
       tabBar={(props) => <LiquidGlassTabBar {...props} />}
       screenOptions={{
         headerShown: false,
+        animation: 'shift',
       }}
     >
       <Tabs.Screen

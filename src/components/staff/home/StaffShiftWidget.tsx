@@ -139,14 +139,14 @@ export const StaffShiftWidget: React.FC<StaffShiftWidgetProps> = ({
   const getCircleTheme = () => {
     if (isShiftActive) {
       return {
-        bg: isDark ? '#061c14' : '#f0fdf4',
-        border: '#10b981',
-        outerBorder: isDark ? 'rgba(16, 185, 129, 0.18)' : 'rgba(16, 185, 129, 0.12)',
-        iconColor: '#10b981',
-        iconBg: isDark ? 'rgba(16, 185, 129, 0.15)' : '#dcfce7',
+        bg: isDark ? '#200b0b' : '#fef2f2',
+        border: '#ef4444',
+        outerBorder: isDark ? 'rgba(239, 68, 68, 0.18)' : 'rgba(239, 68, 68, 0.12)',
+        iconColor: '#ef4444',
+        iconBg: isDark ? 'rgba(239, 68, 68, 0.15)' : '#fee2e2',
         titleColor: isDark ? '#ffffff' : '#0f172a',
-        badgeColor: '#10b981',
-        badgeBg: isDark ? 'rgba(16, 185, 129, 0.14)' : '#dcfce7',
+        badgeColor: '#ef4444',
+        badgeBg: isDark ? 'rgba(239, 68, 68, 0.14)' : '#fee2e2',
         badgeText: 'ON DUTY',
         iconName: 'log-out' as keyof typeof Feather.glyphMap,
         title: 'PUNCH OUT',

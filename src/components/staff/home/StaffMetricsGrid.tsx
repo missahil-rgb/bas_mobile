@@ -1,6 +1,6 @@
 // Breadcrumb: bas_mobile/src/components/staff/home/StaffMetricsGrid.tsx
 
-import React from 'react';
+import React, { useMemo } from 'react';
 import {
   View,
   Text,
@@ -105,9 +105,13 @@ export const StaffMetricsGrid: React.FC<StaffMetricsGridProps> = ({
   };
 
   const totalAttDays = Math.max(1, attendance.workingDays || 26);
-  const presentPct = Math.min(100, Math.round((attendance.present / totalAttDays) * 100));
-  const latePct = Math.min(100, Math.round((attendance.late / totalAttDays) * 100));
-  const absentPct = Math.min(100, Math.round((attendance.absent / totalAttDays) * 100));
+  const rawPresentPct = Math.round((attendance.present / totalAttDays) * 100);
+  const rawLatePct = Math.round((attendance.late / totalAttDays) * 100);
+  const rawAbsentPct = Math.round((attendance.absent / totalAttDays) * 100);
+
+  const presentPct = Math.min(100, Math.max(0, rawPresentPct));
+  const latePct = Math.min(Math.max(0, 100 - presentPct), Math.max(0, rawLatePct));
+  const absentPct = Math.min(Math.max(0, 100 - presentPct - latePct), Math.max(0, rawAbsentPct));
 
   // Today's task progress
   const todayTotal = todaysTasks.total || 0;
@@ -116,17 +120,97 @@ export const StaffMetricsGrid: React.FC<StaffMetricsGridProps> = ({
   const todayProgressPct =
     todayTotal > 0 ? Math.min(100, Math.round((todayCompleted / todayTotal) * 100)) : 0;
 
-  // Leave balance fallback categories if empty
-  const displayLeaves: LeaveBalanceCategory[] =
-    leaveBalances.length > 0
-      ? leaveBalances
-      : [
-          { name: 'Casual Leave', entitled: 12, used: Math.min(totalLeaveUsed, 12), available: Math.max(0, 12 - totalLeaveUsed) },
-          { name: 'Sick Leave', entitled: 6, used: 0, available: 6 },
-          { name: 'Privilege Leave', entitled: 6, used: 0, available: 6 },
-        ];
+  // Today's solid donut slices: Completed (Green), Delayed (Red), Scheduled (Black/Slate)
+  const donutSlices = useMemo(() => {
+    const TOTAL_SLICES = 180;
+    if (todayTotal <= 0) {
+      return null;
+    }
 
-  const totalAvailable = Math.max(0, totalLeaveQuota - totalLeaveUsed);
+    let completedSlices = Math.round((todayCompleted / todayTotal) * TOTAL_SLICES);
+    let delayedSlices = Math.round((todayDelayed / todayTotal) * TOTAL_SLICES);
+
+    if (todayCompleted > 0 && completedSlices === 0) completedSlices = 1;
+    if (todayDelayed > 0 && delayedSlices === 0) delayedSlices = 1;
+
+    if (completedSlices + delayedSlices > TOTAL_SLICES) {
+      if (completedSlices > delayedSlices) {
+        delayedSlices = Math.max(0, TOTAL_SLICES - completedSlices);
+      } else {
+        completedSlices = Math.max(0, TOTAL_SLICES - delayedSlices);
+      }
+    }
+
+    const scheduledSlices = Math.max(0, TOTAL_SLICES - completedSlices - delayedSlices);
+    const scheduledColor = isDark ? '#475569' : '#0f172a';
+
+    const slices: Array<{ color: string; isPopped: boolean }> = [];
+
+    // 1. Completed slices (Green) - Popped outer radius like the blue arc in reference image
+    for (let i = 0; i < completedSlices; i++) {
+      slices.push({ color: '#10b981', isPopped: true });
+    }
+    // 2. Delay slices (Red)
+    for (let i = 0; i < delayedSlices; i++) {
+      slices.push({ color: '#ef4444', isPopped: false });
+    }
+    // 3. Scheduled / Remaining slices (Black/Slate)
+    for (let i = 0; i < scheduledSlices; i++) {
+      slices.push({ color: scheduledColor, isPopped: false });
+    }
+
+    while (slices.length < TOTAL_SLICES) {
+      slices.push({ color: scheduledColor, isPopped: false });
+    }
+
+    return slices.slice(0, TOTAL_SLICES);
+  }, [todayTotal, todayCompleted, todayDelayed, isDark]);
+
+  const donutStatusLabel = useMemo(() => {
+    if (todayTotal <= 0) return 'No Tasks';
+    if (todayProgressPct === 100) return 'Excellent';
+    if (todayProgressPct >= 50) return 'Good';
+    if (todayProgressPct > 0) return 'In Progress';
+    return 'Pending';
+  }, [todayTotal, todayProgressPct]);
+
+  // Leave balance fallback categories if empty
+  const displayLeaves: LeaveBalanceCategory[] = useMemo(() => {
+    if (leaveBalances && leaveBalances.length > 0) {
+      return leaveBalances;
+    }
+    return [
+      { name: 'Casual Leave', entitled: 12, used: Math.min(totalLeaveUsed, 12), available: Math.max(0, 12 - totalLeaveUsed) },
+      { name: 'Sick Leave', entitled: 6, used: 0, available: 6 },
+      { name: 'Privilege Leave', entitled: 6, used: 0, available: 6 },
+    ];
+  }, [leaveBalances, totalLeaveUsed]);
+
+  // Total Quota: sum of category entitlements (or totalLeaveQuota if larger)
+  const computedTotalQuota = useMemo(() => {
+    const sumFromCats = displayLeaves.reduce((acc, cat) => acc + (Number(cat.entitled) || 0), 0);
+    return Math.max(totalLeaveQuota || 0, sumFromCats);
+  }, [totalLeaveQuota, displayLeaves]);
+
+  // Total Used: sum of category used (or totalLeaveUsed if larger)
+  const computedTotalUsed = useMemo(() => {
+    const sumFromCats = displayLeaves.reduce((acc, cat) => acc + (Number(cat.used) || 0), 0);
+    return Math.max(totalLeaveUsed || 0, sumFromCats);
+  }, [totalLeaveUsed, displayLeaves]);
+
+  // Total Available: sum of category available (or quota - used)
+  const computedTotalAvailable = useMemo(() => {
+    const sumFromCats = displayLeaves.reduce(
+      (acc, cat) =>
+        acc +
+        (cat.available !== undefined && cat.available !== null
+          ? Number(cat.available)
+          : Math.max(0, (cat.entitled || 0) - (cat.used || 0))),
+      0
+    );
+    if (sumFromCats > 0) return sumFromCats;
+    return Math.max(0, computedTotalQuota - computedTotalUsed);
+  }, [displayLeaves, computedTotalQuota, computedTotalUsed]);
 
   // Category bar colors palette
   const barColors = ['#f97316', '#10b981', '#3b82f6', '#8b5cf6', '#ec4899'];
@@ -139,10 +223,18 @@ export const StaffMetricsGrid: React.FC<StaffMetricsGridProps> = ({
   return (
     <View style={styles.container}>
       {/* ─────────────────────────────────────────────────────────────
-          ROW 1: OVERALL SCORE | ORANGE STRAIGHT SINGLE LINE | MONTH ATTENDANCE
-          (Shown directly without card enclosures)
+          ROW 1: OVERALL SCORE & MONTH ATTENDANCE (IN ONE SHARED BORDER CARD)
+          Matches the exact border card styling of closest due task
           ───────────────────────────────────────────────────────────── */}
-      <View style={styles.directSplitRow}>
+      <View
+        style={[
+          styles.sharedBorderCard,
+          {
+            backgroundColor: isDark ? '#1a1614' : '#fff7ed',
+            borderColor: isDark ? 'rgba(249, 115, 22, 0.28)' : '#fed7aa',
+          },
+        ]}
+      >
         {/* Left Column: Overall Score with From-To Date Range */}
         <View style={styles.directScoreCol}>
           <View style={styles.metricHeaderRow}>
@@ -328,9 +420,12 @@ export const StaffMetricsGrid: React.FC<StaffMetricsGridProps> = ({
               <Feather name="check-square" size={13} color={Brand.orange} />
             </View>
             <View>
-              <Text style={[styles.sectionTitle, { color: isDark ? '#ffffff' : '#0f172a' }]}>
-                Today's Tasks
-              </Text>
+              <View style={styles.titleChevronRow}>
+                <Text style={[styles.sectionTitle, { color: isDark ? '#ffffff' : '#0f172a' }]}>
+                  Today's Tasks
+                </Text>
+                <Feather name="chevron-right" size={13} color={isDark ? '#737373' : '#94a3b8'} />
+              </View>
               <Text style={[styles.sectionSubtitle, { color: isDark ? '#737373' : '#94a3b8' }]}>
                 Activities scheduled strictly for today
               </Text>
@@ -353,92 +448,188 @@ export const StaffMetricsGrid: React.FC<StaffMetricsGridProps> = ({
           </View>
         </View>
 
-        {/* 3 Metric Tiles: Today's Total, Completed, Delayed */}
-        <View style={styles.todaysTilesRow}>
-          {/* Tile 1: Total Today */}
-          <View
-            style={[
-              styles.todayTile,
-              {
-                backgroundColor: isDark ? 'rgba(255, 255, 255, 0.04)' : '#f8fafc',
-                borderColor: isDark ? 'rgba(255, 255, 255, 0.08)' : '#e2e8f0',
-              },
-            ]}
-          >
-            <Text style={[styles.todayTileLabel, { color: isDark ? '#94a3b8' : '#64748b' }]}>
-              TOTAL TODAY
-            </Text>
-            <Text style={[styles.todayTileVal, { color: isDark ? '#ffffff' : '#0f172a' }]}>
-              {todayTotal}
-            </Text>
-            <Text style={[styles.todayTileDesc, { color: isDark ? '#64748b' : '#94a3b8' }]}>
-              Scheduled
-            </Text>
-          </View>
+        {/* Content Row: Left Details Line-by-Line, Right Pie Chart Dial */}
+        <View style={styles.tasksContentRow}>
+          {/* Left Column: Detail Line by Line */}
+          <View style={styles.tasksDetailCol}>
+            {/* 1. Scheduled */}
+            <View style={styles.taskDetailLine}>
+              <View style={styles.taskDetailLabelRow}>
+                <View
+                  style={[
+                    styles.taskDetailDot,
+                    { backgroundColor: isDark ? '#cbd5e1' : '#000000' },
+                  ]}
+                />
+                <Text
+                  style={[
+                    styles.taskDetailLabel,
+                    { color: isDark ? '#cbd5e1' : '#475569' },
+                  ]}
+                >
+                  Scheduled
+                </Text>
+              </View>
+              <Text
+                style={[
+                  styles.taskDetailValue,
+                  { color: isDark ? '#ffffff' : '#000000' },
+                ]}
+              >
+                {todayTotal}
+              </Text>
+            </View>
 
-          {/* Tile 2: Completed Today */}
-          <View
-            style={[
-              styles.todayTile,
-              {
-                backgroundColor: isDark ? 'rgba(16, 185, 129, 0.08)' : '#f0fdf4',
-                borderColor: isDark ? 'rgba(16, 185, 129, 0.2)' : '#bbf7d0',
-              },
-            ]}
-          >
-            <Text style={[styles.todayTileLabel, { color: '#16a34a' }]}>
-              COMPLETED
-            </Text>
-            <Text style={[styles.todayTileVal, { color: '#10b981' }]}>
-              {todayCompleted}
-            </Text>
-            <Text style={[styles.todayTileDesc, { color: '#16a34a' }]}>
-              Done Today
-            </Text>
-          </View>
-
-          {/* Tile 3: Delayed Today */}
-          <View
-            style={[
-              styles.todayTile,
-              {
-                backgroundColor: isDark ? 'rgba(239, 68, 68, 0.08)' : '#fef2f2',
-                borderColor: isDark ? 'rgba(239, 68, 68, 0.2)' : '#fecaca',
-              },
-            ]}
-          >
-            <Text style={[styles.todayTileLabel, { color: '#dc2626' }]}>
-              DELAY
-            </Text>
-            <Text style={[styles.todayTileVal, { color: '#ef4444' }]}>
-              {todayDelayed}
-            </Text>
-            <Text style={[styles.todayTileDesc, { color: '#dc2626' }]}>
-              Only Today
-            </Text>
-          </View>
-        </View>
-
-        {/* Progress Bar Line */}
-        <View style={styles.todayProgressContainer}>
-          <View style={[styles.progressTrack, { backgroundColor: isDark ? '#232938' : '#e2e8f0' }]}>
             <View
               style={[
-                styles.progressBarFill,
-                {
-                  width: `${todayProgressPct}%`,
-                  backgroundColor: todayCompleted === todayTotal && todayTotal > 0 ? '#10b981' : Brand.orange,
-                },
+                styles.taskDetailDivider,
+                { backgroundColor: isDark ? 'rgba(255, 255, 255, 0.06)' : 'rgba(0, 0, 0, 0.04)' },
               ]}
             />
+
+            {/* 2. Completed */}
+            <View style={styles.taskDetailLine}>
+              <View style={styles.taskDetailLabelRow}>
+                <View
+                  style={[
+                    styles.taskDetailDot,
+                    { backgroundColor: '#10b981' },
+                  ]}
+                />
+                <Text
+                  style={[
+                    styles.taskDetailLabel,
+                    { color: isDark ? '#cbd5e1' : '#475569' },
+                  ]}
+                >
+                  Completed
+                </Text>
+              </View>
+              <Text style={[styles.taskDetailValue, { color: '#10b981' }]}>
+                {todayCompleted}
+              </Text>
+            </View>
+
+            <View
+              style={[
+                styles.taskDetailDivider,
+                { backgroundColor: isDark ? 'rgba(255, 255, 255, 0.06)' : 'rgba(0, 0, 0, 0.04)' },
+              ]}
+            />
+
+            {/* 3. Delay */}
+            <View style={styles.taskDetailLine}>
+              <View style={styles.taskDetailLabelRow}>
+                <View
+                  style={[
+                    styles.taskDetailDot,
+                    { backgroundColor: '#ef4444' },
+                  ]}
+                />
+                <Text
+                  style={[
+                    styles.taskDetailLabel,
+                    { color: isDark ? '#cbd5e1' : '#475569' },
+                  ]}
+                >
+                  Delay
+                </Text>
+              </View>
+              <Text style={[styles.taskDetailValue, { color: '#ef4444' }]}>
+                {todayDelayed}
+              </Text>
+            </View>
           </View>
-          <View style={styles.todayProgressInfoRow}>
-            <Text style={[styles.progressSubtext, { color: isDark ? '#94a3b8' : '#64748b' }]}>
-              {todayTotal > 0
-                ? `${todayCompleted} of ${todayTotal} tasks completed (${todayProgressPct}%)`
-                : 'No tasks scheduled for today'}
-            </Text>
-            <Feather name="chevron-right" size={12} color={isDark ? '#64748b' : '#94a3b8'} />
+
+          {/* Right Column: Solid Donut Chart matching reference image */}
+          <View style={styles.donutChartWrapper}>
+            <View style={styles.donutDialContainer}>
+              {donutSlices === null ? (
+                /* Empty state: smooth circular track ring */
+                <View
+                  style={[
+                    styles.donutFullRing,
+                    {
+                      borderColor: isDark ? '#262626' : '#e2e8f0',
+                    },
+                  ]}
+                />
+              ) : todayCompleted === todayTotal && todayTotal > 0 ? (
+                /* 100% Completed: smooth solid green native ring */
+                <View
+                  style={[
+                    styles.donutFullRing,
+                    styles.donutPoppedRing,
+                    {
+                      borderColor: '#10b981',
+                    },
+                  ]}
+                />
+              ) : (
+                /* Multi-sector smooth continuous solid donut slices */
+                donutSlices.map((slice, index) => {
+                  const deg = (360 / 180) * index;
+                  return (
+                    <View
+                      key={index}
+                      style={[
+                        styles.donutSlice,
+                        slice.isPopped ? styles.donutSlicePopped : styles.donutSliceNormal,
+                        {
+                          backgroundColor: slice.color,
+                          transform: [
+                            { rotate: `${deg}deg` },
+                            { translateY: slice.isPopped ? -37 : -35 },
+                          ],
+                        },
+                      ]}
+                    />
+                  );
+                })
+              )}
+
+              {/* Center Cutout Hub */}
+              <View
+                style={[
+                  styles.donutCenterHub,
+                  {
+                    backgroundColor: isDark ? '#1a1614' : '#ffffff',
+                    borderColor: isDark ? 'rgba(255, 255, 255, 0.08)' : 'rgba(0, 0, 0, 0.04)',
+                  },
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.donutCenterPct,
+                    {
+                      color:
+                        todayCompleted === todayTotal && todayTotal > 0
+                          ? '#10b981'
+                          : isDark
+                          ? '#ffffff'
+                          : '#0f172a',
+                    },
+                  ]}
+                >
+                  {todayProgressPct}%
+                </Text>
+                <Text
+                  style={[
+                    styles.donutCenterSub,
+                    {
+                      color:
+                        todayCompleted === todayTotal && todayTotal > 0
+                          ? '#10b981'
+                          : isDark
+                          ? '#94a3b8'
+                          : '#64748b',
+                    },
+                  ]}
+                >
+                  {donutStatusLabel}
+                </Text>
+              </View>
+            </View>
           </View>
         </View>
       </TouchableOpacity>
@@ -491,7 +682,7 @@ export const StaffMetricsGrid: React.FC<StaffMetricsGridProps> = ({
             ]}
           >
             <Text style={[styles.leaveBadgeText, { color: isDark ? '#94a3b8' : '#475569' }]}>
-              {totalAvailable}d Available
+              {computedTotalAvailable}d Available
             </Text>
           </View>
         </View>
@@ -509,28 +700,32 @@ export const StaffMetricsGrid: React.FC<StaffMetricsGridProps> = ({
           <View style={styles.stripCol}>
             <Text style={[styles.stripLbl, { color: isDark ? '#64748b' : '#94a3b8' }]}>TOTAL</Text>
             <Text style={[styles.stripVal, { color: isDark ? '#ffffff' : '#0f172a' }]}>
-              {totalLeaveQuota}d
+              {computedTotalQuota}d
             </Text>
           </View>
           <View style={[styles.stripDiv, { backgroundColor: isDark ? '#262d3d' : '#e2e8f0' }]} />
           <View style={styles.stripCol}>
             <Text style={[styles.stripLbl, { color: isDark ? '#64748b' : '#94a3b8' }]}>USED</Text>
-            <Text style={[styles.stripVal, { color: '#f97316' }]}>{totalLeaveUsed}d</Text>
+            <Text style={[styles.stripVal, { color: '#f97316' }]}>{computedTotalUsed}d</Text>
           </View>
           <View style={[styles.stripDiv, { backgroundColor: isDark ? '#262d3d' : '#e2e8f0' }]} />
           <View style={styles.stripCol}>
             <Text style={[styles.stripLbl, { color: isDark ? '#64748b' : '#94a3b8' }]}>BALANCE</Text>
-            <Text style={[styles.stripVal, { color: '#10b981' }]}>{totalAvailable}d</Text>
+            <Text style={[styles.stripVal, { color: '#10b981' }]}>{computedTotalAvailable}d</Text>
           </View>
         </View>
 
         {/* Bar Chart Form for Each Leave Category */}
         <View style={styles.barChartContainer}>
           {displayLeaves.map((cat, idx) => {
-            const entitled = Math.max(1, cat.entitled || 0);
-            const used = cat.used || 0;
-            const available = Math.max(0, cat.available ?? (entitled - used));
-            const usedPct = Math.min(100, Math.round((used / entitled) * 100));
+            const rawEntitled = Number(cat.entitled || 0);
+            const entitled = Math.max(1, rawEntitled);
+            const used = Number(cat.used || 0);
+            const available =
+              cat.available !== undefined && cat.available !== null
+                ? Number(cat.available)
+                : Math.max(0, rawEntitled - used);
+            const usedPct = rawEntitled > 0 ? Math.min(100, Math.round((used / rawEntitled) * 100)) : 0;
             const barColor = barColors[idx % barColors.length];
 
             return (
@@ -544,7 +739,7 @@ export const StaffMetricsGrid: React.FC<StaffMetricsGridProps> = ({
                   </Text>
                   <View style={styles.barStatsRight}>
                     <Text style={[styles.barUsedText, { color: isDark ? '#cbd5e1' : '#475569' }]}>
-                      {used}/{entitled}d
+                      {used}/{rawEntitled}d
                     </Text>
                     <View
                       style={[
@@ -603,6 +798,29 @@ const styles = StyleSheet.create({
   container: {
     marginBottom: 16,
   },
+  sharedBorderCard: {
+    flexDirection: 'row',
+    alignItems: 'stretch',
+    borderRadius: 14,
+    borderWidth: 1,
+    paddingVertical: 13,
+    paddingHorizontal: 15,
+    marginBottom: 4,
+    ...Platform.select({
+      ios: {
+        shadowColor: '#ea580c',
+        shadowOffset: { width: 0, height: 3 },
+        shadowOpacity: 0.08,
+        shadowRadius: 8,
+      },
+      android: {
+        elevation: 2,
+      },
+      web: {
+        boxShadow: '0 3px 12px rgba(234, 88, 12, 0.07)',
+      },
+    }),
+  },
   directSplitRow: {
     flexDirection: 'row',
     alignItems: 'stretch',
@@ -617,7 +835,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   orangeStraightDivider: {
-    width: 2,
+    width: 1.5,
     backgroundColor: '#f97316', // Brand orange straight single line
     borderRadius: 1,
     alignSelf: 'stretch',
@@ -778,56 +996,111 @@ const styles = StyleSheet.create({
     fontSize: 10,
     fontWeight: '700',
   },
-  todaysTilesRow: {
+  titleChevronRow: {
     flexDirection: 'row',
-    gap: 8,
-    marginVertical: 10,
-  },
-  todayTile: {
-    flex: 1,
-    borderRadius: 12,
-    borderWidth: 1,
-    paddingVertical: 9,
-    paddingHorizontal: 8,
     alignItems: 'center',
+    gap: 4,
   },
-  todayTileLabel: {
-    fontSize: 8.5,
-    fontWeight: '800',
-    letterSpacing: 0.4,
-    marginBottom: 2,
-  },
-  todayTileVal: {
-    fontSize: 17,
-    fontWeight: '900',
-    letterSpacing: -0.3,
-  },
-  todayTileDesc: {
-    fontSize: 8.5,
-    fontWeight: '600',
-    marginTop: 2,
-  },
-  todayProgressContainer: {
-    marginTop: 2,
-  },
-  progressTrack: {
-    height: 5,
-    borderRadius: 2.5,
-    overflow: 'hidden',
-    marginBottom: 6,
-  },
-  progressBarFill: {
-    height: '100%',
-    borderRadius: 2.5,
-  },
-  todayProgressInfoRow: {
+  tasksContentRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    paddingVertical: 6,
+    gap: 16,
   },
-  progressSubtext: {
-    fontSize: 10.5,
-    fontWeight: '600',
+  tasksDetailCol: {
+    flex: 1,
+    justifyContent: 'center',
+  },
+  taskDetailLine: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingVertical: 6,
+  },
+  taskDetailLabelRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  taskDetailDot: {
+    width: 7,
+    height: 7,
+    borderRadius: 3.5,
+  },
+  taskDetailLabel: {
+    fontSize: 13,
+    fontWeight: '700',
+    letterSpacing: 0.1,
+  },
+  taskDetailValue: {
+    fontSize: 16,
+    fontWeight: '900',
+    letterSpacing: -0.2,
+  },
+  taskDetailDivider: {
+    height: StyleSheet.hairlineWidth,
+  },
+  donutChartWrapper: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    width: 104,
+    height: 104,
+  },
+  donutDialContainer: {
+    width: 104,
+    height: 104,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  donutFullRing: {
+    position: 'absolute',
+    width: 90,
+    height: 90,
+    borderRadius: 45,
+    borderWidth: 17,
+  },
+  donutPoppedRing: {
+    width: 98,
+    height: 98,
+    borderRadius: 49,
+    borderWidth: 21,
+  },
+  donutSlice: {
+    position: 'absolute',
+    width: 2.4,
+    borderRadius: 0,
+  },
+  donutSliceNormal: {
+    height: 20,
+  },
+  donutSlicePopped: {
+    height: 24,
+  },
+  donutCenterHub: {
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.06,
+    shadowRadius: 4,
+    elevation: 2,
+    zIndex: 10,
+  },
+  donutCenterPct: {
+    fontSize: 14.5,
+    fontWeight: '900',
+    letterSpacing: -0.4,
+  },
+  donutCenterSub: {
+    fontSize: 8,
+    fontWeight: '700',
+    letterSpacing: 0.3,
+    marginTop: 1,
   },
   leaveBadge: {
     paddingHorizontal: 8,
