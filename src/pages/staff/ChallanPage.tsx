@@ -356,9 +356,6 @@ export default function ChallanPage() {
             <Text style={[styles.navTitle, { color: theme.text }]}>
               Tax Challans
             </Text>
-            <Text style={[styles.navSubtitle, { color: theme.textMuted }]}>
-              Finance & Taxation
-            </Text>
           </View>
 
           <View style={[styles.navSideWrap, { alignItems: 'flex-end' }]}>

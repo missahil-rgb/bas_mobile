@@ -304,14 +304,6 @@ export default function ReimbursementScreen() {
           >
             Reimbursement
           </Text>
-          <Text
-            style={[
-              styles.navSub,
-              { color: isDark ? '#737373' : '#94a3b8' },
-            ]}
-          >
-            {claims.length} {claims.length === 1 ? 'claim' : 'claims'} filed
-          </Text>
         </View>
 
         <TouchableOpacity

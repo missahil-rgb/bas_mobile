@@ -360,14 +360,6 @@ export default function PaymentsScreen() {
           >
             Payments
           </Text>
-          <Text
-            style={[
-              styles.navSub,
-              { color: isDark ? '#737373' : '#94a3b8' },
-            ]}
-          >
-            {payments.length} {payments.length === 1 ? 'transaction' : 'transactions'} recorded
-          </Text>
         </View>
 
         <TouchableOpacity

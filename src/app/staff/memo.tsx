@@ -428,37 +428,9 @@ export default function StaffMemoScreen() {
           >
             Work Memos
           </Text>
-          <Text
-            style={[
-              styles.navSubtitle,
-              { color: isDark ? '#8c8c8c' : '#64748b' },
-            ]}
-          >
-            {viewMode === 'all'
-              ? 'All Staff Directory'
-              : 'Assigned Deliverables'}
-          </Text>
         </View>
 
         <View style={styles.navRightActions}>
-          <TouchableOpacity
-            style={[
-              styles.actionBtn,
-              { backgroundColor: isDark ? '#1a1a1a' : '#ffffff' },
-            ]}
-            onPress={() => setShowCalendar(true)}
-            activeOpacity={0.7}
-          >
-            <Feather
-              name="calendar"
-              size={16}
-              color={
-                activeRange ? Brand.orange : isDark ? '#ffffff' : '#0f172a'
-              }
-            />
-            {activeRange && <View style={styles.activeDot} />}
-          </TouchableOpacity>
-
           <TouchableOpacity
             style={[
               styles.actionBtn,

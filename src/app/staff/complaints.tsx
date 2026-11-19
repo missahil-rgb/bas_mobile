@@ -349,14 +349,6 @@ export default function ComplaintsScreen() {
           >
             Client Complaints
           </Text>
-          <Text
-            style={[
-              styles.navSub,
-              { color: isDark ? '#737373' : '#94a3b8' },
-            ]}
-          >
-            {complaints.length} {complaints.length === 1 ? 'ticket' : 'tickets'}
-          </Text>
         </View>
 
         <TouchableOpacity
