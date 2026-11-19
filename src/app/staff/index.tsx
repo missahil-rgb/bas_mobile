@@ -6,6 +6,7 @@ import {
   RefreshControl,
   View,
   ActivityIndicator,
+  Alert,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
@@ -878,12 +879,14 @@ export default function StaffHomeScreen() {
           checkOutTime: new Date().toISOString(),
           markMode: selectedMarkMode,
           clientIp: ipAddress,
+          deviceInfo: Platform.OS === 'ios' ? 'iOS BAS App' : 'Android BAS App',
           ...locationPayload,
         }
         : {
           checkInTime: new Date().toISOString(),
           markMode: selectedMarkMode,
           clientIp: ipAddress,
+          deviceInfo: Platform.OS === 'ios' ? 'iOS BAS App' : 'Android BAS App',
           status: 'PRESENT',
           ...locationPayload,
         };
@@ -903,11 +906,22 @@ export default function StaffHomeScreen() {
 
       // Confirmation Result: Success
       hapticFeedback.success();
+      Alert.alert(
+        'Success',
+        isOut
+          ? 'Check-out recorded successfully!'
+          : 'Check-in recorded successfully!'
+      );
       await fetchData();
     } catch (e: any) {
       // Confirmation Result: Error
       hapticFeedback.error();
-      setAttendanceError(e.message || 'Connection Error');
+      const errorMsg = e.message || 'Connection Error';
+      setAttendanceError(errorMsg);
+      Alert.alert(
+        isOut ? 'Check-Out Failed' : 'Check-In Failed',
+        errorMsg
+      );
     } finally {
       setActionLoading(false);
     }

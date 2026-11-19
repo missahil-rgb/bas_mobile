@@ -22,6 +22,7 @@ import {
   calculateMinutesDuration,
   formatMinutesToHours,
 } from './attendanceService';
+import { LocationResult, getDistanceInMeters } from '../../../utils/locationHelper';
 import { hapticFeedback } from '../../../utils/haptics';
 
 interface AttendancePunchHeroProps {
@@ -37,6 +38,7 @@ interface AttendancePunchHeroProps {
   currentIp: string;
   isGpsLocating?: boolean;
   onRefreshGps?: () => void;
+  currentLocation?: LocationResult | null;
 }
 
 export const AttendancePunchHero: React.FC<AttendancePunchHeroProps> = ({
@@ -52,6 +54,7 @@ export const AttendancePunchHero: React.FC<AttendancePunchHeroProps> = ({
   currentIp,
   isGpsLocating = false,
   onRefreshGps,
+  currentLocation,
 }) => {
   const { theme, isDark } = useTheme();
 
@@ -132,6 +135,27 @@ export const AttendancePunchHero: React.FC<AttendancePunchHeroProps> = ({
         return 'clock';
     }
   };
+
+  const geoFenceStatus = (() => {
+    if (selectedMode !== 'GEO_FENCE' || !currentLocation || !config.assignedOfficeLocation) {
+      return null;
+    }
+    const off = config.assignedOfficeLocation;
+    const distance = getDistanceInMeters(
+      currentLocation.latitude,
+      currentLocation.longitude,
+      off.latitude,
+      off.longitude
+    );
+    const allowed = off.radius || 50;
+    const isInside = distance <= allowed;
+    return {
+      distance,
+      allowed,
+      isInside,
+      officeName: off.name,
+    };
+  })();
 
   const handleCirclePress = () => {
     if (actionLoading) return; // Prevent duplicate taps while loading
@@ -339,10 +363,175 @@ export const AttendancePunchHero: React.FC<AttendancePunchHeroProps> = ({
                     { color: isGpsLocating ? Brand.orange : '#10b981' },
                   ]}
                 >
-                  {isGpsLocating ? 'Calibrating...' : 'GPS Verified'}
+                  {isGpsLocating ? 'Calibrating...' : 'Verify Live GPS'}
                 </Text>
               </TouchableOpacity>
             )}
+        </View>
+      )}
+
+      {/* Live GPS / Field Location Verification Indicator */}
+      {(selectedMode === 'GEO_FENCE' || selectedMode === 'FIELD_LOCATION') && (
+        <View style={styles.gpsBannerWrapper}>
+          {isGpsLocating ? (
+            <View
+              style={[
+                styles.gpsBanner,
+                {
+                  backgroundColor: isDark ? 'rgba(249,115,22,0.1)' : '#fff7ed',
+                  borderColor: isDark ? 'rgba(249,115,22,0.25)' : '#fed7aa',
+                },
+              ]}
+            >
+              <ActivityIndicator size="small" color={Brand.orange} />
+              <Text
+                style={[
+                  styles.gpsBannerText,
+                  { color: isDark ? '#fdba74' : '#c2410c' },
+                ]}
+              >
+                Acquiring high-precision live GPS location...
+              </Text>
+            </View>
+          ) : selectedMode === 'GEO_FENCE' ? (
+            geoFenceStatus ? (
+              <View
+                style={[
+                  styles.gpsBanner,
+                  geoFenceStatus.isInside
+                    ? {
+                        backgroundColor: isDark
+                          ? 'rgba(34,197,94,0.1)'
+                          : '#f0fdf4',
+                        borderColor: isDark
+                          ? 'rgba(34,197,94,0.25)'
+                          : '#bbf7d0',
+                      }
+                    : {
+                        backgroundColor: isDark
+                          ? 'rgba(239,68,68,0.1)'
+                          : '#fef2f2',
+                        borderColor: isDark
+                          ? 'rgba(239,68,68,0.25)'
+                          : '#fecaca',
+                      },
+                ]}
+              >
+                <Feather
+                  name={geoFenceStatus.isInside ? 'check-circle' : 'alert-circle'}
+                  size={13}
+                  color={geoFenceStatus.isInside ? '#22c55e' : '#ef4444'}
+                />
+                <Text
+                  style={[
+                    styles.gpsBannerText,
+                    {
+                      color: geoFenceStatus.isInside
+                        ? isDark
+                          ? '#86efac'
+                          : '#15803d'
+                        : isDark
+                          ? '#fca5a5'
+                          : '#b91c1c',
+                    },
+                  ]}
+                  numberOfLines={1}
+                >
+                  {geoFenceStatus.isInside
+                    ? `Inside Zone: ${geoFenceStatus.officeName} (${geoFenceStatus.distance}m / max ${geoFenceStatus.allowed}m)`
+                    : `Outside Zone: ${geoFenceStatus.distance}m away (Max allowed: ${geoFenceStatus.allowed}m)`}
+                </Text>
+              </View>
+            ) : currentLocation ? (
+              <View
+                style={[
+                  styles.gpsBanner,
+                  {
+                    backgroundColor: isDark ? 'rgba(34,197,94,0.1)' : '#f0fdf4',
+                    borderColor: isDark ? 'rgba(34,197,94,0.25)' : '#bbf7d0',
+                  },
+                ]}
+              >
+                <Feather name="map-pin" size={13} color="#22c55e" />
+                <Text
+                  style={[
+                    styles.gpsBannerText,
+                    { color: isDark ? '#86efac' : '#15803d' },
+                  ]}
+                  numberOfLines={1}
+                >
+                  GPS Live: {currentLocation.address || `${currentLocation.latitude.toFixed(4)}, ${currentLocation.longitude.toFixed(4)}`}
+                </Text>
+              </View>
+            ) : (
+              <TouchableOpacity
+                style={[
+                  styles.gpsBanner,
+                  {
+                    backgroundColor: isDark ? 'rgba(99,102,241,0.1)' : '#eef2ff',
+                    borderColor: isDark ? 'rgba(99,102,241,0.25)' : '#c7d2fe',
+                  },
+                ]}
+                onPress={onRefreshGps}
+                activeOpacity={0.7}
+              >
+                <Feather name="crosshair" size={13} color="#6366f1" />
+                <Text
+                  style={[
+                    styles.gpsBannerText,
+                    { color: isDark ? '#a5b4fc' : '#4338ca' },
+                  ]}
+                >
+                  Tap crosshair to verify office zone distance
+                </Text>
+              </TouchableOpacity>
+            )
+          ) : (
+            currentLocation ? (
+              <View
+                style={[
+                  styles.gpsBanner,
+                  {
+                    backgroundColor: isDark ? 'rgba(16,185,129,0.1)' : '#ecfdf5',
+                    borderColor: isDark ? 'rgba(16,185,129,0.25)' : '#a7f3d0',
+                  },
+                ]}
+              >
+                <Feather name="navigation" size={13} color="#10b981" />
+                <Text
+                  style={[
+                    styles.gpsBannerText,
+                    { color: isDark ? '#6ee7b7' : '#047857' },
+                  ]}
+                  numberOfLines={1}
+                >
+                  Field Location: {currentLocation.address || `${currentLocation.latitude.toFixed(4)}, ${currentLocation.longitude.toFixed(4)}`}
+                </Text>
+              </View>
+            ) : (
+              <TouchableOpacity
+                style={[
+                  styles.gpsBanner,
+                  {
+                    backgroundColor: isDark ? 'rgba(99,102,241,0.1)' : '#eef2ff',
+                    borderColor: isDark ? 'rgba(99,102,241,0.25)' : '#c7d2fe',
+                  },
+                ]}
+                onPress={onRefreshGps}
+                activeOpacity={0.7}
+              >
+                <Feather name="navigation" size={13} color="#6366f1" />
+                <Text
+                  style={[
+                    styles.gpsBannerText,
+                    { color: isDark ? '#a5b4fc' : '#4338ca' },
+                  ]}
+                >
+                  Tap crosshair to detect your live field location
+                </Text>
+              </TouchableOpacity>
+            )
+          )}
         </View>
       )}
 
@@ -1049,6 +1238,25 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: '800',
     color: '#ffffff',
+  },
+  gpsBannerWrapper: {
+    width: '100%',
+    paddingHorizontal: 16,
+    marginBottom: 12,
+  },
+  gpsBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 10,
+    borderWidth: 1,
+  },
+  gpsBannerText: {
+    fontSize: 12,
+    fontWeight: '600',
+    flex: 1,
   },
 });
 

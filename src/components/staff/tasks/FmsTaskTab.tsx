@@ -15,6 +15,7 @@ import { Feather } from '@expo/vector-icons';
 import { Brand } from '../../../constants/theme';
 import { useTheme } from '../../../hooks/useTheme';
 import { SkeletonLoader } from '../../common';
+import { DateRangeCalendar, DateRange } from '../../common/DateRangeCalendar';
 import {
   fmsService,
   FmsTaskItem,
@@ -56,6 +57,8 @@ export const FmsTaskTab: React.FC<FmsTaskTabProps> = ({
   const [loading, setLoading] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [statusFilter, setStatusFilter] = useState<string>('ALL');
+  const [dateRange, setDateRange] = useState<DateRange | null>(null);
+  const [showDateRangeModal, setShowDateRangeModal] = useState<boolean>(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   // Lookup dictionaries for names & templates
@@ -235,12 +238,12 @@ export const FmsTaskTab: React.FC<FmsTaskTabProps> = ({
     fetchFmsTasks(true);
   }, [fetchFmsTasks]);
 
-  // Reset page limit when filters or tab changes
+  // Reset page limit when filters, tab or date range changes
   useEffect(() => {
     setDisplayLimit(PAGE_SIZE);
-  }, [debouncedSearch, statusFilter, tabMode]);
+  }, [debouncedSearch, statusFilter, tabMode, dateRange]);
 
-  // Filter tasks based on search and status filter - Memoized with pre-indexed search
+  // Filter tasks based on search, status filter, and date range - Memoized with pre-indexed search
   const filteredTasks = useMemo(() => {
     if (!tasks || !Array.isArray(tasks)) return [];
     const q = debouncedSearch.trim().toLowerCase();
@@ -249,7 +252,9 @@ export const FmsTaskTab: React.FC<FmsTaskTabProps> = ({
       if (!t) return false;
       const s = t._statusUpper || String((tabMode === 'my-tasks' ? t.status : t.myStatus) || '').toUpperCase();
 
-      if (statusFilter !== 'ALL') {
+      // For Allocated Tasks, filter status if not ALL.
+      // In My Actions, the status tabs are removed so all active tasks are shown without tab filter.
+      if (tabMode === 'tracked' && statusFilter !== 'ALL') {
         if (statusFilter === 'PENDING' && s !== 'PENDING' && s !== 'PENDING_WITH_ME') return false;
         if (statusFilter === 'IN_PROGRESS' && s !== 'IN_PROGRESS' && s !== 'PENDING_ON_OTHERS') return false;
         if (statusFilter === 'COMPLETED' && s !== 'COMPLETED') return false;
@@ -260,6 +265,31 @@ export const FmsTaskTab: React.FC<FmsTaskTabProps> = ({
           s !== statusFilter
         ) {
           return false;
+        }
+      }
+
+      // Date Range Filter
+      if (dateRange && dateRange.startDate && dateRange.endDate) {
+        const candidateDates: string[] = [
+          t.plannedDate,
+          t.actualDate,
+          t.completedAt,
+          t.createdAt,
+          t.updatedAt,
+          t.myPendingTask?.plannedDate,
+          t.myPendingTask?.createdAt,
+          t.myLastCompletedTask?.actualDate,
+          t.myLastCompletedTask?.completedAt,
+          t.instance?.createdAt,
+        ]
+          .filter(Boolean)
+          .map((d: string) => (d.includes('T') ? d.split('T')[0] : d));
+
+        if (candidateDates.length > 0) {
+          const inRange = candidateDates.some(
+            (d) => d >= dateRange.startDate && d <= dateRange.endDate
+          );
+          if (!inRange) return false;
         }
       }
 
@@ -280,7 +310,7 @@ export const FmsTaskTab: React.FC<FmsTaskTabProps> = ({
 
       return true;
     });
-  }, [tasks, tabMode, debouncedSearch, statusFilter]);
+  }, [tasks, tabMode, debouncedSearch, statusFilter, dateRange]);
 
   // Sliced for infinite scrolling / high performance windowing
   const displayedTasks = useMemo(() => {
@@ -353,11 +383,12 @@ export const FmsTaskTab: React.FC<FmsTaskTabProps> = ({
   }, []);
 
   const pillBg = isDark ? 'rgba(249, 115, 22, 0.12)' : '#fff7ed';
+  const hasDateRange = !!dateRange && !!dateRange.startDate && !!dateRange.endDate;
 
   return (
     <View style={[styles.container, { backgroundColor: theme.background }]}>
-      {/* Tab Switcher: "My Actions" vs "Allocated Tasks" */}
-      <View style={styles.tabSwitcher}>
+      {/* Tab Switcher: "My Actions" vs "Allocated Tasks" + In-line Calendar Icon Filter */}
+      <View style={styles.tabSwitcherRow}>
         <View style={[styles.switchTrack, { backgroundColor: isDark ? '#1a1a1a' : '#f1f5f9' }]}>
           <TouchableOpacity
             style={[
@@ -427,43 +458,99 @@ export const FmsTaskTab: React.FC<FmsTaskTabProps> = ({
             </Text>
           </TouchableOpacity>
         </View>
+
+        {/* In-line Calendar Icon Filter Button */}
+        <TouchableOpacity
+          style={[
+            styles.calendarIconBtn,
+            hasDateRange && styles.calendarIconBtnActive,
+            {
+              backgroundColor: hasDateRange
+                ? isDark
+                  ? 'rgba(249, 115, 22, 0.18)'
+                  : '#fff7ed'
+                : isDark
+                  ? '#1a1a1a'
+                  : '#f1f5f9',
+              borderColor: hasDateRange ? Brand.orange : isDark ? '#262626' : '#e2e8f0',
+            },
+          ]}
+          onPress={() => setShowDateRangeModal(true)}
+          activeOpacity={0.75}
+          accessibilityLabel="Filter by date range"
+        >
+          <Feather
+            name="calendar"
+            size={16}
+            color={hasDateRange ? Brand.orange : theme.textSecondary}
+          />
+          {hasDateRange && <View style={styles.activeDot} />}
+        </TouchableOpacity>
       </View>
 
-      {/* Filter Chips Bar */}
-      <View style={[styles.filterBar, { borderBottomColor: theme.border }]}>
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.filterScroll}
-        >
-          {statusTabs.map((tab) => {
-            const isActive = statusFilter === tab.id;
-            return (
-              <TouchableOpacity
-                key={tab.id}
-                onPress={() => setStatusFilter(tab.id)}
-                activeOpacity={0.7}
-                style={[
-                  styles.filterChip,
-                  {
-                    backgroundColor: isActive ? pillBg : isDark ? '#141414' : '#ffffff',
-                    borderColor: isActive ? Brand.orange : theme.border,
-                  },
-                ]}
-              >
-                <Text
+      {/* Active Date Range Tag Chip (Shown only when date range filter is active) */}
+      {hasDateRange && (
+        <View style={styles.activeDateTagRow}>
+          <View
+            style={[
+              styles.activeDateTag,
+              {
+                backgroundColor: isDark ? 'rgba(249, 115, 22, 0.15)' : '#fff7ed',
+                borderColor: Brand.orange,
+              },
+            ]}
+          >
+            <Feather name="calendar" size={11} color={Brand.orange} />
+            <Text style={[styles.activeDateTagText, { color: Brand.orange }]}>
+              {`${dateRange?.startDate}  →  ${dateRange?.endDate}`}
+            </Text>
+            <TouchableOpacity
+              onPress={() => setDateRange(null)}
+              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+            >
+              <Feather name="x" size={12} color={Brand.orange} />
+            </TouchableOpacity>
+          </View>
+        </View>
+      )}
+
+      {/* Status Filter Chips Bar - ONLY for Allocated Tasks (tracked); removed from My Actions as requested */}
+      {tabMode === 'tracked' && (
+        <View style={[styles.filterBar, { borderBottomColor: theme.border }]}>
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.filterScroll}
+          >
+            {statusTabs.map((tab) => {
+              const isActive = statusFilter === tab.id;
+              return (
+                <TouchableOpacity
+                  key={tab.id}
+                  onPress={() => setStatusFilter(tab.id)}
+                  activeOpacity={0.7}
                   style={[
-                    styles.filterChipText,
-                    { color: isActive ? Brand.orange : theme.textSecondary },
+                    styles.filterChip,
+                    {
+                      backgroundColor: isActive ? pillBg : isDark ? '#141414' : '#ffffff',
+                      borderColor: isActive ? Brand.orange : theme.border,
+                    },
                   ]}
                 >
-                  {tab.label}
-                </Text>
-              </TouchableOpacity>
-            );
-          })}
-        </ScrollView>
-      </View>
+                  <Text
+                    style={[
+                      styles.filterChipText,
+                      { color: isActive ? Brand.orange : theme.textSecondary },
+                    ]}
+                  >
+                    {tab.label}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+          </ScrollView>
+        </View>
+      )}
 
       {/* Virtualized Task List */}
       {loading && !refreshing ? (
@@ -553,6 +640,23 @@ export const FmsTaskTab: React.FC<FmsTaskTabProps> = ({
         token={token}
         onClose={() => setIsViewModalOpen(false)}
       />
+
+      {/* Date Range Calendar Modal */}
+      <DateRangeCalendar
+        visible={showDateRangeModal}
+        onClose={() => setShowDateRangeModal(false)}
+        startDate={dateRange?.startDate}
+        endDate={dateRange?.endDate}
+        onApply={(range: DateRange) => {
+          if (!range.startDate && !range.endDate) {
+            setDateRange(null);
+          } else {
+            setDateRange(range);
+          }
+          setShowDateRangeModal(false);
+        }}
+        title="Filter FMS Tasks by Date"
+      />
     </View>
   );
 };
@@ -561,12 +665,16 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
   },
-  tabSwitcher: {
+  tabSwitcherRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
     paddingHorizontal: 16,
     paddingTop: 10,
     paddingBottom: 6,
+    gap: 8,
   },
   switchTrack: {
+    flex: 1,
     flexDirection: 'row',
     borderRadius: 10,
     padding: 3,
@@ -582,6 +690,46 @@ const styles = StyleSheet.create({
   },
   switchBtnText: {
     fontSize: 12,
+  },
+  calendarIconBtn: {
+    width: 38,
+    height: 38,
+    borderRadius: 10,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    position: 'relative',
+  },
+  calendarIconBtnActive: {
+    borderColor: Brand.orange,
+  },
+  activeDot: {
+    position: 'absolute',
+    top: 6,
+    right: 6,
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: Brand.orange,
+  },
+  activeDateTagRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 16,
+    paddingBottom: 6,
+  },
+  activeDateTag: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 14,
+    borderWidth: 1,
+  },
+  activeDateTagText: {
+    fontSize: 11,
+    fontWeight: '600',
   },
   filterBar: {
     borderBottomWidth: 1,

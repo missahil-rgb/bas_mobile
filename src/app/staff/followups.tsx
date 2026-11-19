@@ -832,7 +832,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   listContent: {
-    paddingBottom: 32,
+    paddingBottom: 110,
   },
   loadingContainer: {
     padding: 32,

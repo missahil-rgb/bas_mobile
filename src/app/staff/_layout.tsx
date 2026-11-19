@@ -247,49 +247,55 @@ export default function StaffTabLayout() {
       <Tabs.Screen
         name="leads"
         options={{
-          tabBarItemStyle: { display: 'none' },
-          tabBarButton: () => null,
-          tabBarStyle: { display: 'none' },
+          title: 'Leads',
+          tabBarIcon: ({ color }) => (
+            <Feather name="target" size={19} color={color as string} />
+          ),
         }}
       />
       <Tabs.Screen
         name="opportunities"
         options={{
-          tabBarItemStyle: { display: 'none' },
-          tabBarButton: () => null,
-          tabBarStyle: { display: 'none' },
+          title: 'Deals',
+          tabBarIcon: ({ color }) => (
+            <Feather name="trending-up" size={19} color={color as string} />
+          ),
         }}
       />
       <Tabs.Screen
         name="contacts"
         options={{
-          tabBarItemStyle: { display: 'none' },
-          tabBarButton: () => null,
-          tabBarStyle: { display: 'none' },
+          title: 'Contacts',
+          tabBarIcon: ({ color }) => (
+            <Feather name="book-open" size={19} color={color as string} />
+          ),
         }}
       />
       <Tabs.Screen
         name="followups"
         options={{
-          tabBarItemStyle: { display: 'none' },
-          tabBarButton: () => null,
-          tabBarStyle: { display: 'none' },
+          title: 'Follow-ups',
+          tabBarIcon: ({ color }) => (
+            <Feather name="phone-call" size={19} color={color as string} />
+          ),
         }}
       />
       <Tabs.Screen
         name="proposals"
         options={{
-          tabBarItemStyle: { display: 'none' },
-          tabBarButton: () => null,
-          tabBarStyle: { display: 'none' },
+          title: 'Proposals',
+          tabBarIcon: ({ color }) => (
+            <Feather name="file-text" size={19} color={color as string} />
+          ),
         }}
       />
       <Tabs.Screen
         name="activities"
         options={{
-          tabBarItemStyle: { display: 'none' },
-          tabBarButton: () => null,
-          tabBarStyle: { display: 'none' },
+          title: 'Activities',
+          tabBarIcon: ({ color }) => (
+            <Feather name="activity" size={19} color={color as string} />
+          ),
         }}
       />
     </Tabs>

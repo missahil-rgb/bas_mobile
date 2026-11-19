@@ -158,5 +158,28 @@ export const notificationService = {
       return false;
     }
   },
+
+  /**
+   * Register device Expo Push Token with backend
+   * Enables receiving notifications on lock screen & notification bar when app is closed!
+   */
+  registerPushToken: async (
+    apiUrl: string,
+    token: string | null,
+    pushToken: string
+  ): Promise<boolean> => {
+    if (!token || !apiUrl || !pushToken) return false;
+    try {
+      const res = await fetch(`${apiUrl}/notifications/push-token`, {
+        method: 'POST',
+        headers: getHeaders(token),
+        body: JSON.stringify({ pushToken }),
+      });
+      return res.ok;
+    } catch (e) {
+      console.warn('Failed to register push token with backend:', e);
+      return false;
+    }
+  },
 };
 

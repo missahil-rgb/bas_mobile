@@ -15,7 +15,8 @@
           "NSAllowsArbitraryLoads": true
         },
         "NSCameraUsageDescription": "The app accesses your camera to let you take profile pictures and document photos.",
-        "NSPhotoLibraryUsageDescription": "The app accesses your photos to let you set a profile picture and attach documents."
+        "NSPhotoLibraryUsageDescription": "The app accesses your photos to let you set a profile picture and attach documents.",
+        "NSLocationWhenInUseUsageDescription": "BAS uses your location to verify your office geo-fence and field attendance check-in."
       }
     },
     "android": {
@@ -34,7 +35,9 @@
         "android.permission.READ_MEDIA_IMAGES",
         "android.permission.POST_NOTIFICATIONS",
         "android.permission.VIBRATE",
-        "android.permission.RECEIVE_BOOT_COMPLETED"
+        "android.permission.RECEIVE_BOOT_COMPLETED",
+        "android.permission.ACCESS_FINE_LOCATION",
+        "android.permission.ACCESS_COARSE_LOCATION"
       ]
     },
     "web": {
@@ -43,6 +46,12 @@
     },
     "plugins": [
       "expo-router",
+      [
+        "expo-location",
+        {
+          "locationAlwaysAndWhenInUsePermission": "Allow BAS to access your location to verify office geo-fence and field attendance."
+        }
+      ],
       [
         "expo-splash-screen",
         {

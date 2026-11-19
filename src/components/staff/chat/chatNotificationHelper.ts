@@ -45,17 +45,21 @@ export const setupNotificationChannels = async () => {
         enableVibrate: true,
         showBadge: true,
         sound: 'default',
+        lockscreenVisibility: Notifications.AndroidNotificationVisibility.PUBLIC,
+        bypassDnd: false,
       });
 
       await Notifications.setNotificationChannelAsync('default', {
         name: 'General Notifications',
-        importance: Notifications.AndroidImportance.HIGH,
-        vibrationPattern: [0, 200, 200, 200],
+        importance: Notifications.AndroidImportance.MAX,
+        vibrationPattern: [0, 250, 250, 250],
         lightColor: '#f97316',
         enableLights: true,
         enableVibrate: true,
         showBadge: true,
         sound: 'default',
+        lockscreenVisibility: Notifications.AndroidNotificationVisibility.PUBLIC,
+        bypassDnd: false,
       });
     } catch (e) {
       console.warn('Failed to set up Android notification channels:', e);

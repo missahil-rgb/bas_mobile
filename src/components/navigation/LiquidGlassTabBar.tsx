@@ -19,6 +19,15 @@ import { useTheme } from '../../context/ThemeContext';
 import { GlassView, isLiquidGlassAvailable } from 'expo-glass-effect';
 import { hapticFeedback } from '../../utils/haptics';
 
+const CRM_ROUTE_NAMES = [
+  'leads',
+  'opportunities',
+  'contacts',
+  'followups',
+  'proposals',
+  'activities',
+];
+
 export interface TabRoute {
   key: string;
   name: string;
@@ -61,17 +70,28 @@ export const LiquidGlassTabBar: React.FC<LiquidGlassTabBarProps> = ({
   const contextInsets = useSafeAreaInsets();
   const insets = propInsets || contextInsets;
 
-  // If the current route explicitly requested to hide the tab bar (e.g. secondary sub-screens), don't render
   const currentRoute = state.routes[state.index];
+  const isCrmMode = CRM_ROUTE_NAMES.includes(currentRoute?.name);
+
+  // If the current route explicitly requested to hide the tab bar (e.g. secondary sub-screens), don't render
   const currentOptions = descriptors[currentRoute.key]?.options;
   const tabBarStyle = currentOptions?.tabBarStyle as any;
-  if (tabBarStyle?.display === 'none') {
+  if (!isCrmMode && tabBarStyle?.display === 'none') {
     return null;
   }
 
-  // Filter only visible navigation tabs (Home, Tasks, Calendar, Chat, Settings)
+  // Filter visible routes based on active module:
+  // When inside CRM module -> display CRM page tabs
+  // When outside CRM module -> display normal bottom tabs
   const visibleRoutes = useMemo(() => {
+    if (isCrmMode) {
+      return state.routes.filter((route: TabRoute) =>
+        CRM_ROUTE_NAMES.includes(route.name)
+      );
+    }
+
     return state.routes.filter((route: TabRoute) => {
+      if (CRM_ROUTE_NAMES.includes(route.name)) return false;
       const { options } = descriptors[route.key];
       if (options.tabBarButton && typeof options.tabBarButton === 'function') {
         const btnResult = options.tabBarButton({} as any);
@@ -81,10 +101,10 @@ export const LiquidGlassTabBar: React.FC<LiquidGlassTabBarProps> = ({
       if ((options as any).href === null) return false;
       return true;
     });
-  }, [state.routes, descriptors]);
+  }, [state.routes, descriptors, isCrmMode]);
 
   const activeVisibleIndex = visibleRoutes.findIndex(
-    (r: TabRoute) => r.key === currentRoute?.key
+    (r: TabRoute) => r.key === currentRoute?.key || r.name === currentRoute?.name
   );
 
   const lastValidIndexRef = useRef(activeVisibleIndex >= 0 ? activeVisibleIndex : 0);
@@ -141,6 +161,15 @@ export const LiquidGlassTabBar: React.FC<LiquidGlassTabBarProps> = ({
   const scaleX = useRef(new Animated.Value(1)).current;
   const isDraggingRef = useRef(false);
   const hasInitializedRef = useRef(false);
+  const prevIsCrmModeRef = useRef(isCrmMode);
+
+  // Recalculate droplet position smoothly when switching between CRM mode and normal tabs
+  useEffect(() => {
+    if (prevIsCrmModeRef.current !== isCrmMode) {
+      prevIsCrmModeRef.current = isCrmMode;
+      hasInitializedRef.current = false;
+    }
+  }, [isCrmMode]);
 
   const totalTabs = visibleRoutes.length;
   const effectiveWidth = Math.max(0, rowWidth - 8);
@@ -451,11 +480,13 @@ export const LiquidGlassTabBar: React.FC<LiquidGlassTabBarProps> = ({
 
                 // Resolve Icon
                 let iconElement: React.ReactNode = null;
+                const iconSize = totalTabs >= 6 ? 18 : 20;
+
                 if (options.tabBarIcon) {
                   iconElement = options.tabBarIcon({
                     focused: isFocused,
                     color,
-                    size: 20,
+                    size: iconSize,
                   });
                 } else {
                   let iconName: keyof typeof Feather.glyphMap = 'circle';
@@ -464,7 +495,13 @@ export const LiquidGlassTabBar: React.FC<LiquidGlassTabBarProps> = ({
                   else if (route.name === 'calendar') iconName = 'calendar';
                   else if (route.name === 'chat') iconName = 'message-square';
                   else if (route.name === 'settings') iconName = 'settings';
-                  iconElement = <Feather name={iconName} size={20} color={color} />;
+                  else if (route.name === 'leads') iconName = 'target';
+                  else if (route.name === 'opportunities') iconName = 'trending-up';
+                  else if (route.name === 'contacts') iconName = 'book-open';
+                  else if (route.name === 'followups') iconName = 'phone-call';
+                  else if (route.name === 'proposals') iconName = 'file-text';
+                  else if (route.name === 'activities') iconName = 'activity';
+                  iconElement = <Feather name={iconName} size={iconSize} color={color} />;
                 }
 
                 const badge = options.tabBarBadge;
@@ -517,6 +554,7 @@ export const LiquidGlassTabBar: React.FC<LiquidGlassTabBarProps> = ({
                         {
                           color,
                           fontWeight: isFocused ? '800' : '600',
+                          fontSize: totalTabs >= 6 ? 9 : 10,
                         },
                       ]}
                       numberOfLines={1}

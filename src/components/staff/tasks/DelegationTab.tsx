@@ -14,7 +14,7 @@ import { Feather } from '@expo/vector-icons';
 import { Brand } from '../../../constants/theme';
 import { useTheme } from '../../../hooks/useTheme';
 import { useAuth } from '../../../context/AuthContext';
-import { SkeletonLoader } from '../../common';
+import { SkeletonLoader, DateRangeCalendar, DateRange } from '../../common';
 import {
   DelegationTask,
   taskTabService,
@@ -54,6 +54,10 @@ export const DelegationTab: React.FC<DelegationTabProps> = ({
 
   // Sheet templates lookup map
   const [sheetsMap, setSheetsMap] = useState<Record<string, string>>({});
+
+  // Date Range Filter
+  const [dateRange, setDateRange] = useState<DateRange | null>(null);
+  const [showDateRangeModal, setShowDateRangeModal] = useState<boolean>(false);
 
   // Modals
   const [selectedTask, setSelectedTask] = useState<DelegationTask | null>(null);
@@ -181,6 +185,29 @@ export const DelegationTab: React.FC<DelegationTabProps> = ({
     const q = search.trim().toLowerCase();
     const sourceTasks = statusFilter === 'COMPLETED' ? tasks : activeTasks;
     return sourceTasks.filter((t) => {
+      // Date Range Filter
+      if (dateRange && dateRange.startDate && dateRange.endDate) {
+        const effectiveDue = getEffectiveDueDate(t);
+        const candidateDates: string[] = [
+          effectiveDue,
+          t.dueDate,
+          t.startDate,
+          t.createdAt,
+          t.completedAt,
+          t.submittedAt,
+          t.acceptedAt,
+        ]
+          .filter((d): d is string => typeof d === 'string' && d.trim().length > 0)
+          .map((d: string) => (d.includes('T') ? d.split('T')[0] : d));
+
+        if (candidateDates.length > 0) {
+          const inRange = candidateDates.some(
+            (d) => d >= dateRange.startDate && d <= dateRange.endDate
+          );
+          if (!inRange) return false;
+        }
+      }
+
       const title = t.title?.toLowerCase() || '';
       const desc = t.description?.toLowerCase() || '';
       const assigner = `${t.assignor?.firstName || ''} ${t.assignor?.lastName || ''} ${t.assigner?.firstName || ''} ${t.assigner?.lastName || ''}`.toLowerCase();
@@ -201,20 +228,46 @@ export const DelegationTab: React.FC<DelegationTabProps> = ({
       if (statusFilter === 'OVERDUE') return checkIsOverdue(t);
       return (t.status || '').toUpperCase() === statusFilter;
     });
-  }, [tasks, activeTasks, search, statusFilter]);
+  }, [tasks, activeTasks, search, statusFilter, dateRange]);
 
   // Counts for active filter pills
   const statusCounts = useMemo(() => {
+    const sourceTasks = dateRange && dateRange.startDate && dateRange.endDate
+      ? tasks.filter((t) => {
+          const effectiveDue = getEffectiveDueDate(t);
+          const candidateDates: string[] = [
+            effectiveDue,
+            t.dueDate,
+            t.startDate,
+            t.createdAt,
+            t.completedAt,
+            t.submittedAt,
+            t.acceptedAt,
+          ]
+            .filter((d): d is string => typeof d === 'string' && d.trim().length > 0)
+            .map((d: string) => (d.includes('T') ? d.split('T')[0] : d));
+
+          return candidateDates.some(
+            (d) => d >= dateRange.startDate && d <= dateRange.endDate
+          );
+        })
+      : tasks;
+
+    const baseActive = sourceTasks.filter((t) => {
+      const s = (t.status || '').toUpperCase();
+      return s !== 'COMPLETED' && s !== 'CANCELLED';
+    });
+
     return {
-      ALL: activeTasks.length,
-      PENDING: activeTasks.filter((t) => (t.status || '').toUpperCase() === 'PENDING').length,
-      IN_PROGRESS: activeTasks.filter((t) => (t.status || '').toUpperCase() === 'IN_PROGRESS').length,
-      SUBMITTED: activeTasks.filter((t) => (t.status || '').toUpperCase() === 'SUBMITTED').length,
-      RETURNED: activeTasks.filter((t) => (t.status || '').toUpperCase() === 'RETURNED').length,
-      OVERDUE: activeTasks.filter((t) => checkIsOverdue(t)).length,
-      COMPLETED: tasks.filter((t) => (t.status || '').toUpperCase() === 'COMPLETED').length,
+      ALL: baseActive.length,
+      PENDING: baseActive.filter((t) => (t.status || '').toUpperCase() === 'PENDING').length,
+      IN_PROGRESS: baseActive.filter((t) => (t.status || '').toUpperCase() === 'IN_PROGRESS').length,
+      SUBMITTED: baseActive.filter((t) => (t.status || '').toUpperCase() === 'SUBMITTED').length,
+      RETURNED: baseActive.filter((t) => (t.status || '').toUpperCase() === 'RETURNED').length,
+      OVERDUE: baseActive.filter((t) => checkIsOverdue(t)).length,
+      COMPLETED: sourceTasks.filter((t) => (t.status || '').toUpperCase() === 'COMPLETED').length,
     };
-  }, [activeTasks, tasks]);
+  }, [tasks, dateRange]);
 
   const formatDueDateDisplay = (task: DelegationTask) => {
     const dueStr = getEffectiveDueDate(task);
@@ -293,9 +346,11 @@ export const DelegationTab: React.FC<DelegationTabProps> = ({
     );
   };
 
+  const hasDateRange = !!dateRange && !!dateRange.startDate && !!dateRange.endDate;
+
   return (
     <View style={[styles.container, { backgroundColor: theme.background }]}>
-      {/* Scope Selector: Received / Assign + New Delegation Action */}
+      {/* Scope Selector: Received / Assign + In-line Calendar Icon Filter + New Delegation Action */}
       <View style={[styles.topActionBar, { backgroundColor: isDark ? '#000000' : '#ffffff', borderBottomColor: theme.border }]}>
         <View style={[styles.scopeSegment, { backgroundColor: isDark ? '#141414' : '#f1f5f9' }]}>
           {(
@@ -335,6 +390,34 @@ export const DelegationTab: React.FC<DelegationTabProps> = ({
           })}
         </View>
 
+        {/* In-line Calendar Icon Filter Button */}
+        <TouchableOpacity
+          style={[
+            styles.calendarIconBtn,
+            hasDateRange && styles.calendarIconBtnActive,
+            {
+              backgroundColor: hasDateRange
+                ? isDark
+                  ? 'rgba(249, 115, 22, 0.18)'
+                  : '#fff7ed'
+                : isDark
+                  ? '#141414'
+                  : '#f1f5f9',
+              borderColor: hasDateRange ? Brand.orange : isDark ? '#262626' : '#e2e8f0',
+            },
+          ]}
+          onPress={() => setShowDateRangeModal(true)}
+          activeOpacity={0.75}
+          accessibilityLabel="Filter by date range"
+        >
+          <Feather
+            name="calendar"
+            size={16}
+            color={hasDateRange ? Brand.orange : theme.textSecondary}
+          />
+          {hasDateRange && <View style={styles.activeDot} />}
+        </TouchableOpacity>
+
         {/* New Delegation Button */}
         <TouchableOpacity
           style={[styles.newDelegationBtn, { backgroundColor: Brand.orange }]}
@@ -345,6 +428,32 @@ export const DelegationTab: React.FC<DelegationTabProps> = ({
           <Text style={styles.newDelegationBtnText}>New</Text>
         </TouchableOpacity>
       </View>
+
+      {/* Active Date Range Tag Chip (Shown only when date range filter is active) */}
+      {hasDateRange && (
+        <View style={styles.activeDateTagRow}>
+          <View
+            style={[
+              styles.activeDateTag,
+              {
+                backgroundColor: isDark ? 'rgba(249, 115, 22, 0.15)' : '#fff7ed',
+                borderColor: Brand.orange,
+              },
+            ]}
+          >
+            <Feather name="calendar" size={11} color={Brand.orange} />
+            <Text style={[styles.activeDateTagText, { color: Brand.orange }]}>
+              {`${dateRange?.startDate}  →  ${dateRange?.endDate}`}
+            </Text>
+            <TouchableOpacity
+              onPress={() => setDateRange(null)}
+              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+            >
+              <Feather name="x" size={12} color={Brand.orange} />
+            </TouchableOpacity>
+          </View>
+        </View>
+      )}
 
       {/* Filter Chips Bar */}
       <View style={[styles.filterBar, { borderBottomColor: theme.border }]}>
@@ -679,6 +788,23 @@ export const DelegationTab: React.FC<DelegationTabProps> = ({
         token={token}
         onCreated={handleNewDelegationCreated}
       />
+
+      {/* Date Range Calendar Modal */}
+      <DateRangeCalendar
+        visible={showDateRangeModal}
+        onClose={() => setShowDateRangeModal(false)}
+        startDate={dateRange?.startDate}
+        endDate={dateRange?.endDate}
+        onApply={(range: DateRange) => {
+          if (!range.startDate && !range.endDate) {
+            setDateRange(null);
+          } else {
+            setDateRange(range);
+          }
+          setShowDateRangeModal(false);
+        }}
+        title="Filter Delegation by Date"
+      />
     </View>
   );
 };
@@ -709,6 +835,47 @@ const styles = StyleSheet.create({
   },
   scopeButtonText: {
     fontSize: 12,
+    fontWeight: '600',
+  },
+  calendarIconBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: 10,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    position: 'relative',
+  },
+  calendarIconBtnActive: {
+    borderColor: Brand.orange,
+  },
+  activeDot: {
+    position: 'absolute',
+    top: 5,
+    right: 5,
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: Brand.orange,
+  },
+  activeDateTagRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 16,
+    paddingTop: 8,
+    paddingBottom: 2,
+  },
+  activeDateTag: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 14,
+    borderWidth: 1,
+  },
+  activeDateTagText: {
+    fontSize: 11,
     fontWeight: '600',
   },
   newDelegationBtn: {

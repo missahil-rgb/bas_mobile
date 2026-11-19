@@ -48,6 +48,14 @@ export interface PayrollPolicy {
   overtimeThresholdHours?: number;
 }
 
+export interface OfficeLocationInfo {
+  id: string;
+  name: string;
+  latitude: number;
+  longitude: number;
+  radius: number;
+}
+
 export interface EmployeeAttendanceConfig {
   attendanceRequired: boolean;
   allowedModes: AttendanceMode[];
@@ -59,6 +67,7 @@ export interface EmployeeAttendanceConfig {
   halfDayTime?: string | null;
   earlyLeaveTime?: string | null;
   overtimeThresholdHours?: number | null;
+  assignedOfficeLocation?: OfficeLocationInfo | null;
 }
 
 export interface AttendanceStatsSummary {
@@ -252,6 +261,15 @@ export const attendanceService = {
         halfDayTime: raw.halfDayTime || null,
         earlyLeaveTime: raw.earlyLeaveTime || null,
         overtimeThresholdHours: raw.overtimeThresholdHours ?? null,
+        assignedOfficeLocation: raw.assignedOfficeLocation
+          ? {
+              id: String(raw.assignedOfficeLocation.id || ''),
+              name: String(raw.assignedOfficeLocation.name || 'Office Location'),
+              latitude: Number(raw.assignedOfficeLocation.latitude || 0),
+              longitude: Number(raw.assignedOfficeLocation.longitude || 0),
+              radius: Number(raw.assignedOfficeLocation.radius || 50),
+            }
+          : null,
       };
     } catch {
       return {
@@ -265,6 +283,7 @@ export const attendanceService = {
         halfDayTime: null,
         earlyLeaveTime: null,
         overtimeThresholdHours: null,
+        assignedOfficeLocation: null,
       };
     }
   },

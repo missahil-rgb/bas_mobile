@@ -300,11 +300,7 @@ export default function StaffLeadsScreen() {
         <TouchableOpacity
           style={styles.backBtn}
           onPress={() => {
-            if (router.canGoBack()) {
-              router.back();
-            } else {
-              router.replace('/staff/settings' as any);
-            }
+            router.replace('/staff/settings' as any);
           }}
           hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
           activeOpacity={0.7}
@@ -518,7 +514,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   listContent: {
-    paddingBottom: 40,
+    paddingBottom: 110,
   },
   loadingBox: {
     alignItems: 'center',

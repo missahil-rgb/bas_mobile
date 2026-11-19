@@ -21,7 +21,7 @@ import { useRouter } from 'expo-router';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../hooks/useTheme';
 import { Brand } from '../../constants/theme';
-import { getCurrentLocation } from '../../utils/locationHelper';
+import { getCurrentLocation, LocationResult, getDistanceInMeters } from '../../utils/locationHelper';
 import { hapticFeedback } from '../../utils/haptics';
 import { SkeletonLoader } from '../../components/common';
 import {
@@ -76,6 +76,7 @@ export default function StaffAttendanceScreen() {
   const [refreshing, setRefreshing] = useState<boolean>(false);
   const [actionLoading, setActionLoading] = useState<boolean>(false);
   const [isGpsLocating, setIsGpsLocating] = useState<boolean>(false);
+  const [gpsLocation, setGpsLocation] = useState<LocationResult | null>(null);
 
   // Configuration & policies
   const [employeeConfig, setEmployeeConfig] = useState<EmployeeAttendanceConfig>({
@@ -158,6 +159,15 @@ export default function StaffAttendanceScreen() {
     loadData();
   }, [loadData]);
 
+  // Pre-calibrate GPS coordinates whenever GEO_FENCE or FIELD_LOCATION is selected
+  useEffect(() => {
+    if (selectedMode === 'GEO_FENCE' || selectedMode === 'FIELD_LOCATION') {
+      getCurrentLocation()
+        .then((loc) => setGpsLocation(loc))
+        .catch(() => {});
+    }
+  }, [selectedMode]);
+
   const onRefresh = useCallback(() => {
     setRefreshing(true);
     loadData(true);
@@ -192,6 +202,7 @@ export default function StaffAttendanceScreen() {
       if (selectedMode === 'GEO_FENCE' || selectedMode === 'FIELD_LOCATION') {
         setIsGpsLocating(true);
         const loc = await getCurrentLocation();
+        setGpsLocation(loc);
         setIsGpsLocating(false);
         locationPayload = {
           latitude: Number(loc.latitude),
@@ -243,6 +254,7 @@ export default function StaffAttendanceScreen() {
       if (selectedMode === 'GEO_FENCE' || selectedMode === 'FIELD_LOCATION') {
         setIsGpsLocating(true);
         const loc = await getCurrentLocation();
+        setGpsLocation(loc);
         setIsGpsLocating(false);
         locationPayload = {
           latitude: Number(loc.latitude),
@@ -278,12 +290,22 @@ export default function StaffAttendanceScreen() {
     setIsGpsLocating(true);
     try {
       const loc = await getCurrentLocation();
+      setGpsLocation(loc);
+      let details = `Lat: ${loc.latitude.toFixed(5)}, Lon: ${loc.longitude.toFixed(
+        5
+      )}\nAccuracy: ±${Math.round(loc.accuracy || 10)}m\n${loc.address ? `Address: ${loc.address}` : ''}`;
+      
+      if (selectedMode === 'GEO_FENCE' && employeeConfig?.assignedOfficeLocation) {
+        const off = employeeConfig.assignedOfficeLocation;
+        const dist = getDistanceInMeters(loc.latitude, loc.longitude, off.latitude, off.longitude);
+        const radius = off.radius || 50;
+        const inside = dist <= radius;
+        details += `\n\nOffice: ${off.name}\nDistance: ${dist}m (Allowed Radius: ${radius}m)\nStatus: ${inside ? '✅ INSIDE ZONE' : '❌ OUTSIDE RADIUS'}`;
+      }
+
       Alert.alert(
-        'GPS Verified',
-        `Lat: ${loc.latitude.toFixed(4)}, Lon: ${loc.longitude.toFixed(
-          4
-        )}\nAccuracy: ±${Math.round(loc.accuracy || 10)}m\n${loc.address ? `Address: ${loc.address}` : ''
-        }`
+        selectedMode === 'FIELD_LOCATION' ? 'Field Location Verified' : 'Office GPS Verified',
+        details
       );
     } catch (err: any) {
       Alert.alert('GPS Notice', err.message || 'Could not verify GPS coordinates.');
@@ -757,6 +779,7 @@ export default function StaffAttendanceScreen() {
               currentIp={currentIp}
               isGpsLocating={isGpsLocating}
               onRefreshGps={handleRefreshGps}
+              currentLocation={gpsLocation}
             />
           </ScrollView>
         </View>

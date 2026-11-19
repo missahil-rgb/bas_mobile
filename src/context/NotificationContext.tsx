@@ -18,8 +18,14 @@ import {
 } from '../services/notificationService';
 import { ShutterNotificationBanner } from '../common/ui/ShutterNotificationBanner';
 import { NotificationModal } from '../common/ui/NotificationModal';
-import { triggerSystemShutterNotification } from '../components/staff/chat/chatNotificationHelper';
+import {
+  triggerSystemShutterNotification,
+  registerForPushNotificationsAsync,
+  setupNotificationChannels,
+} from '../components/staff/chat/chatNotificationHelper';
 import { connectSocket } from '../utils/socketClient';
+import { Platform } from 'react-native';
+import * as Notifications from 'expo-notifications';
 
 export interface NotificationContextType {
   notifications: AppNotification[];
@@ -225,26 +231,28 @@ export const NotificationProvider: React.FC<{ children: ReactNode }> = ({
     fetchNotifications,
   ]);
 
-  // Initial fetch and auto-refresh fallback interval
+  // Register Remote Push Notification Token upon login/app launch
+  // Enables delivery to phone lock screen and notification drawer when app is closed!
   useEffect(() => {
-    if (isAuthenticated && token) {
-      fetchNotifications(true);
+    if (!token || !apiUrl || !isAuthenticated) return;
+    let isMounted = true;
 
-      // Periodic safety check every 30s to catch any missed updates
-      const timer = setInterval(() => {
-        fetchNotifications(false);
-      }, 30000);
+    (async () => {
+      try {
+        const pushToken = await registerForPushNotificationsAsync();
+        if (pushToken && isMounted) {
+          console.log('[NotificationContext] Registering push token with backend:', pushToken);
+          await notificationService.registerPushToken(apiUrl, token, pushToken);
+        }
+      } catch (e) {
+        console.warn('[NotificationContext] Push token registration error:', e);
+      }
+    })();
 
-      return () => clearInterval(timer);
-    } else {
-      setNotifications([]);
-      setUnreadCount(0);
-      knownNotificationIdsRef.current.clear();
-      isInitialFetchRef.current = true;
-      setIsShutterVisible(false);
-      setIsNotificationModalOpen(false);
-    }
-  }, [isAuthenticated, token, fetchNotifications]);
+    return () => {
+      isMounted = false;
+    };
+  }, [token, apiUrl, isAuthenticated]);
 
   const markAsRead = useCallback(
     async (id: string) => {
@@ -270,6 +278,74 @@ export const NotificationProvider: React.FC<{ children: ReactNode }> = ({
       await notificationService.markAllAsRead(apiUrl, token);
     }
   }, [apiUrl, token]);
+
+  // Listen for native notification tap responses (from lock screen / notification tray when app was closed)
+  useEffect(() => {
+    if (Platform.OS === 'web') return;
+
+    let responseSub: any = null;
+    let receivedSub: any = null;
+
+    try {
+      setupNotificationChannels();
+
+      // 1. When user taps a notification from lock screen / notification tray
+      responseSub = Notifications.addNotificationResponseReceivedListener(
+        (response) => {
+          try {
+            const data = response?.notification?.request?.content?.data;
+            if (data?.id) {
+              markAsRead(String(data.id));
+            }
+            openNotificationModal();
+          } catch (err) {
+            console.warn('[NotificationContext] Error handling notification tap:', err);
+          }
+        }
+      );
+
+      // 2. When a notification is received while the app is foregrounded
+      receivedSub = Notifications.addNotificationReceivedListener(() => {
+        try {
+          fetchNotifications(false);
+        } catch (err) {
+          console.warn('[NotificationContext] Error handling incoming notification:', err);
+        }
+      });
+    } catch (e) {
+      console.warn('[NotificationContext] Error setting up notification listeners:', e);
+    }
+
+    return () => {
+      if (responseSub && typeof responseSub.remove === 'function') {
+        responseSub.remove();
+      }
+      if (receivedSub && typeof receivedSub.remove === 'function') {
+        receivedSub.remove();
+      }
+    };
+  }, [markAsRead, openNotificationModal, fetchNotifications]);
+
+  // Initial fetch and auto-refresh fallback interval
+  useEffect(() => {
+    if (isAuthenticated && token) {
+      fetchNotifications(true);
+
+      // Periodic safety check every 30s to catch any missed updates
+      const timer = setInterval(() => {
+        fetchNotifications(false);
+      }, 30000);
+
+      return () => clearInterval(timer);
+    } else {
+      setNotifications([]);
+      setUnreadCount(0);
+      knownNotificationIdsRef.current.clear();
+      isInitialFetchRef.current = true;
+      setIsShutterVisible(false);
+      setIsNotificationModalOpen(false);
+    }
+  }, [isAuthenticated, token, fetchNotifications]);
 
   return (
     <NotificationContext.Provider

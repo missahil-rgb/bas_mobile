@@ -861,11 +861,6 @@ const FmsTaskCardComponent: React.FC<FmsTaskCardProps> = ({
               >
                 {workflowName}
               </Text>
-              {shortInstanceId ? (
-                <Text style={[styles.instanceText, { color: theme.textMuted }]}>
-                  • #{shortInstanceId}
-                </Text>
-              ) : null}
             </View>
           </View>
         </View>

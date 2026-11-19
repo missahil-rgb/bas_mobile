@@ -32,6 +32,7 @@ import {
   FmsStartWorkflowModal,
   FmsFilterModal,
 } from '../../components/staff/fms';
+import { DateRangeCalendar, DateRange } from '../../components/common/DateRangeCalendar';
 
 type TabType = 'my-tasks' | 'tracked';
 type TableRow = FmsTaskItem | AllocatedInstanceRow;
@@ -61,6 +62,8 @@ export default function StaffFmsScreen() {
   const [filterStatus, setFilterStatus] = useState('ALL');
   const [selectedWorkflow, setSelectedWorkflow] = useState('ALL');
   const [isFilterModalOpen, setIsFilterModalOpen] = useState(false);
+  const [dateRange, setDateRange] = useState<DateRange | null>(null);
+  const [showDateRangeModal, setShowDateRangeModal] = useState<boolean>(false);
 
   // Debounce search query to keep JS thread responsive
   useEffect(() => {
@@ -70,10 +73,10 @@ export default function StaffFmsScreen() {
     return () => clearTimeout(timer);
   }, [searchQuery]);
 
-  // Reset pagination on filter or tab change
+  // Reset pagination on filter, date range, or tab change
   useEffect(() => {
     setDisplayLimit(PAGE_SIZE);
-  }, [activeTab, debouncedSearchQuery, filterStatus, selectedWorkflow]);
+  }, [activeTab, debouncedSearchQuery, filterStatus, selectedWorkflow, dateRange]);
 
   // Modals State
   const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null);
@@ -218,6 +221,31 @@ export default function StaffFmsScreen() {
       const wfName = item._wfName || (activeTab === 'my-tasks' ? item.instance?.template?.name || '' : item.workflowName || '');
       if (selectedWorkflow !== 'ALL' && wfName !== selectedWorkflow) return false;
 
+      // Filter by Date Range
+      if (dateRange && dateRange.startDate && dateRange.endDate) {
+        const candidateDates: string[] = [
+          item.plannedDate,
+          item.actualDate,
+          item.completedAt,
+          item.createdAt,
+          item.updatedAt,
+          item.myPendingTask?.plannedDate,
+          item.myPendingTask?.createdAt,
+          item.myLastCompletedTask?.actualDate,
+          item.myLastCompletedTask?.completedAt,
+          item.instance?.createdAt,
+        ]
+          .filter(Boolean)
+          .map((d: string) => (d.includes('T') ? d.split('T')[0] : d));
+
+        if (candidateDates.length > 0) {
+          const inRange = candidateDates.some(
+            (d) => d >= dateRange.startDate && d <= dateRange.endDate
+          );
+          if (!inRange) return false;
+        }
+      }
+
       // Search Query
       if (q) {
         if (item._searchIndex) {
@@ -232,7 +260,7 @@ export default function StaffFmsScreen() {
 
       return true;
     });
-  }, [tasks, activeTab, filterStatus, selectedWorkflow, debouncedSearchQuery]);
+  }, [tasks, activeTab, filterStatus, selectedWorkflow, debouncedSearchQuery, dateRange]);
 
   // Sliced tasks for virtualized display
   const displayedTasks = useMemo(() => {
@@ -281,15 +309,19 @@ export default function StaffFmsScreen() {
     return { total, dueToday, overdue, inProgress };
   }, [tasks, activeTab]);
 
+  const hasDateRange = !!dateRange && !!dateRange.startDate && !!dateRange.endDate;
+
   const activeFiltersCount =
     (searchQuery ? 1 : 0) +
     (filterStatus !== 'ALL' ? 1 : 0) +
-    (selectedWorkflow !== 'ALL' ? 1 : 0);
+    (selectedWorkflow !== 'ALL' ? 1 : 0) +
+    (hasDateRange ? 1 : 0);
 
   const handleClearFilters = () => {
     setSearchQuery('');
     setFilterStatus('ALL');
     setSelectedWorkflow('ALL');
+    setDateRange(null);
   };
 
   const handleExecute = useCallback((task: any) => {
@@ -503,6 +535,39 @@ export default function StaffFmsScreen() {
           ) : null}
         </View>
 
+        {/* Date Range Button */}
+        <TouchableOpacity
+          style={[
+            styles.filterBtn,
+            hasDateRange && {
+              backgroundColor: isDark ? 'rgba(249, 115, 22, 0.15)' : '#fff7ed',
+              borderColor: Brand.orange,
+            },
+            {
+              backgroundColor: hasDateRange
+                ? isDark
+                  ? 'rgba(249, 115, 22, 0.15)'
+                  : '#fff7ed'
+                : isDark
+                ? '#141414'
+                : '#ffffff',
+              borderColor: hasDateRange
+                ? Brand.orange
+                : isDark
+                ? '#262626'
+                : '#e2e8f0',
+            },
+          ]}
+          onPress={() => setShowDateRangeModal(true)}
+          activeOpacity={0.8}
+        >
+          <Feather
+            name="calendar"
+            size={16}
+            color={hasDateRange ? Brand.orange : theme.text}
+          />
+        </TouchableOpacity>
+
         <TouchableOpacity
           style={[
             styles.filterBtn,
@@ -535,6 +600,32 @@ export default function StaffFmsScreen() {
           </TouchableOpacity>
         )}
       </View>
+
+      {/* Active Date Range Tag */}
+      {hasDateRange && (
+        <View style={styles.activeDateTagRow}>
+          <View
+            style={[
+              styles.activeDateTag,
+              {
+                backgroundColor: isDark ? 'rgba(249,115,22,0.12)' : '#fff7ed',
+                borderColor: Brand.orange,
+              },
+            ]}
+          >
+            <Feather name="calendar" size={12} color={Brand.orange} />
+            <Text style={[styles.activeDateTagText, { color: Brand.orange }]}>
+              {dateRange.startDate}  →  {dateRange.endDate}
+            </Text>
+            <TouchableOpacity
+              onPress={() => setDateRange(null)}
+              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+            >
+              <Feather name="x" size={12} color={Brand.orange} />
+            </TouchableOpacity>
+          </View>
+        </View>
+      )}
 
       {/* Task List Body */}
       {loading && !refreshing ? (
@@ -646,6 +737,19 @@ export default function StaffFmsScreen() {
         availableWorkflows={availableWorkflows}
         onReset={handleClearFilters}
         onClose={() => setIsFilterModalOpen(false)}
+      />
+
+      {/* Date Range Modal */}
+      <DateRangeCalendar
+        visible={showDateRangeModal}
+        onClose={() => setShowDateRangeModal(false)}
+        startDate={dateRange?.startDate}
+        endDate={dateRange?.endDate}
+        onApply={(range: DateRange) => {
+          setDateRange(range);
+          setShowDateRangeModal(false);
+        }}
+        title="Filter FMS Tasks by Date"
       />
     </SafeAreaView>
   );
@@ -778,6 +882,24 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  activeDateTagRow: {
+    paddingHorizontal: 16,
+    paddingBottom: 8,
+  },
+  activeDateTag: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 8,
+    borderWidth: 1,
+    alignSelf: 'flex-start',
+  },
+  activeDateTagText: {
+    fontSize: 11,
+    fontWeight: '700',
   },
   filterBadge: {
     position: 'absolute',
