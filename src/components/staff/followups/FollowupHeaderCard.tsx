@@ -21,8 +21,8 @@ export const FollowupHeaderCard: React.FC<FollowupHeaderCardProps> = ({
       style={[
         styles.cardContainer,
         {
-          backgroundColor: isDark ? '#141414' : '#1e1b4b',
-          borderColor: isDark ? '#262626' : '#312e81',
+          backgroundColor: isDark ? '#141414' : '#064e3b',
+          borderColor: isDark ? '#262626' : '#047857',
         },
       ]}
     >
@@ -30,7 +30,7 @@ export const FollowupHeaderCard: React.FC<FollowupHeaderCardProps> = ({
       <View
         style={[
           styles.decorativeGlow,
-          { backgroundColor: isDark ? 'rgba(99, 102, 241, 0.08)' : 'rgba(99, 102, 241, 0.25)' },
+          { backgroundColor: isDark ? 'rgba(16, 185, 129, 0.08)' : 'rgba(16, 185, 129, 0.2)' },
         ]}
       />
 
@@ -38,7 +38,7 @@ export const FollowupHeaderCard: React.FC<FollowupHeaderCardProps> = ({
       <View style={styles.topRow}>
         <View style={styles.titleArea}>
           <View style={styles.iconBadge}>
-            <Feather name="clock" size={17} color="#a5b4fc" />
+            <Feather name="clock" size={17} color="#6ee7b7" />
           </View>
           <View style={{ flex: 1 }}>
             <Text style={styles.headerTitle}>My Follow-ups</Text>
@@ -51,8 +51,8 @@ export const FollowupHeaderCard: React.FC<FollowupHeaderCardProps> = ({
         style={[
           styles.statsGrid,
           {
-            backgroundColor: isDark ? '#1a1a1a' : 'rgba(30, 27, 75, 0.65)',
-            borderColor: isDark ? '#262626' : 'rgba(255, 255, 255, 0.12)',
+            backgroundColor: isDark ? '#1a1a1a' : 'rgba(6, 78, 59, 0.5)',
+            borderColor: isDark ? '#262626' : 'rgba(255, 255, 255, 0.1)',
           },
         ]}
       >
@@ -60,7 +60,7 @@ export const FollowupHeaderCard: React.FC<FollowupHeaderCardProps> = ({
         <View style={styles.gridRow}>
           <View style={[styles.statBox, styles.statBoxRightBorder]}>
             <Text style={styles.statLabel}>PENDING & FUTURE</Text>
-            <Text style={[styles.statValue, { color: '#818cf8' }]}>
+            <Text style={[styles.statValue, { color: '#38bdf8' }]}>
               {stats.pendingCount}
             </Text>
           </View>
@@ -145,7 +145,7 @@ const styles = StyleSheet.create({
     width: 38,
     height: 38,
     borderRadius: 10,
-    backgroundColor: 'rgba(255, 255, 255, 0.1)',
+    backgroundColor: 'rgba(16, 185, 129, 0.25)',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -153,45 +153,40 @@ const styles = StyleSheet.create({
     color: '#ffffff',
     fontSize: 16,
     fontWeight: '800',
-    letterSpacing: 0.2,
-  },
-  headerSubtitle: {
-    color: '#c7d2fe',
-    fontSize: 11.5,
-    marginTop: 1,
-    fontWeight: '500',
+    letterSpacing: -0.2,
   },
   statsGrid: {
-    borderRadius: 14,
+    borderRadius: 12,
     borderWidth: 1,
-    padding: 12,
+    paddingVertical: 4,
   },
   gridRow: {
     flexDirection: 'row',
     alignItems: 'center',
   },
-  gridDivider: {
-    height: 1,
-    marginVertical: 10,
-  },
   statBox: {
     flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
+    paddingVertical: 8,
+    paddingHorizontal: 12,
   },
   statBoxRightBorder: {
     borderRightWidth: StyleSheet.hairlineWidth,
-    borderRightColor: 'rgba(255, 255, 255, 0.12)',
+    borderRightColor: 'rgba(255, 255, 255, 0.1)',
+  },
+  gridDivider: {
+    height: StyleSheet.hairlineWidth,
+    width: '100%',
   },
   statLabel: {
-    color: '#a5b4fc',
+    color: '#a7f3d0',
     fontSize: 9.5,
-    fontWeight: '700',
-    letterSpacing: 0.5,
-    marginBottom: 3,
+    fontWeight: '800',
+    letterSpacing: 0.4,
+    marginBottom: 2,
   },
   statValue: {
-    fontSize: 17,
+    color: '#ffffff',
+    fontSize: 14,
     fontWeight: '800',
   },
   urgentDot: {

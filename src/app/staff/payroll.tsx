@@ -310,14 +310,6 @@ export default function PayrollScreen() {
           >
             My Payroll
           </Text>
-          <Text
-            style={[
-              styles.navSub,
-              { color: isDark ? '#737373' : '#94a3b8' },
-            ]}
-          >
-            {payslips.length} {payslips.length === 1 ? 'payslip' : 'payslips'} recorded
-          </Text>
         </View>
 
         <TouchableOpacity

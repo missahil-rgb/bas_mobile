@@ -301,13 +301,10 @@ export default function OfficeDocPage() {
             </TouchableOpacity>
           </View>
 
-          {/* Centered Heading & Subtitle */}
+          {/* Centered Heading */}
           <View style={styles.navTitleContainer}>
             <Text style={[styles.navTitle, { color: theme.text }]}>
               Office Documents
-            </Text>
-            <Text style={[styles.navSubtitle, { color: theme.textMuted }]}>
-              Physical Files & Registry
             </Text>
           </View>
 

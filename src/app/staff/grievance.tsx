@@ -273,14 +273,6 @@ export default function GrievanceScreen() {
           >
             Grievances
           </Text>
-          <Text
-            style={[
-              styles.navSub,
-              { color: isDark ? '#737373' : '#94a3b8' },
-            ]}
-          >
-            {grievances.length} {grievances.length === 1 ? 'concern' : 'concerns'}
-          </Text>
         </View>
 
         <TouchableOpacity
