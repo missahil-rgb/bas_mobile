@@ -270,14 +270,6 @@ export default function ReferralScreen() {
           >
             Candidate Referrals
           </Text>
-          <Text
-            style={[
-              styles.navSub,
-              { color: isDark ? '#737373' : '#94a3b8' },
-            ]}
-          >
-            {referrals.length} {referrals.length === 1 ? 'candidate' : 'candidates'}
-          </Text>
         </View>
 
         <TouchableOpacity

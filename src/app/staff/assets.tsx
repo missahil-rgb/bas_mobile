@@ -465,14 +465,6 @@ export default function AssetsScreen() {
           >
             My Assets
           </Text>
-          <Text
-            style={[
-              styles.navSub,
-              { color: isDark ? '#737373' : '#94a3b8' },
-            ]}
-          >
-            {assets.length} {assets.length === 1 ? 'item' : 'items'} in custody
-          </Text>
         </View>
 
         <TouchableOpacity

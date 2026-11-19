@@ -19,8 +19,8 @@ export const OpportunityHeaderCard: React.FC<OpportunityHeaderCardProps> = ({
       style={[
         styles.cardContainer,
         {
-          backgroundColor: isDark ? '#141419' : '#1e1b4b',
-          borderColor: isDark ? '#262633' : '#312e81',
+          backgroundColor: isDark ? '#141414' : '#064e3b',
+          borderColor: isDark ? '#262626' : '#047857',
         },
       ]}
     >
@@ -30,8 +30,8 @@ export const OpportunityHeaderCard: React.FC<OpportunityHeaderCardProps> = ({
           styles.decorativeGlow,
           {
             backgroundColor: isDark
-              ? 'rgba(99, 102, 241, 0.08)'
-              : 'rgba(99, 102, 241, 0.2)',
+              ? 'rgba(16, 185, 129, 0.08)'
+              : 'rgba(16, 185, 129, 0.2)',
           },
         ]}
       />
@@ -44,12 +44,12 @@ export const OpportunityHeaderCard: React.FC<OpportunityHeaderCardProps> = ({
               styles.iconBadge,
               {
                 backgroundColor: isDark
-                  ? 'rgba(99, 102, 241, 0.2)'
-                  : 'rgba(255, 255, 255, 0.12)',
+                  ? 'rgba(16, 185, 129, 0.2)'
+                  : 'rgba(16, 185, 129, 0.25)',
               },
             ]}
           >
-            <Feather name="columns" size={16} color="#a5b4fc" />
+            <Feather name="columns" size={16} color="#6ee7b7" />
           </View>
           <Text style={styles.headerTitle}>My Deals Pipeline</Text>
           {typeof activeCount === 'number' && activeCount > 0 ? (
@@ -58,8 +58,8 @@ export const OpportunityHeaderCard: React.FC<OpportunityHeaderCardProps> = ({
                 styles.countBadge,
                 {
                   backgroundColor: isDark
-                    ? '#262633'
-                    : 'rgba(255, 255, 255, 0.12)',
+                    ? '#262626'
+                    : 'rgba(16, 185, 129, 0.3)',
                 },
               ]}
             >
@@ -77,10 +77,10 @@ const styles = StyleSheet.create({
     marginHorizontal: 16,
     marginTop: 10,
     marginBottom: 8,
-    borderRadius: 14,
+    borderRadius: 18,
     borderWidth: 1,
-    paddingVertical: 10,
-    paddingHorizontal: 14,
+    paddingVertical: 12,
+    paddingHorizontal: 16,
     overflow: 'hidden',
     position: 'relative',
   },
@@ -101,8 +101,8 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   iconBadge: {
-    width: 30,
-    height: 30,
+    width: 32,
+    height: 32,
     borderRadius: 8,
     alignItems: 'center',
     justifyContent: 'center',
@@ -120,7 +120,7 @@ const styles = StyleSheet.create({
     borderRadius: 6,
   },
   countBadgeText: {
-    color: '#c7d2fe',
+    color: '#a7f3d0',
     fontSize: 10.5,
     fontWeight: '700',
   },

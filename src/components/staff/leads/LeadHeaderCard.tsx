@@ -20,11 +20,19 @@ export const LeadHeaderCard: React.FC<LeadHeaderCardProps> = ({ stats, onNewLead
       style={[
         styles.container,
         {
-          backgroundColor: isDark ? '#141414' : '#ffffff',
-          borderColor: isDark ? '#262626' : '#e2e8f0',
+          backgroundColor: isDark ? '#141414' : '#064e3b',
+          borderColor: isDark ? '#262626' : '#047857',
         },
       ]}
     >
+      {/* Decorative Glow */}
+      <View
+        style={[
+          styles.decorativeGlow,
+          { backgroundColor: isDark ? 'rgba(16, 185, 129, 0.08)' : 'rgba(16, 185, 129, 0.2)' },
+        ]}
+      />
+
       {/* Title Row with "+ New Lead" Action Button */}
       <View style={styles.titleRow}>
         <View style={styles.titleLeft}>
@@ -32,13 +40,13 @@ export const LeadHeaderCard: React.FC<LeadHeaderCardProps> = ({ stats, onNewLead
             style={[
               styles.iconBox,
               {
-                backgroundColor: isDark ? 'rgba(249, 115, 22, 0.15)' : '#fff7ed',
+                backgroundColor: isDark ? 'rgba(16, 185, 129, 0.2)' : 'rgba(16, 185, 129, 0.25)',
               },
             ]}
           >
-            <Feather name="target" size={17} color={Brand.orange} />
+            <Feather name="target" size={17} color="#6ee7b7" />
           </View>
-          <Text style={[styles.title, { color: isDark ? '#ffffff' : '#0f172a' }]}>
+          <Text style={styles.title}>
             My Leads
           </Text>
         </View>
@@ -62,24 +70,24 @@ export const LeadHeaderCard: React.FC<LeadHeaderCardProps> = ({ stats, onNewLead
         style={[
           styles.statsGrid,
           {
-            borderTopColor: isDark ? '#262626' : '#f1f5f9',
+            borderTopColor: isDark ? '#262626' : 'rgba(255, 255, 255, 0.15)',
           },
         ]}
       >
         {/* Row 1: Total & New */}
         <View style={styles.gridRow}>
           <View style={styles.gridCol}>
-            <Text style={[styles.statText, { color: isDark ? '#d4d4d4' : '#334155' }]}>
-              <Text style={styles.statLabel}>Total: </Text>
-              <Text style={[styles.statBold, { color: isDark ? '#ffffff' : '#0f172a' }]}>
+            <Text style={styles.statText}>
+              <Text style={[styles.statLabel, { color: isDark ? '#a3a3a3' : '#a7f3d0' }]}>Total: </Text>
+              <Text style={[styles.statBold, { color: '#ffffff' }]}>
                 {stats.total}
               </Text>
             </Text>
           </View>
           <View style={[styles.gridCol, styles.gridColRight]}>
-            <Text style={[styles.statText, { color: isDark ? '#d4d4d4' : '#334155' }]}>
-              <Text style={[styles.statLabel, { color: '#3b82f6' }]}>New: </Text>
-              <Text style={[styles.statBold, { color: '#3b82f6' }]}>{stats.new}</Text>
+            <Text style={styles.statText}>
+              <Text style={[styles.statLabel, { color: '#38bdf8' }]}>New: </Text>
+              <Text style={[styles.statBold, { color: '#38bdf8' }]}>{stats.new}</Text>
             </Text>
           </View>
         </View>
@@ -87,15 +95,15 @@ export const LeadHeaderCard: React.FC<LeadHeaderCardProps> = ({ stats, onNewLead
         {/* Row 2: Qualified & Contacted */}
         <View style={[styles.gridRow, { marginTop: 6 }]}>
           <View style={styles.gridCol}>
-            <Text style={[styles.statText, { color: isDark ? '#d4d4d4' : '#334155' }]}>
-              <Text style={[styles.statLabel, { color: '#f97316' }]}>Qualified: </Text>
-              <Text style={[styles.statBold, { color: '#f97316' }]}>{stats.qualified}</Text>
+            <Text style={styles.statText}>
+              <Text style={[styles.statLabel, { color: '#fb923c' }]}>Qualified: </Text>
+              <Text style={[styles.statBold, { color: '#fb923c' }]}>{stats.qualified}</Text>
             </Text>
           </View>
           <View style={[styles.gridCol, styles.gridColRight]}>
-            <Text style={[styles.statText, { color: isDark ? '#d4d4d4' : '#334155' }]}>
-              <Text style={[styles.statLabel, { color: '#a855f7' }]}>Contacted: </Text>
-              <Text style={[styles.statBold, { color: '#a855f7' }]}>{stats.contacted}</Text>
+            <Text style={styles.statText}>
+              <Text style={[styles.statLabel, { color: '#c084fc' }]}>Contacted: </Text>
+              <Text style={[styles.statBold, { color: '#c084fc' }]}>{stats.contacted}</Text>
             </Text>
           </View>
         </View>
@@ -103,15 +111,15 @@ export const LeadHeaderCard: React.FC<LeadHeaderCardProps> = ({ stats, onNewLead
         {/* Row 3: Converted & Disqualified */}
         <View style={[styles.gridRow, { marginTop: 6 }]}>
           <View style={styles.gridCol}>
-            <Text style={[styles.statText, { color: isDark ? '#d4d4d4' : '#334155' }]}>
-              <Text style={[styles.statLabel, { color: '#10b981' }]}>Converted: </Text>
-              <Text style={[styles.statBold, { color: '#10b981' }]}>{stats.converted}</Text>
+            <Text style={styles.statText}>
+              <Text style={[styles.statLabel, { color: '#34d399' }]}>Converted: </Text>
+              <Text style={[styles.statBold, { color: '#34d399' }]}>{stats.converted}</Text>
             </Text>
           </View>
           <View style={[styles.gridCol, styles.gridColRight]}>
-            <Text style={[styles.statText, { color: isDark ? '#d4d4d4' : '#334155' }]}>
-              <Text style={[styles.statLabel, { color: '#ef4444' }]}>Disqualified: </Text>
-              <Text style={[styles.statBold, { color: '#ef4444' }]}>{stats.disqualified}</Text>
+            <Text style={styles.statText}>
+              <Text style={[styles.statLabel, { color: '#f87171' }]}>Disqualified: </Text>
+              <Text style={[styles.statBold, { color: '#f87171' }]}>{stats.disqualified}</Text>
             </Text>
           </View>
         </View>
@@ -127,8 +135,18 @@ const styles = StyleSheet.create({
     marginBottom: 8,
     paddingHorizontal: 16,
     paddingVertical: 14,
-    borderRadius: 14,
+    borderRadius: 18,
     borderWidth: 1,
+    overflow: 'hidden',
+    position: 'relative',
+  },
+  decorativeGlow: {
+    position: 'absolute',
+    top: -40,
+    right: -40,
+    width: 140,
+    height: 140,
+    borderRadius: 70,
   },
   titleRow: {
     flexDirection: 'row',
@@ -149,6 +167,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   title: {
+    color: '#ffffff',
     fontSize: 16,
     fontWeight: '800',
     letterSpacing: -0.2,
@@ -190,4 +209,3 @@ const styles = StyleSheet.create({
     fontWeight: '800',
   },
 });
-

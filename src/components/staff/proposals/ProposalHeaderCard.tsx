@@ -23,8 +23,8 @@ export const ProposalHeaderCard: React.FC<ProposalHeaderCardProps> = ({
       style={[
         styles.cardContainer,
         {
-          backgroundColor: isDark ? '#141414' : '#1e1b4b',
-          borderColor: isDark ? '#262626' : '#312e81',
+          backgroundColor: isDark ? '#141414' : '#064e3b',
+          borderColor: isDark ? '#262626' : '#047857',
         },
       ]}
     >
@@ -32,7 +32,7 @@ export const ProposalHeaderCard: React.FC<ProposalHeaderCardProps> = ({
       <View
         style={[
           styles.decorativeGlow,
-          { backgroundColor: isDark ? 'rgba(139, 92, 246, 0.08)' : 'rgba(139, 92, 246, 0.22)' },
+          { backgroundColor: isDark ? 'rgba(16, 185, 129, 0.08)' : 'rgba(16, 185, 129, 0.2)' },
         ]}
       />
 
@@ -40,7 +40,7 @@ export const ProposalHeaderCard: React.FC<ProposalHeaderCardProps> = ({
       <View style={styles.topRow}>
         <View style={styles.titleArea}>
           <View style={styles.iconBadge}>
-            <Feather name="file-text" size={17} color="#c4b5fd" />
+            <Feather name="file-text" size={17} color="#6ee7b7" />
           </View>
           <View style={{ flex: 1 }}>
             <Text style={styles.headerTitle}>My Proposals (RFPs)</Text>
@@ -62,8 +62,8 @@ export const ProposalHeaderCard: React.FC<ProposalHeaderCardProps> = ({
         style={[
           styles.statsGrid,
           {
-            backgroundColor: isDark ? '#1a1a1a' : 'rgba(30, 27, 75, 0.65)',
-            borderColor: isDark ? '#262626' : 'rgba(255, 255, 255, 0.12)',
+            backgroundColor: isDark ? '#1a1a1a' : 'rgba(6, 78, 59, 0.5)',
+            borderColor: isDark ? '#262626' : 'rgba(255, 255, 255, 0.1)',
           },
         ]}
       >
@@ -71,7 +71,7 @@ export const ProposalHeaderCard: React.FC<ProposalHeaderCardProps> = ({
         <View style={styles.gridRow}>
           <View style={[styles.statBox, styles.statBoxRightBorder]}>
             <Text style={styles.statLabel}>ACTIVE & REWORK</Text>
-            <Text style={[styles.statValue, { color: '#818cf8' }]}>
+            <Text style={[styles.statValue, { color: '#38bdf8' }]}>
               {stats.ACTIVE}
             </Text>
           </View>
@@ -103,7 +103,7 @@ export const ProposalHeaderCard: React.FC<ProposalHeaderCardProps> = ({
         <View style={styles.gridRow}>
           <View style={[styles.statBox, styles.statBoxRightBorder]}>
             <Text style={styles.statLabel}>REQUESTED BY ME</Text>
-            <Text style={[styles.statValue, { color: '#c084fc' }]}>
+            <Text style={[styles.statValue, { color: '#a78bfa' }]}>
               {stats.MY_REQUESTS}
             </Text>
           </View>
@@ -124,7 +124,7 @@ const styles = StyleSheet.create({
     marginHorizontal: 16,
     marginTop: 12,
     marginBottom: 12,
-    borderRadius: 20,
+    borderRadius: 18,
     borderWidth: 1,
     padding: 16,
     overflow: 'hidden',
@@ -148,7 +148,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     marginBottom: 14,
-    gap: 12,
   },
   titleArea: {
     flexDirection: 'row',
@@ -157,10 +156,10 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   iconBadge: {
-    width: 34,
-    height: 34,
+    width: 36,
+    height: 36,
     borderRadius: 10,
-    backgroundColor: 'rgba(255, 255, 255, 0.12)',
+    backgroundColor: 'rgba(16, 185, 129, 0.25)',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -168,75 +167,64 @@ const styles = StyleSheet.create({
     color: '#ffffff',
     fontSize: 16,
     fontWeight: '800',
-    letterSpacing: -0.3,
-  },
-  headerSubtitle: {
-    color: '#cbd5e1',
-    fontSize: 11.5,
-    fontWeight: '500',
-    marginTop: 1,
+    letterSpacing: -0.2,
   },
   requestBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 5,
+    gap: 4,
     paddingHorizontal: 12,
     paddingVertical: 7,
-    borderRadius: 10,
-    shadowColor: '#ea580c',
+    borderRadius: 9,
+    shadowColor: Brand.orange,
     shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.25,
-    shadowRadius: 4,
-    elevation: 2,
+    shadowOpacity: 0.3,
+    shadowRadius: 3,
+    elevation: 3,
   },
   requestBtnText: {
     color: '#ffffff',
     fontSize: 12,
-    fontWeight: '700',
+    fontWeight: '800',
   },
   statsGrid: {
-    borderRadius: 14,
+    borderRadius: 12,
     borderWidth: 1,
-    paddingVertical: 10,
-    paddingHorizontal: 6,
+    paddingVertical: 4,
   },
   gridRow: {
     flexDirection: 'row',
     alignItems: 'center',
   },
-  gridDivider: {
-    height: 1,
-    marginVertical: 8,
-    marginHorizontal: 8,
-  },
   statBox: {
     flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: 2,
+    paddingVertical: 8,
+    paddingHorizontal: 12,
   },
   statBoxRightBorder: {
-    borderRightWidth: 1,
-    borderRightColor: 'rgba(255, 255, 255, 0.08)',
+    borderRightWidth: StyleSheet.hairlineWidth,
+    borderRightColor: 'rgba(255, 255, 255, 0.1)',
+  },
+  gridDivider: {
+    height: StyleSheet.hairlineWidth,
+    width: '100%',
   },
   statLabel: {
-    color: '#94a3b8',
-    fontSize: 9,
+    color: '#a7f3d0',
+    fontSize: 9.5,
     fontWeight: '800',
-    letterSpacing: 0.5,
-    textTransform: 'uppercase',
+    letterSpacing: 0.4,
     marginBottom: 2,
   },
   statValue: {
-    fontSize: 16,
+    color: '#ffffff',
+    fontSize: 14,
     fontWeight: '800',
-    letterSpacing: -0.3,
   },
   urgentDot: {
-    width: 5,
-    height: 5,
-    borderRadius: 2.5,
-    backgroundColor: '#ef4444',
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: '#f59e0b',
   },
 });
-
