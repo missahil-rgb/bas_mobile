@@ -331,7 +331,7 @@ export const FollowupCard: React.FC<FollowupCardProps> = ({
               </Text>
             </TouchableOpacity>
 
-            {/* Reset Phase Button */}
+            {/* Repeat Phase Button */}
             <TouchableOpacity
               style={[
                 styles.actionBtn,
@@ -346,7 +346,7 @@ export const FollowupCard: React.FC<FollowupCardProps> = ({
               activeOpacity={0.7}
             >
               <Feather
-                name="rotate-ccw"
+                name="repeat"
                 size={13.5}
                 color={isDark ? '#a5b4fc' : '#4f46e5'}
               />
@@ -356,7 +356,7 @@ export const FollowupCard: React.FC<FollowupCardProps> = ({
                   { color: isDark ? '#a5b4fc' : '#4f46e5' },
                 ]}
               >
-                Reset Phase
+                Repeat Phase
               </Text>
             </TouchableOpacity>
           </View>

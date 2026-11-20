@@ -14,11 +14,14 @@ import {
   TextInput,
   Linking,
   Platform,
+  Animated,
 } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { useTheme } from '../../../hooks/useTheme';
 import { Brand } from '../../../constants/theme';
+import { useBottomSheetDismiss } from '../../../hooks/useBottomSheetDismiss';
 import { PaymentLog, paymentService } from './paymentService';
+import { downloadPaymentReceipt } from './paymentReceiptPdfHelper';
 
 export interface PaymentReceiptModalProps {
   visible: boolean;
@@ -41,10 +44,35 @@ export const PaymentReceiptModal: React.FC<PaymentReceiptModalProps> = ({
 }) => {
   const { isDark } = useTheme();
 
+  const {
+    translateY,
+    panResponder,
+    closeWithAnimation,
+    handleBackdropPress,
+    handleScroll,
+    handleScrollEndDrag,
+  } = useBottomSheetDismiss({
+    visible,
+    onClose,
+  });
+
   // Cancel dialog state
   const [showCancelPrompt, setShowCancelPrompt] = useState(false);
   const [cancelReason, setCancelReason] = useState('');
   const [cancelling, setCancelling] = useState(false);
+  const [downloading, setDownloading] = useState(false);
+
+  const handleDownloadReceipt = async () => {
+    if (!payment) return;
+    setDownloading(true);
+    try {
+      await downloadPaymentReceipt(payment);
+    } catch (err: any) {
+      Alert.alert('Download Failed', err.message || 'Unable to download receipt.');
+    } finally {
+      setDownloading(false);
+    }
+  };
 
   if (!payment) return null;
 
@@ -126,7 +154,7 @@ export const PaymentReceiptModal: React.FC<PaymentReceiptModalProps> = ({
       setShowCancelPrompt(false);
       setCancelReason('');
       onUpdated();
-      onClose();
+      closeWithAnimation();
     } catch (err: any) {
       Alert.alert('Cancellation Failed', err.message || 'Could not cancel payment.');
     } finally {
@@ -138,17 +166,25 @@ export const PaymentReceiptModal: React.FC<PaymentReceiptModalProps> = ({
     <Modal
       visible={visible}
       transparent
-      animationType="slide"
-      onRequestClose={onClose}
+      animationType="none"
+      onRequestClose={closeWithAnimation}
     >
       <View style={styles.backdrop}>
-        <View
+        <TouchableOpacity
+          style={styles.backdropOverlay}
+          activeOpacity={1}
+          onPress={handleBackdropPress}
+        />
+
+        <Animated.View
           style={[
             styles.sheetContainer,
             {
               backgroundColor: isDark ? '#121212' : '#ffffff',
+              transform: [{ translateY }],
             },
           ]}
+          {...panResponder.panHandlers}
         >
           {/* Sheet Handle */}
           <View style={styles.handleContainer}>
@@ -192,7 +228,7 @@ export const PaymentReceiptModal: React.FC<PaymentReceiptModalProps> = ({
             </View>
 
             <TouchableOpacity
-              onPress={onClose}
+              onPress={closeWithAnimation}
               style={[
                 styles.closeBtn,
                 { backgroundColor: isDark ? '#262626' : '#f1f5f9' },
@@ -211,6 +247,9 @@ export const PaymentReceiptModal: React.FC<PaymentReceiptModalProps> = ({
             style={styles.scrollArea}
             contentContainerStyle={styles.scrollContent}
             showsVerticalScrollIndicator={false}
+            onScroll={handleScroll}
+            onScrollEndDrag={handleScrollEndDrag}
+            scrollEventThrottle={16}
           >
             {/* Amount Banner Card */}
             <View
@@ -739,6 +778,30 @@ export const PaymentReceiptModal: React.FC<PaymentReceiptModalProps> = ({
           >
             <TouchableOpacity
               style={[
+                styles.downloadActionBtn,
+                {
+                  backgroundColor: isDark ? '#1e293b' : '#eff6ff',
+                  borderColor: isDark ? '#334155' : '#bfdbfe',
+                },
+              ]}
+              onPress={handleDownloadReceipt}
+              disabled={downloading}
+              activeOpacity={0.8}
+            >
+              {downloading ? (
+                <ActivityIndicator size="small" color="#2563eb" />
+              ) : (
+                <>
+                  <Feather name="download" size={15} color="#2563eb" />
+                  <Text style={[styles.downloadActionBtnText, { color: '#2563eb' }]}>
+                    Download PDF
+                  </Text>
+                </>
+              )}
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={[
                 styles.shareBtn,
                 {
                   backgroundColor: Brand.orange,
@@ -748,7 +811,7 @@ export const PaymentReceiptModal: React.FC<PaymentReceiptModalProps> = ({
               activeOpacity={0.8}
             >
               <Feather name="share-2" size={15} color="#ffffff" />
-              <Text style={styles.shareBtnText}>Share Receipt</Text>
+              <Text style={styles.shareBtnText}>Share</Text>
             </TouchableOpacity>
 
             {canCancel && !isCancelled && !showCancelPrompt && (
@@ -772,7 +835,7 @@ export const PaymentReceiptModal: React.FC<PaymentReceiptModalProps> = ({
               </TouchableOpacity>
             )}
           </View>
-        </View>
+        </Animated.View>
       </View>
     </Modal>
   );
@@ -783,6 +846,13 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: 'rgba(0,0,0,0.6)',
     justifyContent: 'flex-end',
+  },
+  backdropOverlay: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
   },
   sheetContainer: {
     borderTopLeftRadius: 24,
@@ -1017,6 +1087,20 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
     borderTopWidth: 1,
     gap: 10,
+  },
+  downloadActionBtn: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    height: 44,
+    borderRadius: 12,
+    borderWidth: 1,
+    gap: 8,
+  },
+  downloadActionBtnText: {
+    fontSize: 13,
+    fontWeight: '700',
   },
   shareBtn: {
     flex: 1,

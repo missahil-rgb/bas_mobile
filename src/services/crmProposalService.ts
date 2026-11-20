@@ -1,5 +1,7 @@
 // Breadcrumb: bas_mobile/src/services/crmProposalService.ts
 
+import { uploadMultipart } from '../utils/uploadHelper';
+
 export type ProposalStatus =
   | 'OPEN'
   | 'IN_PROGRESS'
@@ -230,31 +232,17 @@ export const crmProposalService = {
     payload: ProcessProposalActionPayload
   ): Promise<CrmProposalRequest> {
     if (payload.attachmentFile) {
-      const formData = new FormData();
-      formData.append('status', payload.status);
-      formData.append('details', payload.details);
-
-      formData.append('attachment', {
-        uri: payload.attachmentFile.uri,
-        name: payload.attachmentFile.name,
-        type: payload.attachmentFile.type || 'application/octet-stream',
-      } as any);
-
-      const res = await fetch(`${apiUrl}/crm/proposal-requests/${proposalId}`, {
+      const json = await uploadMultipart<{ data: CrmProposalRequest }>({
+        url: `${apiUrl}/crm/proposal-requests/${proposalId}`,
         method: 'PATCH',
-        headers: {
-          Authorization: `Bearer ${token}`,
-          // Let fetch populate multipart boundary automatically
+        token,
+        fileFieldName: 'attachment',
+        file: payload.attachmentFile,
+        fields: {
+          status: payload.status,
+          details: payload.details,
         },
-        body: formData,
       });
-
-      if (!res.ok) {
-        const err = await res.json().catch(() => ({}));
-        throw new Error(err.message || 'Failed to process proposal action');
-      }
-
-      const json = await res.json();
       return json.data;
     } else {
       const res = await fetch(`${apiUrl}/crm/proposal-requests/${proposalId}`, {

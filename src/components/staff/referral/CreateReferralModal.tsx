@@ -17,6 +17,7 @@ import {
 } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import * as DocumentPicker from 'expo-document-picker';
+import * as ImagePicker from 'expo-image-picker';
 import { useTheme } from '../../../hooks/useTheme';
 import { Brand } from '../../../constants/theme';
 import { useBottomSheetDismiss } from '../../../hooks/useBottomSheetDismiss';
@@ -80,7 +81,7 @@ export const CreateReferralModal: React.FC<CreateReferralModalProps> = ({
   const handlePickDocument = async () => {
     try {
       const res = await DocumentPicker.getDocumentAsync({
-        type: ['application/pdf', 'application/msword', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', '*/*'],
+        type: '*/*',
         copyToCacheDirectory: true,
       });
 
@@ -98,9 +99,58 @@ export const CreateReferralModal: React.FC<CreateReferralModalProps> = ({
           return updated;
         });
       }
-    } catch {
-      Alert.alert('Error', 'Failed to pick resume file.');
+    } catch (err: any) {
+      console.warn('DocumentPicker error:', err);
+      Alert.alert('Error', err?.message || 'Failed to pick resume file.');
     }
+  };
+
+  const handlePickImage = async () => {
+    try {
+      const permissionResult = await ImagePicker.requestMediaLibraryPermissionsAsync();
+      if (!permissionResult.granted) {
+        Alert.alert('Permission Required', 'Permission to access media library is required to attach images.');
+        return;
+      }
+
+      const res = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ['images'],
+        allowsEditing: false,
+        quality: 0.9,
+      });
+
+      if (!res.canceled && res.assets && res.assets.length > 0) {
+        const asset = res.assets[0];
+        const uriParts = asset.uri.split('/');
+        const autoName = uriParts[uriParts.length - 1] || 'resume_image.jpg';
+        setResumeFile({
+          uri: asset.uri,
+          name: asset.fileName || autoName,
+          type: asset.mimeType || 'image/jpeg',
+          size: asset.fileSize,
+        });
+        setErrors((prev) => {
+          const updated = { ...prev };
+          delete updated.resume;
+          return updated;
+        });
+      }
+    } catch (err: any) {
+      console.warn('ImagePicker error:', err);
+      Alert.alert('Error', err?.message || 'Failed to pick image.');
+    }
+  };
+
+  const showResumePickerOptions = () => {
+    Alert.alert(
+      'Attach Resume',
+      'Select how you would like to upload the candidate resume:',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        { text: 'Browse Documents (PDF, DOCX)', onPress: handlePickDocument },
+        { text: 'Choose from Photos', onPress: handlePickImage },
+      ]
+    );
   };
 
   const validate = (): boolean => {
@@ -575,7 +625,7 @@ export const CreateReferralModal: React.FC<CreateReferralModalProps> = ({
                       borderColor: isDark ? '#333333' : '#cbd5e1',
                     },
                   ]}
-                  onPress={handlePickDocument}
+                  onPress={showResumePickerOptions}
                   activeOpacity={0.7}
                 >
                   <Feather
@@ -598,7 +648,7 @@ export const CreateReferralModal: React.FC<CreateReferralModalProps> = ({
                       { color: isDark ? '#737373' : '#94a3b8' },
                     ]}
                   >
-                    Supports PDF, DOC, DOCX up to 10MB
+                    Supports PDF, DOC, DOCX, or Photos up to 50MB
                   </Text>
                 </TouchableOpacity>
               )}

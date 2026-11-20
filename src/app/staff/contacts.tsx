@@ -314,6 +314,7 @@ export default function StaffContactsScreen() {
             index={index}
             onPress={() => handleOpenDetail(item)}
             onEdit={() => handleOpenEdit(item)}
+            onDelete={() => handleDeleteContact(item.id)}
           />
         )}
         ListEmptyComponent={

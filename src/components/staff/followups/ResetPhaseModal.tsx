@@ -84,7 +84,7 @@ export const ResetPhaseModal: React.FC<ResetPhaseModalProps> = ({
     if (!notes.trim()) {
       Alert.alert(
         'Required Field',
-        'Please enter Meeting / Call Notes explaining the reason for resetting phase.'
+        'Please enter Meeting / Call Notes explaining the reason for repeating phase.'
       );
       return;
     }
@@ -103,7 +103,7 @@ export const ResetPhaseModal: React.FC<ResetPhaseModalProps> = ({
       });
       closeWithAnimation();
     } catch (err: any) {
-      Alert.alert('Error', err.message || 'Failed to reset phase.');
+      Alert.alert('Error', err.message || 'Failed to repeat phase.');
     } finally {
       setSubmitting(false);
     }
@@ -157,14 +157,14 @@ export const ResetPhaseModal: React.FC<ResetPhaseModalProps> = ({
           >
             <View style={{ flex: 1 }}>
               <View style={styles.titleWithIcon}>
-                <Feather name="refresh-ccw" size={16} color="#6366f1" />
+                <Feather name="repeat" size={16} color="#6366f1" />
                 <Text
                   style={[
                     styles.title,
                     { color: isDark ? '#ffffff' : '#0f172a' },
                   ]}
                 >
-                  Reset Phase
+                  Repeat Phase
                 </Text>
               </View>
               <Text
@@ -429,9 +429,9 @@ export const ResetPhaseModal: React.FC<ResetPhaseModalProps> = ({
               disabled={submitting}
               activeOpacity={0.8}
             >
-              <Feather name="refresh-cw" size={14} color="#ffffff" />
+              <Feather name="repeat" size={14} color="#ffffff" />
               <Text style={styles.resetBtnText}>
-                {submitting ? 'Resetting...' : 'Reset Phase'}
+                {submitting ? 'Repeating...' : 'Repeat Phase'}
               </Text>
             </TouchableOpacity>
           </View>

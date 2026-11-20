@@ -1,5 +1,7 @@
 // Breadcrumb: bas_mobile/src/components/staff/referral/referralService.ts
 
+import { uploadMultipart } from '../../../utils/uploadHelper';
+
 export type ReferralStatus =
   | 'REFERRED'
   | 'SHORTLISTED'
@@ -80,42 +82,47 @@ export const referralService = {
     return [];
   },
 
-  // Submit a new candidate referral (supports resume file via FormData)
+  // Submit a new candidate referral (supports resume file via uploadMultipart)
   async createReferral(
     apiUrl: string,
     token: string,
     payload: CreateReferralPayload
   ): Promise<any> {
-    const formData = new FormData();
-    formData.append('fullName', payload.fullName.trim());
-    formData.append('phone', payload.phone.trim());
+    const fields: Record<string, string> = {
+      fullName: payload.fullName.trim(),
+      phone: payload.phone.trim(),
+    };
 
     if (payload.email && payload.email.trim()) {
-      formData.append('email', payload.email.trim());
+      fields.email = payload.email.trim();
     }
 
     if (payload.location && payload.location.trim()) {
-      formData.append('location', payload.location.trim());
+      fields.location = payload.location.trim();
     }
 
     if (payload.notes && payload.notes.trim()) {
-      formData.append('notes', payload.notes.trim());
+      fields.notes = payload.notes.trim();
     }
 
     if (payload.file) {
-      formData.append('resume', {
-        uri: payload.file.uri,
-        name: payload.file.name || 'resume.pdf',
-        type: payload.file.type || 'application/pdf',
-      } as any);
+      return uploadMultipart({
+        url: `${apiUrl}/referrals`,
+        method: 'POST',
+        token,
+        fileFieldName: 'resume',
+        file: payload.file,
+        fields,
+      });
     }
 
     const res = await fetch(`${apiUrl}/referrals`, {
       method: 'POST',
       headers: {
+        'Content-Type': 'application/json',
         Authorization: `Bearer ${token}`,
       },
-      body: formData,
+      body: JSON.stringify(fields),
     });
 
     const data = await res.json();

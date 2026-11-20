@@ -385,9 +385,9 @@ export const FollowupDetailModal: React.FC<FollowupDetailModalProps> = ({
                     onResetPhase(followup);
                   }}
                 >
-                  <Feather name="rotate-ccw" size={14} color={isDark ? '#a5b4fc' : '#4f46e5'} />
+                  <Feather name="repeat" size={14} color={isDark ? '#a5b4fc' : '#4f46e5'} />
                   <Text style={[styles.btnText, { color: isDark ? '#a5b4fc' : '#4f46e5' }]}>
-                    Reset Phase
+                    Repeat Phase
                   </Text>
                 </TouchableOpacity>
               ) : onReschedule ? (

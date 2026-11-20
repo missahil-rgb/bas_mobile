@@ -341,7 +341,7 @@ export default function StaffFollowupsScreen() {
       nextDueAt: payload.nextDueAt,
     });
 
-    Alert.alert('Phase Reset', 'Current phase has been reset with your follow-up note.');
+    Alert.alert('Phase Repeated', 'Current phase has been repeated with your follow-up note.');
     setShowResetPhaseModal(false);
     setSelectedFollowup(null);
     loadFollowups(true, 1);
