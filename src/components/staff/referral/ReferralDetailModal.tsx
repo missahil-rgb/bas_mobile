@@ -12,10 +12,13 @@ import {
   Platform,
   Alert,
   ActivityIndicator,
+  Animated,
 } from 'react-native';
 import { Feather } from '@expo/vector-icons';
+import * as FileSystem from 'expo-file-system/legacy';
 import { useTheme } from '../../../hooks/useTheme';
 import { Brand } from '../../../constants/theme';
+import { useBottomSheetDismiss } from '../../../hooks/useBottomSheetDismiss';
 import { ReferralCandidate, referralService } from './referralService';
 import { buildFileUrl } from '../../../utils/fileHelper';
 
@@ -38,12 +41,36 @@ export const ReferralDetailModal: React.FC<ReferralDetailModalProps> = ({
 }) => {
   const { isDark } = useTheme();
   const [deleting, setDeleting] = useState(false);
+  const [downloading, setDownloading] = useState(false);
+
+  const {
+    translateY,
+    panResponder,
+    closeWithAnimation,
+    handleBackdropPress,
+    handleScroll,
+    handleScrollEndDrag,
+  } = useBottomSheetDismiss({
+    visible,
+    onClose,
+  });
 
   if (!referral) return null;
 
   const statusTheme = referralService.getStatusTheme(referral.currentStatus);
   const formattedDate = referralService.formatDate(referral.createdAt);
   const initial = (referral.fullName || 'C').charAt(0).toUpperCase();
+
+  const getResumeFileName = (url?: string) => {
+    if (!url) return 'candidate_resume.pdf';
+    const cleanUrl = url.split('?')[0];
+    const parts = cleanUrl.split('/');
+    const last = parts[parts.length - 1];
+    return last ? decodeURIComponent(last) : 'candidate_resume.pdf';
+  };
+
+  const resumeFileName = getResumeFileName(referral.resumeUrl);
+  const ext = (resumeFileName.split('.').pop() || 'DOC').toUpperCase();
 
   const handleCall = () => {
     if (referral.phone) {
@@ -71,6 +98,119 @@ export const ReferralDetailModal: React.FC<ReferralDetailModalProps> = ({
     }
   };
 
+  const handleDownloadResume = async () => {
+    if (!referral.resumeUrl) return;
+    const fullUrl = buildFileUrl(referral.resumeUrl, apiUrl);
+    if (!fullUrl) {
+      Alert.alert('Cannot Download', 'File URL is not available.');
+      return;
+    }
+
+    setDownloading(true);
+
+    try {
+      if (Platform.OS === 'web') {
+        if (typeof document !== 'undefined') {
+          const link = document.createElement('a');
+          link.href = fullUrl;
+          link.download = resumeFileName;
+          link.target = '_blank';
+          document.body.appendChild(link);
+          link.click();
+          document.body.removeChild(link);
+          Alert.alert('Download Started', `Downloading "${resumeFileName}".`);
+        } else {
+          Linking.openURL(fullUrl);
+        }
+        return;
+      }
+
+      if (Platform.OS === 'android') {
+        // Step 1: Download to temporary cache
+        const tempUri = `${FileSystem.cacheDirectory}${resumeFileName}`;
+        const downloadRes = await FileSystem.downloadAsync(fullUrl, tempUri, {
+          headers: token ? { Authorization: `Bearer ${token}` } : {},
+        });
+
+        if (downloadRes.status !== 200 && downloadRes.status !== 304) {
+          Linking.openURL(fullUrl).catch(() => {
+            Alert.alert('Download Failed', `Server returned status ${downloadRes.status}`);
+          });
+          return;
+        }
+
+        // Step 2: Request folder location from user
+        const permissions = await FileSystem.StorageAccessFramework.requestDirectoryPermissionsAsync();
+        if (!permissions.granted) {
+          Alert.alert('Notice', 'Download cancelled: folder permission not granted.');
+          return;
+        }
+
+        // Step 3: Read cached file as base64
+        const base64Data = await FileSystem.readAsStringAsync(downloadRes.uri, {
+          encoding: FileSystem.EncodingType.Base64,
+        });
+
+        // Step 4: MIME type detection
+        const fileExt = resumeFileName.split('.').pop()?.toLowerCase();
+        let mimeType = 'application/octet-stream';
+        if (fileExt === 'pdf') mimeType = 'application/pdf';
+        else if (fileExt === 'png') mimeType = 'image/png';
+        else if (fileExt === 'jpg' || fileExt === 'jpeg') mimeType = 'image/jpeg';
+        else if (fileExt === 'docx') mimeType = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+        else if (fileExt === 'doc') mimeType = 'application/msword';
+
+        // Step 5: Create and write to target file
+        const createdFileUri = await FileSystem.StorageAccessFramework.createFileAsync(
+          permissions.directoryUri,
+          resumeFileName,
+          mimeType
+        );
+
+        await FileSystem.StorageAccessFramework.writeAsStringAsync(createdFileUri, base64Data, {
+          encoding: FileSystem.EncodingType.Base64,
+        });
+
+        Alert.alert(
+          'Download Complete',
+          `"${resumeFileName}" has been saved successfully to your selected folder.`
+        );
+      } else {
+        // iOS
+        const docUri = `${FileSystem.documentDirectory}${resumeFileName}`;
+        const downloadRes = await FileSystem.downloadAsync(fullUrl, docUri, {
+          headers: token ? { Authorization: `Bearer ${token}` } : {},
+        });
+        if (downloadRes.status === 200 || downloadRes.status === 304) {
+          Alert.alert('Download Complete', `"${resumeFileName}" saved to your Documents folder.`);
+        } else {
+          Linking.openURL(fullUrl).catch(() => {
+            Alert.alert('Download Failed', 'Unable to download resume file.');
+          });
+        }
+      }
+    } catch (err: any) {
+      console.error('Download error:', err);
+      Linking.openURL(fullUrl).catch(() => {
+        Alert.alert('Download Error', err.message || 'Unable to download file.');
+      });
+    } finally {
+      setDownloading(false);
+    }
+  };
+
+  const handleDocOptions = () => {
+    Alert.alert(
+      'Candidate Document',
+      `File: ${resumeFileName}`,
+      [
+        { text: 'Cancel', style: 'cancel' },
+        { text: 'View / Open', onPress: handleOpenResume },
+        { text: 'Download to Device', onPress: handleDownloadResume },
+      ]
+    );
+  };
+
   const handleDelete = () => {
     Alert.alert(
       'Withdraw Referral',
@@ -86,7 +226,7 @@ export const ReferralDetailModal: React.FC<ReferralDetailModalProps> = ({
               await referralService.deleteReferral(apiUrl, token, referral.id);
               Alert.alert('Withdrawn', 'Referral has been removed.');
               onDeleted();
-              onClose();
+              closeWithAnimation();
             } catch (err: any) {
               Alert.alert('Error', err.message || 'Failed to withdraw referral');
             } finally {
@@ -101,25 +241,27 @@ export const ReferralDetailModal: React.FC<ReferralDetailModalProps> = ({
   return (
     <Modal
       visible={visible}
-      animationType="slide"
+      animationType="none"
       transparent
-      onRequestClose={onClose}
+      onRequestClose={closeWithAnimation}
     >
       <View style={styles.backdrop}>
         <TouchableOpacity
           style={styles.backdropOverlay}
           activeOpacity={1}
-          onPress={onClose}
+          onPress={handleBackdropPress}
         />
 
-        <View
+        <Animated.View
           style={[
             styles.sheetContainer,
             {
               backgroundColor: isDark ? '#141414' : '#ffffff',
               borderColor: isDark ? '#262626' : '#e2e8f0',
+              transform: [{ translateY }],
             },
           ]}
+          {...panResponder.panHandlers}
         >
           {/* Sheet Handle */}
           <View style={styles.sheetHandleWrapper}>
@@ -152,7 +294,7 @@ export const ReferralDetailModal: React.FC<ReferralDetailModalProps> = ({
             </Text>
 
             <TouchableOpacity
-              onPress={onClose}
+              onPress={closeWithAnimation}
               style={[
                 styles.closeBtn,
                 { backgroundColor: isDark ? '#222222' : '#f1f5f9' },
@@ -172,6 +314,9 @@ export const ReferralDetailModal: React.FC<ReferralDetailModalProps> = ({
             style={styles.scrollWrapper}
             contentContainerStyle={styles.scrollContent}
             showsVerticalScrollIndicator={false}
+            onScroll={handleScroll}
+            onScrollEndDrag={handleScrollEndDrag}
+            scrollEventThrottle={16}
           >
             {/* Candidate Header Profile Banner */}
             <View
@@ -444,7 +589,7 @@ export const ReferralDetailModal: React.FC<ReferralDetailModalProps> = ({
               </View>
             </View>
 
-            {/* Resume Attachment Card */}
+            {/* Candidate Resume / Document Attachment Card */}
             {referral.resumeUrl ? (
               <View style={styles.section}>
                 <Text
@@ -453,45 +598,150 @@ export const ReferralDetailModal: React.FC<ReferralDetailModalProps> = ({
                     { color: isDark ? '#a3a3a3' : '#64748b' },
                   ]}
                 >
-                  CANDIDATE RESUME
+                  CANDIDATE RESUME / DOCUMENT
                 </Text>
-                <TouchableOpacity
+                <View
                   style={[
                     styles.resumeCard,
                     {
-                      backgroundColor: isDark ? '#1a1a1a' : '#f1f5f9',
+                      backgroundColor: isDark ? '#1a1a1a' : '#f8fafc',
                       borderColor: isDark ? '#262626' : '#e2e8f0',
                     },
                   ]}
-                  onPress={handleOpenResume}
-                  activeOpacity={0.75}
                 >
-                  <View style={styles.resumeLeft}>
-                    <View style={styles.resumeIconBox}>
-                      <Feather name="file" size={17} color="#6366f1" />
-                    </View>
-                    <View style={styles.resumeTextBox}>
-                      <Text
+                  <TouchableOpacity
+                    style={styles.resumeMainRow}
+                    onPress={handleDocOptions}
+                    activeOpacity={0.7}
+                  >
+                    <View style={styles.resumeLeft}>
+                      <View
                         style={[
-                          styles.resumeTitle,
-                          { color: isDark ? '#ffffff' : '#0f172a' },
-                        ]}
-                        numberOfLines={1}
-                      >
-                        Candidate Resume
-                      </Text>
-                      <Text
-                        style={[
-                          styles.resumeSub,
-                          { color: isDark ? '#a3a3a3' : '#64748b' },
+                          styles.resumeIconBox,
+                          {
+                            backgroundColor: isDark
+                              ? 'rgba(99, 102, 241, 0.15)'
+                              : '#eef2ff',
+                          },
                         ]}
                       >
-                        Tap to download or preview
-                      </Text>
+                        <Feather name="file-text" size={18} color="#6366f1" />
+                      </View>
+                      <View style={styles.resumeTextBox}>
+                        <View style={styles.resumeHeaderRow}>
+                          <Text
+                            style={[
+                              styles.resumeTitle,
+                              { color: isDark ? '#ffffff' : '#0f172a' },
+                            ]}
+                            numberOfLines={1}
+                          >
+                            {resumeFileName}
+                          </Text>
+                          <View
+                            style={[
+                              styles.extBadge,
+                              {
+                                backgroundColor: isDark
+                                  ? 'rgba(99, 102, 241, 0.2)'
+                                  : 'rgba(99, 102, 241, 0.1)',
+                              },
+                            ]}
+                          >
+                            <Text style={styles.extBadgeText}>{ext}</Text>
+                          </View>
+                        </View>
+                        <Text
+                          style={[
+                            styles.resumeSub,
+                            { color: isDark ? '#a3a3a3' : '#64748b' },
+                          ]}
+                          numberOfLines={1}
+                        >
+                          Candidate attached document
+                        </Text>
+                      </View>
                     </View>
+                  </TouchableOpacity>
+
+                  {/* Quick Action Buttons Row: View & Download */}
+                  <View
+                    style={[
+                      styles.resumeActionsRow,
+                      {
+                        borderTopColor: isDark
+                          ? 'rgba(255, 255, 255, 0.08)'
+                          : 'rgba(0, 0, 0, 0.06)',
+                      },
+                    ]}
+                  >
+                    <TouchableOpacity
+                      style={[
+                        styles.resumeActionBtn,
+                        {
+                          backgroundColor: isDark ? '#262626' : '#f1f5f9',
+                          borderColor: isDark ? '#333333' : '#e2e8f0',
+                        },
+                      ]}
+                      onPress={handleOpenResume}
+                      activeOpacity={0.7}
+                    >
+                      <Feather
+                        name="eye"
+                        size={13}
+                        color={isDark ? '#e2e8f0' : '#334155'}
+                      />
+                      <Text
+                        style={[
+                          styles.resumeActionBtnText,
+                          { color: isDark ? '#e2e8f0' : '#334155' },
+                        ]}
+                      >
+                        View
+                      </Text>
+                    </TouchableOpacity>
+
+                    <TouchableOpacity
+                      style={[
+                        styles.resumeActionBtn,
+                        styles.resumeDownloadBtn,
+                        {
+                          backgroundColor: Brand.orange,
+                          borderColor: Brand.orange,
+                        },
+                      ]}
+                      onPress={handleDownloadResume}
+                      disabled={downloading}
+                      activeOpacity={0.8}
+                    >
+                      {downloading ? (
+                        <>
+                          <ActivityIndicator size="small" color="#ffffff" />
+                          <Text
+                            style={[
+                              styles.resumeActionBtnText,
+                              { color: '#ffffff' },
+                            ]}
+                          >
+                            Downloading...
+                          </Text>
+                        </>
+                      ) : (
+                        <>
+                          <Feather name="download" size={13} color="#ffffff" />
+                          <Text
+                            style={[
+                              styles.resumeActionBtnText,
+                              { color: '#ffffff' },
+                            ]}
+                          >
+                            Download
+                          </Text>
+                        </>
+                      )}
+                    </TouchableOpacity>
                   </View>
-                  <Feather name="external-link" size={16} color="#6366f1" />
-                </TouchableOpacity>
+                </View>
               </View>
             ) : null}
 
@@ -537,14 +787,14 @@ export const ReferralDetailModal: React.FC<ReferralDetailModalProps> = ({
                   styles.actionBtnSolid,
                   { backgroundColor: Brand.orange, width: '100%' },
                 ]}
-                onPress={onClose}
+                onPress={closeWithAnimation}
                 activeOpacity={0.8}
               >
                 <Text style={styles.actionBtnSolidText}>Done</Text>
               </TouchableOpacity>
             )}
           </View>
-        </View>
+        </Animated.View>
       </View>
     </Modal>
   );
@@ -554,6 +804,7 @@ const styles = StyleSheet.create({
   backdrop: {
     flex: 1,
     justifyContent: 'flex-end',
+    backgroundColor: 'rgba(0, 0, 0, 0.55)',
   },
   backdropOverlay: {
     position: 'absolute',
@@ -561,13 +812,12 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     bottom: 0,
-    backgroundColor: 'rgba(0, 0, 0, 0.55)',
   },
   sheetContainer: {
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
     borderWidth: 1,
-    height: '80%',
+    height: '82%',
     display: 'flex',
     flexDirection: 'column',
   },
@@ -720,23 +970,21 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   resumeCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    padding: 14,
     borderRadius: 14,
     borderWidth: 1,
+    overflow: 'hidden',
+  },
+  resumeMainRow: {
+    padding: 14,
   },
   resumeLeft: {
     flexDirection: 'row',
     alignItems: 'center',
-    flex: 1,
   },
   resumeIconBox: {
-    width: 36,
-    height: 36,
+    width: 38,
+    height: 38,
     borderRadius: 10,
-    backgroundColor: 'rgba(99, 102, 241, 0.15)',
     alignItems: 'center',
     justifyContent: 'center',
     marginRight: 12,
@@ -744,14 +992,55 @@ const styles = StyleSheet.create({
   resumeTextBox: {
     flex: 1,
   },
+  resumeHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 6,
+  },
   resumeTitle: {
     fontSize: 13,
     fontWeight: '700',
+    flex: 1,
+  },
+  extBadge: {
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 4,
+  },
+  extBadgeText: {
+    fontSize: 10,
+    fontWeight: '800',
+    color: '#6366f1',
   },
   resumeSub: {
     fontSize: 11,
     fontWeight: '500',
-    marginTop: 1,
+    marginTop: 2,
+  },
+  resumeActionsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    borderTopWidth: 1,
+  },
+  resumeActionBtn: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingVertical: 8,
+    paddingHorizontal: 12,
+    borderRadius: 8,
+    borderWidth: 1,
+  },
+  resumeDownloadBtn: {},
+  resumeActionBtnText: {
+    fontSize: 12,
+    fontWeight: '700',
   },
   bottomActionBar: {
     paddingHorizontal: 18,
@@ -792,4 +1081,3 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
 });
-

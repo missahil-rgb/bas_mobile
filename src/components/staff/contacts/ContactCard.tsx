@@ -12,6 +12,7 @@ interface ContactCardProps {
   index: number;
   onPress: () => void;
   onEdit: () => void;
+  onDelete?: () => void;
 }
 
 export const ContactCard: React.FC<ContactCardProps> = ({
@@ -19,6 +20,7 @@ export const ContactCard: React.FC<ContactCardProps> = ({
   index,
   onPress,
   onEdit,
+  onDelete,
 }) => {
   const { isDark } = useTheme();
 
@@ -57,6 +59,23 @@ export const ContactCard: React.FC<ContactCardProps> = ({
     Linking.openURL(`mailto:${contact.emailId}`).catch(() => {
       Alert.alert('Error', 'Unable to open mail application.');
     });
+  };
+
+  const handleDelete = () => {
+    Alert.alert(
+      'Delete Contact',
+      `Are you sure you want to permanently delete ${fullName} from contacts?`,
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Delete',
+          style: 'destructive',
+          onPress: () => {
+            onDelete?.();
+          },
+        },
+      ]
+    );
   };
 
   // Avatar Initials
@@ -252,6 +271,22 @@ export const ContactCard: React.FC<ContactCardProps> = ({
             Edit
           </Text>
         </TouchableOpacity>
+
+        {onDelete ? (
+          <TouchableOpacity
+            style={[
+              styles.actionBtn,
+              styles.deleteActionBtn,
+              { backgroundColor: isDark ? 'rgba(239, 68, 68, 0.12)' : '#fef2f2' },
+            ]}
+            onPress={handleDelete}
+          >
+            <Feather name="trash-2" size={13} color="#ef4444" />
+            <Text style={[styles.actionBtnText, { color: '#ef4444' }]}>
+              Delete
+            </Text>
+          </TouchableOpacity>
+        ) : null}
       </View>
     </TouchableOpacity>
   );
@@ -381,7 +416,10 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   editActionBtn: {
-    paddingHorizontal: 14,
+    paddingHorizontal: 11,
+  },
+  deleteActionBtn: {
+    paddingHorizontal: 11,
   },
   actionBtnText: {
     fontSize: 11.5,

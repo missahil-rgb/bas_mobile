@@ -18,12 +18,14 @@ import { useTheme } from '../../../hooks/useTheme';
 import { Brand } from '../../../constants/theme';
 import { useBottomSheetDismiss } from '../../../hooks/useBottomSheetDismiss';
 import { CrmProposalRequest } from '../../../services/crmProposalService';
+import { downloadProposalDocument } from './proposalDownloadHelper';
 
 interface ProposalDetailModalProps {
   visible: boolean;
   proposal: CrmProposalRequest | null;
   currentEmployeeId: string;
   apiUrl: string;
+  token?: string;
   onClose: () => void;
   onSubmitDraft: (proposal: CrmProposalRequest) => void;
   onApprove: (proposal: CrmProposalRequest) => void;
@@ -35,6 +37,7 @@ export const ProposalDetailModal: React.FC<ProposalDetailModalProps> = ({
   proposal,
   currentEmployeeId,
   apiUrl,
+  token,
   onClose,
   onSubmitDraft,
   onApprove,
@@ -389,7 +392,7 @@ export const ProposalDetailModal: React.FC<ProposalDetailModalProps> = ({
             >
               <Text style={styles.sectionLabel}>ATTACHED PROPOSAL DOCUMENT</Text>
               {proposal.attachmentUrl ? (
-                <TouchableOpacity
+                <View
                   style={[
                     styles.downloadButton,
                     {
@@ -397,24 +400,52 @@ export const ProposalDetailModal: React.FC<ProposalDetailModalProps> = ({
                       borderColor: isDark ? '#334155' : '#bfdbfe',
                     },
                   ]}
-                  onPress={() => handleOpenAttachment(proposal.attachmentUrl!)}
-                  activeOpacity={0.8}
                 >
-                  <Feather name="file-text" size={18} color="#2563eb" />
-                  <View style={{ flex: 1 }}>
-                    <Text
-                      style={[
-                        styles.fileNameText,
-                        { color: isDark ? '#ffffff' : '#0f172a' },
-                      ]}
-                      numberOfLines={1}
+                  <TouchableOpacity
+                    style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10 }}
+                    onPress={() => handleOpenAttachment(proposal.attachmentUrl!)}
+                    activeOpacity={0.7}
+                  >
+                    <Feather name="file-text" size={18} color="#2563eb" />
+                    <View style={{ flex: 1 }}>
+                      <Text
+                        style={[
+                          styles.fileNameText,
+                          { color: isDark ? '#ffffff' : '#0f172a' },
+                        ]}
+                        numberOfLines={1}
+                      >
+                        {proposal.attachmentUrl.split('/').pop() || 'Draft Proposal'}
+                      </Text>
+                      <Text style={styles.tapToOpenText}>Tap to open / preview</Text>
+                    </View>
+                  </TouchableOpacity>
+
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                    <TouchableOpacity
+                      onPress={() => downloadProposalDocument(proposal, apiUrl, token)}
+                      hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                      activeOpacity={0.6}
+                      style={{ padding: 4 }}
+                      accessibilityLabel="Download Document"
                     >
-                      {proposal.attachmentUrl.split('/').pop() || 'Draft Proposal'}
-                    </Text>
-                    <Text style={styles.tapToOpenText}>Tap to open / download</Text>
+                      <Feather
+                        name="download"
+                        size={16}
+                        color={isDark ? '#ffffff' : '#000000'}
+                      />
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      onPress={() => handleOpenAttachment(proposal.attachmentUrl!)}
+                      hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                      activeOpacity={0.6}
+                      style={{ padding: 4 }}
+                      accessibilityLabel="Open in Browser"
+                    >
+                      <Feather name="external-link" size={16} color="#2563eb" />
+                    </TouchableOpacity>
                   </View>
-                  <Feather name="external-link" size={16} color="#2563eb" />
-                </TouchableOpacity>
+                </View>
               ) : (
                 <View style={styles.noAttachmentBox}>
                   <Feather name="file" size={16} color={isDark ? '#525252' : '#94a3b8'} />

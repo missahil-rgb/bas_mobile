@@ -349,6 +349,7 @@ export default function StaffProposalsScreen() {
             proposal={item}
             currentEmployeeId={currentEmployeeId}
             apiUrl={apiUrl || ''}
+            token={token || undefined}
             onPress={handleOpenDetail}
             onSubmitDraft={handleOpenSubmitDraft}
             onApprove={handleOpenApprove}
@@ -490,6 +491,7 @@ export default function StaffProposalsScreen() {
         proposal={selectedProposal}
         currentEmployeeId={currentEmployeeId}
         apiUrl={apiUrl || ''}
+        token={token || undefined}
         onClose={() => {
           setShowDetailModal(false);
           setSelectedProposal(null);

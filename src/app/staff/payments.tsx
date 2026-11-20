@@ -30,6 +30,7 @@ import { PaymentFilterBar } from '../../components/staff/payment/PaymentFilterBa
 import { PaymentCard } from '../../components/staff/payment/PaymentCard';
 import { PaymentReceiptModal } from '../../components/staff/payment/PaymentReceiptModal';
 import { RecordPaymentModal } from '../../components/staff/payment/RecordPaymentModal';
+import { downloadPaymentReceipt } from '../../components/staff/payment/paymentReceiptPdfHelper';
 
 export default function PaymentsScreen() {
   const router = useRouter();
@@ -433,6 +434,7 @@ export default function PaymentsScreen() {
                   setSelectedPayment(item);
                   setShowReceiptModal(true);
                 }}
+                onDownload={downloadPaymentReceipt}
               />
             )}
             ListHeaderComponent={

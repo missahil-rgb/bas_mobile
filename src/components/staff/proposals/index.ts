@@ -6,4 +6,5 @@ export * from './ProposalCard';
 export * from './ProposalDetailModal';
 export * from './CreateProposalModal';
 export * from './ProposalActionModal';
+export * from './proposalDownloadHelper';
 

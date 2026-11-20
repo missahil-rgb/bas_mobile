@@ -455,7 +455,12 @@ export default function StaffMemoScreen() {
           keyExtractor={(item) => item.id}
           renderItem={({ item }) => (
             <View style={styles.cardItemWrapper}>
-              <MemoCard memo={item} onPress={() => handleCardPress(item)} />
+              <MemoCard
+                memo={item}
+                onPress={() => handleCardPress(item)}
+                apiUrl={apiUrl}
+                token={token || undefined}
+              />
             </View>
           )}
           ListHeaderComponent={renderHeader}
@@ -491,6 +496,7 @@ export default function StaffMemoScreen() {
         onComplete={handleCompleteMemo}
         canComplete={canComplete}
         apiUrl={apiUrl}
+        token={token || undefined}
       />
 
       {/* Date Range Calendar Picker Modal */}

@@ -6,13 +6,19 @@ import { Feather } from '@expo/vector-icons';
 import { useTheme } from '../../../hooks/useTheme';
 import { Brand } from '../../../constants/theme';
 import { PaymentLog, paymentService } from './paymentService';
+import { downloadPaymentReceipt } from './paymentReceiptPdfHelper';
 
 export interface PaymentCardProps {
   payment: PaymentLog;
   onPress: () => void;
+  onDownload?: (payment: PaymentLog) => void;
 }
 
-export const PaymentCard: React.FC<PaymentCardProps> = ({ payment, onPress }) => {
+export const PaymentCard: React.FC<PaymentCardProps> = ({
+  payment,
+  onPress,
+  onDownload,
+}) => {
   const { isDark } = useTheme();
 
   const isCancelled = payment.status === 'CANCELLED';
@@ -314,9 +320,36 @@ export const PaymentCard: React.FC<PaymentCardProps> = ({ payment, onPress }) =>
           </Text>
         </View>
 
-        <View style={styles.viewAction}>
-          <Text style={styles.viewActionText}>View Receipt</Text>
-          <Feather name="chevron-right" size={13} color={Brand.orange} />
+        <View style={styles.actionButtonsWrap}>
+          <TouchableOpacity
+            style={styles.downloadIconBtn}
+            onPress={(e) => {
+              e.stopPropagation();
+              if (onDownload) {
+                onDownload(payment);
+              } else {
+                downloadPaymentReceipt(payment);
+              }
+            }}
+            activeOpacity={0.6}
+            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+            accessibilityLabel="Download Receipt"
+          >
+            <Feather
+              name="download"
+              size={16}
+              color={isDark ? '#ffffff' : '#000000'}
+            />
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={styles.viewAction}
+            onPress={onPress}
+            activeOpacity={0.7}
+          >
+            <Text style={styles.viewActionText}>View Receipt</Text>
+            <Feather name="chevron-right" size={13} color={Brand.orange} />
+          </TouchableOpacity>
         </View>
       </View>
     </TouchableOpacity>
@@ -467,6 +500,16 @@ const styles = StyleSheet.create({
   receiverText: {
     fontSize: 11,
     fontWeight: '500',
+  },
+  actionButtonsWrap: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  downloadIconBtn: {
+    padding: 4,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   viewAction: {
     flexDirection: 'row',
