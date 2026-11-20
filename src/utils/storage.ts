@@ -1,6 +1,5 @@
 import './nativePolyfills';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import * as SecureStore from 'expo-secure-store';
 import { Platform } from 'react-native';
 
 const TOKEN_KEY = 'bas_auth_token';
@@ -16,6 +15,28 @@ const WORKSPACE_CONFIG_KEY = 'bas_workspace_config';
 const WORKSPACE_CONFIGURED_FLAG = 'bas_is_workspace_configured';
 
 let cachedDeviceId: string | null = null;
+let _secureStore: any = null;
+let _secureStoreChecked = false;
+
+function getSecureStore(): any {
+  if (_secureStoreChecked) {
+    return _secureStore;
+  }
+  _secureStoreChecked = true;
+  if (Platform.OS === 'web') {
+    return null;
+  }
+  try {
+    const store = require('expo-secure-store');
+    if (store && typeof store.setItemAsync === 'function') {
+      _secureStore = store;
+    }
+  } catch (err) {
+    console.warn('[Storage] ExpoSecureStore native module unavailable, using fallback:', err);
+    _secureStore = null;
+  }
+  return _secureStore;
+}
 
 export interface AppWorkspaceConfig {
   apiUrl: string;
@@ -229,14 +250,17 @@ export const storage = {
         sessionStorage.setItem(REFRESH_TOKEN_KEY, refreshToken);
         return;
       }
-      try {
-        await SecureStore.setItemAsync(REFRESH_TOKEN_KEY, refreshToken, {
-          keychainAccessible: SecureStore.AFTER_FIRST_UNLOCK,
-        });
-      } catch {
-        // Fallback to AsyncStorage if native SecureStore throws or is unavailable
-        await AsyncStorage.setItem('__sec_' + REFRESH_TOKEN_KEY, refreshToken);
+      const secureStore = getSecureStore();
+      if (secureStore) {
+        try {
+          await secureStore.setItemAsync(REFRESH_TOKEN_KEY, refreshToken, {
+            keychainAccessible: secureStore.AFTER_FIRST_UNLOCK,
+          });
+          return;
+        } catch {}
       }
+      // Fallback to AsyncStorage if native SecureStore throws or is unavailable
+      await AsyncStorage.setItem('__sec_' + REFRESH_TOKEN_KEY, refreshToken);
     } catch (e) {
       console.warn('Failed to securely save refresh token', e);
       try {
@@ -250,10 +274,13 @@ export const storage = {
       if (Platform.OS === 'web') {
         return sessionStorage.getItem(REFRESH_TOKEN_KEY);
       }
-      try {
-        const val = await SecureStore.getItemAsync(REFRESH_TOKEN_KEY);
-        if (val) return val;
-      } catch {}
+      const secureStore = getSecureStore();
+      if (secureStore) {
+        try {
+          const val = await secureStore.getItemAsync(REFRESH_TOKEN_KEY);
+          if (val) return val;
+        } catch {}
+      }
       // Fallback to AsyncStorage if SecureStore throws or returned null
       return await AsyncStorage.getItem('__sec_' + REFRESH_TOKEN_KEY);
     } catch (e) {
@@ -272,9 +299,12 @@ export const storage = {
         sessionStorage.removeItem(REFRESH_TOKEN_KEY);
         return;
       }
-      try {
-        await SecureStore.deleteItemAsync(REFRESH_TOKEN_KEY);
-      } catch {}
+      const secureStore = getSecureStore();
+      if (secureStore) {
+        try {
+          await secureStore.deleteItemAsync(REFRESH_TOKEN_KEY);
+        } catch {}
+      }
       await AsyncStorage.removeItem('__sec_' + REFRESH_TOKEN_KEY);
     } catch (e) {
       console.warn('Failed to securely remove refresh token', e);
@@ -303,10 +333,13 @@ export const storage = {
         return webId;
       }
 
+      const secureStore = getSecureStore();
       let deviceId: string | null = null;
-      try {
-        deviceId = await SecureStore.getItemAsync(DEVICE_ID_KEY);
-      } catch {}
+      if (secureStore) {
+        try {
+          deviceId = await secureStore.getItemAsync(DEVICE_ID_KEY);
+        } catch {}
+      }
 
       if (!deviceId) {
         try {
@@ -323,11 +356,13 @@ export const storage = {
           else uuid += hex[Math.floor(Math.random() * hex.length)];
         }
         deviceId = 'mob_' + uuid;
-        try {
-          await SecureStore.setItemAsync(DEVICE_ID_KEY, deviceId, {
-            keychainAccessible: SecureStore.AFTER_FIRST_UNLOCK,
-          });
-        } catch {}
+        if (secureStore) {
+          try {
+            await secureStore.setItemAsync(DEVICE_ID_KEY, deviceId, {
+              keychainAccessible: secureStore.AFTER_FIRST_UNLOCK,
+            });
+          } catch {}
+        }
         try {
           await AsyncStorage.setItem(DEVICE_ID_KEY, deviceId);
         } catch {}

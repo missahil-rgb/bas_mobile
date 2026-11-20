@@ -14,16 +14,18 @@ let audioInstance: any = null;
 // Initialize native notification presentation behavior
 if (Platform.OS !== 'web') {
   try {
-    Notifications.setNotificationHandler({
-      handleNotification: async () => ({
-        shouldShowAlert: true,
-        shouldShowBanner: true,
-        shouldShowList: true,
-        shouldPlaySound: true,
-        shouldSetBadge: true,
-        priority: Notifications.AndroidNotificationPriority.MAX,
-      }),
-    });
+    if (Notifications && typeof Notifications.setNotificationHandler === 'function') {
+      Notifications.setNotificationHandler({
+        handleNotification: async () => ({
+          shouldShowAlert: true,
+          shouldShowBanner: true,
+          shouldShowList: true,
+          shouldPlaySound: true,
+          shouldSetBadge: true,
+          priority: (Notifications as any).AndroidNotificationPriority?.MAX ?? 'max',
+        }),
+      });
+    }
   } catch (e) {
     console.warn('Failed to set notification handler:', e);
   }
@@ -36,31 +38,33 @@ if (Platform.OS !== 'web') {
 export const setupNotificationChannels = async () => {
   if (Platform.OS === 'android') {
     try {
-      await Notifications.setNotificationChannelAsync('chat_messages', {
-        name: 'Chat & Direct Messages',
-        importance: Notifications.AndroidImportance.MAX,
-        vibrationPattern: [0, 250, 250, 250],
-        lightColor: '#f97316',
-        enableLights: true,
-        enableVibrate: true,
-        showBadge: true,
-        sound: 'default',
-        lockscreenVisibility: Notifications.AndroidNotificationVisibility.PUBLIC,
-        bypassDnd: false,
-      });
+      if (Notifications && typeof Notifications.setNotificationChannelAsync === 'function') {
+        await Notifications.setNotificationChannelAsync('chat_messages', {
+          name: 'Chat & Direct Messages',
+          importance: (Notifications as any).AndroidImportance?.MAX ?? 5,
+          vibrationPattern: [0, 250, 250, 250],
+          lightColor: '#f97316',
+          enableLights: true,
+          enableVibrate: true,
+          showBadge: true,
+          sound: 'default',
+          lockscreenVisibility: (Notifications as any).AndroidNotificationVisibility?.PUBLIC ?? 1,
+          bypassDnd: false,
+        });
 
-      await Notifications.setNotificationChannelAsync('default', {
-        name: 'General Notifications',
-        importance: Notifications.AndroidImportance.MAX,
-        vibrationPattern: [0, 250, 250, 250],
-        lightColor: '#f97316',
-        enableLights: true,
-        enableVibrate: true,
-        showBadge: true,
-        sound: 'default',
-        lockscreenVisibility: Notifications.AndroidNotificationVisibility.PUBLIC,
-        bypassDnd: false,
-      });
+        await Notifications.setNotificationChannelAsync('default', {
+          name: 'General Notifications',
+          importance: (Notifications as any).AndroidImportance?.MAX ?? 5,
+          vibrationPattern: [0, 250, 250, 250],
+          lightColor: '#f97316',
+          enableLights: true,
+          enableVibrate: true,
+          showBadge: true,
+          sound: 'default',
+          lockscreenVisibility: (Notifications as any).AndroidNotificationVisibility?.PUBLIC ?? 1,
+          bypassDnd: false,
+        });
+      }
     } catch (e) {
       console.warn('Failed to set up Android notification channels:', e);
     }
@@ -237,7 +241,7 @@ export const triggerSystemShutterNotification = async (
         categoryIdentifier: 'chat_messages',
         sound: true,
         badge: 1,
-        priority: Notifications.AndroidNotificationPriority.MAX,
+        priority: (Notifications as any).AndroidNotificationPriority?.MAX ?? 'max',
         vibrate: [0, 250, 250, 250],
         subtitle: data?.senderName || undefined,
       },

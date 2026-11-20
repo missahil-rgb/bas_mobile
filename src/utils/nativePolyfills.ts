@@ -90,6 +90,13 @@ const setupNativePolyfills = () => {
         });
       } catch {}
     }
+
+    try {
+      const { NativeModules } = require('react-native');
+      if (NativeModules && !NativeModules.ExpoSecureStore) {
+        NativeModules.ExpoSecureStore = fallbackExpoSecureStore;
+      }
+    } catch {}
   }
 
   // 3. Fallbacks for ExpoNotifications native modules in case they are missing in the runtime
