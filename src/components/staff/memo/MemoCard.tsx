@@ -6,13 +6,23 @@ import { Feather } from '@expo/vector-icons';
 import { useTheme } from '../../../hooks/useTheme';
 import { Brand } from '../../../constants/theme';
 import { WorkMemo, memoService } from './memoService';
+import { downloadMemoDocument } from './memoDownloadHelper';
 
 export interface MemoCardProps {
   memo: WorkMemo;
   onPress: () => void;
+  onDownload?: (memo: WorkMemo) => void;
+  apiUrl?: string;
+  token?: string;
 }
 
-export const MemoCard: React.FC<MemoCardProps> = ({ memo, onPress }) => {
+export const MemoCard: React.FC<MemoCardProps> = ({
+  memo,
+  onPress,
+  onDownload,
+  apiUrl,
+  token,
+}) => {
   const { theme, isDark } = useTheme();
 
   const priorityTheme = memoService.getPriorityTheme(memo.priority);
@@ -293,11 +303,34 @@ export const MemoCard: React.FC<MemoCardProps> = ({ memo, onPress }) => {
           )}
         </View>
 
-        <Feather
-          name="chevron-right"
-          size={16}
-          color={isDark ? '#525252' : '#cbd5e1'}
-        />
+        <View style={styles.footerRight}>
+          <TouchableOpacity
+            style={styles.downloadIconBtn}
+            onPress={(e) => {
+              e.stopPropagation();
+              if (onDownload) {
+                onDownload(memo);
+              } else {
+                downloadMemoDocument(memo, apiUrl, token);
+              }
+            }}
+            activeOpacity={0.6}
+            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+            accessibilityLabel="Download Memo Document"
+          >
+            <Feather
+              name="download"
+              size={16}
+              color={isDark ? '#ffffff' : '#000000'}
+            />
+          </TouchableOpacity>
+
+          <Feather
+            name="chevron-right"
+            size={16}
+            color={isDark ? '#525252' : '#cbd5e1'}
+          />
+        </View>
       </View>
     </TouchableOpacity>
   );
@@ -429,6 +462,16 @@ const styles = StyleSheet.create({
   footerMetaText: {
     fontSize: 11,
     fontWeight: '600',
+  },
+  footerRight: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  downloadIconBtn: {
+    padding: 4,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
 });
 

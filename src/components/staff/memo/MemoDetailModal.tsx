@@ -13,12 +13,15 @@ import {
   Alert,
   Linking,
   TextInput,
+  Animated,
 } from 'react-native';
 import { Feather, MaterialCommunityIcons } from '@expo/vector-icons';
 import { useTheme } from '../../../hooks/useTheme';
 import { Brand } from '../../../constants/theme';
+import { useBottomSheetDismiss } from '../../../hooks/useBottomSheetDismiss';
 import { WorkMemo, memoService } from './memoService';
 import { buildFileUrl } from '../../../utils/fileHelper';
+import { downloadMemoAttachment } from './memoDownloadHelper';
 
 export interface MemoDetailModalProps {
   visible: boolean;
@@ -27,6 +30,7 @@ export interface MemoDetailModalProps {
   onComplete?: (memoId: string, remarks?: string) => Promise<void>;
   canComplete?: boolean;
   apiUrl?: string;
+  token?: string;
 }
 
 export const MemoDetailModal: React.FC<MemoDetailModalProps> = ({
@@ -36,8 +40,22 @@ export const MemoDetailModal: React.FC<MemoDetailModalProps> = ({
   onComplete,
   canComplete = false,
   apiUrl,
+  token,
 }) => {
   const { theme, isDark } = useTheme();
+
+  const {
+    translateY,
+    panResponder,
+    closeWithAnimation,
+    handleBackdropPress,
+    handleScroll,
+    handleScrollEndDrag,
+  } = useBottomSheetDismiss({
+    visible,
+    onClose,
+  });
+
   const [completing, setCompleting] = useState(false);
   const [showRemarksInput, setShowRemarksInput] = useState(false);
   const [remarks, setRemarks] = useState('');
@@ -118,7 +136,7 @@ export const MemoDetailModal: React.FC<MemoDetailModalProps> = ({
       await onComplete(memo.id, remarks.trim() || undefined);
       setShowRemarksInput(false);
       setRemarks('');
-      onClose();
+      closeWithAnimation();
     } catch (err: any) {
       Alert.alert('Completion Error', err.message || 'Failed to complete memo.');
     } finally {
@@ -135,27 +153,29 @@ export const MemoDetailModal: React.FC<MemoDetailModalProps> = ({
     <Modal
       transparent
       visible={visible}
-      animationType="slide"
+      animationType="none"
       statusBarTranslucent
-      onRequestClose={onClose}
+      onRequestClose={closeWithAnimation}
     >
       <View style={styles.backdrop}>
-        {/* Clickable Backdrop */}
+        {/* Animated Backdrop Dismiss Touchable */}
         <TouchableOpacity
-          style={StyleSheet.absoluteFill}
+          style={styles.backdropOverlay}
           activeOpacity={1}
-          onPress={onClose}
+          onPress={handleBackdropPress}
         />
 
         {/* Mobile Bottom Sheet Card */}
-        <View
+        <Animated.View
           style={[
             styles.bottomSheet,
             {
               backgroundColor: isDark ? '#141414' : '#ffffff',
               borderColor: isDark ? '#262626' : '#e2e8f0',
+              transform: [{ translateY }],
             },
           ]}
+          {...panResponder.panHandlers}
         >
           {/* Sheet Grabber Handle */}
           <View style={styles.handleContainer}>
@@ -242,7 +262,7 @@ export const MemoDetailModal: React.FC<MemoDetailModalProps> = ({
             </View>
 
             <TouchableOpacity
-              onPress={onClose}
+              onPress={closeWithAnimation}
               hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
               style={[
                 styles.closeBtn,
@@ -262,6 +282,9 @@ export const MemoDetailModal: React.FC<MemoDetailModalProps> = ({
             style={styles.sheetBody}
             contentContainerStyle={styles.sheetBodyContent}
             showsVerticalScrollIndicator={false}
+            onScroll={handleScroll}
+            onScrollEndDrag={handleScrollEndDrag}
+            scrollEventThrottle={16}
           >
             {/* Client Profile Card */}
             <View
@@ -932,7 +955,7 @@ export const MemoDetailModal: React.FC<MemoDetailModalProps> = ({
                     const fileName =
                       file.split('/').pop() || `Attachment_${idx + 1}`;
                     return (
-                      <TouchableOpacity
+                      <View
                         key={idx}
                         style={[
                           styles.attachmentItem,
@@ -941,10 +964,12 @@ export const MemoDetailModal: React.FC<MemoDetailModalProps> = ({
                             borderColor: isDark ? '#2f2f2f' : '#e2e8f0',
                           },
                         ]}
-                        onPress={() => handleOpenFile(file)}
-                        activeOpacity={0.7}
                       >
-                        <View style={styles.attachmentLeft}>
+                        <TouchableOpacity
+                          style={styles.attachmentLeft}
+                          onPress={() => handleOpenFile(file)}
+                          activeOpacity={0.7}
+                        >
                           <Feather
                             name="file"
                             size={14}
@@ -960,16 +985,44 @@ export const MemoDetailModal: React.FC<MemoDetailModalProps> = ({
                           >
                             {fileName}
                           </Text>
+                        </TouchableOpacity>
+
+                        <View style={styles.attachmentActionsRow}>
+                          <TouchableOpacity
+                            style={styles.attachmentDownloadBtn}
+                            onPress={() =>
+                              downloadMemoAttachment(
+                                file,
+                                apiUrl,
+                                token,
+                                fileName
+                              )
+                            }
+                            activeOpacity={0.6}
+                            hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+                            accessibilityLabel="Download Attachment"
+                          >
+                            <Feather
+                              name="download"
+                              size={15}
+                              color={isDark ? '#ffffff' : '#000000'}
+                            />
+                          </TouchableOpacity>
+
+                          <TouchableOpacity
+                            style={styles.attachmentAction}
+                            onPress={() => handleOpenFile(file)}
+                            activeOpacity={0.7}
+                          >
+                            <Text style={styles.openFileText}>Open</Text>
+                            <Feather
+                              name="external-link"
+                              size={12}
+                              color={Brand.orange}
+                            />
+                          </TouchableOpacity>
                         </View>
-                        <View style={styles.attachmentAction}>
-                          <Text style={styles.openFileText}>Open</Text>
-                          <Feather
-                            name="external-link"
-                            size={12}
-                            color={Brand.orange}
-                          />
-                        </View>
-                      </TouchableOpacity>
+                      </View>
                     );
                   })}
                 </View>
@@ -1113,7 +1166,7 @@ export const MemoDetailModal: React.FC<MemoDetailModalProps> = ({
                   backgroundColor: isDark ? '#222222' : '#f1f5f9',
                 },
               ]}
-              onPress={onClose}
+              onPress={closeWithAnimation}
               activeOpacity={0.7}
             >
               <Text
@@ -1126,7 +1179,7 @@ export const MemoDetailModal: React.FC<MemoDetailModalProps> = ({
               </Text>
             </TouchableOpacity>
           </View>
-        </View>
+        </Animated.View>
       </View>
     </Modal>
   );
@@ -1137,6 +1190,13 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: 'rgba(0, 0, 0, 0.6)',
     justifyContent: 'flex-end',
+  },
+  backdropOverlay: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
   },
   bottomSheet: {
     width: '100%',
@@ -1441,6 +1501,16 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: '600',
     flex: 1,
+  },
+  attachmentActionsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  attachmentDownloadBtn: {
+    padding: 4,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   attachmentAction: {
     flexDirection: 'row',

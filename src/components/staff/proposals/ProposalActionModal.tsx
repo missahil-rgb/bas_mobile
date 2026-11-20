@@ -75,12 +75,7 @@ export const ProposalActionModal: React.FC<ProposalActionModalProps> = ({
   const handlePickDocument = async () => {
     try {
       const result = await DocumentPicker.getDocumentAsync({
-        type: [
-          'application/pdf',
-          'application/msword',
-          'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-          'image/*',
-        ],
+        type: '*/*',
         copyToCacheDirectory: true,
       });
 

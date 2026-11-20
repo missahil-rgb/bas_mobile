@@ -6,25 +6,30 @@ import { Feather } from '@expo/vector-icons';
 import { useTheme } from '../../../hooks/useTheme';
 import { Brand } from '../../../constants/theme';
 import { CrmProposalRequest } from '../../../services/crmProposalService';
+import { downloadProposalDocument } from './proposalDownloadHelper';
 
-interface ProposalCardProps {
+export interface ProposalCardProps {
   proposal: CrmProposalRequest;
   currentEmployeeId: string;
   apiUrl: string;
+  token?: string;
   onPress: (proposal: CrmProposalRequest) => void;
   onSubmitDraft: (proposal: CrmProposalRequest) => void;
   onApprove: (proposal: CrmProposalRequest) => void;
   onReject: (proposal: CrmProposalRequest) => void;
+  onDownload?: (proposal: CrmProposalRequest) => void;
 }
 
 export const ProposalCard: React.FC<ProposalCardProps> = ({
   proposal,
   currentEmployeeId,
   apiUrl,
+  token,
   onPress,
   onSubmitDraft,
   onApprove,
   onReject,
+  onDownload,
 }) => {
   const { isDark } = useTheme();
 
@@ -324,6 +329,28 @@ export const ProposalCard: React.FC<ProposalCardProps> = ({
 
         {/* Action Buttons */}
         <View style={styles.actionsRow}>
+          {/* Download Proposal Document Icon Button */}
+          <TouchableOpacity
+            style={styles.downloadIconBtn}
+            onPress={(e) => {
+              e.stopPropagation();
+              if (onDownload) {
+                onDownload(proposal);
+              } else {
+                downloadProposalDocument(proposal, apiUrl, token);
+              }
+            }}
+            activeOpacity={0.6}
+            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+            accessibilityLabel="Download Proposal Document"
+          >
+            <Feather
+              name="download"
+              size={16}
+              color={isDark ? '#ffffff' : '#000000'}
+            />
+          </TouchableOpacity>
+
           {/* ASSIGNEE ACTION: Submit for Review */}
           {isAssignee &&
             (proposal.status === 'IN_PROGRESS' || proposal.status === 'REJECTED') && (
@@ -513,7 +540,12 @@ const styles = StyleSheet.create({
   actionsRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    gap: 8,
+  },
+  downloadIconBtn: {
+    padding: 4,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   actionBtn: {
     flexDirection: 'row',
