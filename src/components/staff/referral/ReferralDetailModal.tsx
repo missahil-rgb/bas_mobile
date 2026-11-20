@@ -89,13 +89,7 @@ export const ReferralDetailModal: React.FC<ReferralDetailModalProps> = ({
   };
 
   const handleOpenResume = () => {
-    if (!referral.resumeUrl) return;
-    const fullUrl = buildFileUrl(referral.resumeUrl, apiUrl);
-    if (fullUrl) {
-      Linking.openURL(fullUrl).catch(() => {
-        Alert.alert('Cannot Open', 'Unable to open resume file.');
-      });
-    }
+    handleDownloadResume();
   };
 
   const handleDownloadResume = async () => {
@@ -200,15 +194,7 @@ export const ReferralDetailModal: React.FC<ReferralDetailModalProps> = ({
   };
 
   const handleDocOptions = () => {
-    Alert.alert(
-      'Candidate Document',
-      `File: ${resumeFileName}`,
-      [
-        { text: 'Cancel', style: 'cancel' },
-        { text: 'View / Open', onPress: handleOpenResume },
-        { text: 'Download to Device', onPress: handleDownloadResume },
-      ]
-    );
+    handleDownloadResume();
   };
 
   const handleDelete = () => {
@@ -675,32 +661,6 @@ export const ReferralDetailModal: React.FC<ReferralDetailModalProps> = ({
                       },
                     ]}
                   >
-                    <TouchableOpacity
-                      style={[
-                        styles.resumeActionBtn,
-                        {
-                          backgroundColor: isDark ? '#262626' : '#f1f5f9',
-                          borderColor: isDark ? '#333333' : '#e2e8f0',
-                        },
-                      ]}
-                      onPress={handleOpenResume}
-                      activeOpacity={0.7}
-                    >
-                      <Feather
-                        name="eye"
-                        size={13}
-                        color={isDark ? '#e2e8f0' : '#334155'}
-                      />
-                      <Text
-                        style={[
-                          styles.resumeActionBtnText,
-                          { color: isDark ? '#e2e8f0' : '#334155' },
-                        ]}
-                      >
-                        View
-                      </Text>
-                    </TouchableOpacity>
-
                     <TouchableOpacity
                       style={[
                         styles.resumeActionBtn,

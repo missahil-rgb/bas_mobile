@@ -498,16 +498,7 @@ export default function StaffProfileScreen() {
   };
 
   const handleViewDocument = async (doc: StaffDocument) => {
-    const fileUrl = buildFileUrl(doc.fileUrl, apiUrl);
-    if (!fileUrl) {
-      Alert.alert('Error', 'Document URL is not available.');
-      return;
-    }
-    try {
-      await WebBrowser.openBrowserAsync(fileUrl);
-    } catch {
-      Linking.openURL(fileUrl);
-    }
+    return handleDownloadDocument(doc);
   };
 
   const handleSaveProfile = async () => {
@@ -1358,15 +1349,6 @@ export default function StaffProfileScreen() {
                         {/* Action buttons */}
                         <View style={styles.docActionsCol}>
                           <TouchableOpacity
-                            style={[styles.docActionBtn, { backgroundColor: isDark ? '#1e1e1e' : '#f1f5f9' }]}
-                            onPress={() => handleViewDocument(doc)}
-                            activeOpacity={0.7}
-                            hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
-                          >
-                            <Feather name="eye" size={14} color={textColor} />
-                          </TouchableOpacity>
-
-                          <TouchableOpacity
                             style={[
                               styles.docActionBtn,
                               styles.downloadActionBtn,
@@ -1376,6 +1358,7 @@ export default function StaffProfileScreen() {
                             disabled={isDownloading}
                             activeOpacity={0.7}
                             hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+                            accessibilityLabel="Download Document"
                           >
                             {isDownloading ? (
                               <ActivityIndicator size="small" color={Brand.orange} />

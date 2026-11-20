@@ -24,6 +24,7 @@ import {
   grievanceService,
 } from './grievanceService';
 import { buildFileUrl } from '../../../utils/fileHelper';
+import { downloadFileToDevice } from '../../../utils/fileDownloadHelper';
 
 export interface GrievanceDetailModalProps {
   visible: boolean;
@@ -83,12 +84,11 @@ export const GrievanceDetailModal: React.FC<GrievanceDetailModalProps> = ({
   const hasReviewed = Boolean(grievance.rating);
 
   const handleOpenAttachment = (url: string) => {
-    const fullUrl = buildFileUrl(url, apiUrl);
-    if (fullUrl) {
-      Linking.openURL(fullUrl).catch(() => {
-        Alert.alert('Cannot Open', 'Unable to open file attachment.');
-      });
-    }
+    downloadFileToDevice({
+      urlOrPath: url,
+      apiUrl,
+      token,
+    });
   };
 
   const handleSendComment = async () => {
@@ -420,7 +420,7 @@ export const GrievanceDetailModal: React.FC<GrievanceDetailModalProps> = ({
                         {att.name || 'Attachment'}
                       </Text>
                     </View>
-                    <Feather name="external-link" size={13} color={Brand.orange} />
+                    <Feather name="download" size={13} color={Brand.orange} />
                   </TouchableOpacity>
                 ))}
               </View>

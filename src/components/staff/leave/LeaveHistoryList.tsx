@@ -16,6 +16,7 @@ import { SkeletonLoader } from '../../common';
 import { useTheme } from '../../../hooks/useTheme';
 import { useAuth } from '../../../context/AuthContext';
 import { buildFileUrl } from '../../../utils/fileHelper';
+import { downloadFileToDevice } from '../../../utils/fileDownloadHelper';
 import { LeaveRequest, leaveService, isLeaveDatePassed, isUserLeave } from './leaveService';
 
 interface LeaveHistoryListProps {
@@ -179,12 +180,10 @@ export const LeaveHistoryList: React.FC<LeaveHistoryListProps> = ({
   };
 
   const handleOpenDoc = (url: string) => {
-    const clean = buildFileUrl(url, apiUrl);
-    if (clean) {
-      Linking.openURL(clean).catch(() => {
-        Alert.alert('Error', 'Unable to open attachment link.');
-      });
-    }
+    downloadFileToDevice({
+      urlOrPath: url,
+      apiUrl,
+    });
   };
 
   const parseDateParts = (dateStr: string) => {
@@ -440,8 +439,8 @@ export const LeaveHistoryList: React.FC<LeaveHistoryListProps> = ({
                         activeOpacity={0.7}
                         onPress={() => handleOpenDoc(item.documentUrl!)}
                       >
-                        <Feather name="paperclip" size={11} color={Brand.orange} />
-                        <Text style={styles.attachmentLinkText}>Attachment</Text>
+                        <Feather name="download" size={11} color={Brand.orange} />
+                        <Text style={styles.attachmentLinkText}>Download</Text>
                       </TouchableOpacity>
                     ) : (
                       <View />

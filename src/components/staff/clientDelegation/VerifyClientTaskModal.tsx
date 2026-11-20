@@ -21,6 +21,7 @@ import {
   consumerDelegationService,
 } from '../../../services/consumerDelegationService';
 import { buildFileUrl } from '../../../utils/fileHelper';
+import { downloadFileToDevice } from '../../../utils/fileDownloadHelper';
 
 interface VerifyClientTaskModalProps {
   visible: boolean;
@@ -95,16 +96,11 @@ export const VerifyClientTaskModal: React.FC<VerifyClientTaskModalProps> = ({
   };
 
   const handleOpenFile = async (filePath: string) => {
-    const url = buildFileUrl(filePath, apiUrl);
-    if (!url) {
-      Alert.alert('Error', 'Attachment URL is not available.');
-      return;
-    }
-    try {
-      await WebBrowser.openBrowserAsync(url);
-    } catch {
-      Alert.alert('Error', 'Could not open document in browser.');
-    }
+    await downloadFileToDevice({
+      urlOrPath: filePath,
+      apiUrl,
+      token,
+    });
   };
 
   const clientName =
@@ -334,11 +330,11 @@ export const VerifyClientTaskModal: React.FC<VerifyClientTaskModalProps> = ({
                             style={styles.docCardBtn}
                             onPress={() => handleOpenFile(String(val))}
                           >
-                            <Feather name="file-text" size={14} color={Brand.orange} />
+                            <Feather name="download" size={14} color={Brand.orange} />
                             <Text style={styles.docCardText} numberOfLines={1}>
-                              View Attachment
+                              Download Attachment
                             </Text>
-                            <Feather name="external-link" size={12} color={Brand.orange} />
+                            <Feather name="download" size={12} color={Brand.orange} />
                           </TouchableOpacity>
                         ) : (
                           <Text style={[styles.customDataVal, { color: theme.text }]}>

@@ -31,6 +31,7 @@ import {
 } from '../../../services/chatService';
 import { chatStorageService } from '../../../services/chatStorageService';
 import { buildFileUrl, getProductionFileUrl } from '../../../utils/fileHelper';
+import { downloadFileToDevice } from '../../../utils/fileDownloadHelper';
 import { getSocket } from '../../../utils/socketClient';
 import { SwipeableMessageRow } from './SwipeableMessageRow';
 import { MessageOptionsMenuModal } from './MessageOptionsMenuModal';
@@ -620,7 +621,7 @@ export const ActiveChatScreen: React.FC<ActiveChatScreenProps> = ({
 
                 {/* Document / File Attachment */}
                 {attachmentUrl && !isImageAttachment && (
-                  <View
+                  <TouchableOpacity
                     style={[
                       styles.fileAttachmentCard,
                       {
@@ -632,6 +633,14 @@ export const ActiveChatScreen: React.FC<ActiveChatScreenProps> = ({
                         borderColor: isMe ? 'rgba(255,255,255,0.2)' : theme.border,
                       },
                     ]}
+                    activeOpacity={0.7}
+                    onPress={() => {
+                      downloadFileToDevice({
+                        urlOrPath: item.filePath!,
+                        fileName: item.fileName,
+                        apiUrl,
+                      });
+                    }}
                   >
                     <Feather
                       name="file-text"
@@ -663,7 +672,13 @@ export const ActiveChatScreen: React.FC<ActiveChatScreenProps> = ({
                         </Text>
                       ) : null}
                     </View>
-                  </View>
+                    <Feather
+                      name="download"
+                      size={18}
+                      color={isMe ? '#ffffff' : Brand.orange}
+                      style={{ marginLeft: 8 }}
+                    />
+                  </TouchableOpacity>
                 )}
 
                 {/* Message text content */}
@@ -1054,12 +1069,29 @@ export const ActiveChatScreen: React.FC<ActiveChatScreenProps> = ({
           onRequestClose={() => setPreviewImageUrl(null)}
         >
           <View style={styles.modalBackdrop}>
-            <TouchableOpacity
-              style={styles.modalCloseBtn}
-              onPress={() => setPreviewImageUrl(null)}
-            >
-              <Feather name="x" size={24} color="#ffffff" />
-            </TouchableOpacity>
+            <View style={styles.modalHeaderActions}>
+              <TouchableOpacity
+                style={styles.modalActionBtn}
+                onPress={() => {
+                  if (previewImageUrl) {
+                    downloadFileToDevice({
+                      urlOrPath: previewImageUrl,
+                      apiUrl,
+                    });
+                  }
+                }}
+                accessibilityLabel="Download Image"
+              >
+                <Feather name="download" size={22} color="#ffffff" />
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={styles.modalActionBtn}
+                onPress={() => setPreviewImageUrl(null)}
+                accessibilityLabel="Close"
+              >
+                <Feather name="x" size={24} color="#ffffff" />
+              </TouchableOpacity>
+            </View>
             {previewImageUrl && (
               <Image
                 source={{ uri: previewImageUrl }}
@@ -1485,6 +1517,18 @@ const styles = StyleSheet.create({
     right: 20,
     padding: 10,
     zIndex: 10,
+  },
+  modalHeaderActions: {
+    position: 'absolute',
+    top: 50,
+    right: 20,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 16,
+    zIndex: 10,
+  },
+  modalActionBtn: {
+    padding: 8,
   },
   fullscreenImage: {
     width: '95%',

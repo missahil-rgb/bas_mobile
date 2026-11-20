@@ -18,6 +18,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Feather, MaterialCommunityIcons } from '@expo/vector-icons';
 import * as DocumentPicker from 'expo-document-picker';
 import * as ImagePicker from 'expo-image-picker';
+import * as FileSystem from 'expo-file-system/legacy';
 import { WebView } from 'react-native-webview';
 import { Brand } from '../../../constants/theme';
 import { useTheme } from '../../../hooks/useTheme';
@@ -538,6 +539,61 @@ export const FmsExecutionModal: React.FC<FmsExecutionModalProps> = ({
       Alert.alert('Preview Error', err?.message || 'Could not generate document preview.');
     } finally {
       setPreviewLoading(false);
+    }
+  };
+
+  // Download Generated Document
+  const handleDownloadPreviewHtml = async () => {
+    if (!previewHtml) {
+      Alert.alert('Notice', 'No document content to download.');
+      return;
+    }
+    const cleanTitle = (previewTitle || 'document_preview').replace(/[^a-zA-Z0-9_-]/g, '_');
+    const fileName = `${cleanTitle}.html`;
+
+    try {
+      if (Platform.OS === 'web') {
+        const blob = new Blob([previewHtml], { type: 'text/html' });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = fileName;
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        URL.revokeObjectURL(url);
+        Alert.alert('Download Started', `Downloading "${fileName}".`);
+        return;
+      }
+
+      if (Platform.OS === 'android') {
+        const permissions = await FileSystem.StorageAccessFramework.requestDirectoryPermissionsAsync();
+        if (!permissions.granted) {
+          Alert.alert('Notice', 'Folder permission not granted.');
+          return;
+        }
+
+        const createdUri = await FileSystem.StorageAccessFramework.createFileAsync(
+          permissions.directoryUri,
+          fileName,
+          'text/html'
+        );
+
+        await FileSystem.StorageAccessFramework.writeAsStringAsync(createdUri, previewHtml, {
+          encoding: FileSystem.EncodingType.UTF8,
+        });
+
+        Alert.alert('Download Complete', `"${fileName}" saved to your selected folder.`);
+      } else {
+        const fileUri = `${FileSystem.documentDirectory}${fileName}`;
+        await FileSystem.writeAsStringAsync(fileUri, previewHtml, {
+          encoding: FileSystem.EncodingType.UTF8,
+        });
+        Alert.alert('Download Complete', `"${fileName}" saved to Documents.`);
+      }
+    } catch (err: any) {
+      console.error('Download preview document error:', err);
+      Alert.alert('Download Error', err.message || 'Unable to download document.');
     }
   };
 
@@ -2641,9 +2697,18 @@ export const FmsExecutionModal: React.FC<FmsExecutionModalProps> = ({
                     Document Preview
                   </Text>
                 </View>
-                <TouchableOpacity onPress={() => setPreviewOpen(false)} style={styles.closeBtn}>
-                  <Feather name="x" size={20} color={theme.text} />
-                </TouchableOpacity>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                  <TouchableOpacity
+                    onPress={handleDownloadPreviewHtml}
+                    style={styles.closeBtn}
+                    accessibilityLabel="Download Document"
+                  >
+                    <Feather name="download" size={20} color={theme.text} />
+                  </TouchableOpacity>
+                  <TouchableOpacity onPress={() => setPreviewOpen(false)} style={styles.closeBtn}>
+                    <Feather name="x" size={20} color={theme.text} />
+                  </TouchableOpacity>
+                </View>
               </View>
 
               <WebView

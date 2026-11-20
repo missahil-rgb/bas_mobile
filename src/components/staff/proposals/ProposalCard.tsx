@@ -6,7 +6,7 @@ import { Feather } from '@expo/vector-icons';
 import { useTheme } from '../../../hooks/useTheme';
 import { Brand } from '../../../constants/theme';
 import { CrmProposalRequest } from '../../../services/crmProposalService';
-import { downloadProposalDocument } from './proposalDownloadHelper';
+import { downloadProposalDocument, downloadProposalAttachment } from './proposalDownloadHelper';
 
 export interface ProposalCardProps {
   proposal: CrmProposalRequest;
@@ -114,17 +114,9 @@ export const ProposalCard: React.FC<ProposalCardProps> = ({
 
   const statusBadge = getStatusBadge();
 
-  // Handle open attachment
+  // Handle download attachment
   const handleOpenAttachment = (url: string) => {
-    let fullUrl = url;
-    if (!url.startsWith('http://') && !url.startsWith('https://')) {
-      const cleanApi = apiUrl.replace(/\/+$/, '');
-      const cleanPath = url.startsWith('/') ? url : `/${url}`;
-      fullUrl = `${cleanApi}${cleanPath}`;
-    }
-    Linking.openURL(fullUrl).catch(() => {
-      Alert.alert('Unable to Open File', 'The attachment could not be opened on this device.');
-    });
+    downloadProposalAttachment(url, apiUrl, token);
   };
 
   return (
@@ -258,11 +250,11 @@ export const ProposalCard: React.FC<ProposalCardProps> = ({
           onPress={() => handleOpenAttachment(proposal.attachmentUrl!)}
           activeOpacity={0.7}
         >
-          <Feather name="paperclip" size={12} color="#3b82f6" />
+          <Feather name="download" size={12} color="#3b82f6" />
           <Text style={styles.attachmentText} numberOfLines={1}>
-            View Draft Proposal
+            Download Draft Proposal
           </Text>
-          <Feather name="external-link" size={11} color="#3b82f6" />
+          <Feather name="download" size={11} color="#3b82f6" />
         </TouchableOpacity>
       )}
 

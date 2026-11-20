@@ -22,6 +22,7 @@ import {
   complaintService,
 } from './complaintService';
 import { buildFileUrl } from '../../../utils/fileHelper';
+import { downloadFileToDevice } from '../../../utils/fileDownloadHelper';
 
 export interface ComplaintDetailModalProps {
   visible: boolean;
@@ -65,10 +66,10 @@ export const ComplaintDetailModal: React.FC<ComplaintDetailModalProps> = ({
   };
 
   const handleOpenFile = (url: string) => {
-    const full = buildFileUrl(url, apiUrl);
-    if (!full) return;
-    Linking.openURL(full).catch(() => {
-      Alert.alert('Error', 'Unable to open file attachment.');
+    downloadFileToDevice({
+      urlOrPath: url,
+      apiUrl,
+      token,
     });
   };
 
@@ -449,7 +450,7 @@ export const ComplaintDetailModal: React.FC<ComplaintDetailModalProps> = ({
                   </View>
 
                   <Feather
-                    name="external-link"
+                    name="download"
                     size={14}
                     color={isDark ? '#737373' : '#94a3b8'}
                   />

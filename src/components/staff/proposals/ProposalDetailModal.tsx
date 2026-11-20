@@ -18,7 +18,7 @@ import { useTheme } from '../../../hooks/useTheme';
 import { Brand } from '../../../constants/theme';
 import { useBottomSheetDismiss } from '../../../hooks/useBottomSheetDismiss';
 import { CrmProposalRequest } from '../../../services/crmProposalService';
-import { downloadProposalDocument } from './proposalDownloadHelper';
+import { downloadProposalDocument, downloadProposalAttachment } from './proposalDownloadHelper';
 
 interface ProposalDetailModalProps {
   visible: boolean;
@@ -107,15 +107,7 @@ export const ProposalDetailModal: React.FC<ProposalDetailModalProps> = ({
   };
 
   const handleOpenAttachment = (url: string) => {
-    let fullUrl = url;
-    if (!url.startsWith('http://') && !url.startsWith('https://')) {
-      const cleanApi = apiUrl.replace(/\/+$/, '');
-      const cleanPath = url.startsWith('/') ? url : `/${url}`;
-      fullUrl = `${cleanApi}${cleanPath}`;
-    }
-    Linking.openURL(fullUrl).catch(() => {
-      Alert.alert('Unable to Open File', 'The attachment could not be opened on this device.');
-    });
+    downloadProposalAttachment(url, apiUrl, token);
   };
 
   return (
@@ -417,7 +409,7 @@ export const ProposalDetailModal: React.FC<ProposalDetailModalProps> = ({
                       >
                         {proposal.attachmentUrl.split('/').pop() || 'Draft Proposal'}
                       </Text>
-                      <Text style={styles.tapToOpenText}>Tap to open / preview</Text>
+                      <Text style={styles.tapToOpenText}>Tap to download document</Text>
                     </View>
                   </TouchableOpacity>
 
@@ -432,17 +424,8 @@ export const ProposalDetailModal: React.FC<ProposalDetailModalProps> = ({
                       <Feather
                         name="download"
                         size={16}
-                        color={isDark ? '#ffffff' : '#000000'}
+                        color={Brand.orange}
                       />
-                    </TouchableOpacity>
-                    <TouchableOpacity
-                      onPress={() => handleOpenAttachment(proposal.attachmentUrl!)}
-                      hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                      activeOpacity={0.6}
-                      style={{ padding: 4 }}
-                      accessibilityLabel="Open in Browser"
-                    >
-                      <Feather name="external-link" size={16} color="#2563eb" />
                     </TouchableOpacity>
                   </View>
                 </View>

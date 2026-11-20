@@ -20,6 +20,7 @@ import { SkeletonLoader } from '../../common';
 import { useTheme } from '../../../hooks/useTheme';
 import { useAuth } from '../../../context/AuthContext';
 import { buildFileUrl } from '../../../utils/fileHelper';
+import { downloadFileToDevice } from '../../../utils/fileDownloadHelper';
 import { LeaveRequest, leaveService, isLeaveDatePassed, isUserLeave } from './leaveService';
 
 interface LeavePendingListProps {
@@ -268,13 +269,10 @@ export const LeavePendingList: React.FC<LeavePendingListProps> = ({
   };
 
   const handleOpenDoc = (url: string) => {
-    const clean = buildFileUrl(url, apiUrl);
-    if (!clean) return;
-    if (Platform.OS === 'web') {
-      window.open(clean, '_blank');
-    } else {
-      Linking.openURL(clean).catch(() => {});
-    }
+    downloadFileToDevice({
+      urlOrPath: url,
+      apiUrl,
+    });
   };
 
   return (
@@ -616,8 +614,8 @@ export const LeavePendingList: React.FC<LeavePendingListProps> = ({
                       activeOpacity={0.7}
                       onPress={() => handleOpenDoc(selectedModalItem.documentUrl!)}
                     >
-                      <Feather name="paperclip" size={14} color={theme.textSecondary} />
-                      <Text style={[styles.modalDocBtnText, { color: theme.text }]}>View Uploaded File</Text>
+                      <Feather name="download" size={14} color={theme.textSecondary} />
+                      <Text style={[styles.modalDocBtnText, { color: theme.text }]}>Download Uploaded File</Text>
                     </TouchableOpacity>
                   </View>
                 ) : null}

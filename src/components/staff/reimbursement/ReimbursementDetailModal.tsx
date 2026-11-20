@@ -20,6 +20,7 @@ import {
   reimbursementService,
 } from './reimbursementService';
 import { buildFileUrl } from '../../../utils/fileHelper';
+import { downloadFileToDevice } from '../../../utils/fileDownloadHelper';
 
 export interface ReimbursementDetailModalProps {
   visible: boolean;
@@ -43,10 +44,9 @@ export const ReimbursementDetailModal: React.FC<ReimbursementDetailModalProps> =
     CATEGORY_LABELS[claim.category] || claim.category.replace(/_/g, ' ');
 
   const handleOpenFile = (rawUrl: string) => {
-    const full = buildFileUrl(rawUrl, apiUrl);
-    if (!full) return;
-    Linking.openURL(full).catch(() => {
-      Alert.alert('File Error', 'Unable to open receipt attachment.');
+    downloadFileToDevice({
+      urlOrPath: rawUrl,
+      apiUrl,
     });
   };
 
@@ -433,7 +433,7 @@ export const ReimbursementDetailModal: React.FC<ReimbursementDetailModalProps> =
                       Receipt Attachment #{idx + 1}
                     </Text>
                     <Feather
-                      name="external-link"
+                      name="download"
                       size={14}
                       color={isDark ? '#a3a3a3' : '#64748b'}
                     />

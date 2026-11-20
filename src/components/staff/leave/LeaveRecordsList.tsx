@@ -16,6 +16,7 @@ import { SkeletonLoader } from '../../common';
 import { useTheme } from '../../../hooks/useTheme';
 import { useAuth } from '../../../context/AuthContext';
 import { buildFileUrl } from '../../../utils/fileHelper';
+import { downloadFileToDevice } from '../../../utils/fileDownloadHelper';
 import { LeaveRequest, leaveService, isLeaveDatePassed, isUserLeave } from './leaveService';
 
 interface LeaveRecordsListProps {
@@ -239,13 +240,10 @@ export const LeaveRecordsList: React.FC<LeaveRecordsListProps> = ({
   };
 
   const handleOpenDoc = (url: string) => {
-    const clean = buildFileUrl(url, apiUrl);
-    if (!clean) return;
-    if (Platform.OS === 'web') {
-      window.open(clean, '_blank');
-    } else {
-      Linking.openURL(clean).catch(() => {});
-    }
+    downloadFileToDevice({
+      urlOrPath: url,
+      apiUrl,
+    });
   };
 
   return (
@@ -503,8 +501,8 @@ export const LeaveRecordsList: React.FC<LeaveRecordsListProps> = ({
                         activeOpacity={0.7}
                         onPress={() => handleOpenDoc(item.documentUrl!)}
                       >
-                        <Feather name="paperclip" size={11} color={theme.textSecondary} />
-                        <Text style={styles.attachmentText}>Attachment</Text>
+                        <Feather name="download" size={11} color={theme.textSecondary} />
+                        <Text style={styles.attachmentText}>Download</Text>
                       </TouchableOpacity>
                     ) : null}
 

@@ -121,12 +121,7 @@ export const MemoDetailModal: React.FC<MemoDetailModalProps> = ({
   };
 
   const handleOpenFile = (path: string) => {
-    const fullUrl = buildFileUrl(path, apiUrl);
-    if (fullUrl) {
-      Linking.openURL(fullUrl).catch(() => {
-        Alert.alert('Error', 'Unable to open file attachment.');
-      });
-    }
+    downloadMemoAttachment(path, apiUrl, token);
   };
 
   const handleConfirmComplete = async () => {
@@ -1014,9 +1009,9 @@ export const MemoDetailModal: React.FC<MemoDetailModalProps> = ({
                             onPress={() => handleOpenFile(file)}
                             activeOpacity={0.7}
                           >
-                            <Text style={styles.openFileText}>Open</Text>
+                            <Text style={styles.openFileText}>Download</Text>
                             <Feather
-                              name="external-link"
+                              name="download"
                               size={12}
                               color={Brand.orange}
                             />

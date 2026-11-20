@@ -20,6 +20,7 @@ import { useTheme } from '../../../hooks/useTheme';
 import { Brand } from '../../../constants/theme';
 import { HelpTicket, HelpChatMessage, helpService } from './helpService';
 import { buildFileUrl } from '../../../utils/fileHelper';
+import { downloadFileToDevice } from '../../../utils/fileDownloadHelper';
 
 export interface HelpTicketDetailModalProps {
   visible: boolean;
@@ -223,15 +224,14 @@ export const HelpTicketDetailModal: React.FC<HelpTicketDetailModalProps> = ({
     }
   };
 
-  // Open file attachment
+  // Download file attachment
   const handleOpenFile = () => {
     if (!ticket.attachmentUrl) return;
-    const fullUrl = buildFileUrl(ticket.attachmentUrl, apiUrl);
-    if (fullUrl) {
-      Linking.openURL(fullUrl).catch(() => {
-        Alert.alert('Cannot Open', 'Unable to open file attachment.');
-      });
-    }
+    downloadFileToDevice({
+      urlOrPath: ticket.attachmentUrl,
+      apiUrl,
+      token,
+    });
   };
 
   const isPending = (ticket.status || '').toUpperCase() === 'PENDING';
@@ -584,12 +584,12 @@ export const HelpTicketDetailModal: React.FC<HelpTicketDetailModalProps> = ({
                         { color: isDark ? '#a3a3a3' : '#64748b' },
                       ]}
                     >
-                      Tap to open or preview document
+                      Tap to download document
                     </Text>
                   </View>
                 </View>
                 <Feather
-                  name="external-link"
+                  name="download"
                   size={15}
                   color={Brand.orange}
                 />
