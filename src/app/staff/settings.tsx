@@ -203,30 +203,30 @@ export default function StaffSettingsScreen() {
     }
   };
 
-  const handleClearCache = () => {
-    const clear = () => {
-      if (Platform.OS === 'web') {
-        window.alert('Cache cleared.');
-      } else {
-        Alert.alert('Cache Cleared', '14.2 MB of local offline data has been cleared.');
-      }
-    };
+  // const handleClearCache = () => {
+  //   const clear = () => {
+  //     if (Platform.OS === 'web') {
+  //       window.alert('Cache cleared.');
+  //     } else {
+  //       Alert.alert('Cache Cleared', '14.2 MB of local offline data has been cleared.');
+  //     }
+  //   };
 
-    if (Platform.OS === 'web') {
-      if (window.confirm('Clear local app cache? You will remain signed in.')) {
-        clear();
-      }
-    } else {
-      Alert.alert(
-        'Clear Cache',
-        'This will clear cached data (~14.2 MB). You will remain signed in.',
-        [
-          { text: 'Cancel', style: 'cancel' },
-          { text: 'Clear', style: 'destructive', onPress: clear },
-        ]
-      );
-    }
-  };
+  //   if (Platform.OS === 'web') {
+  //     if (window.confirm('Clear local app cache? You will remain signed in.')) {
+  //       clear();
+  //     }
+  //   } else {
+  //     Alert.alert(
+  //       'Clear Cache',
+  //       'This will clear cached data (~14.2 MB). You will remain signed in.',
+  //       [
+  //         { text: 'Cancel', style: 'cancel' },
+  //         { text: 'Clear', style: 'destructive', onPress: clear },
+  //       ]
+  //     );
+  //   }
+  // };
 
   const getThemeLabel = (pref: ThemeMode) => {
     switch (pref) {
@@ -534,13 +534,7 @@ export default function StaffSettingsScreen() {
               setShowApiModal(true);
             },
           },
-          {
-            id: 'cache',
-            title: 'Clear Cache',
-            icon: 'trash-2',
-            value: '14.2 MB',
-            onPress: handleClearCache,
-          },
+
           {
             id: 'about',
             title: `About ${APP_NAME}`,

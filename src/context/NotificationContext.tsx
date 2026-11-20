@@ -386,6 +386,11 @@ export const NotificationProvider: React.FC<{ children: ReactNode }> = ({
       <NotificationModal
         visible={isNotificationModalOpen}
         onClose={closeNotificationModal}
+        notifications={notifications}
+        unreadCount={unreadCount}
+        isLoading={isLoading}
+        markAsRead={markAsRead}
+        markAllAsRead={markAllAsRead}
       />
     </NotificationContext.Provider>
   );

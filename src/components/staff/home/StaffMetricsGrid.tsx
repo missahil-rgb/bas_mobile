@@ -1,12 +1,14 @@
 // Breadcrumb: bas_mobile/src/components/staff/home/StaffMetricsGrid.tsx
 
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   View,
   Text,
   StyleSheet,
   TouchableOpacity,
   Platform,
+  Modal,
+  ScrollView,
 } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
@@ -49,6 +51,7 @@ interface StaffMetricsGridProps {
   scoreDateRange?: ScoreDateRange;
   currentMonthAttendance?: CurrentMonthAttendanceStats;
   todaysTasks?: TodaysTasksSummary;
+  todayDueTasksList?: any[];
   leaveBalances?: LeaveBalanceCategory[];
   totalLeaveQuota?: number;
   totalLeaveUsed?: number;
@@ -66,6 +69,7 @@ export const StaffMetricsGrid: React.FC<StaffMetricsGridProps> = ({
   scoreDateRange,
   currentMonthAttendance,
   todaysTasks = { total: 0, completed: 0, delayed: 0, pending: 0 },
+  todayDueTasksList = [],
   leaveBalances = [],
   totalLeaveQuota = 0,
   totalLeaveUsed = 0,
@@ -75,6 +79,19 @@ export const StaffMetricsGrid: React.FC<StaffMetricsGridProps> = ({
 }) => {
   const router = useRouter();
   const { theme, isDark } = useTheme();
+
+  // Modal & filter state for viewing tasks due today
+  const [showTodayDueModal, setShowTodayDueModal] = useState(false);
+  const [todayFilter, setTodayFilter] = useState<'ALL' | 'PENDING' | 'DELAYED' | 'COMPLETED'>('ALL');
+
+  const filteredModalTasks = useMemo(() => {
+    if (!todayDueTasksList || !Array.isArray(todayDueTasksList)) return [];
+    if (todayFilter === 'ALL') return todayDueTasksList;
+    if (todayFilter === 'PENDING') return todayDueTasksList.filter((t: any) => !t.isCompleted);
+    if (todayFilter === 'COMPLETED') return todayDueTasksList.filter((t: any) => t.isCompleted);
+    if (todayFilter === 'DELAYED') return todayDueTasksList.filter((t: any) => t.isDelayed);
+    return todayDueTasksList;
+  }, [todayDueTasksList, todayFilter]);
 
   // Requirement: Overall score show RED if score is NOT 0%, if score is 0% then show GREEN
   const isScoreZero = (employeeScore ?? 0) === 0;
@@ -398,15 +415,12 @@ export const StaffMetricsGrid: React.FC<StaffMetricsGridProps> = ({
       />
 
       {/* ─────────────────────────────────────────────────────────────
-          ROW 2: TODAY'S TASKS (DIRECT / NO CARD)
-          (TOTAL, COMPLETED, DELAY - ONLY FOR TODAY)
+          ROW 2: TODAY DUE TASKS (DIRECT / NO CARD)
+          (TOTAL, COMPLETED, DELAY - STRICTLY TASKS WHOSE DUE DATE IS TODAY)
           ───────────────────────────────────────────────────────────── */}
       <TouchableOpacity
         style={styles.directSection}
-        onPress={() => {
-          if (onTasksPress) onTasksPress();
-          else router.push('/staff/tasks' as any);
-        }}
+        onPress={() => setShowTodayDueModal(true)}
         activeOpacity={0.8}
       >
         <View style={styles.sectionHeaderRow}>
@@ -422,12 +436,12 @@ export const StaffMetricsGrid: React.FC<StaffMetricsGridProps> = ({
             <View>
               <View style={styles.titleChevronRow}>
                 <Text style={[styles.sectionTitle, { color: isDark ? '#ffffff' : '#0f172a' }]}>
-                  Today's Tasks
+                  Today Due Tasks
                 </Text>
                 <Feather name="chevron-right" size={13} color={isDark ? '#737373' : '#94a3b8'} />
               </View>
               <Text style={[styles.sectionSubtitle, { color: isDark ? '#737373' : '#94a3b8' }]}>
-                Activities scheduled strictly for today
+                Tasks whose due date is today
               </Text>
             </View>
           </View>
@@ -452,7 +466,7 @@ export const StaffMetricsGrid: React.FC<StaffMetricsGridProps> = ({
         <View style={styles.tasksContentRow}>
           {/* Left Column: Detail Line by Line */}
           <View style={styles.tasksDetailCol}>
-            {/* 1. Scheduled */}
+            {/* 1. Due Today */}
             <View style={styles.taskDetailLine}>
               <View style={styles.taskDetailLabelRow}>
                 <View
@@ -467,7 +481,7 @@ export const StaffMetricsGrid: React.FC<StaffMetricsGridProps> = ({
                     { color: isDark ? '#cbd5e1' : '#475569' },
                   ]}
                 >
-                  Scheduled
+                  Due Today
                 </Text>
               </View>
               <Text
@@ -790,6 +804,229 @@ export const StaffMetricsGrid: React.FC<StaffMetricsGridProps> = ({
           })}
         </View>
       </TouchableOpacity>
+
+      {/* ─────────────────────────────────────────────────────────────
+          TODAY DUE TASKS MODAL SHEET (SHOWS WHICH TASKS ARE DUE TODAY)
+          ───────────────────────────────────────────────────────────── */}
+      <Modal
+        visible={showTodayDueModal}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setShowTodayDueModal(false)}
+      >
+        <View style={styles.modalOverlay}>
+          <TouchableOpacity
+            style={styles.modalBackdrop}
+            activeOpacity={1}
+            onPress={() => setShowTodayDueModal(false)}
+          />
+          <View
+            style={[
+              styles.modalSheet,
+              { backgroundColor: isDark ? '#121212' : '#ffffff' },
+            ]}
+          >
+            {/* Drag Handle */}
+            <View style={styles.sheetHandleWrap}>
+              <View
+                style={[
+                  styles.sheetHandle,
+                  { backgroundColor: isDark ? '#333333' : '#e2e8f0' },
+                ]}
+              />
+            </View>
+
+            {/* Modal Header */}
+            <View style={styles.modalHeaderRow}>
+              <View>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                  <Text style={[styles.modalTitle, { color: isDark ? '#ffffff' : '#0f172a' }]}>
+                    Today Due Tasks
+                  </Text>
+                  <View style={styles.countBadge}>
+                    <Text style={styles.countBadgeText}>{todayTotal}</Text>
+                  </View>
+                </View>
+                <Text style={[styles.modalSubtitle, { color: isDark ? '#737373' : '#94a3b8' }]}>
+                  {todayDateStr} • {todaysTasks.pending} pending, {todayCompleted} completed
+                </Text>
+              </View>
+              <TouchableOpacity
+                onPress={() => setShowTodayDueModal(false)}
+                style={[
+                  styles.closeBtn,
+                  { backgroundColor: isDark ? '#262626' : '#f1f5f9' },
+                ]}
+              >
+                <Feather name="x" size={18} color={isDark ? '#cbd5e1' : '#475569'} />
+              </TouchableOpacity>
+            </View>
+
+            {/* Filter Pills */}
+            <View style={styles.modalFilterRow}>
+              {[
+                { id: 'ALL', label: `All (${todayTotal})` },
+                { id: 'PENDING', label: `Pending (${todaysTasks.pending})` },
+                { id: 'DELAYED', label: `Delay (${todayDelayed})` },
+                { id: 'COMPLETED', label: `Completed (${todayCompleted})` },
+              ].map((f) => (
+                <TouchableOpacity
+                  key={f.id}
+                  style={[
+                    styles.modalFilterPill,
+                    todayFilter === f.id
+                      ? { backgroundColor: Brand.orange, borderColor: Brand.orange }
+                      : {
+                          backgroundColor: isDark ? '#1e1e1e' : '#f8fafc',
+                          borderColor: isDark ? '#333333' : '#e2e8f0',
+                        },
+                  ]}
+                  onPress={() => setTodayFilter(f.id as any)}
+                >
+                  <Text
+                    style={[
+                      styles.modalFilterText,
+                      todayFilter === f.id
+                        ? { color: '#ffffff', fontWeight: '700' }
+                        : { color: isDark ? '#94a3b8' : '#64748b' },
+                    ]}
+                  >
+                    {f.label}
+                  </Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+
+            {/* Tasks List */}
+            <ScrollView
+              style={styles.modalList}
+              showsVerticalScrollIndicator={false}
+              contentContainerStyle={{ paddingBottom: 24 }}
+            >
+              {filteredModalTasks.length === 0 ? (
+                <View style={styles.emptyContainer}>
+                  <Feather name="check-circle" size={36} color={isDark ? '#333333' : '#cbd5e1'} />
+                  <Text style={[styles.emptyTitle, { color: isDark ? '#737373' : '#94a3b8' }]}>
+                    No tasks found
+                  </Text>
+                  <Text style={[styles.emptySubtitle, { color: isDark ? '#525252' : '#94a3b8' }]}>
+                    {todayFilter === 'ALL'
+                      ? 'No tasks are due today. All caught up!'
+                      : `No ${todayFilter.toLowerCase()} tasks due today.`}
+                  </Text>
+                </View>
+              ) : (
+                filteredModalTasks.map((t: any) => {
+                  const typeColor =
+                    t.type === 'FMS' ? '#a855f7' : t.type === 'DELEGATION' ? '#3b82f6' : '#10b981';
+                  const typeBg =
+                    t.type === 'FMS'
+                      ? isDark ? 'rgba(168, 85, 247, 0.15)' : '#f3e8ff'
+                      : t.type === 'DELEGATION'
+                      ? isDark ? 'rgba(59, 130, 246, 0.15)' : '#eff6ff'
+                      : isDark ? 'rgba(16, 185, 129, 0.15)' : '#ecfdf5';
+
+                  const timeStr = t.dueTime
+                    ? new Date(t.dueTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+                    : 'Today';
+
+                  return (
+                    <TouchableOpacity
+                      key={t.id}
+                      style={[
+                        styles.taskItemCard,
+                        {
+                          backgroundColor: isDark ? '#1a1a1a' : '#f8fafc',
+                          borderColor: isDark ? '#262626' : '#e2e8f0',
+                        },
+                      ]}
+                      onPress={() => {
+                        setShowTodayDueModal(false);
+                        if (t.type === 'FMS') {
+                          router.push('/staff/fms' as any);
+                        } else if (t.type === 'DELEGATION') {
+                          router.push({ pathname: '/staff/tasks', params: { tab: 'delegation' } } as any);
+                        } else {
+                          router.push({ pathname: '/staff/tasks', params: { tab: 'checklist' } } as any);
+                        }
+                      }}
+                      activeOpacity={0.7}
+                    >
+                      <View style={styles.taskItemLeft}>
+                        <View style={[styles.typeBadge, { backgroundColor: typeBg }]}>
+                          <Text style={[styles.typeBadgeText, { color: typeColor }]}>
+                            {t.type}
+                          </Text>
+                        </View>
+                        <View style={{ flex: 1, gap: 2 }}>
+                          <Text
+                            style={[
+                              styles.taskItemTitle,
+                              { color: isDark ? '#ffffff' : '#0f172a' },
+                              t.isCompleted && styles.taskCompletedTitle,
+                            ]}
+                            numberOfLines={1}
+                          >
+                            {t.title}
+                          </Text>
+                          <Text
+                            style={[styles.taskItemSubtitle, { color: isDark ? '#737373' : '#64748b' }]}
+                            numberOfLines={1}
+                          >
+                            {t.subtitle}
+                          </Text>
+                        </View>
+                      </View>
+
+                      <View style={styles.taskItemRight}>
+                        <View
+                          style={[
+                            styles.modalStatusPill,
+                            t.isCompleted
+                              ? { backgroundColor: isDark ? 'rgba(16, 185, 129, 0.15)' : '#ecfdf5' }
+                              : t.isDelayed
+                              ? { backgroundColor: isDark ? 'rgba(239, 68, 68, 0.15)' : '#fef2f2' }
+                              : { backgroundColor: isDark ? 'rgba(249, 115, 22, 0.15)' : '#fff7ed' },
+                          ]}
+                        >
+                          <Text
+                            style={[
+                              styles.modalStatusPillText,
+                              t.isCompleted
+                                ? { color: '#10b981' }
+                                : t.isDelayed
+                                ? { color: '#ef4444' }
+                                : { color: Brand.orange },
+                            ]}
+                          >
+                            {t.isCompleted ? 'Done' : t.isDelayed ? 'Overdue' : 'Pending'}
+                          </Text>
+                        </View>
+                        <Text style={[styles.timeText, { color: isDark ? '#737373' : '#94a3b8' }]}>
+                          {timeStr}
+                        </Text>
+                      </View>
+                    </TouchableOpacity>
+                  );
+                })
+              )}
+            </ScrollView>
+
+            {/* Bottom Button */}
+            <TouchableOpacity
+              style={styles.modalViewAllBtn}
+              onPress={() => {
+                setShowTodayDueModal(false);
+                if (onTasksPress) onTasksPress();
+                else router.push('/staff/tasks' as any);
+              }}
+            >
+              <Text style={styles.modalViewAllText}>View All In Tasks Tab</Text>
+              <Feather name="arrow-right" size={14} color="#ffffff" />
+            </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 };
@@ -1181,5 +1418,183 @@ const styles = StyleSheet.create({
   barChartFill: {
     height: '100%',
     borderRadius: 3.5,
+  },
+  // Modal styles for Today Due Tasks
+  modalOverlay: {
+    flex: 1,
+    justifyContent: 'flex-end',
+    backgroundColor: 'rgba(0, 0, 0, 0.55)',
+  },
+  modalBackdrop: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+  },
+  modalSheet: {
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    maxHeight: '85%',
+    paddingHorizontal: 20,
+    paddingTop: 8,
+    paddingBottom: Platform.OS === 'ios' ? 36 : 24,
+    ...Platform.select({
+      ios: {
+        shadowColor: '#000',
+        shadowOffset: { width: 0, height: -4 },
+        shadowOpacity: 0.15,
+        shadowRadius: 12,
+      },
+      android: {
+        elevation: 16,
+      },
+    }),
+  },
+  sheetHandleWrap: {
+    alignItems: 'center',
+    paddingVertical: 8,
+  },
+  sheetHandle: {
+    width: 38,
+    height: 4,
+    borderRadius: 2,
+  },
+  modalHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 12,
+  },
+  modalTitle: {
+    fontSize: 18,
+    fontWeight: '800',
+    letterSpacing: -0.3,
+  },
+  countBadge: {
+    backgroundColor: Brand.orange,
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: 12,
+  },
+  countBadgeText: {
+    color: '#ffffff',
+    fontSize: 11,
+    fontWeight: '800',
+  },
+  modalSubtitle: {
+    fontSize: 11.5,
+    fontWeight: '500',
+    marginTop: 2,
+  },
+  closeBtn: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  modalFilterRow: {
+    flexDirection: 'row',
+    gap: 8,
+    marginBottom: 14,
+  },
+  modalFilterPill: {
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 20,
+    borderWidth: 1,
+  },
+  modalFilterText: {
+    fontSize: 11,
+    fontWeight: '600',
+  },
+  modalList: {
+    maxHeight: 360,
+  },
+  emptyContainer: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 36,
+    gap: 8,
+  },
+  emptyTitle: {
+    fontSize: 15,
+    fontWeight: '700',
+  },
+  emptySubtitle: {
+    fontSize: 12,
+    textAlign: 'center',
+  },
+  taskItemCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    padding: 12,
+    borderRadius: 12,
+    borderWidth: 1,
+    marginBottom: 8,
+    gap: 12,
+  },
+  taskItemLeft: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  typeBadge: {
+    paddingHorizontal: 7,
+    paddingVertical: 3,
+    borderRadius: 6,
+  },
+  typeBadgeText: {
+    fontSize: 9,
+    fontWeight: '800',
+    letterSpacing: 0.5,
+  },
+  taskItemTitle: {
+    fontSize: 13,
+    fontWeight: '700',
+  },
+  taskCompletedTitle: {
+    textDecorationLine: 'line-through',
+    opacity: 0.6,
+  },
+  taskItemSubtitle: {
+    fontSize: 11,
+    fontWeight: '500',
+  },
+  taskItemRight: {
+    alignItems: 'flex-end',
+    gap: 4,
+  },
+  modalStatusPill: {
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+    borderRadius: 6,
+  },
+  modalStatusPillText: {
+    fontSize: 9.5,
+    fontWeight: '800',
+    textTransform: 'uppercase',
+  },
+  timeText: {
+    fontSize: 10,
+    fontWeight: '600',
+  },
+  modalViewAllBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: Brand.orange,
+    paddingVertical: 12,
+    borderRadius: 12,
+    marginTop: 10,
+    gap: 6,
+  },
+  modalViewAllText: {
+    color: '#ffffff',
+    fontSize: 13,
+    fontWeight: '700',
   },
 });

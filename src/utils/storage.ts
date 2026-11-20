@@ -1,6 +1,10 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import * as SecureStore from 'expo-secure-store';
+import { Platform } from 'react-native';
 
 const TOKEN_KEY = 'bas_auth_token';
+const REFRESH_TOKEN_KEY = 'bas_refresh_token';
+const DEVICE_ID_KEY = 'bas_device_id';
 const USER_KEY = 'bas_auth_user';
 const PORTAL_KEY = 'bas_active_portal';
 const API_URL_KEY = 'bas_custom_api_url';
@@ -211,9 +215,88 @@ export const storage = {
     }
   },
 
+  /**
+   * 🔒 SECURE REFRESH TOKEN STORAGE (Requirement 5)
+   * Stored ONLY in hardware-backed Expo SecureStore, NEVER in AsyncStorage!
+   */
+  async setRefreshToken(refreshToken: string): Promise<void> {
+    try {
+      if (Platform.OS === 'web') {
+        sessionStorage.setItem(REFRESH_TOKEN_KEY, refreshToken);
+        return;
+      }
+      await SecureStore.setItemAsync(REFRESH_TOKEN_KEY, refreshToken, {
+        keychainAccessible: SecureStore.AFTER_FIRST_UNLOCK,
+      });
+    } catch (e) {
+      console.error('Failed to securely save refresh token', e);
+    }
+  },
+
+  async getRefreshToken(): Promise<string | null> {
+    try {
+      if (Platform.OS === 'web') {
+        return sessionStorage.getItem(REFRESH_TOKEN_KEY);
+      }
+      return await SecureStore.getItemAsync(REFRESH_TOKEN_KEY);
+    } catch (e) {
+      console.error('Failed to securely retrieve refresh token', e);
+      return null;
+    }
+  },
+
+  async removeRefreshToken(): Promise<void> {
+    try {
+      if (Platform.OS === 'web') {
+        sessionStorage.removeItem(REFRESH_TOKEN_KEY);
+        return;
+      }
+      await SecureStore.deleteItemAsync(REFRESH_TOKEN_KEY);
+    } catch (e) {
+      console.error('Failed to securely remove refresh token', e);
+    }
+  },
+
+  /**
+   * 📱 PERSISTENT SECURE DEVICE IDENTIFIER (Requirement 9)
+   */
+  async getDeviceId(): Promise<string> {
+    try {
+      if (Platform.OS === 'web') {
+        let webId = localStorage.getItem(DEVICE_ID_KEY);
+        if (!webId) {
+          webId = 'web_' + Math.random().toString(36).substring(2, 15);
+          localStorage.setItem(DEVICE_ID_KEY, webId);
+        }
+        return webId;
+      }
+
+      let deviceId = await SecureStore.getItemAsync(DEVICE_ID_KEY);
+      if (!deviceId) {
+        const hex = '0123456789abcdef';
+        let uuid = '';
+        for (let i = 0; i < 36; i++) {
+          if (i === 8 || i === 13 || i === 18 || i === 23) uuid += '-';
+          else if (i === 14) uuid += '4';
+          else uuid += hex[Math.floor(Math.random() * hex.length)];
+        }
+        deviceId = 'mob_' + uuid;
+        await SecureStore.setItemAsync(DEVICE_ID_KEY, deviceId, {
+          keychainAccessible: SecureStore.ALWAYS,
+        });
+      }
+      return deviceId;
+    } catch {
+      return 'fallback_device_' + Date.now();
+    }
+  },
+
   async clearAuth(): Promise<void> {
     try {
-      await AsyncStorage.multiRemove([TOKEN_KEY, USER_KEY, PORTAL_KEY]);
+      await Promise.all([
+        AsyncStorage.multiRemove([TOKEN_KEY, USER_KEY, PORTAL_KEY]),
+        this.removeRefreshToken(),
+      ]);
     } catch (e) {
       console.error('Failed to clear auth storage', e);
     }

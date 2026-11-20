@@ -1,9 +1,17 @@
 import React, { createContext, useContext, useState, useEffect, useCallback, useMemo, useRef } from 'react';
-import { Platform, Alert } from 'react-native';
+import { Platform, Alert, AppState, AppStateStatus } from 'react-native';
 import { useRouter } from 'expo-router';
 import { storage, AppWorkspaceConfig } from '../utils/storage';
 import { decodeJwt, JwtPayload } from '../utils/jwt';
-import { loginApi, logoutApi, fetchPermissionsApi, revokeSessionApi } from '../services/authService';
+import {
+  loginApi,
+  logoutApi,
+  logoutAllApi,
+  fetchPermissionsApi,
+  revokeSessionApi,
+  refreshAccessToken,
+  addTokenListener,
+} from '../services/authService';
 import { API_BASE, isLocalNetworkUrl, extractHostname } from '../config/api';
 import { connectSocket, disconnectSocket } from '../utils/socketClient';
 import { SecurityAlertModal, SecurityAlertData } from '../common/ui/SecurityAlertModal';
@@ -43,6 +51,7 @@ interface AuthContextType {
   hasCapability: (cap: string) => boolean;
   login: (identifier: string, password: string, captchaToken?: string) => Promise<void>;
   logout: () => Promise<void>;
+  logoutAll: () => Promise<void>;
   logoutReason: string | null;
   clearLogoutReason: () => Promise<void>;
   revokeOtherSession: (sessionId?: string) => Promise<void>;
@@ -131,33 +140,54 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           setIsWorkspaceConfigured(isConfigured);
         }
 
+        let activeToken: string | null = savedToken;
+        let activeUser = savedUser;
+
         if (savedToken) {
           const decoded = decodeJwt(savedToken);
-          if (decoded?.exp && decoded.exp * 1000 < Date.now()) {
-            await storage.clearAuth();
-          } else {
-            setToken(savedToken);
-            setUser(savedUser);
-            setPortal(savedPortal || determinePortal(decoded, savedUser));
+          const isExpired = decoded?.exp && decoded.exp * 1000 < Date.now();
 
-            // Sync latest permissions from database in background
-            fetchPermissionsApi(savedToken)
-              .then((permData) => {
-                const perms = permData?.data || permData?.portals || permData;
-                if (perms && typeof perms === 'object' && isMounted) {
-                  setUser((prev) => {
-                    if (!prev) return prev;
-                    const oldPerms = JSON.stringify(prev.portals || {});
-                    const newPerms = JSON.stringify(perms);
-                    if (oldPerms === newPerms) return prev;
-                    const updated = { ...prev, portals: perms };
-                    storage.setUser(updated);
-                    return updated;
-                  });
-                }
-              })
-              .catch(() => {});
+          if (isExpired) {
+            // 🔄 Access token expired, attempt automatic silent refresh using SecureStore refresh token (Requirement 11)
+            const refreshedToken = await refreshAccessToken();
+            if (refreshedToken) {
+              activeToken = refreshedToken;
+            } else {
+              activeToken = null;
+              await storage.clearAuth();
+            }
           }
+        } else {
+          // If no access token in storage, check if a valid 30-day refresh token exists in SecureStore
+          const refreshedToken = await refreshAccessToken();
+          if (refreshedToken) {
+            activeToken = refreshedToken;
+          }
+        }
+
+        if (activeToken) {
+          const decoded = decodeJwt(activeToken);
+          setToken(activeToken);
+          setUser(activeUser);
+          setPortal(savedPortal || determinePortal(decoded, activeUser));
+
+          // Sync latest permissions from database in background
+          fetchPermissionsApi(activeToken)
+            .then((permData) => {
+              const perms = permData?.data || permData?.portals || permData;
+              if (perms && typeof perms === 'object' && isMounted) {
+                setUser((prev) => {
+                  if (!prev) return prev;
+                  const oldPerms = JSON.stringify(prev.portals || {});
+                  const newPerms = JSON.stringify(perms);
+                  if (oldPerms === newPerms) return prev;
+                  const updated = { ...prev, portals: perms };
+                  storage.setUser(updated);
+                  return updated;
+                });
+              }
+            })
+            .catch(() => {});
         }
       } catch (e) {
         console.warn('Failed to restore auth session', e);
@@ -175,6 +205,48 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     };
   }, [determinePortal]);
 
+  // Subscribe to token rotation updates from background refreshes
+  useEffect(() => {
+    const unsub = addTokenListener((newToken) => {
+      setToken(newToken);
+    });
+    return unsub;
+  }, []);
+
+  // Proactive background-to-foreground refresh check
+  useEffect(() => {
+    const subscription = AppState.addEventListener('change', async (nextState: AppStateStatus) => {
+      if (nextState === 'active') {
+        const curToken = await storage.getToken();
+        if (curToken) {
+          const decoded = decodeJwt(curToken);
+          // If token expires in less than 2 minutes, refresh it now
+          if (decoded?.exp && decoded.exp * 1000 - Date.now() < 2 * 60 * 1000) {
+            await refreshAccessToken();
+          }
+        }
+      }
+    });
+
+    return () => {
+      subscription.remove();
+    };
+  }, []);
+
+  // Proactive refresh timer: refresh 2 minutes before the 15-minute token expires
+  useEffect(() => {
+    if (!token) return;
+    const decoded = decodeJwt(token);
+    if (!decoded?.exp) return;
+
+    const msUntilRefresh = decoded.exp * 1000 - Date.now() - 2 * 60 * 1000;
+    const timer = setTimeout(() => {
+      refreshAccessToken();
+    }, Math.max(msUntilRefresh, 5000));
+
+    return () => clearTimeout(timer);
+  }, [token]);
+
   const login = async (
     identifier: string,
     password: string,
@@ -184,11 +256,14 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
     const authToken = data.token;
     const authUser = data.user;
+    const refreshToken = data.refreshToken;
     const decoded = decodeJwt(authToken);
     const activePortal = determinePortal(decoded, authUser);
 
     await Promise.all([
       storage.setToken(authToken),
+      // Store refresh token strictly in Expo SecureStore (Requirement 5)
+      refreshToken ? storage.setRefreshToken(refreshToken) : Promise.resolve(),
       storage.setUser(authUser),
       storage.setPortal(activePortal),
       storage.clearLogoutReason(),
@@ -203,6 +278,19 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const logout = async () => {
     if (token) {
       await logoutApi(token);
+    }
+    await storage.clearAuth();
+    await storage.clearLogoutReason();
+    setToken(null);
+    setUser(null);
+    setPortal(null);
+    setLogoutReason(null);
+    disconnectSocket();
+  };
+
+  const logoutAll = async () => {
+    if (token) {
+      await logoutAllApi(token);
     }
     await storage.clearAuth();
     await storage.clearLogoutReason();
@@ -560,6 +648,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         hasCapability,
         login,
         logout,
+        logoutAll,
         logoutReason,
         clearLogoutReason,
         revokeOtherSession,

@@ -1,6 +1,6 @@
 // Breadcrumb: bas_mobile/src/components/common/NotificationModal.tsx
 
-import React, { useState, useMemo, useEffect, useRef, useCallback } from 'react';
+import React, { useMemo, useEffect, useRef, useCallback } from 'react';
 import {
   View,
   Text,
@@ -9,29 +9,31 @@ import {
   TouchableOpacity,
   ScrollView,
   Platform,
-  ActivityIndicator,
   Linking,
   Animated,
   PanResponder,
   Dimensions,
 } from 'react-native';
 import { Feather } from '@expo/vector-icons';
+import { router } from 'expo-router';
 import { Brand } from '../../constants/theme';
 import { SkeletonLoader } from '../../components/common';
 import { useTheme } from '../../hooks/useTheme';
-import { useNotifications } from '../../context/NotificationContext';
 import {
   AppNotification,
   stripHtml,
   formatTimeAgo,
 } from '../../services/notificationService';
 
-interface NotificationModalProps {
+export interface NotificationModalProps {
   visible: boolean;
   onClose: () => void;
+  notifications?: AppNotification[];
+  unreadCount?: number;
+  isLoading?: boolean;
+  markAsRead?: (id: string) => Promise<any>;
+  markAllAsRead?: () => Promise<any>;
 }
-
-type FilterTab = 'ALL' | 'UNREAD';
 
 const { height: SCREEN_HEIGHT } = Dimensions.get('window');
 const SHEET_OFFSET = Math.max(SCREEN_HEIGHT, 700);
@@ -39,19 +41,13 @@ const SHEET_OFFSET = Math.max(SCREEN_HEIGHT, 700);
 export const NotificationModal: React.FC<NotificationModalProps> = ({
   visible,
   onClose,
+  notifications = [],
+  unreadCount = 0,
+  isLoading = false,
+  markAsRead,
+  markAllAsRead,
 }) => {
   const { theme, isDark } = useTheme();
-  const {
-    notifications,
-    unreadCount,
-    isLoading,
-    fetchNotifications,
-    markAsRead,
-    markAllAsRead,
-  } = useNotifications();
-
-  const [activeTab, setActiveTab] = useState<FilterTab>('ALL');
-  const [expandedId, setExpandedId] = useState<string | null>(null);
 
   // Synchronized animation refs
   const slideAnim = useRef(new Animated.Value(SHEET_OFFSET)).current;
@@ -136,7 +132,7 @@ export const NotificationModal: React.FC<NotificationModalProps> = ({
     [closeWithAnimation, slideAnim]
   );
 
-  // Animate open & mark read on mount
+  // Animate open
   useEffect(() => {
     if (visible) {
       modalOpenedAtRef.current = Date.now();
@@ -156,60 +152,307 @@ export const NotificationModal: React.FC<NotificationModalProps> = ({
           useNativeDriver: true,
         }),
       ]).start();
-
-      if (unreadCount > 0) {
-        markAllAsRead();
-      }
     }
   }, [visible]);
 
-  const filteredList = useMemo(() => {
-    if (activeTab === 'UNREAD') {
-      return notifications.filter((n) => !n.isRead);
-    }
-    return notifications;
-  }, [notifications, activeTab]);
-
-  const toggleExpand = (id: string) => {
-    setExpandedId((prev) => (prev === id ? null : id));
-  };
-
-  const getIconConfig = (type: string) => {
-    const t = (type || 'INFO').toUpperCase();
-    switch (t) {
-      case 'SUCCESS':
-        return {
-          icon: 'check-circle' as const,
-          color: '#10b981',
-          bg: isDark ? 'rgba(16,185,129,0.18)' : '#ecfdf5',
-        };
-      case 'WARNING':
-        return {
-          icon: 'alert-triangle' as const,
-          color: '#f59e0b',
-          bg: isDark ? 'rgba(245,158,11,0.18)' : '#fefce8',
-        };
-      case 'ERROR':
-        return {
-          icon: 'alert-circle' as const,
-          color: '#ef4444',
-          bg: isDark ? 'rgba(239,68,68,0.18)' : '#fee2e2',
-        };
-      case 'INFO':
-      default:
-        return {
-          icon: 'info' as const,
-          color: Brand.orange,
-          bg: isDark ? 'rgba(249,115,22,0.18)' : '#fff7ed',
-        };
-    }
-  };
-
   const handleOpenLink = (url?: string | null) => {
     if (!url) return;
-    const finalUrl = url.startsWith('http') ? url : `https://${url}`;
-    Linking.openURL(finalUrl).catch(() => { });
+    try {
+      const finalUrl = url.startsWith('http') ? url : `https://${url}`;
+      Linking.openURL(finalUrl).catch(() => {});
+    } catch {}
   };
+
+  /**
+   * Resolves notification destination route intelligently based on link, title, message, and type.
+   */
+  const resolveNotificationRoute = (item: AppNotification): string | null => {
+    if (!item) return null;
+
+    // 1. Direct external web links
+    if (item.link) {
+      const rawLink = item.link.trim();
+      if (rawLink.startsWith('http://') || rawLink.startsWith('https://')) {
+        return rawLink;
+      }
+      // If it is already an explicit mobile route
+      if (rawLink.startsWith('/staff/') || rawLink.startsWith('/admin/') || rawLink.startsWith('/client/')) {
+        return rawLink;
+      }
+    }
+
+    // Combine text sources for keyword extraction
+    const rawLinkLower = (item.link || '').toLowerCase().trim();
+    const titleLower = (item.title || '').toLowerCase().trim();
+    const messageLower = (item.message || '').toLowerCase().trim();
+    const typeLower = (item.type || '').toLowerCase().trim();
+    const fullText = `${titleLower} ${messageLower} ${typeLower} ${rawLinkLower}`;
+
+    // -----------------------------------------------------------------
+    // SPECIFIC DOMAIN MATCHING (CHECKED BEFORE GENERIC 'TASK')
+    // -----------------------------------------------------------------
+
+    // 1. Help Desk / Tickets / Queries
+    if (
+      rawLinkLower.includes('help') ||
+      rawLinkLower.includes('ticket') ||
+      rawLinkLower.includes('support') ||
+      fullText.includes('help request') ||
+      fullText.includes('help desk') ||
+      fullText.includes('help ticket') ||
+      fullText.includes('ticket #') ||
+      fullText.includes('ticket') ||
+      fullText.includes('help_request') ||
+      fullText.includes('reputation_gained') ||
+      titleLower.includes('help')
+    ) {
+      return '/staff/help';
+    }
+
+    // 2. Penalties / Violations / Fines
+    if (
+      rawLinkLower.includes('penalt') ||
+      rawLinkLower.includes('violation') ||
+      fullText.includes('penalty') ||
+      fullText.includes('penalties') ||
+      fullText.includes('penalized') ||
+      fullText.includes('violation') ||
+      fullText.includes('fine issued') ||
+      fullText.includes('penalty_issued') ||
+      fullText.includes('penalty_waived') ||
+      titleLower.includes('penalty') ||
+      titleLower.includes('violation')
+    ) {
+      return '/staff/penalty';
+    }
+
+    // 3. Attendance / Shift / Punch
+    if (
+      rawLinkLower.includes('attendance') ||
+      rawLinkLower.includes('punch') ||
+      rawLinkLower.includes('clock') ||
+      rawLinkLower.includes('shift') ||
+      fullText.includes('attendance') ||
+      fullText.includes('missed punch') ||
+      fullText.includes('checkout alert') ||
+      fullText.includes('checkin') ||
+      fullText.includes('checkout') ||
+      fullText.includes('clock-in') ||
+      fullText.includes('clock-out') ||
+      fullText.includes('shift timing') ||
+      titleLower.includes('attendance')
+    ) {
+      return '/staff/attendance';
+    }
+
+    // 4. Leave / Time Off / Vacation
+    if (
+      rawLinkLower.includes('leave') ||
+      rawLinkLower.includes('timeoff') ||
+      fullText.includes('leave request') ||
+      fullText.includes('leave application') ||
+      fullText.includes('leave approved') ||
+      fullText.includes('leave rejected') ||
+      fullText.includes('leave balance') ||
+      fullText.includes('time off') ||
+      fullText.includes('time-off') ||
+      fullText.includes('casual leave') ||
+      fullText.includes('sick leave') ||
+      fullText.includes('earned leave') ||
+      titleLower.includes('leave')
+    ) {
+      return '/staff/leave';
+    }
+
+    // 5. Grievance / Complaints
+    if (
+      rawLinkLower.includes('grievance') ||
+      rawLinkLower.includes('complaint') ||
+      fullText.includes('grievance') ||
+      fullText.includes('complaint') ||
+      fullText.includes('dispute') ||
+      titleLower.includes('grievance') ||
+      titleLower.includes('complaint')
+    ) {
+      return '/staff/grievance';
+    }
+
+    // 6. Reimbursements / Claims / Expenses
+    if (
+      rawLinkLower.includes('reimburse') ||
+      rawLinkLower.includes('claim') ||
+      rawLinkLower.includes('expense') ||
+      fullText.includes('reimbursement') ||
+      fullText.includes('claim submitted') ||
+      fullText.includes('claim approved') ||
+      fullText.includes('claim rejected') ||
+      fullText.includes('expense claim') ||
+      titleLower.includes('claim') ||
+      titleLower.includes('reimbursement')
+    ) {
+      return '/staff/reimbursement';
+    }
+
+    // 7. Payroll / Salary / Payslips
+    if (
+      rawLinkLower.includes('payroll') ||
+      rawLinkLower.includes('salary') ||
+      rawLinkLower.includes('payslip') ||
+      fullText.includes('payroll') ||
+      fullText.includes('salary slip') ||
+      fullText.includes('payslip') ||
+      fullText.includes('salary structure') ||
+      fullText.includes('salary generated') ||
+      titleLower.includes('payroll') ||
+      titleLower.includes('salary')
+    ) {
+      return '/staff/payroll';
+    }
+
+    // 8. Memo
+    if (
+      rawLinkLower.includes('memo') ||
+      fullText.includes('memo issued') ||
+      fullText.includes('memorandum') ||
+      fullText.includes('memo') ||
+      titleLower.includes('memo')
+    ) {
+      return '/staff/memo';
+    }
+
+    // 9. Chat / Direct Messages
+    if (
+      rawLinkLower.includes('chat') ||
+      rawLinkLower.includes('message') ||
+      fullText.includes('chat_new_message') ||
+      fullText.includes('sent you a message') ||
+      fullText.includes('new message from') ||
+      titleLower.includes('chat') ||
+      titleLower.includes('message')
+    ) {
+      return '/staff/chat';
+    }
+
+    // 10. Appointments / Meetings / Calendar
+    if (
+      rawLinkLower.includes('appointment') ||
+      rawLinkLower.includes('calendar') ||
+      rawLinkLower.includes('meeting') ||
+      fullText.includes('appointment booked') ||
+      fullText.includes('appointment request') ||
+      fullText.includes('appointment cancelled') ||
+      fullText.includes('calendar event') ||
+      fullText.includes('meeting scheduled') ||
+      titleLower.includes('appointment') ||
+      titleLower.includes('meeting')
+    ) {
+      return '/staff/appointment';
+    }
+
+    // 11. Leads / CRM
+    if (
+      rawLinkLower.includes('lead') ||
+      rawLinkLower.includes('crm') ||
+      rawLinkLower.includes('deal') ||
+      fullText.includes('lead assigned') ||
+      fullText.includes('crm opportunity') ||
+      fullText.includes('new lead') ||
+      titleLower.includes('lead')
+    ) {
+      return '/staff/leads';
+    }
+
+    // 12. Office Documents
+    if (
+      rawLinkLower.includes('office-doc') ||
+      rawLinkLower.includes('officedoc') ||
+      fullText.includes('office doc') ||
+      fullText.includes('document signed') ||
+      fullText.includes('new company policy') ||
+      titleLower.includes('document')
+    ) {
+      return '/staff/office-docs';
+    }
+
+    // 13. Assets / Inventory
+    if (
+      rawLinkLower.includes('asset') ||
+      rawLinkLower.includes('inventory') ||
+      fullText.includes('asset assigned') ||
+      fullText.includes('asset returned') ||
+      fullText.includes('inventory request') ||
+      titleLower.includes('asset')
+    ) {
+      return '/staff/assets';
+    }
+
+    // 14. Profile / Password / Settings
+    if (
+      rawLinkLower.includes('profile') ||
+      rawLinkLower.includes('password') ||
+      rawLinkLower.includes('settings') ||
+      fullText.includes('password reset') ||
+      fullText.includes('profile updated') ||
+      titleLower.includes('profile') ||
+      titleLower.includes('password')
+    ) {
+      return '/staff/profile';
+    }
+
+    // 15. Tasks (Delegation, Checklist, FMS)
+    // Evaluated only if not belonging to specific domains above
+    if (
+      rawLinkLower.includes('delegat') ||
+      rawLinkLower.includes('checklist') ||
+      rawLinkLower.includes('fms') ||
+      rawLinkLower.includes('workflow') ||
+      rawLinkLower.includes('task') ||
+      fullText.includes('delegat') ||
+      fullText.includes('checklist') ||
+      fullText.includes('fms') ||
+      fullText.includes('workflow') ||
+      fullText.includes('task assigned') ||
+      fullText.includes('task completed') ||
+      fullText.includes('task delayed') ||
+      fullText.includes('task')
+    ) {
+      return '/staff/tasks';
+    }
+
+    // General fallback: Staff Home
+    return '/staff';
+  };
+
+  /**
+   * Action when clicking anywhere on a notification item:
+   * Marks as read, closes modal, and navigates to the relevant screen.
+   */
+  const handleNotificationPress = (item: AppNotification) => {
+    try {
+      if (!item.isRead && markAsRead) {
+        markAsRead(item.id);
+      }
+    } catch (e) {
+      console.warn('markAsRead error:', e);
+    }
+
+    closeWithAnimation();
+
+    try {
+      const targetRoute = resolveNotificationRoute(item);
+      if (targetRoute) {
+        if (targetRoute.startsWith('http://') || targetRoute.startsWith('https://')) {
+          Linking.openURL(targetRoute).catch(() => {});
+        } else {
+          router.push(targetRoute as any);
+        }
+      }
+    } catch (err) {
+      console.warn('Notification navigation error:', err);
+    }
+  };
+
+  const safeList = Array.isArray(notifications) ? notifications : [];
 
   return (
     <Modal
@@ -241,14 +484,14 @@ export const NotificationModal: React.FC<NotificationModalProps> = ({
           style={[
             styles.modalSheet,
             {
-              backgroundColor: theme.card,
-              borderTopColor: theme.border,
+              backgroundColor: isDark ? theme.card : '#fffdf9',
+              borderTopColor: isDark ? '#334155' : '#e2e8f0',
               transform: [{ translateY: slideAnim }],
             },
           ]}
           {...panResponder.panHandlers}
         >
-          {/* Drag Handle (Swiping/dragging down closes the sheet) */}
+          {/* Drag Handle */}
           <View style={styles.handleContainer}>
             <View
               style={[
@@ -262,7 +505,9 @@ export const NotificationModal: React.FC<NotificationModalProps> = ({
           <View
             style={[
               styles.modalHeader,
-              { borderBottomColor: theme.border },
+              {
+                borderBottomColor: isDark ? '#334155' : '#e5e7eb',
+              },
             ]}
           >
             <View style={styles.headerTitleRow}>
@@ -279,7 +524,7 @@ export const NotificationModal: React.FC<NotificationModalProps> = ({
             </View>
 
             <View style={styles.headerActionsRow}>
-              {unreadCount > 0 && (
+              {unreadCount > 0 && markAllAsRead && (
                 <TouchableOpacity
                   style={[
                     styles.markAllBtn,
@@ -301,84 +546,17 @@ export const NotificationModal: React.FC<NotificationModalProps> = ({
                 onPress={closeWithAnimation}
                 style={[
                   styles.closeBtn,
-                  { backgroundColor: theme.headerBg },
+                  {
+                    backgroundColor: isDark
+                      ? 'rgba(255, 255, 255, 0.08)'
+                      : 'rgba(0, 0, 0, 0.05)',
+                  },
                 ]}
                 hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
               >
                 <Feather name="x" size={18} color={theme.textSecondary} />
               </TouchableOpacity>
             </View>
-          </View>
-
-          {/* Filter Tabs */}
-          <View
-            style={[
-              styles.filterBar,
-              {
-                backgroundColor: theme.headerBg,
-                borderBottomColor: theme.border,
-              },
-            ]}
-          >
-            <TouchableOpacity
-              style={[
-                styles.tabBtn,
-                activeTab === 'ALL' && [
-                  styles.tabBtnActive,
-                  {
-                    backgroundColor: theme.card,
-                    borderColor: theme.border,
-                  },
-                ],
-              ]}
-              activeOpacity={0.7}
-              onPress={() => setActiveTab('ALL')}
-            >
-              <Text
-                style={[
-                  styles.tabBtnText,
-                  {
-                    color:
-                      activeTab === 'ALL'
-                        ? Brand.orange
-                        : theme.textSecondary,
-                    fontWeight: activeTab === 'ALL' ? '700' : '500',
-                  },
-                ]}
-              >
-                All ({notifications.length})
-              </Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              style={[
-                styles.tabBtn,
-                activeTab === 'UNREAD' && [
-                  styles.tabBtnActive,
-                  {
-                    backgroundColor: theme.card,
-                    borderColor: theme.border,
-                  },
-                ],
-              ]}
-              activeOpacity={0.7}
-              onPress={() => setActiveTab('UNREAD')}
-            >
-              <Text
-                style={[
-                  styles.tabBtnText,
-                  {
-                    color:
-                      activeTab === 'UNREAD'
-                        ? Brand.orange
-                        : theme.textSecondary,
-                    fontWeight: activeTab === 'UNREAD' ? '700' : '500',
-                  },
-                ]}
-              >
-                Unread ({unreadCount})
-              </Text>
-            </TouchableOpacity>
           </View>
 
           {/* Notifications Scrollable List */}
@@ -397,17 +575,23 @@ export const NotificationModal: React.FC<NotificationModalProps> = ({
               }
             }}
           >
-            {isLoading && notifications.length === 0 ? (
-              <SkeletonLoader type="list" count={4} />
-            ) : filteredList.length === 0 ? (
+            {isLoading && safeList.length === 0 ? (
+              <View style={{ paddingHorizontal: 20, paddingTop: 16 }}>
+                <SkeletonLoader type="list" count={4} />
+              </View>
+            ) : safeList.length === 0 ? (
               <View style={styles.emptyContainer}>
                 <View
                   style={[
                     styles.emptyIconCircle,
-                    { backgroundColor: theme.headerBg },
+                    {
+                      backgroundColor: isDark
+                        ? 'rgba(255, 255, 255, 0.06)'
+                        : 'rgba(0, 0, 0, 0.04)',
+                    },
                   ]}
                 >
-                  <Feather name="bell" size={30} color={theme.textMuted} />
+                  <Feather name="bell" size={28} color={theme.textMuted} />
                 </View>
                 <Text style={[styles.emptyTitle, { color: theme.text }]}>
                   You're all caught up!
@@ -415,83 +599,52 @@ export const NotificationModal: React.FC<NotificationModalProps> = ({
                 <Text
                   style={[styles.emptySubtitle, { color: theme.textSecondary }]}
                 >
-                  {activeTab === 'UNREAD'
-                    ? 'No unread notifications.'
-                    : 'No notifications to show right now.'}
+                  No notifications to show right now.
                 </Text>
               </View>
             ) : (
-              filteredList.map((item: AppNotification) => {
-                const isExpanded = expandedId === item.id;
-                const iconConfig = getIconConfig(item.type);
-                const cleanMessage = stripHtml(item.message);
+              safeList.map((item: AppNotification, index: number) => {
+                if (!item || !item.id) return null;
+                const cleanMessage = stripHtml(String(item.message || ''));
+                const isLast = index === safeList.length - 1;
 
                 return (
-                  <TouchableOpacity
-                    key={item.id}
-                    style={[
-                      styles.notificationCard,
-                      {
-                        backgroundColor: !item.isRead
-                          ? isDark
-                            ? 'rgba(249,115,22,0.06)'
-                            : '#ffffff'
-                          : theme.headerBg,
-                        borderColor: !item.isRead
-                          ? isDark
-                            ? 'rgba(249,115,22,0.2)'
-                            : '#fed7aa'
-                          : theme.border,
-                      },
-                    ]}
-                    activeOpacity={0.7}
-                    onPress={() => {
-                      toggleExpand(item.id);
-                      if (!item.isRead) {
-                        markAsRead(item.id);
-                      }
-                    }}
-                  >
-                    {/* Unread Left Orange Accent Stripe */}
-                    {!item.isRead && (
-                      <View style={styles.unreadStripe} />
-                    )}
-
-                    <View style={styles.cardMain}>
-                      {/* Icon */}
-                      <View
-                        style={[
-                          styles.iconBox,
-                          { backgroundColor: iconConfig.bg },
-                        ]}
-                      >
-                        <Feather
-                          name={iconConfig.icon}
-                          size={15}
-                          color={iconConfig.color}
-                        />
-                      </View>
-
-                      {/* Content Column */}
-                      <View style={styles.contentCol}>
-                        <View style={styles.cardHeaderRow}>
-                          <Text
-                            style={[
-                              styles.cardTitle,
-                              {
-                                color: theme.text,
-                                fontWeight: !item.isRead ? '800' : '600',
-                              },
-                            ]}
-                            numberOfLines={isExpanded ? undefined : 1}
-                          >
-                            {item.title}
-                          </Text>
-
-                          <View style={styles.timeRow}>
-                            {!item.isRead && (
-                              <View style={styles.unreadDot} />
-                            )}
+                  <View key={item.id}>
+                    <TouchableOpacity
+                      style={[
+                        styles.notificationItem,
+                        {
+                          backgroundColor: !item.isRead
+                            ? isDark
+                              ? 'rgba(249, 115, 22, 0.08)'
+                              : '#fff8f1'
+                            : 'transparent',
+                        },
+                      ]}
+                      activeOpacity={0.65}
+                      onPress={() => handleNotificationPress(item)}
+                    >
+                      <View style={styles.itemRow}>
+                        <View style={styles.itemContent}>
+                          {/* Top Row: Title + Time */}
+                          <View style={styles.itemHeaderRow}>
+                            <View style={styles.titleWithDot}>
+                              {!item.isRead && (
+                                <View style={styles.unreadDot} />
+                              )}
+                              <Text
+                                style={[
+                                  styles.itemTitle,
+                                  {
+                                    color: theme.text,
+                                    fontWeight: !item.isRead ? '700' : '600',
+                                  },
+                                ]}
+                                numberOfLines={1}
+                              >
+                                {item.title}
+                              </Text>
+                            </View>
                             <Text
                               style={[
                                 styles.timeAgoText,
@@ -501,135 +654,82 @@ export const NotificationModal: React.FC<NotificationModalProps> = ({
                               {formatTimeAgo(item.createdAt)}
                             </Text>
                           </View>
+
+                          {/* Message Body */}
+                          <Text
+                            style={[
+                              styles.itemMessage,
+                              {
+                                color: !item.isRead
+                                  ? theme.text
+                                  : theme.textSecondary,
+                              },
+                            ]}
+                            numberOfLines={3}
+                          >
+                            {cleanMessage}
+                          </Text>
+
+                          {/* Attachments if any */}
+                          {item.attachments && item.attachments.length > 0 && (
+                            <View style={styles.attachmentsRow}>
+                              {item.attachments.map((file, fIdx) => (
+                                <TouchableOpacity
+                                  key={fIdx}
+                                  style={[
+                                    styles.attachmentChip,
+                                    {
+                                      backgroundColor: isDark
+                                        ? 'rgba(255, 255, 255, 0.06)'
+                                        : '#ffffff',
+                                      borderColor: isDark ? '#374151' : '#e2e8f0',
+                                    },
+                                  ]}
+                                  onPress={() => handleOpenLink(file.url)}
+                                >
+                                  <Feather
+                                    name="paperclip"
+                                    size={11}
+                                    color={Brand.orange}
+                                  />
+                                  <Text
+                                    style={[
+                                      styles.attachmentName,
+                                      { color: theme.text },
+                                    ]}
+                                    numberOfLines={1}
+                                  >
+                                    {file.name || 'Attachment'}
+                                  </Text>
+                                </TouchableOpacity>
+                              ))}
+                            </View>
+                          )}
                         </View>
 
-                        {/* Message */}
-                        <Text
-                          style={[
-                            styles.cardMessage,
-                            {
-                              color: !item.isRead
-                                ? theme.text
-                                : theme.textSecondary,
-                            },
-                          ]}
-                          numberOfLines={isExpanded ? undefined : 2}
-                        >
-                          {cleanMessage}
-                        </Text>
-
-                        {/* Attachments if any */}
-                        {item.attachments && item.attachments.length > 0 && (
-                          <View style={styles.attachmentsRow}>
-                            {item.attachments.map((file, fIdx) => (
-                              <TouchableOpacity
-                                key={fIdx}
-                                style={[
-                                  styles.attachmentChip,
-                                  {
-                                    backgroundColor: theme.card,
-                                    borderColor: theme.border,
-                                  },
-                                ]}
-                                onPress={() => handleOpenLink(file.url)}
-                              >
-                                <Feather
-                                  name="paperclip"
-                                  size={11}
-                                  color={Brand.orange}
-                                />
-                                <Text
-                                  style={[
-                                    styles.attachmentName,
-                                    { color: theme.text },
-                                  ]}
-                                  numberOfLines={1}
-                                >
-                                  {file.name || 'Attachment'}
-                                </Text>
-                              </TouchableOpacity>
-                            ))}
-                          </View>
-                        )}
-
-                        {/* Action Link (if provided) */}
-                        {item.link ? (
-                          <TouchableOpacity
-                            style={styles.linkRow}
-                            onPress={() => handleOpenLink(item.link)}
-                          >
-                            <Text style={styles.linkText}>View Details</Text>
-                            <Feather
-                              name="arrow-right"
-                              size={12}
-                              color={Brand.orange}
-                            />
-                          </TouchableOpacity>
-                        ) : null}
-
-                        {/* Expanded Actions */}
-                        {isExpanded && (
-                          <View
-                            style={[
-                              styles.expandedFooter,
-                              { borderTopColor: theme.border },
-                            ]}
-                          >
-                            {!item.isRead ? (
-                              <TouchableOpacity
-                                style={styles.markReadTextBtn}
-                                onPress={() => markAsRead(item.id)}
-                              >
-                                <Feather
-                                  name="check"
-                                  size={12}
-                                  color={Brand.orange}
-                                />
-                                <Text style={styles.markReadText}>
-                                  Mark as read
-                                </Text>
-                              </TouchableOpacity>
-                            ) : (
-                              <View style={styles.readStatusRow}>
-                                <Feather
-                                  name="check-circle"
-                                  size={12}
-                                  color="#10b981"
-                                />
-                                <Text
-                                  style={[
-                                    styles.readStatusText,
-                                    { color: theme.textSecondary },
-                                  ]}
-                                >
-                                  Read
-                                </Text>
-                              </View>
-                            )}
-
-                            <TouchableOpacity
-                              onPress={() => toggleExpand(item.id)}
-                              style={styles.collapseBtn}
-                            >
-                              <Text
-                                style={[
-                                  styles.collapseBtnText,
-                                  { color: theme.textSecondary },
-                                ]}
-                              >
-                                Less
-                              </Text>
-                              <Feather
-                                name="chevron-up"
-                                size={12}
-                                color={theme.textSecondary}
-                              />
-                            </TouchableOpacity>
-                          </View>
-                        )}
+                        <Feather
+                          name="chevron-right"
+                          size={16}
+                          color={isDark ? '#64748b' : '#94a3b8'}
+                          style={styles.chevronIcon}
+                        />
                       </View>
-                    </View>
-                  </TouchableOpacity>
+                    </TouchableOpacity>
+
+                    {/* Clear divider line between items */}
+                    {!isLast && (
+                      <View
+                        style={[
+                          styles.dividerLine,
+                          {
+                            backgroundColor: isDark
+                              ? 'rgba(255, 255, 255, 0.08)'
+                              : '#e5e7eb',
+                          },
+                        ]}
+                      />
+                    )}
+                  </View>
                 );
               })
             )}
@@ -651,6 +751,7 @@ const styles = StyleSheet.create({
     borderTopWidth: 1,
     maxHeight: '85%',
     minHeight: 380,
+    overflow: 'hidden',
     paddingBottom: Platform.OS === 'ios' ? 36 : 22,
     ...Platform.select({
       ios: {
@@ -680,7 +781,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: 20,
-    paddingVertical: 12,
+    paddingVertical: 14,
     borderBottomWidth: 1,
   },
   headerTitleRow: {
@@ -729,39 +830,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  filterBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 16,
-    paddingVertical: 8,
-    gap: 8,
-    borderBottomWidth: 1,
-  },
-  tabBtn: {
-    paddingHorizontal: 12,
-    paddingVertical: 5,
-    borderRadius: 12,
-  },
-  tabBtnActive: {
-    borderWidth: 1,
-  },
-  tabBtnText: {
-    fontSize: 12,
-  },
   scrollList: {
-    paddingHorizontal: 16,
-    paddingTop: 10,
-    paddingBottom: 30,
-    gap: 8,
-  },
-  loadingBox: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: 50,
-    gap: 8,
-  },
-  loadingText: {
-    fontSize: 13,
+    paddingTop: 0,
+    paddingBottom: 40,
   },
   emptyContainer: {
     alignItems: 'center',
@@ -786,68 +857,54 @@ const styles = StyleSheet.create({
     fontSize: 12,
     textAlign: 'center',
   },
-  notificationCard: {
-    borderRadius: 14,
-    borderWidth: 1,
-    position: 'relative',
-    overflow: 'hidden',
-    padding: 12,
+  notificationItem: {
+    paddingVertical: 14,
+    paddingHorizontal: 20,
   },
-  unreadStripe: {
-    position: 'absolute',
-    left: 0,
-    top: 0,
-    bottom: 0,
-    width: 4,
-    backgroundColor: Brand.orange,
+  dividerLine: {
+    height: 1,
+    marginHorizontal: 16,
   },
-  cardMain: {
+  itemRow: {
     flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: 10,
-    paddingLeft: 4,
-  },
-  iconBox: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
     alignItems: 'center',
-    justifyContent: 'center',
-    marginTop: 2,
+    justifyContent: 'space-between',
+    gap: 12,
   },
-  contentCol: {
+  itemContent: {
     flex: 1,
   },
-  cardHeaderRow: {
+  itemHeaderRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: 8,
-    marginBottom: 2,
+    marginBottom: 4,
   },
-  cardTitle: {
-    fontSize: 13,
-    flex: 1,
-  },
-  timeRow: {
+  titleWithDot: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
+    gap: 8,
+    flex: 1,
   },
-  unreadDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-    backgroundColor: Brand.orange,
+  itemTitle: {
+    fontSize: 13.5,
+    letterSpacing: -0.2,
+    flex: 1,
   },
   timeAgoText: {
-    fontSize: 10,
+    fontSize: 10.5,
     fontWeight: '500',
   },
-  cardMessage: {
+  itemMessage: {
     fontSize: 12,
-    lineHeight: 17,
-    marginTop: 2,
+    lineHeight: 18,
+  },
+  unreadDot: {
+    width: 7,
+    height: 7,
+    borderRadius: 3.5,
+    backgroundColor: Brand.orange,
   },
   attachmentsRow: {
     flexDirection: 'row',
@@ -869,52 +926,7 @@ const styles = StyleSheet.create({
     fontSize: 10,
     fontWeight: '600',
   },
-  linkRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    marginTop: 6,
-  },
-  linkText: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: Brand.orange,
-  },
-  expandedFooter: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginTop: 10,
-    paddingTop: 8,
-    borderTopWidth: 1,
-  },
-  markReadTextBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-  },
-  markReadText: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: Brand.orange,
-  },
-  readStatusRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-  },
-  readStatusText: {
-    fontSize: 11,
-    fontWeight: '600',
-  },
-  collapseBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 2,
-  },
-  collapseBtnText: {
-    fontSize: 11,
-    fontWeight: '500',
+  chevronIcon: {
+    marginLeft: 4,
   },
 });
-

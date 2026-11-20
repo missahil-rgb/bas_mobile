@@ -1,3 +1,5 @@
+import { fmsService } from '../../../services/fmsService';
+
 export interface ChecklistTask {
   id: string;
   masterId?: string;
@@ -187,6 +189,112 @@ export const FALLBACK_FMS_TASKS: FmsTaskItem[] = [];
 // SERVICE API METHODS
 // ============================================================================
 export const taskTabService = {
+  // --- COMBINED PENDING COUNTS ---
+  getPendingTaskCounts: async (
+    apiUrl: string,
+    token: string
+  ): Promise<{ checklist: number; delegation: number; fms: number; total: number }> => {
+    try {
+      const res = await fetch(`${apiUrl}/tasks/pending-counts?_t=${Date.now()}`, {
+        headers: getHeaders(token),
+      });
+      if (res.ok) {
+        const json = await res.json();
+        const data = json?.data || json;
+        if (data && typeof data.checklist === 'number') {
+          return {
+            checklist: data.checklist || 0,
+            delegation: data.delegation || 0,
+            fms: data.fms || 0,
+            total: (data.checklist || 0) + (data.delegation || 0) + (data.fms || 0),
+          };
+        }
+      }
+    } catch (e) {
+      console.warn('API getPendingTaskCounts error, falling back to parallel fetch:', e);
+    }
+
+    // Fallback: fetch directly from individual services in parallel
+    try {
+      const [chkList, delList, fmsList] = await Promise.allSettled([
+        taskTabService.getChecklistTasks(apiUrl, token, 'ALL'),
+        taskTabService.getDelegations(apiUrl, token, 'received'),
+        fmsService.getMyTasks(apiUrl, token),
+      ]);
+
+      const chkActive =
+        chkList.status === 'fulfilled' && Array.isArray(chkList.value)
+          ? chkList.value.filter((t) => {
+              const s = (t.status || '').toUpperCase();
+              return s !== 'COMPLETED' && s !== 'CANCELLED';
+            }).length
+          : 0;
+
+      const delActive =
+        delList.status === 'fulfilled' && Array.isArray(delList.value)
+          ? delList.value.filter((t) => {
+              const s = (t.status || '').toUpperCase();
+              return s !== 'COMPLETED' && s !== 'CANCELLED';
+            }).length
+          : 0;
+
+      const fmsActive =
+        fmsList.status === 'fulfilled' && Array.isArray(fmsList.value)
+          ? fmsList.value.filter((t: any) => {
+              const s = String(t?.status || '').toUpperCase();
+              return s === 'PENDING' || s === 'PENDING_WITH_ME' || (s !== 'COMPLETED' && s !== 'DONE');
+            }).length
+          : 0;
+
+      return {
+        checklist: chkActive,
+        delegation: delActive,
+        fms: fmsActive,
+        total: chkActive + delActive + fmsActive,
+      };
+    } catch {
+      return { checklist: 0, delegation: 0, fms: 0, total: 0 };
+    }
+  },
+
+  // --- TODAY DUE TASKS ---
+  getTodayDueTasks: async (
+    apiUrl: string,
+    token: string
+  ): Promise<{
+    counts: {
+      total: number;
+      completed: number;
+      delayed: number;
+      pending: number;
+      breakdown?: {
+        checklist: { total: number; completed: number; delayed: number; pending: number };
+        delegation: { total: number; completed: number; delayed: number; pending: number };
+        fms: { total: number; completed: number; delayed: number; pending: number };
+      };
+    };
+    tasks: any[];
+  }> => {
+    try {
+      const res = await fetch(`${apiUrl}/tasks/today-due?_t=${Date.now()}`, {
+        headers: getHeaders(token),
+      });
+      if (res.ok) {
+        const json = await res.json();
+        const payload = json?.data || json;
+        if (payload && payload.counts) {
+          return payload;
+        }
+      }
+    } catch (e) {
+      console.warn('API getTodayDueTasks error:', e);
+    }
+    return {
+      counts: { total: 0, completed: 0, delayed: 0, pending: 0 },
+      tasks: [],
+    };
+  },
+
   // --- CHECKLIST ---
   getChecklistTasks: async (
     apiUrl: string,

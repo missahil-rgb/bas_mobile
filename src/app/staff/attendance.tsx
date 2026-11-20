@@ -106,10 +106,10 @@ export default function StaffAttendanceScreen() {
   // Load public IP
   useEffect(() => {
     attendanceService
-      .fetchPublicIp()
+      .fetchPublicIp(apiUrl)
       .then((ip) => setCurrentIp(ip))
       .catch(() => setCurrentIp('Offline'));
-  }, []);
+  }, [apiUrl]);
 
   // Fetch all attendance data
   const loadData = useCallback(
@@ -198,6 +198,17 @@ export default function StaffAttendanceScreen() {
     hapticFeedback.punchIn();
     setActionLoading(true);
     try {
+      let liveIp = currentIp;
+      if (selectedMode === 'IP_BASED' || !liveIp || liveIp === 'Offline') {
+        try {
+          const fresh = await attendanceService.fetchPublicIp(apiUrl);
+          if (fresh && fresh !== 'Offline') {
+            liveIp = fresh;
+            setCurrentIp(fresh);
+          }
+        } catch {}
+      }
+
       let locationPayload: any = {};
       if (selectedMode === 'GEO_FENCE' || selectedMode === 'FIELD_LOCATION') {
         setIsGpsLocating(true);
@@ -214,7 +225,7 @@ export default function StaffAttendanceScreen() {
 
       await attendanceService.clockIn(apiUrl, token, {
         markMode: selectedMode,
-        clientIp: currentIp,
+        clientIp: liveIp,
         deviceInfo: Platform.OS === 'ios' ? 'iOS BAS App' : 'Android BAS App',
         ...locationPayload,
       });
@@ -250,6 +261,17 @@ export default function StaffAttendanceScreen() {
     hapticFeedback.punchOut();
     setActionLoading(true);
     try {
+      let liveIp = currentIp;
+      if (selectedMode === 'IP_BASED' || !liveIp || liveIp === 'Offline') {
+        try {
+          const fresh = await attendanceService.fetchPublicIp(apiUrl);
+          if (fresh && fresh !== 'Offline') {
+            liveIp = fresh;
+            setCurrentIp(fresh);
+          }
+        } catch {}
+      }
+
       let locationPayload: any = {};
       if (selectedMode === 'GEO_FENCE' || selectedMode === 'FIELD_LOCATION') {
         setIsGpsLocating(true);
@@ -266,7 +288,7 @@ export default function StaffAttendanceScreen() {
 
       await attendanceService.clockOut(apiUrl, token, todayRecord.id, {
         markMode: selectedMode,
-        clientIp: currentIp,
+        clientIp: liveIp,
         deviceInfo: Platform.OS === 'ios' ? 'iOS BAS App' : 'Android BAS App',
         ...locationPayload,
       });

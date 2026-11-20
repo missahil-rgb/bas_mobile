@@ -40,7 +40,12 @@ export const DelegationTab: React.FC<DelegationTabProps> = ({
   onCountsChange,
 }) => {
   const { theme, isDark } = useTheme();
-  const { user } = useAuth();
+  const { user, hasCapability } = useAuth();
+
+  const canCreateDelegation = useMemo(
+    () => hasCapability('create_delegation'),
+    [hasCapability]
+  );
 
   const currentUserId = user?.id || (user as any)?.userId;
   const currentEmployeeId = user?.employeeId || user?.employee?.id;
@@ -418,15 +423,17 @@ export const DelegationTab: React.FC<DelegationTabProps> = ({
           {hasDateRange && <View style={styles.activeDot} />}
         </TouchableOpacity>
 
-        {/* New Delegation Button */}
-        <TouchableOpacity
-          style={[styles.newDelegationBtn, { backgroundColor: Brand.orange }]}
-          onPress={() => setIsCreateModalOpen(true)}
-          activeOpacity={0.8}
-        >
-          <Feather name="plus" size={15} color="#ffffff" />
-          <Text style={styles.newDelegationBtnText}>New</Text>
-        </TouchableOpacity>
+        {/* New Delegation Button (Only shown if assigned role has capability 'create_delegation') */}
+        {canCreateDelegation && (
+          <TouchableOpacity
+            style={[styles.newDelegationBtn, { backgroundColor: Brand.orange }]}
+            onPress={() => setIsCreateModalOpen(true)}
+            activeOpacity={0.8}
+          >
+            <Feather name="plus" size={15} color="#ffffff" />
+            <Text style={styles.newDelegationBtnText}>New</Text>
+          </TouchableOpacity>
+        )}
       </View>
 
       {/* Active Date Range Tag Chip (Shown only when date range filter is active) */}
@@ -781,13 +788,15 @@ export const DelegationTab: React.FC<DelegationTabProps> = ({
       )}
 
       {/* New Delegation Modal */}
-      <CreateDelegationModal
-        visible={isCreateModalOpen}
-        onClose={() => setIsCreateModalOpen(false)}
-        apiUrl={apiUrl}
-        token={token}
-        onCreated={handleNewDelegationCreated}
-      />
+      {canCreateDelegation && (
+        <CreateDelegationModal
+          visible={isCreateModalOpen}
+          onClose={() => setIsCreateModalOpen(false)}
+          apiUrl={apiUrl}
+          token={token}
+          onCreated={handleNewDelegationCreated}
+        />
+      )}
 
       {/* Date Range Calendar Modal */}
       <DateRangeCalendar

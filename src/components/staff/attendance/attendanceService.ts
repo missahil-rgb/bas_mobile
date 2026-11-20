@@ -176,8 +176,8 @@ export const attendanceService = {
     const rawList = Array.isArray(payload)
       ? payload
       : Array.isArray(payload.data)
-      ? payload.data
-      : [];
+        ? payload.data
+        : [];
 
     return rawList
       .map((item: any) => ({
@@ -198,11 +198,11 @@ export const attendanceService = {
         address: item.locationAddress || null,
         employee: item.employee
           ? {
-              id: item.employee.id,
-              firstName: item.employee.firstName || '',
-              lastName: item.employee.lastName || '',
-              designation: item.employee.designation,
-            }
+            id: item.employee.id,
+            firstName: item.employee.firstName || '',
+            lastName: item.employee.lastName || '',
+            designation: item.employee.designation,
+          }
           : undefined,
       }))
       .filter((r: AttendanceRecord) => r.id && r.date)
@@ -247,8 +247,8 @@ export const attendanceService = {
           typeof raw.isAttendanceRequired === 'boolean'
             ? raw.isAttendanceRequired
             : typeof raw.attendanceRequired === 'boolean'
-            ? raw.attendanceRequired
-            : true,
+              ? raw.attendanceRequired
+              : true,
         allowedModes:
           allowedModes.length > 0
             ? allowedModes
@@ -263,12 +263,12 @@ export const attendanceService = {
         overtimeThresholdHours: raw.overtimeThresholdHours ?? null,
         assignedOfficeLocation: raw.assignedOfficeLocation
           ? {
-              id: String(raw.assignedOfficeLocation.id || ''),
-              name: String(raw.assignedOfficeLocation.name || 'Office Location'),
-              latitude: Number(raw.assignedOfficeLocation.latitude || 0),
-              longitude: Number(raw.assignedOfficeLocation.longitude || 0),
-              radius: Number(raw.assignedOfficeLocation.radius || 50),
-            }
+            id: String(raw.assignedOfficeLocation.id || ''),
+            name: String(raw.assignedOfficeLocation.name || 'Office Location'),
+            latitude: Number(raw.assignedOfficeLocation.latitude || 0),
+            longitude: Number(raw.assignedOfficeLocation.longitude || 0),
+            radius: Number(raw.assignedOfficeLocation.radius || 50),
+          }
           : null,
       };
     } catch {
@@ -309,9 +309,16 @@ export const attendanceService = {
     token: string,
     payload: ClockActionPayload
   ): Promise<any> {
+    const headers: Record<string, string> = {
+      ...authHeaders(token),
+    };
+    if (payload.clientIp && payload.clientIp !== 'Offline' && payload.clientIp !== 'Detecting...') {
+      headers['x-client-ip'] = payload.clientIp;
+    }
+
     const res = await fetch(`${apiUrl}/attendance`, {
       method: 'POST',
-      headers: authHeaders(token),
+      headers,
       body: JSON.stringify({
         checkInTime: new Date().toISOString(),
         status: 'PRESENT',
@@ -332,9 +339,16 @@ export const attendanceService = {
     attendanceId: string,
     payload: ClockActionPayload
   ): Promise<any> {
+    const headers: Record<string, string> = {
+      ...authHeaders(token),
+    };
+    if (payload.clientIp && payload.clientIp !== 'Offline' && payload.clientIp !== 'Detecting...') {
+      headers['x-client-ip'] = payload.clientIp;
+    }
+
     const res = await fetch(`${apiUrl}/attendance/${attendanceId}/checkout`, {
       method: 'PATCH',
-      headers: authHeaders(token),
+      headers,
       body: JSON.stringify({
         checkOutTime: new Date().toISOString(),
         ...payload,
@@ -348,14 +362,40 @@ export const attendanceService = {
     return data;
   },
 
-  async fetchPublicIp(): Promise<string> {
-    try {
-      const res = await fetch('https://api.ipify.org?format=json');
-      const data = await res.json();
-      return data?.ip || '';
-    } catch {
-      return '';
+  async fetchPublicIp(apiUrl?: string): Promise<string> {
+    const fetchWithTimeout = async (url: string, timeoutMs = 3000): Promise<string> => {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), timeoutMs);
+      try {
+        const res = await fetch(url, { signal: controller.signal });
+        if (!res.ok) return '';
+        const data = await res.json();
+        return (data?.ip || data?.data?.ip || '').trim();
+      } catch {
+        return '';
+      } finally {
+        clearTimeout(timer);
+      }
+    };
+
+    // 1. Try api.ipify.org
+    let ip = await fetchWithTimeout('https://api.ipify.org?format=json', 3000);
+    if (ip) return ip;
+
+    // 2. Try backend /attendance/my-ip if apiUrl is available
+    if (apiUrl) {
+      const cleanUrl = apiUrl.endsWith('/') ? apiUrl.slice(0, -1) : apiUrl;
+      ip = await fetchWithTimeout(`${cleanUrl}/attendance/my-ip`, 3000);
+      if (ip) return ip;
     }
+
+    // 3. Fallback to api64.ipify.org
+    ip = await fetchWithTimeout('https://api64.ipify.org?format=json', 3000);
+    if (ip) return ip;
+
+    // 4. Fallback to ipapi.co
+    ip = await fetchWithTimeout('https://ipapi.co/json/', 3000);
+    return ip || '';
   },
 
   calculateStats(
@@ -419,8 +459,8 @@ export const attendanceService = {
       daysWithWork > 0
         ? daysWithWork
         : presentCount + halfDayCount > 0
-        ? presentCount + halfDayCount
-        : 1;
+          ? presentCount + halfDayCount
+          : 1;
 
     const avgDailyMinutes =
       daysWithWork > 0 || presentCount + halfDayCount > 0

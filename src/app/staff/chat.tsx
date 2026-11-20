@@ -277,18 +277,6 @@ export default function StaffChatScreen() {
                 </View>
               )}
             </View>
-
-            {/* Action button to create new chat or group */}
-            <TouchableOpacity
-              style={[
-                styles.newChatBtn,
-                { backgroundColor: Brand.orange },
-              ]}
-              onPress={() => setIsNewChatOpen(true)}
-              activeOpacity={0.7}
-            >
-              <Feather name="plus" size={19} color="#ffffff" />
-            </TouchableOpacity>
           </View>
 
           {/* Search Input Bar */}
@@ -446,6 +434,9 @@ export default function StaffChatScreen() {
               <FlatList
                 data={filteredConversations}
                 keyExtractor={(item) => item.id}
+                contentContainerStyle={{
+                  paddingBottom: Math.max(insets.bottom, 16) + 96,
+                }}
                 renderItem={({ item }) => (
                   <ChatConversationRow
                     conversation={item}
@@ -470,7 +461,10 @@ export default function StaffChatScreen() {
 
           {/* Floating Action Button (FAB) */}
           <TouchableOpacity
-            style={styles.fabBtn}
+            style={[
+              styles.fabBtn,
+              { bottom: Math.max(insets.bottom, 16) + 82 },
+            ]}
             onPress={() => setIsNewChatOpen(true)}
             activeOpacity={0.85}
           >
@@ -659,7 +653,7 @@ const styles = StyleSheet.create({
   },
   fabBtn: {
     position: 'absolute',
-    bottom: 22,
+    bottom: 90,
     right: 20,
     width: 52,
     height: 52,
@@ -672,5 +666,6 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.35,
     shadowRadius: 8,
     elevation: 6,
+    zIndex: 99,
   },
 });

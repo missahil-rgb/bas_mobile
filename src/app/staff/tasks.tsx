@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo, useEffect, useCallback } from 'react';
 import {
   View,
   Text,
@@ -17,6 +17,7 @@ import {
   ChecklistTab,
   DelegationTab,
   FmsTaskTab,
+  taskTabService,
 } from '../../components/staff/tasks';
 
 type MainTabType = 'checklist' | 'delegation' | 'fms';
@@ -53,7 +54,7 @@ export default function StaffTasksScreen() {
     }
   }, [params?.tab, params?._t]);
 
-  // Count states from subcomponents
+  // Count states from subcomponents & backend summary
   const [checklistCounts, setChecklistCounts] = useState({
     total: 0,
     pending: 0,
@@ -74,6 +75,35 @@ export default function StaffTasksScreen() {
     completed: 0,
   });
 
+  // Automatically calculate pending counts from backend immediately when opening tasks tab
+  const fetchAllPendingCounts = useCallback(async () => {
+    if (!token || !apiUrl) return;
+    try {
+      const counts = await taskTabService.getPendingTaskCounts(apiUrl, token);
+      setChecklistCounts((prev) => ({
+        ...prev,
+        total: counts.checklist,
+        pending: counts.checklist,
+      }));
+      setDelegationCounts((prev) => ({
+        ...prev,
+        total: counts.delegation,
+        pending: counts.delegation,
+      }));
+      setFmsCounts((prev) => ({
+        ...prev,
+        total: counts.fms,
+        pending: counts.fms,
+      }));
+    } catch (e) {
+      console.warn('Failed to load pending counts on task tab open:', e);
+    }
+  }, [apiUrl, token]);
+
+  useEffect(() => {
+    fetchAllPendingCounts();
+  }, [fetchAllPendingCounts, params?._t]);
+
   const orangeAccent = Brand.orange; // #F97316
   const activeTabColor = isDark ? '#fb923c' : Brand.orange;
 
@@ -81,7 +111,7 @@ export default function StaffTasksScreen() {
     () => [
       {
         id: 'checklist' as MainTabType,
-        label: 'All Checklist',
+        label: 'Checklist',
         icon: 'check-square',
         count: checklistCounts.total,
         showBadge: checklistCounts.total > 0,

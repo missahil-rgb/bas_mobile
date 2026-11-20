@@ -7,6 +7,8 @@ import {
   View,
   ActivityIndicator,
   Alert,
+  AppState,
+  AppStateStatus,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
@@ -28,9 +30,11 @@ import {
   StaffQuickHub,
 } from '../../components/staff/home';
 import { isUserLeave } from '../../components/staff/leave';
+import { taskTabService } from '../../components/staff/tasks';
 import { SkeletonLoader } from '../../components/common';
 import { hapticFeedback } from '../../utils/haptics';
 import { connectSocket } from '../../utils/socketClient';
+import { attendanceService } from '../../components/staff/attendance/attendanceService';
 
 export default function StaffHomeScreen() {
   const { token, user, apiUrl, hasCapability } = useAuth();
@@ -76,6 +80,7 @@ export default function StaffHomeScreen() {
     delayed: 0,
     pending: 0,
   });
+  const [todayDueTasksList, setTodayDueTasksList] = useState<any[]>([]);
 
   const currentDateDisplay = new Date().toLocaleDateString('en-US', {
     weekday: 'short',
@@ -386,74 +391,16 @@ export default function StaffHomeScreen() {
         )
       );
 
-      // Calculate Today's Tasks (strictly for today)
-      const todayKey = new Date().toLocaleDateString('en-CA');
-      const nowTime = Date.now();
-      let tTotal = 0;
-      let tCompleted = 0;
-      let tDelayed = 0;
-
-      // 1. Checklist items (fetched with today's date parameter)
-      const rawChecklist = checklistRes.status === 'fulfilled'
-        ? (Array.isArray(checklistRes.value) ? checklistRes.value : (checklistRes.value as any)?.data || [])
-        : [];
-      rawChecklist.forEach((t: any) => {
-        tTotal++;
-        const st = String(t.status || '').toUpperCase();
-        if (st === 'COMPLETED') {
-          tCompleted++;
-        } else if (st === 'MISSED' || st === 'DELAYED' || st === 'OVERDUE') {
-          tDelayed++;
-        } else if (t.time || t.scheduledTime) {
-          const timeParts = (t.time || t.scheduledTime).split(':');
-          if (timeParts.length >= 2) {
-            const scheduledDate = new Date();
-            scheduledDate.setHours(parseInt(timeParts[0], 10), parseInt(timeParts[1], 10), 0, 0);
-            if (scheduledDate.getTime() < nowTime) {
-              tDelayed++;
-            }
-          }
+      // Fetch Today Due Tasks from backend (FMS counts each step individually)
+      try {
+        const todayDueRes = await taskTabService.getTodayDueTasks(apiUrl, token);
+        if (todayDueRes?.counts) {
+          setTodaysTasks(todayDueRes.counts);
+          setTodayDueTasksList(todayDueRes.tasks || []);
         }
-      });
-
-      // 2. FMS items for today
-      const rawFms = fmsRes.status === 'fulfilled'
-        ? (Array.isArray(fmsRes.value) ? fmsRes.value : (fmsRes.value as any)?.data || [])
-        : [];
-      rawFms.forEach((t: any) => {
-        const dStr = t.plannedDate || t.dueDate || t.createdAt;
-        if (!dStr || !String(dStr).startsWith(todayKey)) return;
-        tTotal++;
-        const st = String(t.status || '').toUpperCase();
-        if (st === 'COMPLETED' || st === 'DONE') {
-          tCompleted++;
-        } else if (st === 'DELAYED' || st === 'OVERDUE' || (t.dueDate && new Date(t.dueDate).getTime() < nowTime)) {
-          tDelayed++;
-        }
-      });
-
-      // 3. Delegation items for today
-      const rawDelegation = delegationRes.status === 'fulfilled'
-        ? (Array.isArray(delegationRes.value) ? delegationRes.value : (delegationRes.value as any)?.data || [])
-        : [];
-      rawDelegation.forEach((t: any) => {
-        const dStr = t.deadline || t.dueDate || t.createdAt;
-        if (!dStr || !String(dStr).startsWith(todayKey)) return;
-        tTotal++;
-        const st = String(t.status || '').toUpperCase();
-        if (st === 'COMPLETED' || st === 'DONE' || st === 'APPROVED') {
-          tCompleted++;
-        } else if (st === 'DELAYED' || st === 'OVERDUE' || (t.deadline && new Date(t.deadline).getTime() < nowTime)) {
-          tDelayed++;
-        }
-      });
-
-      setTodaysTasks({
-        total: tTotal,
-        completed: tCompleted,
-        delayed: tDelayed,
-        pending: Math.max(0, tTotal - tCompleted),
-      });
+      } catch (err) {
+        console.warn('Failed to fetch today due tasks:', err);
+      }
 
       // Process Calendar Events
       const calVal: any =
@@ -748,21 +695,53 @@ export default function StaffHomeScreen() {
     }
   }, [token, user, apiUrl, safeFetch, fetchAttendanceConfig, getCurrentWeekRange, formatRangeDisplay]);
 
-  // Initial load, IP address fetch, and periodic 60s refresh
+  // Dynamic Live IP address fetcher with fallback and state synchronization
+  const refreshIpAddress = useCallback(async (): Promise<string> => {
+    try {
+      const freshIp = await attendanceService.fetchPublicIp(apiUrl);
+      if (freshIp && freshIp.trim()) {
+        const clean = freshIp.trim();
+        setIpAddress(clean);
+        return clean;
+      }
+      setIpAddress((prev) => (prev && prev !== 'Detecting...' ? prev : 'Offline'));
+      return '';
+    } catch {
+      setIpAddress((prev) => (prev && prev !== 'Detecting...' ? prev : 'Offline'));
+      return '';
+    }
+  }, [apiUrl]);
+
+  // Dynamic AppState listener: auto-refresh IP and attendance configuration when app is resumed
   useEffect(() => {
-    fetch('https://api.ipify.org?format=json')
-      .then((res) => res.json())
-      .then((d) => setIpAddress(d.ip))
-      .catch(() => setIpAddress('Offline'));
+    const subscription = AppState.addEventListener('change', (nextState: AppStateStatus) => {
+      if (nextState === 'active') {
+        refreshIpAddress();
+        if (token) {
+          fetchData();
+          fetchAttendanceConfig();
+        }
+      }
+    });
+
+    return () => {
+      subscription.remove();
+    };
+  }, [refreshIpAddress, token, fetchData, fetchAttendanceConfig]);
+
+  // Initial load, IP address fetch, and periodic 30s refresh
+  useEffect(() => {
+    refreshIpAddress();
 
     if (token) fetchData();
 
     const interval = setInterval(() => {
+      refreshIpAddress();
       if (token) fetchData();
-    }, 60000);
+    }, 30000);
 
     return () => clearInterval(interval);
-  }, [token, fetchData]);
+  }, [token, fetchData, refreshIpAddress]);
 
   // Real-time WebSocket listener: refresh home data on FMS task completion or update
   useEffect(() => {
@@ -787,8 +766,9 @@ export default function StaffHomeScreen() {
 
   const onRefresh = useCallback(() => {
     setRefreshing(true);
+    refreshIpAddress();
     fetchData();
-  }, [fetchData]);
+  }, [fetchData, refreshIpAddress]);
 
   // Attendance Clock Action Handlers
   const todaysAttendance = data.todaysAttendance;
@@ -847,6 +827,25 @@ export default function StaffHomeScreen() {
     setActionLoading(true);
     setAttendanceError(null);
 
+    // 🔄 Real-time dynamic IP resolution right before clocking
+    // Ensures switching to office Wi-Fi while app is open immediately captures fresh office IP
+    let activeIp = ipAddress;
+    if (
+      selectedMarkMode === 'IP_BASED' ||
+      !activeIp ||
+      activeIp === 'Detecting...' ||
+      activeIp === 'Offline'
+    ) {
+      try {
+        const fresh = await refreshIpAddress();
+        if (fresh && fresh !== 'Offline') {
+          activeIp = fresh;
+        }
+      } catch {
+        // Fallback to currently available activeIp
+      }
+    }
+
     const url = isOut
       ? `${apiUrl}/attendance/${todaysAttendance.id}/checkout`
       : `${apiUrl}/attendance`;
@@ -874,18 +873,25 @@ export default function StaffHomeScreen() {
         }
       }
 
+      const requestHeaders: Record<string, string> = {
+        ...getHeaders(),
+      };
+      if (activeIp && activeIp !== 'Offline' && activeIp !== 'Detecting...') {
+        requestHeaders['x-client-ip'] = activeIp;
+      }
+
       const requestBody = isOut
         ? {
           checkOutTime: new Date().toISOString(),
           markMode: selectedMarkMode,
-          clientIp: ipAddress,
+          clientIp: activeIp,
           deviceInfo: Platform.OS === 'ios' ? 'iOS BAS App' : 'Android BAS App',
           ...locationPayload,
         }
         : {
           checkInTime: new Date().toISOString(),
           markMode: selectedMarkMode,
-          clientIp: ipAddress,
+          clientIp: activeIp,
           deviceInfo: Platform.OS === 'ios' ? 'iOS BAS App' : 'Android BAS App',
           status: 'PRESENT',
           ...locationPayload,
@@ -893,7 +899,7 @@ export default function StaffHomeScreen() {
 
       const response = await fetch(url, {
         method: isOut ? 'PATCH' : 'POST',
-        headers: getHeaders(),
+        headers: requestHeaders,
         body: JSON.stringify(requestBody),
       });
 
@@ -1182,6 +1188,7 @@ export default function StaffHomeScreen() {
             scoreDateRange={scoreDateRange}
             currentMonthAttendance={currentMonthAttendance}
             todaysTasks={todaysTasks}
+            todayDueTasksList={todayDueTasksList}
             leaveBalances={data.leaveBalances}
             totalLeaveQuota={data.totalLeaveQuota}
             totalLeaveUsed={data.totalLeaveUsed}

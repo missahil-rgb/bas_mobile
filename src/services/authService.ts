@@ -5,6 +5,9 @@ import { storage } from '../utils/storage';
 export interface LoginResponse {
   success: boolean;
   token: string;
+  refreshToken?: string;
+  expiresIn?: number;
+  sessionExpiresAt?: string;
   user: any;
 }
 
@@ -30,6 +33,7 @@ export async function loginApi(
   const baseUrl = await resolveBaseUrl();
   const url = `${baseUrl}/auth/login`;
   const isLocal = isLocalNetworkUrl(baseUrl);
+  const deviceId = await storage.getDeviceId();
 
   // If on local network or no token provided, send LOCAL_DEV_BYPASS
   const tokenToSend =
@@ -45,11 +49,15 @@ export async function loginApi(
         'Content-Type': 'application/json',
         Accept: 'application/json',
         'x-client-platform': 'mobile',
+        'x-device-id': deviceId,
       },
       body: JSON.stringify({
         identifier,
         password,
         captchaToken: tokenToSend,
+        platform: 'mobile',
+        deviceId,
+        deviceName: `${Platform.OS.toUpperCase()} App`,
       }),
     });
   } catch {
@@ -69,6 +77,97 @@ export async function loginApi(
   return data;
 }
 
+/**
+ * 🔄 RAW REFRESH API CALL
+ * Exchanges a valid refresh token for a rotated refresh token and 15-minute access token.
+ */
+export async function refreshApi(
+  refreshToken: string
+): Promise<{ success: boolean; token: string; refreshToken?: string; expiresIn: number; sessionExpiresAt?: string }> {
+  const baseUrl = await resolveBaseUrl();
+  const url = `${baseUrl}/auth/refresh`;
+  const deviceId = await storage.getDeviceId();
+
+  const response = await fetch(url, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Accept: 'application/json',
+      'x-client-platform': 'mobile',
+      'x-device-id': deviceId,
+    },
+    body: JSON.stringify({
+      refreshToken,
+      deviceId,
+    }),
+  });
+
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    throw new Error(data.error || data.message || 'Failed to refresh token');
+  }
+
+  return data;
+}
+
+// ============================================================================
+// CONCURRENCY MUTEX & TOKEN REFRESH COORDINATOR (Requirements 10 & 11)
+// Handles simultaneous refresh requests safely without multiple in-flight calls.
+// ============================================================================
+let inFlightRefreshPromise: Promise<string | null> | null = null;
+type TokenListener = (newToken: string) => void;
+const tokenListeners = new Set<TokenListener>();
+
+export function addTokenListener(listener: TokenListener) {
+  tokenListeners.add(listener);
+  return () => {
+    tokenListeners.delete(listener);
+  };
+}
+
+/**
+ * Automatically refreshes the expired access token using the SecureStore refresh token.
+ * If multiple requests trigger this concurrently, all share the same in-flight promise.
+ */
+export async function refreshAccessToken(): Promise<string | null> {
+  if (inFlightRefreshPromise) {
+    return inFlightRefreshPromise;
+  }
+
+  inFlightRefreshPromise = (async () => {
+    try {
+      const storedRefreshToken = await storage.getRefreshToken();
+      if (!storedRefreshToken) {
+        return null;
+      }
+
+      const res = await refreshApi(storedRefreshToken);
+      if (res && res.token) {
+        // Save fresh 15-minute access token
+        await storage.setToken(res.token);
+
+        // If rotated refresh token was returned, update Expo SecureStore (Requirement 4 & 5)
+        if (res.refreshToken) {
+          await storage.setRefreshToken(res.refreshToken);
+        }
+
+        // Notify active context and subscribers
+        tokenListeners.forEach((fn) => fn(res.token));
+
+        return res.token;
+      }
+      return null;
+    } catch (err: any) {
+      console.warn('[AuthService] Automatic token refresh failed:', err.message);
+      return null;
+    } finally {
+      inFlightRefreshPromise = null;
+    }
+  })();
+
+  return inFlightRefreshPromise;
+}
+
 export async function logoutApi(token: string): Promise<void> {
   const baseUrl = await resolveBaseUrl();
   const url = `${baseUrl}/auth/logout`;
@@ -83,6 +182,23 @@ export async function logoutApi(token: string): Promise<void> {
     });
   } catch (err) {
     console.warn('Logout request failed or offline', err);
+  }
+}
+
+export async function logoutAllApi(token: string): Promise<void> {
+  const baseUrl = await resolveBaseUrl();
+  const url = `${baseUrl}/auth/logout-all`;
+
+  try {
+    await fetch(url, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`,
+      },
+    });
+  } catch (err) {
+    console.warn('Logout all devices request failed or offline', err);
   }
 }
 

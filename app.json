@@ -9,14 +9,15 @@
     "userInterfaceStyle": "automatic",
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.finwellsahil.bas_mobile",
+      "bundleIdentifier": "com.finwellsahil.bas.mobile",
       "infoPlist": {
         "NSAppTransportSecurity": {
           "NSAllowsArbitraryLoads": true
         },
         "NSCameraUsageDescription": "The app accesses your camera to let you take profile pictures and document photos.",
         "NSPhotoLibraryUsageDescription": "The app accesses your photos to let you set a profile picture and attach documents.",
-        "NSLocationWhenInUseUsageDescription": "BAS uses your location to verify your office geo-fence and field attendance check-in."
+        "NSLocationWhenInUseUsageDescription": "BAS uses your location to verify your office geo-fence and field attendance check-in.",
+        "ITSAppUsesNonExemptEncryption": false
       }
     },
     "android": {
@@ -37,7 +38,8 @@
         "android.permission.VIBRATE",
         "android.permission.RECEIVE_BOOT_COMPLETED",
         "android.permission.ACCESS_FINE_LOCATION",
-        "android.permission.ACCESS_COARSE_LOCATION"
+        "android.permission.ACCESS_COARSE_LOCATION",
+        "android.permission.RECORD_AUDIO"
       ]
     },
     "web": {
@@ -80,7 +82,8 @@
           "color": "#f97316",
           "largeIcon": "./assets/images/icon.png"
         }
-      ]
+      ],
+      "expo-secure-store"
     ],
     "experiments": {
       "typedRoutes": true,
