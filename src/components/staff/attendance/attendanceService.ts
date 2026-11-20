@@ -364,13 +364,24 @@ export const attendanceService = {
 
   async fetchPublicIp(apiUrl?: string): Promise<string> {
     const fetchWithTimeout = async (url: string, timeoutMs = 3000): Promise<string> => {
-      const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), timeoutMs);
+      let timer: any;
+      const timeoutPromise = new Promise<string>((resolve) => {
+        timer = setTimeout(() => resolve(''), timeoutMs);
+      });
+
+      const networkPromise = (async (): Promise<string> => {
+        try {
+          const res = await fetch(url);
+          if (!res.ok) return '';
+          const data = await res.json();
+          return (data?.ip || data?.data?.ip || '').trim();
+        } catch {
+          return '';
+        }
+      })();
+
       try {
-        const res = await fetch(url, { signal: controller.signal });
-        if (!res.ok) return '';
-        const data = await res.json();
-        return (data?.ip || data?.data?.ip || '').trim();
+        return await Promise.race([networkPromise, timeoutPromise]);
       } catch {
         return '';
       } finally {

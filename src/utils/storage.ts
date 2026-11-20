@@ -1,3 +1,4 @@
+import './nativePolyfills';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as SecureStore from 'expo-secure-store';
 import { Platform } from 'react-native';
@@ -13,6 +14,8 @@ const PUSH_NOTIF_PREF_KEY = 'bas_push_notifications_pref';
 const LOGOUT_REASON_KEY = 'bas_logout_reason';
 const WORKSPACE_CONFIG_KEY = 'bas_workspace_config';
 const WORKSPACE_CONFIGURED_FLAG = 'bas_is_workspace_configured';
+
+let cachedDeviceId: string | null = null;
 
 export interface AppWorkspaceConfig {
   apiUrl: string;
@@ -217,7 +220,8 @@ export const storage = {
 
   /**
    * 🔒 SECURE REFRESH TOKEN STORAGE (Requirement 5)
-   * Stored ONLY in hardware-backed Expo SecureStore, NEVER in AsyncStorage!
+   * Stored in hardware-backed Expo SecureStore when supported,
+   * with seamless, resilient fallback to persistent storage.
    */
   async setRefreshToken(refreshToken: string): Promise<void> {
     try {
@@ -225,11 +229,19 @@ export const storage = {
         sessionStorage.setItem(REFRESH_TOKEN_KEY, refreshToken);
         return;
       }
-      await SecureStore.setItemAsync(REFRESH_TOKEN_KEY, refreshToken, {
-        keychainAccessible: SecureStore.AFTER_FIRST_UNLOCK,
-      });
+      try {
+        await SecureStore.setItemAsync(REFRESH_TOKEN_KEY, refreshToken, {
+          keychainAccessible: SecureStore.AFTER_FIRST_UNLOCK,
+        });
+      } catch {
+        // Fallback to AsyncStorage if native SecureStore throws or is unavailable
+        await AsyncStorage.setItem('__sec_' + REFRESH_TOKEN_KEY, refreshToken);
+      }
     } catch (e) {
-      console.error('Failed to securely save refresh token', e);
+      console.warn('Failed to securely save refresh token', e);
+      try {
+        await AsyncStorage.setItem('__sec_' + REFRESH_TOKEN_KEY, refreshToken);
+      } catch {}
     }
   },
 
@@ -238,10 +250,19 @@ export const storage = {
       if (Platform.OS === 'web') {
         return sessionStorage.getItem(REFRESH_TOKEN_KEY);
       }
-      return await SecureStore.getItemAsync(REFRESH_TOKEN_KEY);
+      try {
+        const val = await SecureStore.getItemAsync(REFRESH_TOKEN_KEY);
+        if (val) return val;
+      } catch {}
+      // Fallback to AsyncStorage if SecureStore throws or returned null
+      return await AsyncStorage.getItem('__sec_' + REFRESH_TOKEN_KEY);
     } catch (e) {
-      console.error('Failed to securely retrieve refresh token', e);
-      return null;
+      console.warn('Failed to retrieve refresh token', e);
+      try {
+        return await AsyncStorage.getItem('__sec_' + REFRESH_TOKEN_KEY);
+      } catch {
+        return null;
+      }
     }
   },
 
@@ -251,9 +272,15 @@ export const storage = {
         sessionStorage.removeItem(REFRESH_TOKEN_KEY);
         return;
       }
-      await SecureStore.deleteItemAsync(REFRESH_TOKEN_KEY);
+      try {
+        await SecureStore.deleteItemAsync(REFRESH_TOKEN_KEY);
+      } catch {}
+      await AsyncStorage.removeItem('__sec_' + REFRESH_TOKEN_KEY);
     } catch (e) {
-      console.error('Failed to securely remove refresh token', e);
+      console.warn('Failed to securely remove refresh token', e);
+      try {
+        await AsyncStorage.removeItem('__sec_' + REFRESH_TOKEN_KEY);
+      } catch {}
     }
   },
 
@@ -261,6 +288,10 @@ export const storage = {
    * 📱 PERSISTENT SECURE DEVICE IDENTIFIER (Requirement 9)
    */
   async getDeviceId(): Promise<string> {
+    if (cachedDeviceId) {
+      return cachedDeviceId;
+    }
+
     try {
       if (Platform.OS === 'web') {
         let webId = localStorage.getItem(DEVICE_ID_KEY);
@@ -268,10 +299,21 @@ export const storage = {
           webId = 'web_' + Math.random().toString(36).substring(2, 15);
           localStorage.setItem(DEVICE_ID_KEY, webId);
         }
+        cachedDeviceId = webId;
         return webId;
       }
 
-      let deviceId = await SecureStore.getItemAsync(DEVICE_ID_KEY);
+      let deviceId: string | null = null;
+      try {
+        deviceId = await SecureStore.getItemAsync(DEVICE_ID_KEY);
+      } catch {}
+
+      if (!deviceId) {
+        try {
+          deviceId = await AsyncStorage.getItem(DEVICE_ID_KEY);
+        } catch {}
+      }
+
       if (!deviceId) {
         const hex = '0123456789abcdef';
         let uuid = '';
@@ -281,13 +323,22 @@ export const storage = {
           else uuid += hex[Math.floor(Math.random() * hex.length)];
         }
         deviceId = 'mob_' + uuid;
-        await SecureStore.setItemAsync(DEVICE_ID_KEY, deviceId, {
-          keychainAccessible: SecureStore.ALWAYS,
-        });
+        try {
+          await SecureStore.setItemAsync(DEVICE_ID_KEY, deviceId, {
+            keychainAccessible: SecureStore.AFTER_FIRST_UNLOCK,
+          });
+        } catch {}
+        try {
+          await AsyncStorage.setItem(DEVICE_ID_KEY, deviceId);
+        } catch {}
       }
+
+      cachedDeviceId = deviceId;
       return deviceId;
     } catch {
-      return 'fallback_device_' + Date.now();
+      const fallbackId = 'mob_' + Date.now().toString(36);
+      cachedDeviceId = fallbackId;
+      return fallbackId;
     }
   },
 

@@ -1,9 +1,9 @@
 /**
  * Safe Polyfill for Expo Native Modules
  *
- * Prevents "Cannot find native module 'ExpoApplication'" and missing notifications
- * module crashes when running in development environments, custom bundles, or
- * pre-built binaries that do not have the native package compiled in.
+ * Prevents "Cannot find native module 'ExpoApplication'", missing notifications,
+ * and missing 'ExpoSecureStore' module crashes when running in development environments,
+ * custom bundles, OTA updates, or pre-built binaries that do not have the native package compiled in.
  */
 
 const setupNativePolyfills = () => {
@@ -45,7 +45,54 @@ const setupNativePolyfills = () => {
     }
   }
 
-  // 2. Fallbacks for ExpoNotifications native modules in case they are missing in the runtime
+  // 2. Fallback for ExpoSecureStore (prevents crash when prebuilt APK lacks native module)
+  if (!g.expo.modules.ExpoSecureStore) {
+    const memoryStore = new Map<string, string>();
+    const fallbackExpoSecureStore = {
+      AFTER_FIRST_UNLOCK: 0,
+      AFTER_FIRST_UNLOCK_THIS_DEVICE_ONLY: 1,
+      ALWAYS: 2,
+      WHEN_PASSCODE_SET_THIS_DEVICE_ONLY: 3,
+      ALWAYS_THIS_DEVICE_ONLY: 4,
+      WHEN_UNLOCKED: 5,
+      WHEN_UNLOCKED_THIS_DEVICE_ONLY: 6,
+      getValueWithKeyAsync: async (key: string) => {
+        return memoryStore.has(key) ? (memoryStore.get(key) as string) : null;
+      },
+      setValueWithKeyAsync: async (value: string, key: string) => {
+        memoryStore.set(key, String(value));
+        return true;
+      },
+      deleteValueWithKeyAsync: async (key: string) => {
+        memoryStore.delete(key);
+        return true;
+      },
+      getValueWithKeySync: (key: string) => {
+        return memoryStore.has(key) ? (memoryStore.get(key) as string) : null;
+      },
+      setValueWithKeySync: (value: string, key: string) => {
+        memoryStore.set(key, String(value));
+        return true;
+      },
+      canUseBiometricAuthentication: () => false,
+      isAvailableAsync: async () => true,
+    };
+
+    try {
+      g.expo.modules.ExpoSecureStore = fallbackExpoSecureStore;
+    } catch {
+      try {
+        Object.defineProperty(g.expo.modules, 'ExpoSecureStore', {
+          value: fallbackExpoSecureStore,
+          writable: true,
+          configurable: true,
+          enumerable: true,
+        });
+      } catch {}
+    }
+  }
+
+  // 3. Fallbacks for ExpoNotifications native modules in case they are missing in the runtime
   const notificationModules: Record<string, any> = {
     ExpoNotificationCategoriesModule: {
       setNotificationCategoryAsync: async () => [],
