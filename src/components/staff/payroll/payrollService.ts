@@ -2,6 +2,7 @@
 
 import { Platform, Linking, Alert } from 'react-native';
 import * as FileSystem from 'expo-file-system/legacy';
+import { downloadFileToDevice } from '../../../utils/fileDownloadHelper';
 
 export interface SalaryComponent {
   id: string;
@@ -168,7 +169,7 @@ export const payrollService = {
     }
   },
 
-  // 4. Download / Open Payslip PDF
+  // 4. Download Payslip PDF directly into Bizzomation internal storage folder
   async downloadPayslipPdf(
     apiUrl: string,
     token: string,
@@ -179,59 +180,14 @@ export const payrollService = {
     const filename = `Payslip_${MONTH_SHORT[month - 1] || 'Month'}_${year}.pdf`;
     const endpoint = `${apiUrl}/payroll/payslip-pdf/${runId}`;
 
-    if (Platform.OS === 'web') {
-      try {
-        const res = await fetch(endpoint, {
-          headers: { Authorization: `Bearer ${token}` },
-        });
-        if (!res.ok) throw new Error('Failed to download PDF');
-        const blob = await res.blob();
-        const url = window.URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = filename;
-        document.body.appendChild(a);
-        a.click();
-        document.body.removeChild(a);
-        window.URL.revokeObjectURL(url);
-      } catch (err: any) {
-        Alert.alert('Download Error', err.message || 'Could not download payslip.');
-      }
-      return;
-    }
-
-    // Native iOS/Android handling via FileSystem
-    try {
-      const fileUri = `${FileSystem.documentDirectory}${filename}`;
-      const downloadResult = await FileSystem.downloadAsync(endpoint, fileUri, {
-        headers: {
-          Authorization: `Bearer ${token}`,
-        },
-      });
-
-      if (downloadResult.status === 200) {
-        Alert.alert(
-          'Payslip Downloaded',
-          `Saved to your device as ${filename}`,
-          [
-            {
-              text: 'Open File',
-              onPress: () => {
-                Linking.openURL(downloadResult.uri).catch(() => {});
-              },
-            },
-            { text: 'Done', style: 'cancel' },
-          ]
-        );
-      } else {
-        throw new Error(`Server returned code ${downloadResult.status}`);
-      }
-    } catch (err: any) {
-      // Fallback: try opening via browser/linking
-      Linking.openURL(endpoint).catch(() => {
-        Alert.alert('Download Error', err.message || 'Unable to download payslip.');
-      });
-    }
+    await downloadFileToDevice({
+      urlOrPath: endpoint,
+      fileName: filename,
+      apiUrl,
+      token,
+      mimeType: 'application/pdf',
+      showSuccessAlert: true,
+    });
   },
 
   // Helper: Format amount to Indian Rupees string

@@ -639,6 +639,7 @@ export const ActiveChatScreen: React.FC<ActiveChatScreenProps> = ({
                         urlOrPath: item.filePath!,
                         fileName: item.fileName,
                         apiUrl,
+                        token,
                       });
                     }}
                   >
@@ -1077,6 +1078,7 @@ export const ActiveChatScreen: React.FC<ActiveChatScreenProps> = ({
                     downloadFileToDevice({
                       urlOrPath: previewImageUrl,
                       apiUrl,
+                      token,
                     });
                   }
                 }}

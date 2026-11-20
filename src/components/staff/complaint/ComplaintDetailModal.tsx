@@ -54,8 +54,8 @@ export const ComplaintDetailModal: React.FC<ComplaintDetailModalProps> = ({
     complaint.targetType === 'DEPARTMENT'
       ? complaint.targetDept?.name || 'Department'
       : complaint.targetEmp
-      ? `${complaint.targetEmp.firstName || ''} ${complaint.targetEmp.lastName || ''}`.trim()
-      : 'Staff Member';
+        ? `${complaint.targetEmp.firstName || ''} ${complaint.targetEmp.lastName || ''}`.trim()
+        : 'Staff Member';
 
   const handleCall = () => {
     if (complaint.phoneNumber) {

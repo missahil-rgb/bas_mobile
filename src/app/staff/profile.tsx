@@ -27,6 +27,7 @@ import { useTheme } from '../../hooks/useTheme';
 import { Brand } from '../../constants/theme';
 import { SkeletonLoader } from '../../components/common';
 import { buildFileUrl, getProductionFileUrl } from '../../utils/fileHelper';
+import { downloadFileToDevice } from '../../utils/fileDownloadHelper';
 import { uploadMultipart } from '../../utils/uploadHelper';
 
 const COVER_IMAGE = require('../../../assets/images/mobile-cover-image.png');
@@ -403,8 +404,7 @@ export default function StaffProfileScreen() {
   };
 
   const handleDownloadDocument = async (doc: StaffDocument) => {
-    const fileUrl = buildFileUrl(doc.fileUrl, apiUrl);
-    if (!fileUrl) {
+    if (!doc.fileUrl) {
       Alert.alert('Download Error', 'Document URL is not available.');
       return;
     }
@@ -413,85 +413,13 @@ export default function StaffProfileScreen() {
     const cleanName = rawFileName || `${doc.documentType.toLowerCase()}_${doc.id}.pdf`;
 
     setDownloadingDocId(doc.id);
-
     try {
-      if (Platform.OS === 'web') {
-        const link = document.createElement('a');
-        link.href = fileUrl;
-        link.download = cleanName;
-        link.target = '_blank';
-        document.body.appendChild(link);
-        link.click();
-        document.body.removeChild(link);
-        Alert.alert('Download Started', `Downloading "${cleanName}" to your Downloads folder.`);
-        return;
-      }
-
-      if (Platform.OS === 'android') {
-        // 1. Download to temporary cache
-        const tempUri = `${FileSystem.cacheDirectory}${cleanName}`;
-        const downloadRes = await FileSystem.downloadAsync(fileUrl, tempUri, {
-          headers: {
-            Authorization: `Bearer ${token}`,
-          },
-        });
-
-        if (downloadRes.status !== 200) {
-          throw new Error(`Failed to download file (Server HTTP ${downloadRes.status})`);
-        }
-
-        // 2. Request directory permissions via StorageAccessFramework (opens folder chooser where user can select Downloads)
-        const permissions = await FileSystem.StorageAccessFramework.requestDirectoryPermissionsAsync();
-        if (!permissions.granted) {
-          Alert.alert('Permission Required', 'Permission is required to save the file to Downloads.');
-          return;
-        }
-
-        // 3. Read cached file as Base64
-        const base64Data = await FileSystem.readAsStringAsync(downloadRes.uri, {
-          encoding: FileSystem.EncodingType.Base64,
-        });
-
-        // 4. Determine MIME type
-        const ext = cleanName.split('.').pop()?.toLowerCase();
-        let mimeType = 'application/octet-stream';
-        if (ext === 'pdf') mimeType = 'application/pdf';
-        else if (ext === 'png') mimeType = 'image/png';
-        else if (ext === 'jpg' || ext === 'jpeg') mimeType = 'image/jpeg';
-        else if (ext === 'docx') mimeType = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
-        else if (ext === 'xlsx') mimeType = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
-
-        // 5. Create file in user's selected Downloads folder
-        const createdFileUri = await FileSystem.StorageAccessFramework.createFileAsync(
-          permissions.directoryUri,
-          cleanName,
-          mimeType
-        );
-
-        // 6. Write base64 content
-        await FileSystem.StorageAccessFramework.writeAsStringAsync(createdFileUri, base64Data, {
-          encoding: FileSystem.EncodingType.Base64,
-        });
-
-        Alert.alert(
-          'Download Complete',
-          `"${cleanName}" has been successfully downloaded to your selected internal storage folder in Downloads!`
-        );
-      } else {
-        // iOS
-        const docUri = `${FileSystem.documentDirectory}${cleanName}`;
-        const downloadRes = await FileSystem.downloadAsync(fileUrl, docUri, {
-          headers: {
-            Authorization: `Bearer ${token}`,
-          },
-        });
-        if (downloadRes.status === 200) {
-          Alert.alert('Download Complete', `File saved to Documents: ${cleanName}`);
-        }
-      }
-    } catch (err: any) {
-      console.error('Download error:', err);
-      Alert.alert('Download Failed', err.message || 'Unable to download file.');
+      await downloadFileToDevice({
+        urlOrPath: doc.fileUrl,
+        fileName: cleanName,
+        apiUrl,
+        token,
+      });
     } finally {
       setDownloadingDocId(null);
     }

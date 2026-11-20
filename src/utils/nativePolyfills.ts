@@ -21,7 +21,7 @@ const setupNativePolyfills = () => {
   if (!g.expo.modules.ExpoApplication) {
     const fallbackExpoApplication = {
       applicationId: 'com.finwellsahil.bas_mobile',
-      applicationName: 'BAS Mobile',
+      applicationName: 'Bizzomation',
       nativeApplicationVersion: '1.0.0',
       nativeBuildVersion: '2',
       getAndroidId: () => null,

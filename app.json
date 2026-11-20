@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "BAS Mobile",
+    "name": "Bizzomation",
     "slug": "bas_mobile",
     "version": "1.0.0",
     "orientation": "portrait",
@@ -24,8 +24,8 @@
       "package": "com.finwellsahil.bas_mobile",
       "versionCode": 2,
       "adaptiveIcon": {
-        "backgroundColor": "#0f172a",
-        "foregroundImage": "./assets/images/icon.png"
+        "backgroundColor": "#ffffff",
+        "foregroundImage": "./assets/images/adaptive-icon.png"
       },
       "predictiveBackGestureEnabled": false,
       "usesCleartextTraffic": true,

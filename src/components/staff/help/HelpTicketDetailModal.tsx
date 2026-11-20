@@ -83,14 +83,12 @@ export const HelpTicketDetailModal: React.FC<HelpTicketDetailModalProps> = ({
   const categoryIcon = helpService.getCategoryIcon(ticket.category);
 
   const requesterName = ticket.requester?.employee
-    ? `${ticket.requester.employee.firstName || ''} ${
-        ticket.requester.employee.lastName || ''
+    ? `${ticket.requester.employee.firstName || ''} ${ticket.requester.employee.lastName || ''
       }`.trim() || ticket.requester.username || 'Requester'
     : ticket.requester?.username || 'Requester';
 
   const resolverName = ticket.resolver?.employee
-    ? `${ticket.resolver.employee.firstName || ''} ${
-        ticket.resolver.employee.lastName || ''
+    ? `${ticket.resolver.employee.firstName || ''} ${ticket.resolver.employee.lastName || ''
       }`.trim() || ticket.resolver.username || 'Resolver'
     : ticket.resolver?.username || 'Resolver';
 
@@ -98,16 +96,16 @@ export const HelpTicketDetailModal: React.FC<HelpTicketDetailModalProps> = ({
     viewMode === 'todo' ||
     Boolean(
       currentUserId &&
-        ticket.resolverId &&
-        (ticket.resolverId === currentUserId || ticket.resolver?.id === currentUserId)
+      ticket.resolverId &&
+      (ticket.resolverId === currentUserId || ticket.resolver?.id === currentUserId)
     );
 
   const isRequester =
     viewMode === 'asked' ||
     Boolean(
       currentUserId &&
-        ticket.requesterId &&
-        (ticket.requesterId === currentUserId || ticket.requester?.id === currentUserId)
+      ticket.requesterId &&
+      (ticket.requesterId === currentUserId || ticket.requester?.id === currentUserId)
     );
 
   // Send message handler
@@ -717,8 +715,8 @@ export const HelpTicketDetailModal: React.FC<HelpTicketDetailModalProps> = ({
                             feedbackBadge === b
                               ? { color: '#ffffff', fontWeight: '700' }
                               : {
-                                  color: isDark ? '#a3a3a3' : '#64748b',
-                                },
+                                color: isDark ? '#a3a3a3' : '#64748b',
+                              },
                           ]}
                         >
                           {b}
@@ -916,20 +914,20 @@ export const HelpTicketDetailModal: React.FC<HelpTicketDetailModalProps> = ({
                             styles.msgBubble,
                             isMyMsg
                               ? [
-                                  styles.myMsgBubble,
-                                  { backgroundColor: Brand.orange },
-                                ]
+                                styles.myMsgBubble,
+                                { backgroundColor: Brand.orange },
+                              ]
                               : [
-                                  styles.otherMsgBubble,
-                                  {
-                                    backgroundColor: isDark
-                                      ? '#222222'
-                                      : '#f1f5f9',
-                                    borderColor: isDark
-                                      ? '#333333'
-                                      : '#e2e8f0',
-                                  },
-                                ],
+                                styles.otherMsgBubble,
+                                {
+                                  backgroundColor: isDark
+                                    ? '#222222'
+                                    : '#f1f5f9',
+                                  borderColor: isDark
+                                    ? '#333333'
+                                    : '#e2e8f0',
+                                },
+                              ],
                           ]}
                         >
                           {!isMyMsg && m.sender?.username && (
@@ -944,8 +942,8 @@ export const HelpTicketDetailModal: React.FC<HelpTicketDetailModalProps> = ({
                                 color: isMyMsg
                                   ? '#ffffff'
                                   : isDark
-                                  ? '#f5f5f5'
-                                  : '#0f172a',
+                                    ? '#f5f5f5'
+                                    : '#0f172a',
                               },
                             ]}
                           >
@@ -958,8 +956,8 @@ export const HelpTicketDetailModal: React.FC<HelpTicketDetailModalProps> = ({
                                 color: isMyMsg
                                   ? 'rgba(255, 255, 255, 0.7)'
                                   : isDark
-                                  ? '#737373'
-                                  : '#94a3b8',
+                                    ? '#737373'
+                                    : '#94a3b8',
                               },
                             ]}
                           >
@@ -1007,8 +1005,8 @@ export const HelpTicketDetailModal: React.FC<HelpTicketDetailModalProps> = ({
                       backgroundColor: chatInput.trim()
                         ? Brand.orange
                         : isDark
-                        ? '#262626'
-                        : '#e2e8f0',
+                          ? '#262626'
+                          : '#e2e8f0',
                     },
                   ]}
                   onPress={handleSendMessage}
@@ -1026,8 +1024,8 @@ export const HelpTicketDetailModal: React.FC<HelpTicketDetailModalProps> = ({
                         chatInput.trim()
                           ? '#ffffff'
                           : isDark
-                          ? '#525252'
-                          : '#94a3b8'
+                            ? '#525252'
+                            : '#94a3b8'
                       }
                     />
                   )}
@@ -1136,27 +1134,27 @@ export const HelpTicketDetailModal: React.FC<HelpTicketDetailModalProps> = ({
               (!isResolver && isPending) ||
               (!isResolver && isInProgress) ||
               (!isRequester && isVerification)) && (
-              <TouchableOpacity
-                style={[
-                  styles.actionBtnOutline,
-                  {
-                    borderColor: isDark ? '#333333' : '#e2e8f0',
-                    width: '100%',
-                  },
-                ]}
-                onPress={onClose}
-                activeOpacity={0.7}
-              >
-                <Text
+                <TouchableOpacity
                   style={[
-                    styles.actionBtnOutlineText,
-                    { color: isDark ? '#a3a3a3' : '#64748b' },
+                    styles.actionBtnOutline,
+                    {
+                      borderColor: isDark ? '#333333' : '#e2e8f0',
+                      width: '100%',
+                    },
                   ]}
+                  onPress={onClose}
+                  activeOpacity={0.7}
                 >
-                  Close View
-                </Text>
-              </TouchableOpacity>
-            )}
+                  <Text
+                    style={[
+                      styles.actionBtnOutlineText,
+                      { color: isDark ? '#a3a3a3' : '#64748b' },
+                    ]}
+                  >
+                    Close View
+                  </Text>
+                </TouchableOpacity>
+              )}
           </View>
         </View>
       </KeyboardAvoidingView>

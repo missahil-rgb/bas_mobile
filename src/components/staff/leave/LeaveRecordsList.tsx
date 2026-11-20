@@ -289,15 +289,15 @@ export const LeaveRecordsList: React.FC<LeaveRecordsListProps> = ({
                       ? '#ffffff'
                       : '#0f172a'
                     : isDark
-                    ? '#141414'
-                    : '#ffffff',
+                      ? '#141414'
+                      : '#ffffff',
                   borderColor: isActive
                     ? isDark
                       ? '#ffffff'
                       : '#0f172a'
                     : isDark
-                    ? '#262626'
-                    : '#e2e8f0',
+                      ? '#262626'
+                      : '#e2e8f0',
                 },
               ]}
               onPress={() => setStatusFilter(tab.key)}
@@ -327,8 +327,8 @@ export const LeaveRecordsList: React.FC<LeaveRecordsListProps> = ({
                         ? '#e2e8f0'
                         : 'rgba(255,255,255,0.2)'
                       : isDark
-                      ? '#262626'
-                      : '#f1f5f9',
+                        ? '#262626'
+                        : '#f1f5f9',
                   },
                 ]}
               >

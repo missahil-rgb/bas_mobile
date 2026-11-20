@@ -19,6 +19,7 @@ import { Feather, MaterialCommunityIcons } from '@expo/vector-icons';
 import * as DocumentPicker from 'expo-document-picker';
 import * as ImagePicker from 'expo-image-picker';
 import * as FileSystem from 'expo-file-system/legacy';
+import { downloadFileToDevice } from '../../../utils/fileDownloadHelper';
 import { WebView } from 'react-native-webview';
 import { Brand } from '../../../constants/theme';
 import { useTheme } from '../../../hooks/useTheme';
@@ -552,45 +553,16 @@ export const FmsExecutionModal: React.FC<FmsExecutionModalProps> = ({
     const fileName = `${cleanTitle}.html`;
 
     try {
-      if (Platform.OS === 'web') {
-        const blob = new Blob([previewHtml], { type: 'text/html' });
-        const url = URL.createObjectURL(blob);
-        const link = document.createElement('a');
-        link.href = url;
-        link.download = fileName;
-        document.body.appendChild(link);
-        link.click();
-        document.body.removeChild(link);
-        URL.revokeObjectURL(url);
-        Alert.alert('Download Started', `Downloading "${fileName}".`);
-        return;
-      }
+      const tempFile = `${FileSystem.cacheDirectory}${fileName}`;
+      await FileSystem.writeAsStringAsync(tempFile, previewHtml, {
+        encoding: FileSystem.EncodingType.UTF8,
+      });
 
-      if (Platform.OS === 'android') {
-        const permissions = await FileSystem.StorageAccessFramework.requestDirectoryPermissionsAsync();
-        if (!permissions.granted) {
-          Alert.alert('Notice', 'Folder permission not granted.');
-          return;
-        }
-
-        const createdUri = await FileSystem.StorageAccessFramework.createFileAsync(
-          permissions.directoryUri,
-          fileName,
-          'text/html'
-        );
-
-        await FileSystem.StorageAccessFramework.writeAsStringAsync(createdUri, previewHtml, {
-          encoding: FileSystem.EncodingType.UTF8,
-        });
-
-        Alert.alert('Download Complete', `"${fileName}" saved to your selected folder.`);
-      } else {
-        const fileUri = `${FileSystem.documentDirectory}${fileName}`;
-        await FileSystem.writeAsStringAsync(fileUri, previewHtml, {
-          encoding: FileSystem.EncodingType.UTF8,
-        });
-        Alert.alert('Download Complete', `"${fileName}" saved to Documents.`);
-      }
+      await downloadFileToDevice({
+        urlOrPath: tempFile,
+        fileName,
+        mimeType: 'text/html',
+      });
     } catch (err: any) {
       console.error('Download preview document error:', err);
       Alert.alert('Download Error', err.message || 'Unable to download document.');
