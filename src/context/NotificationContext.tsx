@@ -84,9 +84,9 @@ export const NotificationProvider: React.FC<{ children: ReactNode }> = ({
       const cleanBody =
         stripHtml(notification.message) || 'You have a new update.';
       triggerSystemShutterNotification(
-        notification.title || 'BAS Notification',
+        notification.title || 'Bizzomation Notification',
         cleanBody,
-        { type: 'announcement', id: notification.id },
+        { isChat: false, type: 'announcement', id: notification.id },
         () => {
           openNotificationModal();
         }
@@ -294,6 +294,10 @@ export const NotificationProvider: React.FC<{ children: ReactNode }> = ({
         (response) => {
           try {
             const data = response?.notification?.request?.content?.data;
+            // Ignore chat messages here (handled exclusively by ChatContext)
+            if (data?.isChat || data?.conversationId) {
+              return;
+            }
             if (data?.id) {
               markAsRead(String(data.id));
             }

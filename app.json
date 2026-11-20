@@ -78,9 +78,9 @@
       [
         "expo-notifications",
         {
-          "icon": "./assets/images/icon.png",
+          "icon": "./assets/images/notification-icon.png",
           "color": "#f97316",
-          "largeIcon": "./assets/images/icon.png"
+          "largeIcon": "./assets/images/bizzomation-mark.png"
         }
       ],
       "expo-secure-store"

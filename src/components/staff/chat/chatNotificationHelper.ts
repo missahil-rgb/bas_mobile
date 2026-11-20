@@ -52,6 +52,19 @@ export const setupNotificationChannels = async () => {
           bypassDnd: false,
         });
 
+        await Notifications.setNotificationChannelAsync('action_notifications', {
+          name: 'Action & System Alerts',
+          importance: (Notifications as any).AndroidImportance?.MAX ?? 5,
+          vibrationPattern: [0, 250, 250, 250],
+          lightColor: '#f97316',
+          enableLights: true,
+          enableVibrate: true,
+          showBadge: true,
+          sound: 'default',
+          lockscreenVisibility: (Notifications as any).AndroidNotificationVisibility?.PUBLIC ?? 1,
+          bypassDnd: false,
+        });
+
         await Notifications.setNotificationChannelAsync('default', {
           name: 'General Notifications',
           importance: (Notifications as any).AndroidImportance?.MAX ?? 5,
@@ -83,6 +96,7 @@ export const setupNotificationCategories = async () => {
   if (Platform.OS === 'web') return;
 
   try {
+    // 1. Chat notifications: allow interactive quick reply and mark as read
     await Notifications.setNotificationCategoryAsync('chat_messages', [
       {
         identifier: 'REPLY_ACTION',
@@ -103,6 +117,10 @@ export const setupNotificationCategories = async () => {
         },
       },
     ]);
+
+    // 2. Action notifications (Tasks, Announcements, Delegations, FMS): strictly NO chat reply or mark read buttons!
+    await Notifications.setNotificationCategoryAsync('action_notifications', []);
+    await Notifications.setNotificationCategoryAsync('default', []);
   } catch (e) {
     console.warn('Failed to set up notification categories:', e);
   }
@@ -232,21 +250,29 @@ export const triggerSystemShutterNotification = async (
       return;
     }
 
+    const isChat = Boolean(data?.isChat || data?.conversationId);
+    const targetChannel = isChat ? 'chat_messages' : 'action_notifications';
+    const targetCategory = isChat ? 'chat_messages' : 'action_notifications';
+
     // Native Android / iOS - Schedule immediate system notification
     await Notifications.scheduleNotificationAsync({
       content: {
         title,
         body,
-        data: data || {},
-        categoryIdentifier: 'chat_messages',
+        data: {
+          ...(data || {}),
+          isChat,
+        },
+        categoryIdentifier: targetCategory,
         sound: true,
         badge: 1,
         priority: (Notifications as any).AndroidNotificationPriority?.MAX ?? 'max',
         vibrate: [0, 250, 250, 250],
-        subtitle: data?.senderName || undefined,
+        color: '#f97316',
+        subtitle: isChat ? data?.senderName || undefined : 'Bizzomation',
       },
       trigger:
-        Platform.OS === 'android' ? { channelId: 'chat_messages' } : null,
+        Platform.OS === 'android' ? { channelId: targetChannel } : null,
     });
   } catch (err) {
     console.warn('Failed to schedule native notification:', err);

@@ -238,6 +238,7 @@ export const ChatProvider: React.FC<{ children: ReactNode }> = ({
         title,
         details.messageText,
         {
+          isChat: true,
           conversationId: msg.conversationId,
           senderName: details.senderName,
           senderAvatarUrl: details.senderAvatarUrl,
