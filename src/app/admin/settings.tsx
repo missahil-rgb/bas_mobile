@@ -127,7 +127,10 @@ export default function AdminSettingsScreen() {
   };
 
   return (
-    <SafeAreaView style={[styles.safeArea, { backgroundColor: theme.headerBg }]}>
+    <SafeAreaView
+      style={[styles.safeArea, { backgroundColor: theme.headerBg }]}
+      edges={['top', 'left', 'right']}
+    >
       <View style={[styles.header, { backgroundColor: theme.headerBg }]}>
         <Text style={[styles.pageTitle, { color: theme.text }]}>Admin Console</Text>
         <Text style={[styles.subtitle, { color: theme.textSecondary }]}>
@@ -426,7 +429,6 @@ const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
     backgroundColor: '#ffffff',
-    paddingTop: Platform.OS === 'android' ? 25 : 0,
   },
   header: {
     paddingHorizontal: 20,

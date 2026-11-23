@@ -1,11 +1,14 @@
 import React from 'react';
-import { View, Text, StyleSheet, Platform } from 'react-native';
+import { View, Text, StyleSheet, Platform, TouchableOpacity } from 'react-native';
 import { Feather } from '@expo/vector-icons';
+import { useRouter } from 'expo-router';
+import { Brand } from '../../constants/theme';
 import { useTheme } from '../../hooks/useTheme';
 import { StatusBadge } from '../../common/ui/StatusBadge';
 
 export const EmployeeManagementCard: React.FC = () => {
   const { theme, isDark } = useTheme();
+  const router = useRouter();
 
   const recentPunches = [
     { id: '1', name: 'Kavita Joshi', dept: 'Audit', time: '09:12 AM', status: 'present' as const },
@@ -91,6 +94,15 @@ export const EmployeeManagementCard: React.FC = () => {
           </View>
         ))}
       </View>
+
+      <TouchableOpacity
+        style={[styles.footerBtn, { borderTopColor: theme.border }]}
+        onPress={() => router.push('/admin/employees')}
+        activeOpacity={0.7}
+      >
+        <Text style={[styles.footerBtnText, { color: Brand.orange }]}>View Full Staff Directory</Text>
+        <Feather name="arrow-right" size={13} color={Brand.orange} />
+      </TouchableOpacity>
     </View>
   );
 };
@@ -204,5 +216,18 @@ const styles = StyleSheet.create({
   punchTime: {
     fontSize: 11,
     fontWeight: '600',
+  },
+  footerBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingTop: 12,
+    marginTop: 12,
+    borderTopWidth: StyleSheet.hairlineWidth,
+  },
+  footerBtnText: {
+    fontSize: 12,
+    fontWeight: '800',
   },
 });

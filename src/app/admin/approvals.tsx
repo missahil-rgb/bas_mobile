@@ -159,7 +159,10 @@ export default function AdminApprovalsScreen() {
   const filtered = requests.filter((r) => filter === 'ALL' || r.type === filter);
 
   return (
-    <SafeAreaView style={[styles.safeArea, { backgroundColor: theme.headerBg }]}>
+    <SafeAreaView
+      style={[styles.safeArea, { backgroundColor: theme.headerBg }]}
+      edges={['top', 'left', 'right']}
+    >
       {/* Header */}
       <View style={[styles.header, { backgroundColor: theme.headerBg }]}>
         <View>
@@ -178,10 +181,10 @@ export default function AdminApprovalsScreen() {
             t === 'ALL'
               ? 'All'
               : t === 'leave'
-              ? 'Leaves'
-              : t === 'reimbursement'
-              ? 'Claims'
-              : 'Waivers';
+                ? 'Leaves'
+                : t === 'reimbursement'
+                  ? 'Claims'
+                  : 'Waivers';
           return (
             <TouchableOpacity
               key={t}
@@ -247,17 +250,17 @@ export default function AdminApprovalsScreen() {
                         item.type === 'leave'
                           ? 'Leave Request'
                           : item.type === 'reimbursement'
-                          ? 'Expense Claim'
-                          : item.type === 'penalty_waiver'
-                          ? 'Penalty Waiver'
-                          : 'FMS Escalation'
+                            ? 'Expense Claim'
+                            : item.type === 'penalty_waiver'
+                              ? 'Penalty Waiver'
+                              : 'FMS Escalation'
                       }
                       variant={
                         item.type === 'leave'
                           ? 'info'
                           : item.type === 'reimbursement'
-                          ? 'warning'
-                          : 'purple'
+                            ? 'warning'
+                            : 'purple'
                       }
                       size="sm"
                     />
@@ -321,7 +324,6 @@ const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
     backgroundColor: '#ffffff',
-    paddingTop: Platform.OS === 'android' ? 25 : 0,
   },
   header: {
     paddingHorizontal: 20,

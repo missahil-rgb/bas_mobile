@@ -89,7 +89,10 @@ export default function AdminCrmScreen() {
   }, [leads, search, activeStage]);
 
   return (
-    <SafeAreaView style={[styles.safeArea, { backgroundColor: theme.headerBg }]}>
+    <SafeAreaView
+      style={[styles.safeArea, { backgroundColor: theme.headerBg }]}
+      edges={['top', 'left', 'right']}
+    >
       {/* Header */}
       <View style={[styles.header, { backgroundColor: theme.headerBg }]}>
         <View>
@@ -211,7 +214,6 @@ const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
     backgroundColor: '#ffffff',
-    paddingTop: Platform.OS === 'android' ? 25 : 0,
   },
   header: {
     flexDirection: 'row',
