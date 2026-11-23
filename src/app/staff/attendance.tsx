@@ -31,7 +31,6 @@ import {
   PayrollPolicy,
   attendanceService,
   formatLocalDateKey,
-  AttendancePunchHero,
   AttendanceCircleChart,
   AttendanceMonthSelector,
   AttendanceTable,
@@ -47,7 +46,7 @@ import {
   DateRange,
 } from '../../components/common/DateRangeCalendar';
 
-export type AttendanceTab = 'punch' | 'calendar' | 'records';
+export type AttendanceTab = 'calendar' | 'records';
 
 export default function StaffAttendanceScreen() {
   const router = useRouter();
@@ -55,8 +54,8 @@ export default function StaffAttendanceScreen() {
   const { theme, isDark } = useTheme();
   const { width: screenWidth } = useWindowDimensions();
 
-  // Top Tabs: 'punch' (Mark & Today) vs 'records' (Attendance Records & Ledger)
-  const [activeTab, setActiveTab] = useState<AttendanceTab>('punch');
+  // Top Tabs: 'calendar' (Calendar View) vs 'records' (Attendance Records & Ledger)
+  const [activeTab, setActiveTab] = useState<AttendanceTab>('calendar');
 
   // Swipe & Scroll animation refs
   const horizontalScrollRef = useRef<any>(null);
@@ -490,34 +489,33 @@ export default function StaffAttendanceScreen() {
     setShowDetailModal(true);
   };
 
-  // Tab switching via tap with animated slide
+  // Tab switching via tap with animated slide (2 tabs: calendar, records)
   const handleSelectTab = (tab: AttendanceTab) => {
     setActiveTab(tab);
-    const targetX =
-      tab === 'punch' ? 0 : tab === 'calendar' ? screenWidth : screenWidth * 2;
+    const targetX = tab === 'calendar' ? 0 : screenWidth;
     horizontalScrollRef.current?.scrollTo({ x: targetX, animated: true });
   };
 
-  // Tab switching via swipe gesture completion
+  // Tab switching via swipe gesture completion (2 tabs: calendar, records)
   const handleSwipeEnd = (e: any) => {
     const offsetX = e.nativeEvent.contentOffset.x;
     const pageIndex = Math.round(offsetX / screenWidth);
-    const tabs: AttendanceTab[] = ['punch', 'calendar', 'records'];
-    const nextTab = tabs[pageIndex] || 'punch';
+    const tabs: AttendanceTab[] = ['calendar', 'records'];
+    const nextTab = tabs[pageIndex] || 'calendar';
     if (nextTab !== activeTab) {
       setActiveTab(nextTab);
     }
   };
 
-  // Tab indicator layout geometry (3 tabs)
+  // Tab indicator layout geometry (2 tabs)
   const tabsPaddingHorizontal = 16;
   const tabsAreaWidth = Math.max(0, screenWidth - tabsPaddingHorizontal * 2);
-  const tabWidth = tabsAreaWidth / 3;
+  const tabWidth = tabsAreaWidth / 2;
 
   // Real-time animated indicator bar translation synchronized with finger drag/swipe
   const tabIndicatorTranslateX = scrollX.interpolate({
-    inputRange: [0, screenWidth, screenWidth * 2],
-    outputRange: [0, tabWidth, tabWidth * 2],
+    inputRange: [0, screenWidth],
+    outputRange: [0, tabWidth],
     extrapolate: 'clamp',
   });
 
@@ -553,59 +551,6 @@ export default function StaffAttendanceScreen() {
           <Feather name="chevron-left" size={20} color={theme.text} />
           <Text style={[styles.backBtnText, { color: theme.textSecondary }]}>Back</Text>
         </TouchableOpacity>
-
-        <View style={styles.topNavActions}>
-          {activeTab === 'records' && (
-            <TouchableOpacity
-              onPress={() => setShowDateRangeModal(true)}
-              style={[
-                styles.navActionBtn,
-                {
-                  backgroundColor: customRange
-                    ? isDark
-                      ? 'rgba(249, 115, 22, 0.16)'
-                      : '#fff7ed'
-                    : isDark
-                      ? 'rgba(255,255,255,0.06)'
-                      : '#f1f5f9',
-                  borderColor: customRange
-                    ? Brand.orange
-                    : isDark
-                      ? 'rgba(255,255,255,0.1)'
-                      : '#e2e8f0',
-                },
-              ]}
-              activeOpacity={0.7}
-            >
-              <Feather
-                name="calendar"
-                size={14}
-                color={
-                  customRange ? Brand.orange : isDark ? '#d4d4d4' : '#475569'
-                }
-              />
-              {customRange ? (
-                <Text style={[styles.navActionText, { color: Brand.orange }]}>
-                  Range Active
-                </Text>
-              ) : null}
-            </TouchableOpacity>
-          )}
-
-          <TouchableOpacity
-            onPress={() => loadData(true)}
-            style={[
-              styles.navActionBtn,
-              {
-                backgroundColor: isDark ? 'rgba(255,255,255,0.06)' : '#f1f5f9',
-                borderColor: isDark ? 'rgba(255,255,255,0.1)' : '#e2e8f0',
-              },
-            ]}
-            activeOpacity={0.7}
-          >
-            <Feather name="refresh-cw" size={14} color={Brand.orange} />
-          </TouchableOpacity>
-        </View>
       </View>
 
       {/* 2. Top Navigation Tabs with Continuous Sliding Indicator */}
@@ -620,46 +565,6 @@ export default function StaffAttendanceScreen() {
         ]}
       >
         <View style={styles.textTabsRow}>
-          <TouchableOpacity
-            style={styles.textTabItem}
-            onPress={() => handleSelectTab('punch')}
-            activeOpacity={0.75}
-          >
-            <View style={styles.tabContentRow}>
-              <Feather
-                name="clock"
-                size={14}
-                color={
-                  activeTab === 'punch'
-                    ? Brand.orange
-                    : isDark
-                      ? '#a3a3a3'
-                      : '#64748b'
-                }
-              />
-              <Text
-                numberOfLines={1}
-                adjustsFontSizeToFit
-                style={[
-                  styles.textTabLabel,
-                  {
-                    color:
-                      activeTab === 'punch'
-                        ? isDark
-                          ? '#ffffff'
-                          : Brand.orange
-                        : isDark
-                          ? '#a3a3a3'
-                          : '#64748b',
-                    fontWeight: activeTab === 'punch' ? '800' : '600',
-                  },
-                ]}
-              >
-                Mark Attendance
-              </Text>
-            </View>
-          </TouchableOpacity>
-
           <TouchableOpacity
             style={styles.textTabItem}
             onPress={() => handleSelectTab('calendar')}
@@ -773,40 +678,7 @@ export default function StaffAttendanceScreen() {
         onScrollEndDrag={handleSwipeEnd}
         style={styles.horizontalPagingScroll}
       >
-        {/* PAGE 1:  Mark Attendance(Live digital clock, executive circular punch dial, shift timing, today's record) */}
-        <View style={[styles.pageWrapper, { width: screenWidth }]}>
-          <ScrollView
-            contentContainerStyle={styles.scrollContainer}
-            showsVerticalScrollIndicator={false}
-            nestedScrollEnabled
-            refreshControl={
-              <RefreshControl
-                refreshing={refreshing}
-                onRefresh={onRefresh}
-                tintColor={Brand.orange}
-                colors={[Brand.orange]}
-              />
-            }
-          >
-            <AttendancePunchHero
-              todayRecord={todayRecord}
-              config={employeeConfig}
-              payrollPolicy={payrollPolicy}
-              selectedMode={selectedMode}
-              onSelectMode={setSelectedMode}
-              onClockIn={handleClockIn}
-              onClockOut={handleClockOut}
-              actionLoading={actionLoading}
-              canMarkAttendance={canMarkAttendance}
-              currentIp={currentIp}
-              isGpsLocating={isGpsLocating}
-              onRefreshGps={handleRefreshGps}
-              currentLocation={gpsLocation}
-            />
-          </ScrollView>
-        </View>
-
-        {/* PAGE 2: Calendar View (Mockup layout with Available Balances, Calendar grid with status circles, and day details) */}
+        {/* PAGE 1: Calendar View (Mockup layout with Available Balances, Calendar grid with status circles, and day details) */}
         <View style={[styles.pageWrapper, { width: screenWidth }]}>
           <ScrollView
             contentContainerStyle={styles.scrollContainer}
@@ -841,7 +713,7 @@ export default function StaffAttendanceScreen() {
           </ScrollView>
         </View>
 
-        {/* PAGE 3: Attendance Records (Month selector, export buttons, circle chart, table of records) */}
+        {/* PAGE 2: Attendance Records (Month selector, export buttons, circle chart, table of records) */}
         <View style={[styles.pageWrapper, { width: screenWidth }]}>
           <ScrollView
             contentContainerStyle={styles.scrollContainer}

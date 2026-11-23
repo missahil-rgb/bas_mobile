@@ -1,6 +1,6 @@
 // Breadcrumb: bas_mobile/src/components/staff/attendance/AttendanceCircleChart.tsx
 
-import React, { useMemo, useState } from 'react';
+import React, { useMemo } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { Brand } from '../../../constants/theme';
@@ -21,14 +21,9 @@ export const AttendanceCircleChart: React.FC<AttendanceCircleChartProps> = ({
 }) => {
   const { theme, isDark } = useTheme();
 
-  // Mode: 'p_vs_a' (Direct Present vs Absent comparison) | 'all' (All 4 statuses)
-  const [chartMode, setChartMode] = useState<'p_vs_a' | 'all'>('p_vs_a');
-
   // Core metrics for Present vs Absent comparison
   const presentDays = stats.presentCount;
   const absentDays = stats.absentCount;
-  const lateDays = stats.lateCount;
-  const halfDays = stats.halfDayCount;
 
   // Present vs Absent difference
   const diffDays = presentDays - absentDays;
@@ -38,66 +33,25 @@ export const AttendanceCircleChart: React.FC<AttendanceCircleChartProps> = ({
   const presentSharePvA =
     totalPvA > 0 ? Math.round((presentDays / totalPvA) * 100) : 0;
   const absentSharePvA =
-    totalPvA > 0 ? Math.round((absentDays / totalPvA) * 100) : 0;
+    totalPvA > 0 ? 100 - presentSharePvA : 0;
   const diffShareMargin = presentSharePvA - absentSharePvA;
-
-  // Total records across all statuses
-  const totalAll = stats.totalRecords;
-  const presentShareAll =
-    totalAll > 0 ? Math.round((presentDays / totalAll) * 100) : 0;
-  const absentShareAll =
-    totalAll > 0 ? Math.round((absentDays / totalAll) * 100) : 0;
 
   // Solid Pie Chart Segments (72 contiguous radial slices forming gapless pie sectors)
   const segments = useMemo(() => {
-    if (chartMode === 'p_vs_a') {
-      if (totalPvA === 0) {
-        return Array.from({ length: TOTAL_SEGMENTS }, () =>
-          isDark ? '#262626' : '#e2e8f0'
-        );
-      }
-
-      const pSegs = Math.round((presentDays / totalPvA) * TOTAL_SEGMENTS);
-      const aSegs = TOTAL_SEGMENTS - pSegs;
-
-      const colors: string[] = [];
-      for (let i = 0; i < pSegs; i++) colors.push('#10b981'); // Present = Emerald Green
-      for (let i = 0; i < aSegs; i++) colors.push('#ef4444'); // Absent = Crimson Red
-      return colors;
-    }
-
-    // 'all' mode: Present (Green) + Late (Amber) + Half Day (Violet) + Absent (Red)
-    if (totalAll === 0) {
+    if (totalPvA === 0) {
       return Array.from({ length: TOTAL_SEGMENTS }, () =>
         isDark ? '#262626' : '#e2e8f0'
       );
     }
 
-    const pSegs = Math.round((presentDays / totalAll) * TOTAL_SEGMENTS);
-    const lSegs = Math.round((lateDays / totalAll) * TOTAL_SEGMENTS);
-    const hSegs = Math.round((halfDays / totalAll) * TOTAL_SEGMENTS);
-    const aSegs = Math.max(0, TOTAL_SEGMENTS - (pSegs + lSegs + hSegs));
+    const pSegs = Math.round((presentDays / totalPvA) * TOTAL_SEGMENTS);
+    const aSegs = TOTAL_SEGMENTS - pSegs;
 
     const colors: string[] = [];
-    for (let i = 0; i < pSegs; i++) colors.push('#10b981');
-    for (let i = 0; i < lSegs; i++) colors.push('#f59e0b');
-    for (let i = 0; i < hSegs; i++) colors.push('#8b5cf6');
-    for (let i = 0; i < aSegs; i++) colors.push('#ef4444');
-
-    while (colors.length < TOTAL_SEGMENTS) {
-      colors.push(isDark ? '#262626' : '#e2e8f0');
-    }
-    return colors.slice(0, TOTAL_SEGMENTS);
-  }, [
-    chartMode,
-    totalPvA,
-    presentDays,
-    absentDays,
-    totalAll,
-    lateDays,
-    halfDays,
-    isDark,
-  ]);
+    for (let i = 0; i < pSegs; i++) colors.push('#10b981'); // Present = Emerald Green
+    for (let i = 0; i < aSegs; i++) colors.push('#ef4444'); // Absent = Crimson Red
+    return colors;
+  }, [totalPvA, presentDays, isDark]);
 
   const totalHoursStr =
     stats.totalWorkingMinutes > 0
@@ -120,7 +74,7 @@ export const AttendanceCircleChart: React.FC<AttendanceCircleChartProps> = ({
         },
       ]}
     >
-      {/* 1. Header Row: Title & View Mode Switcher */}
+      {/* 1. Header Row: Title */}
       <View style={styles.cardHeaderRow}>
         <View style={styles.cardTitleWrap}>
           <Feather name="pie-chart" size={14} color={Brand.orange} />
@@ -132,72 +86,6 @@ export const AttendanceCircleChart: React.FC<AttendanceCircleChartProps> = ({
           >
             Attendance Comparison
           </Text>
-        </View>
-
-        {/* Quick Toggle: Present vs Absent vs Full Details */}
-        <View
-          style={[
-            styles.modeToggleGroup,
-            { backgroundColor: isDark ? '#1e1e1e' : '#f1f5f9' },
-          ]}
-        >
-          <TouchableOpacity
-            style={[
-              styles.modeToggleBtn,
-              chartMode === 'p_vs_a' && [
-                styles.modeToggleBtnActive,
-                { backgroundColor: isDark ? '#2a2a2a' : '#ffffff' },
-              ],
-            ]}
-            onPress={() => setChartMode('p_vs_a')}
-            activeOpacity={0.75}
-          >
-            <Text
-              style={[
-                styles.modeToggleText,
-                {
-                  color:
-                    chartMode === 'p_vs_a'
-                      ? Brand.orange
-                      : isDark
-                      ? '#888888'
-                      : '#64748b',
-                  fontWeight: chartMode === 'p_vs_a' ? '800' : '600',
-                },
-              ]}
-            >
-              Present vs Absent
-            </Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            style={[
-              styles.modeToggleBtn,
-              chartMode === 'all' && [
-                styles.modeToggleBtnActive,
-                { backgroundColor: isDark ? '#2a2a2a' : '#ffffff' },
-              ],
-            ]}
-            onPress={() => setChartMode('all')}
-            activeOpacity={0.75}
-          >
-            <Text
-              style={[
-                styles.modeToggleText,
-                {
-                  color:
-                    chartMode === 'all'
-                      ? Brand.orange
-                      : isDark
-                      ? '#888888'
-                      : '#64748b',
-                  fontWeight: chartMode === 'all' ? '800' : '600',
-                },
-              ]}
-            >
-              All Statuses
-            </Text>
-          </TouchableOpacity>
         </View>
       </View>
 
@@ -289,7 +177,7 @@ export const AttendanceCircleChart: React.FC<AttendanceCircleChartProps> = ({
                 {presentDays}d
               </Text>
               <Text style={styles.metricPct}>
-                {chartMode === 'p_vs_a' ? presentSharePvA : presentShareAll}%
+                {presentSharePvA}%
               </Text>
             </View>
           </View>
@@ -319,67 +207,10 @@ export const AttendanceCircleChart: React.FC<AttendanceCircleChartProps> = ({
                 {absentDays}d
               </Text>
               <Text style={[styles.metricPct, { color: '#ef4444' }]}>
-                {chartMode === 'p_vs_a' ? absentSharePvA : absentShareAll}%
+                {absentSharePvA}%
               </Text>
             </View>
           </View>
-
-          {/* Optional Late & Half Day in 'all' Mode */}
-          {chartMode === 'all' && (
-            <>
-              <View style={styles.metricRow}>
-                <View style={styles.metricLabelGroup}>
-                  <View
-                    style={[styles.legendDot, { backgroundColor: '#f59e0b' }]}
-                  />
-                  <Text
-                    style={[
-                      styles.metricName,
-                      { color: isDark ? '#a3a3a3' : '#64748b' },
-                    ]}
-                  >
-                    Late
-                  </Text>
-                </View>
-                <View style={styles.metricValuesGroup}>
-                  <Text
-                    style={[
-                      styles.metricCount,
-                      { color: isDark ? '#d4d4d4' : '#334155' },
-                    ]}
-                  >
-                    {lateDays}d
-                  </Text>
-                </View>
-              </View>
-
-              <View style={styles.metricRow}>
-                <View style={styles.metricLabelGroup}>
-                  <View
-                    style={[styles.legendDot, { backgroundColor: '#8b5cf6' }]}
-                  />
-                  <Text
-                    style={[
-                      styles.metricName,
-                      { color: isDark ? '#a3a3a3' : '#64748b' },
-                    ]}
-                  >
-                    Half Day
-                  </Text>
-                </View>
-                <View style={styles.metricValuesGroup}>
-                  <Text
-                    style={[
-                      styles.metricCount,
-                      { color: isDark ? '#d4d4d4' : '#334155' },
-                    ]}
-                  >
-                    {halfDays}d
-                  </Text>
-                </View>
-              </View>
-            </>
-          )}
 
           {/* Difference Highlight Banner Card */}
           <View
@@ -419,13 +250,11 @@ export const AttendanceCircleChart: React.FC<AttendanceCircleChartProps> = ({
                   { color: isDark ? '#a3a3a3' : '#64748b' },
                 ]}
               >
-                {chartMode === 'p_vs_a'
-                  ? `${presentSharePvA}% vs ${absentSharePvA}% (${
-                      diffShareMargin >= 0
-                        ? `+${diffShareMargin}%`
-                        : `${diffShareMargin}%`
-                    })`
-                  : `${presentDays} Present vs ${absentDays} Absent`}
+                {`${presentSharePvA}% vs ${absentSharePvA}% (${
+                  diffShareMargin >= 0
+                    ? `+${diffShareMargin}%`
+                    : `${diffShareMargin}%`
+                })`}
               </Text>
             </View>
           </View>

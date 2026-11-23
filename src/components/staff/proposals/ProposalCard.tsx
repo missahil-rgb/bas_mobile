@@ -6,7 +6,7 @@ import { Feather } from '@expo/vector-icons';
 import { useTheme } from '../../../hooks/useTheme';
 import { Brand } from '../../../constants/theme';
 import { CrmProposalRequest } from '../../../services/crmProposalService';
-import { downloadProposalDocument, downloadProposalAttachment } from './proposalDownloadHelper';
+import { downloadProposalDocument } from './proposalDownloadHelper';
 
 export interface ProposalCardProps {
   proposal: CrmProposalRequest;
@@ -113,11 +113,6 @@ export const ProposalCard: React.FC<ProposalCardProps> = ({
   };
 
   const statusBadge = getStatusBadge();
-
-  // Handle download attachment
-  const handleOpenAttachment = (url: string) => {
-    downloadProposalAttachment(url, apiUrl, token);
-  };
 
   return (
     <TouchableOpacity
@@ -236,27 +231,6 @@ export const ProposalCard: React.FC<ProposalCardProps> = ({
           {proposal.details.split('\n\n--- [')[0]}
         </Text>
       ) : null}
-
-      {/* Attachment Pill if available */}
-      {proposal.attachmentUrl && (
-        <TouchableOpacity
-          style={[
-            styles.attachmentPill,
-            {
-              backgroundColor: isDark ? '#1e293b' : '#eff6ff',
-              borderColor: isDark ? '#334155' : '#bfdbfe',
-            },
-          ]}
-          onPress={() => handleOpenAttachment(proposal.attachmentUrl!)}
-          activeOpacity={0.7}
-        >
-          <Feather name="download" size={12} color="#3b82f6" />
-          <Text style={styles.attachmentText} numberOfLines={1}>
-            Download Draft Proposal
-          </Text>
-          <Feather name="download" size={11} color="#3b82f6" />
-        </TouchableOpacity>
-      )}
 
       {/* Footer Divider */}
       <View
@@ -468,23 +442,6 @@ const styles = StyleSheet.create({
     fontSize: 12,
     lineHeight: 16,
     marginBottom: 8,
-  },
-  attachmentPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    alignSelf: 'flex-start',
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 8,
-    borderWidth: 1,
-    gap: 5,
-    marginBottom: 6,
-  },
-  attachmentText: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: '#3b82f6',
-    maxWidth: 180,
   },
   divider: {
     height: 1,

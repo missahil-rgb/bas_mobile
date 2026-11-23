@@ -45,7 +45,8 @@ export default function StaffActivitiesScreen() {
   const { apiUrl, token, user } = useAuth();
   const { isDark } = useTheme();
 
-  const currentEmployeeId = user?.employeeId || user?.id || '';
+  const currentEmployeeId =
+    user?.employeeId || (user as any)?.employee?.id || user?.id || '';
 
   // Data State
   const [loading, setLoading] = useState(true);
@@ -147,7 +148,11 @@ export default function StaffActivitiesScreen() {
         const overdueCount = res.data.filter(
           (a) => a.status === 'PENDING' && a.dueAt && new Date(a.dueAt).getTime() < now
         ).length;
-        setStats((prev) => ({ ...prev, OVERDUE: overdueCount }));
+        setStats((prev) => ({
+          ...prev,
+          [activeTab]: res.meta.total,
+          OVERDUE: overdueCount,
+        }));
       } catch (err: any) {
         Alert.alert('Error', err.message || 'Failed to load activities');
       } finally {

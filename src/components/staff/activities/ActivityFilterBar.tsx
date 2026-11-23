@@ -152,6 +152,7 @@ export const ActivityFilterBar: React.FC<ActivityFilterBarProps> = ({
         {tabs.map((tab) => {
           const isActive = activeTab === tab.key;
           const count = tab.count ?? 0;
+          const hasCount = typeof tab.count === 'number' && tab.count > 0;
 
           return (
             <TouchableOpacity
@@ -194,37 +195,39 @@ export const ActivityFilterBar: React.FC<ActivityFilterBarProps> = ({
                 {tab.label}
               </Text>
 
-              <View
-                style={[
-                  styles.countBadge,
-                  {
-                    backgroundColor: isActive
-                      ? isDark
-                        ? '#3730a3'
-                        : '#c7d2fe'
-                      : isDark
-                      ? '#262626'
-                      : '#f1f5f9',
-                  },
-                ]}
-              >
-                <Text
+              {hasCount ? (
+                <View
                   style={[
-                    styles.countBadgeText,
+                    styles.countBadge,
                     {
-                      color: isActive
+                      backgroundColor: isActive
                         ? isDark
-                          ? '#ffffff'
-                          : '#3730a3'
+                          ? '#3730a3'
+                          : '#c7d2fe'
                         : isDark
-                        ? '#a3a3a3'
-                        : '#64748b',
+                        ? '#262626'
+                        : '#f1f5f9',
                     },
                   ]}
                 >
-                  {count}
-                </Text>
-              </View>
+                  <Text
+                    style={[
+                      styles.countBadgeText,
+                      {
+                        color: isActive
+                          ? isDark
+                            ? '#ffffff'
+                            : '#3730a3'
+                          : isDark
+                          ? '#a3a3a3'
+                          : '#64748b',
+                      },
+                    ]}
+                  >
+                    {count}
+                  </Text>
+                </View>
+              ) : null}
             </TouchableOpacity>
           );
         })}

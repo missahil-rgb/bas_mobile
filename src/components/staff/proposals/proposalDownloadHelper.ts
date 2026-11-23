@@ -18,9 +18,19 @@ export const downloadProposalAttachment = async (
     return;
   }
 
+  // Preserve the real extension from the uploaded file
+  let resolvedFileName = customFileName;
+  if (resolvedFileName) {
+    const originalFile = attachmentUrl.split('?')[0].split('/').pop()?.split('\\').pop() || '';
+    const ext = originalFile.includes('.') ? `.${originalFile.split('.').pop()}` : '';
+    if (ext && !resolvedFileName.endsWith(ext)) {
+      resolvedFileName = `${resolvedFileName}${ext}`;
+    }
+  }
+
   await downloadFileToDevice({
     urlOrPath: attachmentUrl,
-    fileName: customFileName,
+    fileName: resolvedFileName,
     apiUrl,
     token,
   });
@@ -43,6 +53,8 @@ export const downloadProposalDocument = async (
     return;
   }
 
-  const defaultName = `Proposal_${proposal.requestNo || proposal.id.slice(-6)}`;
+  const originalFile = proposal.attachmentUrl.split('?')[0].split('/').pop()?.split('\\').pop() || '';
+  const ext = originalFile.includes('.') ? `.${originalFile.split('.').pop()}` : '';
+  const defaultName = `Proposal_${proposal.requestNo || proposal.id.slice(-6)}${ext}`;
   await downloadProposalAttachment(proposal.attachmentUrl, apiUrl, token, defaultName);
 };

@@ -35,13 +35,16 @@ export const ActivityCard: React.FC<ActivityCardProps> = ({
     if (!isoString) return '-';
     const d = new Date(isoString);
     if (isNaN(d.getTime())) return isoString;
-    return d.toLocaleDateString('en-GB', {
+    const datePart = d.toLocaleDateString('en-GB', {
       day: '2-digit',
       month: 'short',
-      year: 'numeric',
+    });
+    const timePart = d.toLocaleTimeString('en-US', {
       hour: '2-digit',
       minute: '2-digit',
+      hour12: true,
     });
+    return `${datePart}, ${timePart}`;
   };
 
   // Activity type icon
@@ -55,7 +58,7 @@ export const ActivityCard: React.FC<ActivityCardProps> = ({
     return 'activity';
   };
 
-  // Priority color
+  // Priority styling
   const getPriorityStyle = (priority?: string) => {
     const p = (priority || 'MEDIUM').toUpperCase();
     switch (p) {
@@ -101,29 +104,62 @@ export const ActivityCard: React.FC<ActivityCardProps> = ({
       onPress={() => onPress(activity)}
       activeOpacity={0.7}
     >
-      {/* Top Meta Row */}
+      {/* Top Meta Row (Matching Proposal Card) */}
       <View style={styles.topRow}>
-        <View style={styles.typeBadgeRow}>
+        <View style={styles.leftTagsRow}>
+          {/* Entity Badge */}
           <View
             style={[
-              styles.typeBadge,
+              styles.entityBadge,
               {
-                backgroundColor: isDark ? '#1e1b4b' : '#ede9fe',
-                borderColor: isDark ? '#312e81' : '#ddd6fe',
+                backgroundColor:
+                  activity.entityType === 'LEAD'
+                    ? isDark
+                      ? 'rgba(234, 88, 12, 0.15)'
+                      : '#fff7ed'
+                    : isDark
+                    ? 'rgba(99, 102, 241, 0.15)'
+                    : '#eef2ff',
+                borderColor:
+                  activity.entityType === 'LEAD'
+                    ? isDark
+                      ? 'rgba(234, 88, 12, 0.3)'
+                      : '#fed7aa'
+                    : isDark
+                    ? 'rgba(99, 102, 241, 0.3)'
+                    : '#c7d2fe',
               },
             ]}
           >
-            <Feather
-              name={getActivityIcon(activity.activityTypeName)}
-              size={12}
-              color="#6366f1"
-              style={{ marginRight: 5 }}
-            />
-            <Text style={[styles.typeText, { color: '#6366f1' }]}>
-              {activity.activityTypeName || 'Activity'}
+            <Text
+              style={[
+                styles.entityTagText,
+                { color: activity.entityType === 'LEAD' ? Brand.orange : '#6366f1' },
+              ]}
+            >
+              {activity.entityType || 'CRM'}
+            </Text>
+            <Text
+              style={[
+                styles.entityNameText,
+                {
+                  color:
+                    activity.entityType === 'LEAD'
+                      ? isDark
+                        ? '#fdba74'
+                        : '#c2410c'
+                      : isDark
+                      ? '#a5b4fc'
+                      : '#4338ca',
+                },
+              ]}
+              numberOfLines={1}
+            >
+              {activity.resolvedEntityName || 'Record'}
             </Text>
           </View>
 
+          {/* Priority Badge */}
           {activity.priority && (
             <View
               style={[
@@ -173,7 +209,7 @@ export const ActivityCard: React.FC<ActivityCardProps> = ({
         >
           <Text
             style={[
-              styles.statusText,
+              styles.statusBadgeText,
               {
                 color: isCompleted
                   ? '#059669'
@@ -188,54 +224,30 @@ export const ActivityCard: React.FC<ActivityCardProps> = ({
         </View>
       </View>
 
-      {/* Related Entity Row */}
-      <View style={styles.entityRow}>
-        <View
-          style={[
-            styles.entityTypeTag,
-            {
-              backgroundColor:
-                activity.entityType === 'LEAD'
-                  ? isDark
-                    ? 'rgba(234, 88, 12, 0.15)'
-                    : '#fff7ed'
-                  : isDark
-                  ? 'rgba(99, 102, 241, 0.15)'
-                  : '#eef2ff',
-            },
-          ]}
-        >
-          <Text
-            style={[
-              styles.entityTypeTagText,
-              {
-                color:
-                  activity.entityType === 'LEAD'
-                    ? Brand.orange
-                    : '#6366f1',
-              },
-            ]}
-          >
-            {activity.entityType}
-          </Text>
-        </View>
-
+      {/* Main Activity Type Title (Matching Proposal Subject) */}
+      <View style={styles.titleRow}>
+        <Feather
+          name={getActivityIcon(activity.activityTypeName)}
+          size={14}
+          color="#6366f1"
+          style={{ marginRight: 6 }}
+        />
         <Text
           style={[
-            styles.entityNameText,
+            styles.subjectText,
             { color: isDark ? '#ffffff' : '#0f172a' },
           ]}
           numberOfLines={1}
         >
-          {activity.resolvedEntityName || 'CRM Record'}
+          {activity.activityTypeName || 'Activity Task'}
         </Text>
       </View>
 
-      {/* Description / Remarks */}
+      {/* Remarks Snippet (Matching Proposal detailsSnippet) */}
       {activity.remarks ? (
         <Text
           style={[
-            styles.remarksText,
+            styles.detailsSnippet,
             { color: isDark ? '#a3a3a3' : '#64748b' },
           ]}
           numberOfLines={2}
@@ -255,7 +267,7 @@ export const ActivityCard: React.FC<ActivityCardProps> = ({
             },
           ]}
         >
-          <Feather name="check" size={11} color="#059669" />
+          <Feather name="check" size={10} color="#059669" />
           <Text style={styles.outcomeText} numberOfLines={1}>
             Outcome: {activity.outcomeName}
           </Text>
@@ -270,10 +282,10 @@ export const ActivityCard: React.FC<ActivityCardProps> = ({
         ]}
       />
 
-      {/* Bottom Info & Action Bar */}
+      {/* Bottom Row: Assignee & Date on Left, Action on Right (Identical to Proposal Card) */}
       <View style={styles.bottomRow}>
         <View style={styles.metaCol}>
-          {/* Performed by / Assignee */}
+          {/* Assignee Row */}
           <View style={styles.personRow}>
             <Feather
               name="user"
@@ -287,22 +299,34 @@ export const ActivityCard: React.FC<ActivityCardProps> = ({
               ]}
               numberOfLines={1}
             >
-              {activity.assignedEmployeeName || 'Assigned'}
+              {activity.assignedEmployeeName
+                ? `Assignee: ${activity.assignedEmployeeName}`
+                : 'Unassigned'}
             </Text>
           </View>
 
-          {/* Due date */}
+          {/* Date Row */}
           <View style={styles.dateRow}>
             <Feather
-              name="clock"
+              name={isCompleted ? 'check-circle' : 'calendar'}
               size={12}
-              color={isOverdue ? '#ef4444' : isDark ? '#737373' : '#94a3b8'}
+              color={
+                isCompleted
+                  ? '#059669'
+                  : isOverdue
+                  ? '#ef4444'
+                  : isDark
+                  ? '#737373'
+                  : '#94a3b8'
+              }
             />
             <Text
               style={[
                 styles.dateText,
                 {
-                  color: isOverdue
+                  color: isCompleted
+                    ? '#059669'
+                    : isOverdue
                     ? '#ef4444'
                     : isDark
                     ? '#d4d4d4'
@@ -311,6 +335,7 @@ export const ActivityCard: React.FC<ActivityCardProps> = ({
                 },
               ]}
             >
+              {isCompleted ? 'Done ' : 'Due '}
               {formatDateTime(activity.dueAt || activity.createdAt)}
             </Text>
             {isOverdue && (
@@ -321,7 +346,7 @@ export const ActivityCard: React.FC<ActivityCardProps> = ({
           </View>
         </View>
 
-        {/* Action Buttons */}
+        {/* Action Buttons Row */}
         <View style={styles.actionsRow}>
           {isPending && (
             <>
@@ -330,21 +355,26 @@ export const ActivityCard: React.FC<ActivityCardProps> = ({
                 onPress={() => onComplete(activity)}
                 activeOpacity={0.8}
               >
-                <Feather name="check" size={13} color="#ffffff" />
+                <Feather name="check" size={12} color="#ffffff" />
                 <Text style={styles.actionBtnText}>Complete</Text>
               </TouchableOpacity>
 
               <TouchableOpacity
                 style={[
-                  styles.actionBtn,
-                  { backgroundColor: isDark ? '#262626' : '#f1f5f9' },
+                  styles.cancelIconBtn,
+                  {
+                    backgroundColor: isDark ? '#1e1e1e' : '#f1f5f9',
+                    borderColor: isDark ? '#333333' : '#e2e8f0',
+                  },
                 ]}
                 onPress={() => onCancel(activity)}
                 activeOpacity={0.8}
+                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                accessibilityLabel="Cancel Activity"
               >
                 <Feather
                   name="x"
-                  size={13}
+                  size={14}
                   color={isDark ? '#a3a3a3' : '#64748b'}
                 />
               </TouchableOpacity>
@@ -353,7 +383,7 @@ export const ActivityCard: React.FC<ActivityCardProps> = ({
 
           {isCompleted && (
             <View style={styles.completedBadgeInline}>
-              <Feather name="check-circle" size={14} color="#059669" />
+              <Feather name="check-circle" size={13} color="#059669" />
               <Text style={styles.completedBadgeText}>Logged</Text>
             </View>
           )}
@@ -383,23 +413,30 @@ const styles = StyleSheet.create({
     marginBottom: 8,
     gap: 8,
   },
-  typeBadgeRow: {
+  leftTagsRow: {
+    flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
   },
-  typeBadge: {
+  entityBadge: {
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: 8,
     paddingVertical: 3,
     borderRadius: 8,
     borderWidth: 1,
+    gap: 5,
+    maxWidth: '75%',
   },
-  typeText: {
-    fontSize: 10,
-    fontWeight: '800',
-    letterSpacing: 0.3,
+  entityTagText: {
+    fontSize: 9,
+    fontWeight: '900',
+    letterSpacing: 0.5,
+  },
+  entityNameText: {
+    fontSize: 11,
+    fontWeight: '700',
   },
   priorityBadge: {
     paddingHorizontal: 6,
@@ -418,43 +455,40 @@ const styles = StyleSheet.create({
     borderRadius: 8,
     borderWidth: 1,
   },
-  statusText: {
+  statusBadgeText: {
     fontSize: 9.5,
     fontWeight: '800',
     letterSpacing: 0.3,
   },
-  entityRow: {
+
+  /* Subject / Title Row */
+  titleRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 7,
-    marginBottom: 6,
+    marginBottom: 4,
   },
-  entityTypeTag: {
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-    borderRadius: 6,
-  },
-  entityTypeTagText: {
-    fontSize: 8.5,
-    fontWeight: '900',
-    letterSpacing: 0.5,
-  },
-  entityNameText: {
-    fontSize: 13.5,
+  subjectText: {
+    fontSize: 14,
     fontWeight: '700',
+    letterSpacing: -0.2,
+    lineHeight: 19,
     flex: 1,
   },
-  remarksText: {
+
+  /* Details / Remarks Snippet */
+  detailsSnippet: {
     fontSize: 12,
     lineHeight: 16,
     marginBottom: 6,
   },
+
+  /* Outcome */
   outcomePill: {
     flexDirection: 'row',
     alignItems: 'center',
     alignSelf: 'flex-start',
-    paddingHorizontal: 8,
-    paddingVertical: 3,
+    paddingHorizontal: 7,
+    paddingVertical: 2.5,
     borderRadius: 6,
     borderWidth: 1,
     gap: 4,
@@ -464,12 +498,16 @@ const styles = StyleSheet.create({
     color: '#059669',
     fontSize: 10.5,
     fontWeight: '700',
-    maxWidth: 220,
+    maxWidth: 200,
   },
+
+  /* Divider */
   divider: {
     height: 1,
-    marginVertical: 10,
+    marginVertical: 8,
   },
+
+  /* Bottom Row */
   bottomRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -495,20 +533,23 @@ const styles = StyleSheet.create({
     gap: 5,
   },
   dateText: {
-    fontSize: 11.5,
+    fontSize: 11,
   },
   overdueBadge: {
     backgroundColor: '#fee2e2',
-    paddingHorizontal: 5,
+    paddingHorizontal: 4,
     paddingVertical: 1,
     borderRadius: 4,
+    marginLeft: 3,
   },
   overdueText: {
     color: '#dc2626',
-    fontSize: 8.5,
+    fontSize: 8,
     fontWeight: '900',
     letterSpacing: 0.4,
   },
+
+  /* Actions */
   actionsRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -521,6 +562,11 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 6,
     borderRadius: 8,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.15,
+    shadowRadius: 2,
+    elevation: 1,
   },
   completeBtn: {
     backgroundColor: '#059669',
@@ -530,12 +576,21 @@ const styles = StyleSheet.create({
     fontSize: 11,
     fontWeight: '700',
   },
+  cancelIconBtn: {
+    width: 28,
+    height: 28,
+    borderRadius: 7,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+
   completedBadgeInline: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    paddingHorizontal: 8,
-    paddingVertical: 4,
+    paddingHorizontal: 6,
+    paddingVertical: 3,
   },
   completedBadgeText: {
     color: '#059669',
