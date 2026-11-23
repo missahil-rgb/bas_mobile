@@ -1,38 +1,65 @@
-import React, { useState, useMemo, useCallback } from 'react';
+import React, { useState, useMemo, useEffect, useCallback } from 'react';
 import {
   View,
   Text,
   StyleSheet,
-  Platform,
   ScrollView,
   TouchableOpacity,
   Alert,
   Modal,
   TextInput,
+  Image,
+  Platform,
   RefreshControl,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Feather } from '@expo/vector-icons';
 import { Brand } from '../../constants/theme';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme, ThemeMode } from '../../hooks/useTheme';
-import { SettingsRow } from '../../components/admin';
-import { ADMIN_MENU_STRUCTURE, AdminMenuItem } from '../../admin/data/adminSidebarData';
+import { buildFileUrl, getProductionFileUrl } from '../../utils/fileHelper';
+import {
+  extractHostname,
+  APP_NAME,
+  COMPANY_FULL_NAME,
+} from '../../config/api';
+import { WorkspaceSetupModal } from '../../components/workspace/WorkspaceSetupModal';
+import {
+  ADMIN_MENU_STRUCTURE,
+  AdminMenuItem,
+  AdminMenuCategory,
+} from '../../admin/data/adminSidebarData';
+
+interface AdminSettingItem extends AdminMenuItem {
+  value?: string;
+  badgeDot?: boolean;
+  destructive?: boolean;
+  onPress?: () => void;
+}
+
+interface AdminSettingCategory {
+  category: string;
+  icon: string;
+  items: AdminSettingItem[];
+}
 
 export default function AdminSettingsScreen() {
-  const { user, logout, apiUrl, updateApiUrl, refreshUser, refreshPermissions } = useAuth();
+  const { user, portal, logout, apiUrl, refreshUser, refreshPermissions } = useAuth();
   const { theme, isDark, themePreference, setThemePreference } = useTheme();
   const router = useRouter();
   const insets = useSafeAreaInsets();
 
+  // Search state
   const [search, setSearch] = useState('');
-  const [showApiModal, setShowApiModal] = useState(false);
-  const [showThemeModal, setShowThemeModal] = useState(false);
-  const [tempApiUrl, setTempApiUrl] = useState(apiUrl);
-  const [loggingOut, setLoggingOut] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
+
+  // Sync latest permissions on mount
+  useEffect(() => {
+    if (refreshPermissions) {
+      refreshPermissions();
+    }
+  }, [refreshPermissions]);
 
   const onRefresh = useCallback(async () => {
     setRefreshing(true);
@@ -46,14 +73,43 @@ export default function AdminSettingsScreen() {
     }
   }, [refreshUser, refreshPermissions]);
 
-  // Quick module modal for viewing selected admin feature
-  const [activeModule, setActiveModule] = useState<AdminMenuItem | null>(null);
+  // Modals
+  const [showThemeModal, setShowThemeModal] = useState(false);
+  const [showApiModal, setShowApiModal] = useState(false);
+  const [loggingOut, setLoggingOut] = useState(false);
+
+  // Quick module sheet
+  const [activeModule, setActiveModule] = useState<{
+    item: AdminMenuItem;
+    category: string;
+  } | null>(null);
 
   const fullName = user?.firstName
     ? `${user.firstName} ${user.lastName || ''}`.trim()
     : user?.name || user?.username || 'Super Administrator';
 
+  const [avatarError, setAvatarError] = useState(false);
+  const [triedProd, setTriedProd] = useState(false);
+
+  const avatarUrl = useMemo(() => {
+    if (!user?.profilePicture || avatarError) return null;
+    if (triedProd) return getProductionFileUrl(user.profilePicture);
+    return buildFileUrl(user.profilePicture, apiUrl);
+  }, [user?.profilePicture, apiUrl, avatarError, triedProd]);
+
   const userEmail = user?.email || `${user?.username || 'admin'}@bas.internal`;
+  const employeeId = user?.employeeId || user?.id?.substring(0, 8).toUpperCase() || 'ADMIN-01';
+  const roleDisplay = (portal || 'admin').toUpperCase();
+  const cleanApiHost = extractHostname(apiUrl) || 'localhost';
+
+  // Professional Orange Accent Tokens (Harmonized with Employee settings)
+  const orangeAccent = Brand.orange; // #F97316
+  const orangeIconColor = isDark ? '#fb923c' : '#ea580c';
+  const avatarBorderColor = isDark ? 'rgba(249, 115, 22, 0.45)' : '#fed7aa';
+  const avatarFallbackBg = isDark ? 'rgba(249, 115, 22, 0.12)' : '#fff7ed';
+  const pillBg = isDark ? 'rgba(249, 115, 22, 0.10)' : '#fff7ed';
+  const pillBorder = isDark ? 'rgba(249, 115, 22, 0.22)' : '#ffedd5';
+  const pillText = isDark ? '#fb923c' : '#c2410c';
 
   const handleLogout = async () => {
     const performSignOut = async () => {
@@ -73,39 +129,34 @@ export default function AdminSettingsScreen() {
         await performSignOut();
       }
     } else {
-      Alert.alert('Sign Out', 'Sign out of Administrator Console?', [
-        { text: 'Cancel', style: 'cancel' },
-        { text: 'Sign Out', style: 'destructive', onPress: performSignOut },
-      ]);
-    }
-  };
-
-  const handleSaveApiUrl = async () => {
-    if (!tempApiUrl.trim()) return;
-    await updateApiUrl(tempApiUrl.trim());
-    setShowApiModal(false);
-    if (Platform.OS === 'web') {
-      window.alert('API URL updated successfully.');
-    } else {
-      Alert.alert('Saved', 'API URL updated successfully.');
-    }
-  };
-
-  const filteredCategories = useMemo(() => {
-    if (!search.trim()) return ADMIN_MENU_STRUCTURE;
-    const q = search.toLowerCase();
-    return ADMIN_MENU_STRUCTURE.map((cat) => {
-      const matchingItems = cat.items.filter(
-        (item) =>
-          item.label.toLowerCase().includes(q) ||
-          item.subtitle.toLowerCase().includes(q) ||
-          cat.category.toLowerCase().includes(q)
+      Alert.alert(
+        'Sign Out',
+        'Sign out of Administrator Console?',
+        [
+          { text: 'Cancel', style: 'cancel' },
+          {
+            text: 'Sign Out',
+            style: 'destructive',
+            onPress: performSignOut,
+          },
+        ]
       );
-      return { ...cat, items: matchingItems };
-    }).filter((cat) => cat.items.length > 0);
-  }, [search]);
+    }
+  };
 
-  const handleItemPress = (item: AdminMenuItem) => {
+  const getThemeLabel = (pref: ThemeMode) => {
+    switch (pref) {
+      case 'dark':
+        return 'Dark';
+      case 'light':
+        return 'Light';
+      case 'system':
+      default:
+        return 'System';
+    }
+  };
+
+  const handleItemPress = (item: AdminMenuItem, categoryName: string) => {
     if (item.id === 'attendance') {
       router.push('/staff/attendance' as any);
       return;
@@ -123,35 +174,130 @@ export default function AdminSettingsScreen() {
         return;
       }
     }
-    setActiveModule(item);
+    setActiveModule({ item, category: categoryName });
   };
 
+  // Master Categories: 7 Admin Modules + App Preferences + Account
+  const sections: AdminSettingCategory[] = useMemo(() => {
+    const adminSections: AdminSettingCategory[] = ADMIN_MENU_STRUCTURE.map((cat) => ({
+      category: cat.category,
+      icon: cat.icon,
+      items: cat.items.map((it) => ({
+        ...it,
+        onPress: () => handleItemPress(it, cat.category),
+      })),
+    }));
+
+    const systemPreferencesSection: AdminSettingCategory = {
+      category: 'App Settings & Preferences',
+      icon: 'sliders',
+      items: [
+        {
+          id: 'appearance',
+          label: 'Appearance',
+          subtitle: 'Dark mode, light mode, or system default',
+          icon: isDark ? 'moon' : 'sun',
+          value: getThemeLabel(themePreference),
+          onPress: () => setShowThemeModal(true),
+        },
+        {
+          id: 'api-server',
+          label: 'Server Endpoint',
+          subtitle: apiUrl,
+          icon: 'server',
+          value: cleanApiHost,
+          badgeDot: true,
+          onPress: () => setShowApiModal(true),
+        },
+        {
+          id: 'about',
+          label: `About ${APP_NAME}`,
+          subtitle: `${COMPANY_FULL_NAME} Enterprise Console`,
+          icon: 'info',
+          value: 'v1.4.2',
+          onPress: () =>
+            Alert.alert(
+              APP_NAME,
+              `${COMPANY_FULL_NAME} Enterprise Mobile Platform.\n\nVersion 1.4.2\nAdmin Console • All rights reserved.`
+            ),
+        },
+      ],
+    };
+
+    const accountActionsSection: AdminSettingCategory = {
+      category: 'Account Actions',
+      icon: 'user-x',
+      items: [
+        {
+          id: 'logout',
+          label: loggingOut ? 'Signing out...' : `Sign out ${user?.username || 'admin'}`.trim(),
+          subtitle: 'End active administrator session on this device',
+          icon: 'log-out',
+          destructive: true,
+          onPress: handleLogout,
+        },
+      ],
+    };
+
+    return [...adminSections, systemPreferencesSection, accountActionsSection];
+  }, [
+    themePreference,
+    isDark,
+    apiUrl,
+    cleanApiHost,
+    loggingOut,
+    user?.username,
+    router,
+  ]);
+
+  // Search filtering across categories, items, and subtitles
+  const filteredSections = useMemo(() => {
+    if (!search.trim()) return sections;
+    const q = search.toLowerCase();
+    return sections
+      .map((sec) => ({
+        ...sec,
+        items: sec.items.filter(
+          (item) =>
+            item.label.toLowerCase().includes(q) ||
+            item.subtitle?.toLowerCase().includes(q) ||
+            sec.category.toLowerCase().includes(q)
+        ),
+      }))
+      .filter((sec) => sec.items.length > 0);
+  }, [sections, search]);
+
   return (
-    <SafeAreaView
-      style={[styles.safeArea, { backgroundColor: theme.headerBg }]}
-      edges={['top', 'left', 'right']}
-    >
-      <View style={[styles.header, { backgroundColor: theme.headerBg }]}>
-        <Text style={[styles.pageTitle, { color: theme.text }]}>Admin Console</Text>
-        <Text style={[styles.subtitle, { color: theme.textSecondary }]}>
-          Executive administration & master control modules
-        </Text>
+    <SafeAreaView style={[styles.safeArea, { backgroundColor: theme.background }]} edges={['top']}>
+      {/* Header with Title (Clean Minimal Instagram / Staff Style) */}
+      <View style={[styles.header, { backgroundColor: theme.background }]}>
+        <Text style={[styles.headerTitle, { color: theme.text }]}>Settings and controls</Text>
       </View>
 
-      {/* Search Input (Matching bas_frontend AdminsidebarUI search) */}
-      <View style={[styles.searchWrapper, { backgroundColor: theme.headerBg }]}>
-        <View style={[styles.searchBar, { backgroundColor: theme.inputBg, borderColor: theme.border }]}>
-          <Feather name="search" size={16} color={theme.textMuted} />
+      {/* Clean Minimal Search Input with Warm Orange Accent */}
+      <View style={[styles.searchWrapper, { backgroundColor: theme.background }]}>
+        <View
+          style={[
+            styles.searchBar,
+            {
+              backgroundColor: isDark ? '#141414' : '#f8fafc',
+              borderColor: search ? orangeAccent : isDark ? '#262626' : '#e2e8f0',
+              borderWidth: 1,
+            },
+          ]}
+        >
+          <Feather name="search" size={16} color={orangeIconColor} style={styles.searchIcon} />
           <TextInput
             style={[styles.searchInput, { color: theme.text }]}
             placeholder="Search 50+ admin modules, HR, CRM, IMS..."
             placeholderTextColor={theme.textMuted}
             value={search}
             onChangeText={setSearch}
-            returnKeyType="search"
+            autoCorrect={false}
+            clearButtonMode="while-editing"
           />
           {search.length > 0 && (
-            <TouchableOpacity onPress={() => setSearch('')}>
+            <TouchableOpacity onPress={() => setSearch('')} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
               <Feather name="x" size={16} color={theme.textMuted} />
             </TouchableOpacity>
           )}
@@ -159,9 +305,9 @@ export default function AdminSettingsScreen() {
       </View>
 
       <ScrollView
-        style={[styles.container, { backgroundColor: theme.background }]}
+        style={[styles.scrollView, { backgroundColor: theme.background }]}
         contentContainerStyle={[
-          styles.content,
+          styles.scrollContent,
           { paddingBottom: Math.max(130, insets.bottom + 95) },
         ]}
         showsVerticalScrollIndicator={false}
@@ -174,211 +320,227 @@ export default function AdminSettingsScreen() {
           />
         }
       >
-        {/* Profile Card */}
-        <View style={[styles.profileCard, { backgroundColor: theme.card, borderColor: theme.cardBorder }]}>
-          <View style={[styles.avatarBox, { backgroundColor: Brand.orange }]}>
-            <Feather name="shield" size={26} color="#ffffff" />
-          </View>
-
-          <View style={styles.profileInfo}>
-            <View style={styles.nameRow}>
-              <Text style={[styles.profileName, { color: theme.text }]}>{fullName}</Text>
-              <View style={[styles.badge, { backgroundColor: isDark ? 'rgba(249,115,22,0.2)' : '#fff7ed' }]}>
-                <Text style={[styles.badgeText, { color: Brand.orange }]}>ADMIN</Text>
-              </View>
-            </View>
-            <Text style={[styles.profileEmail, { color: theme.textSecondary }]}>{userEmail}</Text>
-            <Text style={[styles.profileEmpId, { color: theme.textMuted }]}>Security Clearance: Level 5 Root</Text>
-          </View>
-        </View>
-
-        {/* Display Theme */}
+        {/* Accounts Center Row (Pure Flat, no outer card box) */}
         {!search && (
-          <View style={styles.section}>
-            <Text style={[styles.sectionHeading, { color: theme.textMuted }]}>APPEARANCE</Text>
-            <View style={[styles.cardGroup, { backgroundColor: theme.card, borderColor: theme.cardBorder }]}>
-              <SettingsRow
-                icon={isDark ? 'moon' : 'sun'}
-                iconColor={Brand.orange}
-                iconBg={isDark ? 'rgba(249,115,22,0.18)' : '#fff7ed'}
-                title="Theme Display"
-                subtitle="Pure Black (#000000) or Light mode"
-                rightValue={themePreference.toUpperCase()}
-                onPress={() => setShowThemeModal(true)}
-              />
+          <View style={styles.accountsCenterSection}>
+            <View style={styles.sectionHeadingRow}>
+              <View style={styles.headingAccentBar} />
+              <Text style={[styles.sectionTitle, { color: theme.textSecondary }]}>Your Account</Text>
             </View>
+            <TouchableOpacity
+              activeOpacity={0.65}
+              onPress={() => router.push('/staff/profile' as any)}
+              style={styles.accountRow}
+            >
+              {/* Profile Avatar with Warm Accent Ring */}
+              <View style={styles.avatarWrapper}>
+                {avatarUrl ? (
+                  <Image
+                    key={avatarUrl}
+                    source={{ uri: avatarUrl }}
+                    style={[styles.avatarImg, { borderColor: avatarBorderColor }]}
+                    onError={() => {
+                      if (!triedProd) {
+                        setTriedProd(true);
+                      } else {
+                        setAvatarError(true);
+                      }
+                    }}
+                  />
+                ) : (
+                  <View style={[styles.avatarFallback, { backgroundColor: avatarFallbackBg, borderColor: avatarBorderColor }]}>
+                    <Text style={[styles.avatarText, { color: orangeIconColor }]}>
+                      {fullName.charAt(0).toUpperCase()}
+                    </Text>
+                  </View>
+                )}
+              </View>
+
+              <View style={styles.accountInfoCol}>
+                <View style={styles.nameRow}>
+                  <Text style={[styles.accountFullName, { color: theme.text }]} numberOfLines={1}>
+                    {fullName}
+                  </Text>
+                  <Feather name="check-circle" size={14} color={orangeAccent} style={{ marginLeft: 5 }} />
+                </View>
+                <Text style={[styles.accountSubText, { color: theme.textSecondary }]} numberOfLines={1}>
+                  {userEmail}
+                </Text>
+                <View style={styles.badgeRow}>
+                  <View style={[styles.tagPill, { backgroundColor: pillBg, borderColor: pillBorder }]}>
+                    <Text style={[styles.tagText, { color: pillText }]}>
+                      #{employeeId} • {roleDisplay}
+                    </Text>
+                  </View>
+                </View>
+              </View>
+
+              <Feather name="chevron-right" size={20} color={theme.textMuted} />
+            </TouchableOpacity>
+
+            {/* Flat Divider Line */}
+            <View style={[styles.sectionDividerLine, { backgroundColor: theme.border }]} />
           </View>
         )}
 
-        {/* All 7 Admin Categories from AdminsidebarData.tsx */}
-        {filteredCategories.map((category) => (
-          <View key={category.category} style={styles.section}>
+        {/* Flat Settings Sections (Instagram Clean List with Subtle Orange Accents) */}
+        {filteredSections.map((section, sIdx) => (
+          <View key={section.category} style={styles.sectionBlock}>
+            {/* Clean Section Header with Warm Vertical Orange Accent Bar */}
             <View style={styles.sectionHeadingRow}>
-              <Text style={[styles.sectionHeading, { color: theme.textMuted }]}>
-                {category.category.toUpperCase()}
-              </Text>
-              <Text style={[styles.countBadge, { color: Brand.orange }]}>
-                {category.items.length}
+              <View style={styles.headingAccentBar} />
+              <Text style={[styles.sectionTitle, { color: theme.textSecondary }]}>{section.category}</Text>
+              <Text style={[styles.countBadge, { color: orangeIconColor }]}>
+                {section.items.length}
               </Text>
             </View>
 
-            <View style={[styles.cardGroup, { backgroundColor: theme.card, borderColor: theme.cardBorder }]}>
-              {category.items.map((item, idx) => (
-                <React.Fragment key={item.id}>
-                  {idx > 0 && <View style={[styles.rowDivider, { backgroundColor: theme.border }]} />}
-                  <SettingsRow
-                    icon={item.icon}
-                    iconColor={Brand.orange}
-                    iconBg={isDark ? 'rgba(249,115,22,0.15)' : '#fff7ed'}
-                    title={item.label}
-                    subtitle={item.subtitle}
-                    rightValue={item.badge}
-                    onPress={() => handleItemPress(item)}
+            {/* List Rows - Completely Flat, NO outer card box */}
+            {section.items.map((item) => (
+              <TouchableOpacity
+                key={item.id}
+                activeOpacity={0.65}
+                onPress={item.onPress}
+                style={styles.itemRow}
+              >
+                {/* Clean Warm Monochrome Icon */}
+                <View style={styles.iconCol}>
+                  <Feather
+                    name={item.icon as any}
+                    size={22}
+                    color={item.destructive ? '#ef4444' : orangeIconColor}
                   />
-                </React.Fragment>
-              ))}
-            </View>
+                </View>
+
+                {/* Title & Subtitle Column */}
+                <View style={styles.titleCol}>
+                  <Text
+                    style={[
+                      styles.itemTitle,
+                      { color: item.destructive ? '#ef4444' : theme.text },
+                    ]}
+                    numberOfLines={1}
+                  >
+                    {item.label}
+                  </Text>
+                  {item.subtitle ? (
+                    <Text
+                      style={[styles.itemSubtitle, { color: theme.textSecondary }]}
+                      numberOfLines={1}
+                    >
+                      {item.subtitle}
+                    </Text>
+                  ) : null}
+                </View>
+
+                {/* Right Side: Badge Pill, Value, Dot, Chevron */}
+                <View style={styles.rightCol}>
+                  {item.badge ? (
+                    <View
+                      style={[
+                        styles.badgePill,
+                        {
+                          backgroundColor: isDark ? 'rgba(249,115,22,0.12)' : '#fff7ed',
+                          borderColor: isDark ? 'rgba(249,115,22,0.25)' : '#ffedd5',
+                        },
+                      ]}
+                    >
+                      <Text style={[styles.badgePillText, { color: Brand.orange }]}>
+                        {item.badge}
+                      </Text>
+                    </View>
+                  ) : null}
+
+                  {item.value ? (
+                    <Text style={[styles.itemValueText, { color: theme.textSecondary }]}>
+                      {item.value}
+                    </Text>
+                  ) : null}
+
+                  {item.badgeDot ? (
+                    <View style={[styles.blueDot, { backgroundColor: Brand.orange }]} />
+                  ) : null}
+
+                  <Feather name="chevron-right" size={20} color={theme.textMuted} />
+                </View>
+              </TouchableOpacity>
+            ))}
+
+            {/* Thin Separation Line Between Sections */}
+            {sIdx < filteredSections.length - 1 && (
+              <View style={[styles.sectionDividerLine, { backgroundColor: theme.border }]} />
+            )}
           </View>
         ))}
 
-        {/* System Server Settings */}
-        {!search && (
-          <View style={styles.section}>
-            <Text style={[styles.sectionHeading, { color: theme.textMuted }]}>SYSTEM SETTINGS</Text>
-            <View style={[styles.cardGroup, { backgroundColor: theme.card, borderColor: theme.cardBorder }]}>
-              <SettingsRow
-                icon="server"
-                iconColor={Brand.orange}
-                iconBg={isDark ? 'rgba(249,115,22,0.18)' : '#fff7ed'}
-                title="Backend API Server"
-                subtitle={apiUrl}
-                onPress={() => {
-                  setTempApiUrl(apiUrl);
-                  setShowApiModal(true);
-                }}
-              />
-              <View style={[styles.rowDivider, { backgroundColor: theme.border }]} />
-              <SettingsRow
-                icon="trash-2"
-                iconColor="#64748b"
-                iconBg={isDark ? 'rgba(100,116,139,0.18)' : '#f1f5f9'}
-                title="Clear Local Storage"
-                subtitle="Frees offline cached app session"
-                onPress={() => {
-                  if (Platform.OS === 'web') {
-                    window.alert('Local cache reset.');
-                  } else {
-                    Alert.alert('Cache Cleared', 'Offline storage cache has been reset.');
-                  }
-                }}
-              />
-            </View>
+        {/* Empty Search State */}
+        {filteredSections.length === 0 && search.trim().length > 0 && (
+          <View style={styles.emptyContainer}>
+            <Text style={[styles.emptyText, { color: theme.textSecondary }]}>
+              No results for "{search}"
+            </Text>
           </View>
         )}
-
-        {/* Logout Button */}
-        <TouchableOpacity
-          style={[
-            styles.logoutBtn,
-            {
-              backgroundColor: isDark ? 'rgba(239,68,68,0.15)' : '#fee2e2',
-              borderColor: isDark ? 'rgba(239,68,68,0.3)' : '#fca5a5',
-            },
-          ]}
-          onPress={handleLogout}
-          disabled={loggingOut}
-        >
-          <Feather name="log-out" size={18} color="#ef4444" />
-          <Text style={styles.logoutBtnText}>
-            {loggingOut ? 'Signing out...' : 'Sign Out of Administrator Console'}
-          </Text>
-        </TouchableOpacity>
       </ScrollView>
 
-      {/* Module Quick View Modal */}
-      {activeModule && (
+      {/* 1. THEME SELECTION BOTTOM SHEET MODAL */}
+      {showThemeModal && (
         <Modal
-          visible={!!activeModule}
+          visible={showThemeModal}
           transparent
           animationType="fade"
-          onRequestClose={() => setActiveModule(null)}
+          onRequestClose={() => setShowThemeModal(false)}
         >
-          <View style={styles.modalOverlay}>
-            <View
-              style={[
-                styles.modalContent,
-                { backgroundColor: theme.card, borderColor: theme.cardBorder, borderWidth: 1 },
-              ]}
-            >
-              <View style={styles.modalHeader}>
-                <View style={styles.moduleTitleRow}>
-                  <View style={[styles.moduleIconBox, { backgroundColor: isDark ? 'rgba(249,115,22,0.2)' : '#fff7ed' }]}>
-                    <Feather name={activeModule.icon as any} size={18} color={Brand.orange} />
-                  </View>
-                  <Text style={[styles.modalTitle, { color: theme.text }]}>{activeModule.label}</Text>
-                </View>
-                <TouchableOpacity onPress={() => setActiveModule(null)}>
-                  <Feather name="x" size={20} color={theme.textMuted} />
-                </TouchableOpacity>
-              </View>
+          <View style={styles.modalBackdrop}>
+            <TouchableOpacity
+              style={styles.modalDismissOverlay}
+              activeOpacity={1}
+              onPress={() => setShowThemeModal(false)}
+            />
+            <View style={[styles.modalSheet, { backgroundColor: theme.card }]}>
+              <View style={styles.modalGrabber} />
 
-              <Text style={[styles.modalHelpText, { color: theme.textSecondary }]}>
-                {activeModule.subtitle}
-              </Text>
-
-              <View style={[styles.moduleInfoBox, { backgroundColor: theme.cardAlt, borderColor: theme.border }]}>
-                <View style={styles.moduleRow}>
-                  <Feather name="check" size={14} color="#16a34a" />
-                  <Text style={[styles.moduleInfoText, { color: theme.text }]}>Syncing with BAS Enterprise Cloud</Text>
-                </View>
-                <View style={styles.moduleRow}>
-                  <Feather name="shield" size={14} color={Brand.orange} />
-                  <Text style={[styles.moduleInfoText, { color: theme.text }]}>Access Role: Super Administrator</Text>
-                </View>
-              </View>
-
-              <TouchableOpacity
-                style={styles.modalSaveBtn}
-                onPress={() => setActiveModule(null)}
-              >
-                <Text style={styles.modalSaveText}>Close</Text>
-              </TouchableOpacity>
-            </View>
-          </View>
-        </Modal>
-      )}
-
-      {/* Theme Selection Modal */}
-      {showThemeModal && (
-        <Modal visible={showThemeModal} transparent animationType="fade" onRequestClose={() => setShowThemeModal(false)}>
-          <View style={styles.modalOverlay}>
-            <View style={[styles.modalContent, { backgroundColor: theme.card, borderColor: theme.cardBorder, borderWidth: 1 }]}>
-              <View style={styles.modalHeader}>
-                <Text style={[styles.modalTitle, { color: theme.text }]}>Display Theme</Text>
+              <View style={styles.modalHeaderRow}>
+                <Text style={[styles.modalTitle, { color: theme.text }]}>Appearance</Text>
                 <TouchableOpacity onPress={() => setShowThemeModal(false)}>
                   <Feather name="x" size={20} color={theme.textMuted} />
                 </TouchableOpacity>
               </View>
 
-              <View style={styles.themeOptionsList}>
+              <View style={styles.themeOptionsWrapper}>
                 {(['system', 'dark', 'light'] as ThemeMode[]).map((mode) => {
                   const isSelected = themePreference === mode;
-                  const label = mode === 'system' ? 'System (Auto)' : mode === 'dark' ? 'Dark (Pure Black)' : 'Light';
+                  const title =
+                    mode === 'system'
+                      ? 'System Default'
+                      : mode === 'dark'
+                        ? 'Dark Mode'
+                        : 'Light Mode';
+                  const iconName = mode === 'dark' ? 'moon' : mode === 'light' ? 'sun' : 'smartphone';
+
                   return (
                     <TouchableOpacity
                       key={mode}
+                      activeOpacity={0.7}
                       onPress={async () => {
                         await setThemePreference(mode);
                         setShowThemeModal(false);
                       }}
-                      style={[
-                        styles.themeOptionRow,
-                        { backgroundColor: theme.cardAlt, borderColor: theme.border },
-                        isSelected && { borderColor: Brand.orange, borderWidth: 2 },
-                      ]}
+                      style={[styles.themeOptionRow, { borderBottomColor: theme.border }]}
                     >
-                      <Text style={[styles.themeOptionTitle, { color: theme.text }]}>{label}</Text>
-                      {isSelected && <Feather name="check-circle" size={18} color={Brand.orange} />}
+                      <View style={styles.themeOptionLeft}>
+                        <Feather name={iconName} size={20} color={theme.text} style={{ marginRight: 12 }} />
+                        <Text style={[styles.themeOptionTitle, { color: theme.text }]}>{title}</Text>
+                      </View>
+                      <View
+                        style={[
+                          styles.radioCircle,
+                          { borderColor: isSelected ? Brand.orange : theme.textMuted },
+                          isSelected && { backgroundColor: Brand.orange },
+                        ]}
+                      >
+                        {isSelected && <View style={styles.radioInnerDot} />}
+                      </View>
                     </TouchableOpacity>
                   );
                 })}
@@ -388,35 +550,98 @@ export default function AdminSettingsScreen() {
         </Modal>
       )}
 
-      {/* API Configuration Modal */}
-      {showApiModal && (
-        <Modal visible={showApiModal} transparent animationType="fade" onRequestClose={() => setShowApiModal(false)}>
-          <View style={styles.modalOverlay}>
-            <View style={[styles.modalContent, { backgroundColor: theme.card, borderColor: theme.cardBorder, borderWidth: 1 }]}>
-              <View style={styles.modalHeader}>
-                <Text style={[styles.modalTitle, { color: theme.text }]}>Backend API Server</Text>
-                <TouchableOpacity onPress={() => setShowApiModal(false)}>
+      {/* 2. WORKSPACE / QR SETUP MODAL */}
+      <WorkspaceSetupModal
+        visible={showApiModal}
+        onClose={() => setShowApiModal(false)}
+        canDismiss={true}
+      />
+
+      {/* 3. QUICK ADMIN MODULE BOTTOM SHEET */}
+      {activeModule && (
+        <Modal
+          visible={!!activeModule}
+          transparent
+          animationType="fade"
+          onRequestClose={() => setActiveModule(null)}
+        >
+          <View style={styles.modalBackdrop}>
+            <TouchableOpacity
+              style={styles.modalDismissOverlay}
+              activeOpacity={1}
+              onPress={() => setActiveModule(null)}
+            />
+            <View style={[styles.modalSheet, { backgroundColor: theme.card }]}>
+              <View style={styles.modalGrabber} />
+
+              <View style={styles.modalHeaderRow}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+                  <View style={[styles.moduleIconBox, { backgroundColor: avatarFallbackBg, borderColor: avatarBorderColor }]}>
+                    <Feather name={activeModule.item.icon as any} size={20} color={orangeIconColor} />
+                  </View>
+                  <View>
+                    <Text style={[styles.modalTitle, { color: theme.text }]}>{activeModule.item.label}</Text>
+                    <View style={[styles.tagPill, { backgroundColor: pillBg, borderColor: pillBorder, marginTop: 2 }]}>
+                      <Text style={[styles.tagText, { color: pillText }]}>{activeModule.category.toUpperCase()}</Text>
+                    </View>
+                  </View>
+                </View>
+                <TouchableOpacity onPress={() => setActiveModule(null)}>
                   <Feather name="x" size={20} color={theme.textMuted} />
                 </TouchableOpacity>
               </View>
 
-              <TextInput
-                style={[styles.modalInput, { backgroundColor: theme.inputBg, borderColor: theme.border, color: theme.text }]}
-                value={tempApiUrl}
-                onChangeText={setTempApiUrl}
-                placeholder="http://192.168.1.41:8000/api"
-                placeholderTextColor={theme.textMuted}
-                autoCapitalize="none"
-              />
+              <Text style={[styles.modalDesc, { color: theme.textSecondary }]}>
+                {activeModule.item.subtitle}
+              </Text>
 
-              <View style={styles.modalActions}>
-                <TouchableOpacity style={styles.modalCancelBtn} onPress={() => setShowApiModal(false)}>
-                  <Text style={[styles.modalCancelText, { color: theme.textSecondary }]}>Cancel</Text>
-                </TouchableOpacity>
-                <TouchableOpacity style={styles.modalSaveBtn} onPress={handleSaveApiUrl}>
-                  <Text style={styles.modalSaveText}>Save Endpoint</Text>
-                </TouchableOpacity>
+              <View style={styles.moduleDetailsList}>
+                <View style={[styles.moduleDetailRow, { borderBottomColor: theme.border }]}>
+                  <Text style={[styles.moduleDetailLabel, { color: theme.textSecondary }]}>Module Code</Text>
+                  <Text style={[styles.moduleDetailValue, { color: theme.text }]}>{activeModule.item.id.toUpperCase()}</Text>
+                </View>
+                <View style={[styles.moduleDetailRow, { borderBottomColor: theme.border }]}>
+                  <Text style={[styles.moduleDetailLabel, { color: theme.textSecondary }]}>Access Role</Text>
+                  <Text style={[styles.moduleDetailValue, { color: Brand.orange }]}>Super Administrator</Text>
+                </View>
+                <View style={[styles.moduleDetailRow, { borderBottomColor: theme.border }]}>
+                  <Text style={[styles.moduleDetailLabel, { color: theme.textSecondary }]}>Cloud Connectivity</Text>
+                  <Text style={[styles.moduleDetailValue, { color: '#16a34a' }]}>Live & Synced</Text>
+                </View>
               </View>
+
+              <TouchableOpacity
+                activeOpacity={0.88}
+                style={[styles.moduleActionBtn, { backgroundColor: Brand.orange }]}
+                onPress={() => {
+                  const targetTo = activeModule.item.to;
+                  setActiveModule(null);
+                  if (targetTo) {
+                    if (
+                      targetTo === '/admin' ||
+                      targetTo === '/admin/employees' ||
+                      targetTo === '/admin/approvals' ||
+                      targetTo === '/admin/crm' ||
+                      targetTo === '/admin/penalties' ||
+                      targetTo === '/admin/penalty'
+                    ) {
+                      router.push(targetTo === '/admin/penalties' ? ('/admin/penalty' as any) : (targetTo as any));
+                      return;
+                    }
+                  }
+                }}
+              >
+                <Text style={styles.moduleActionBtnText}>
+                  {activeModule.item.to && (
+                    activeModule.item.to === '/admin' ||
+                    activeModule.item.to === '/admin/employees' ||
+                    activeModule.item.to === '/admin/approvals' ||
+                    activeModule.item.to === '/admin/crm' ||
+                    activeModule.item.to === '/admin/penalties' ||
+                    activeModule.item.to === '/admin/penalty'
+                  ) ? 'Open Module' : 'Close'}
+                </Text>
+              </TouchableOpacity>
             </View>
           </View>
         </Modal>
@@ -428,240 +653,326 @@ export default function AdminSettingsScreen() {
 const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
-    backgroundColor: '#ffffff',
   },
+
+  /* Header */
   header: {
-    paddingHorizontal: 20,
-    paddingTop: 16,
-    paddingBottom: 8,
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 16,
+    paddingTop: 12,
+    paddingBottom: 12,
   },
-  pageTitle: {
-    fontSize: 26,
-    fontWeight: '900',
-    color: '#0f172a',
-    letterSpacing: -0.5,
+  headerTitle: {
+    fontSize: 22,
+    fontWeight: '700',
+    letterSpacing: -0.3,
   },
-  subtitle: {
-    fontSize: 14,
-    fontWeight: '500',
-    marginTop: 2,
-  },
+
+  /* Search Bar */
   searchWrapper: {
-    paddingHorizontal: 20,
-    paddingVertical: 8,
+    paddingHorizontal: 16,
+    paddingBottom: 12,
   },
   searchBar: {
     flexDirection: 'row',
     alignItems: 'center',
+    height: 42,
     borderRadius: 12,
     paddingHorizontal: 12,
-    height: 44,
-    borderWidth: 1,
-    gap: 10,
+  },
+  searchIcon: {
+    marginRight: 10,
   },
   searchInput: {
     flex: 1,
     fontSize: 15,
     height: '100%',
+    padding: 0,
   },
-  container: {
+
+  /* ScrollView */
+  scrollView: {
     flex: 1,
-    backgroundColor: '#f8fafc',
   },
-  content: {
-    padding: 20,
+  scrollContent: {
     paddingBottom: 130,
   },
-  profileCard: {
+
+  /* Accounts Center Row */
+  accountsCenterSection: {
+    paddingTop: 4,
+  },
+  accountRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    borderRadius: 20,
-    padding: 18,
-    marginBottom: 20,
-    borderWidth: 1,
+    paddingVertical: 14,
+    paddingHorizontal: 16,
   },
-  avatarBox: {
-    width: 60,
-    height: 60,
-    borderRadius: 30,
+  avatarWrapper: {
+    marginRight: 14,
+  },
+  avatarImg: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    borderWidth: 1.5,
+  },
+  avatarFallback: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    borderWidth: 1.5,
     alignItems: 'center',
     justifyContent: 'center',
-    marginRight: 16,
   },
-  profileInfo: {
+  avatarText: {
+    fontSize: 20,
+    fontWeight: '700',
+  },
+  accountInfoCol: {
     flex: 1,
   },
   nameRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
   },
-  profileName: {
-    fontSize: 18,
-    fontWeight: '800',
+  accountFullName: {
+    fontSize: 17,
+    fontWeight: '700',
   },
-  badge: {
+  accountSubText: {
+    fontSize: 13.5,
+    marginTop: 2,
+  },
+  badgeRow: {
+    flexDirection: 'row',
+    marginTop: 5,
+  },
+  tagPill: {
     paddingHorizontal: 8,
     paddingVertical: 3,
-    borderRadius: 6,
+    borderRadius: 10,
+    borderWidth: 1,
+    alignSelf: 'flex-start',
   },
-  badgeText: {
-    fontSize: 12,
-    fontWeight: '800',
+  tagText: {
+    fontSize: 11.5,
+    fontWeight: '700',
+    letterSpacing: 0.2,
   },
-  profileEmail: {
-    fontSize: 14,
-    marginTop: 3,
-  },
-  profileEmpId: {
-    fontSize: 13,
-    marginTop: 3,
-    fontWeight: '600',
-  },
-  section: {
-    marginBottom: 18,
+
+  /* Section Block */
+  sectionBlock: {
+    paddingTop: 6,
   },
   sectionHeadingRow: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 8,
-    paddingHorizontal: 4,
+    paddingHorizontal: 16,
+    paddingTop: 14,
+    paddingBottom: 6,
   },
-  sectionHeading: {
-    fontSize: 13,
-    fontWeight: '800',
-    letterSpacing: 0.8,
+  headingAccentBar: {
+    width: 3.5,
+    height: 14,
+    borderRadius: 2,
+    backgroundColor: Brand.orange,
+    marginRight: 7,
+  },
+  sectionTitle: {
+    fontSize: 14.5,
+    fontWeight: '700',
+    letterSpacing: 0.1,
+    flex: 1,
   },
   countBadge: {
-    fontSize: 13,
-    fontWeight: '800',
+    fontSize: 12,
+    fontWeight: '700',
   },
-  cardGroup: {
-    borderRadius: 16,
-    borderWidth: 1,
-    overflow: 'hidden',
-  },
-  rowDivider: {
-    height: 1,
-    marginLeft: 66,
-  },
-  logoutBtn: {
+
+  /* Item Row - Pure Flat, No Outer Boxes */
+  itemRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
-    gap: 10,
-    paddingVertical: 15,
-    borderRadius: 16,
-    borderWidth: 1,
-    marginTop: 6,
+    paddingVertical: 13,
+    paddingHorizontal: 16,
   },
-  logoutBtnText: {
-    color: '#ef4444',
-    fontSize: 16,
-    fontWeight: '800',
+  iconCol: {
+    width: 30,
+    alignItems: 'flex-start',
+    marginRight: 12,
   },
-  modalOverlay: {
+  titleCol: {
     flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.7)',
+    justifyContent: 'center',
+    marginRight: 8,
+  },
+  itemTitle: {
+    fontSize: 16,
+    fontWeight: '600',
+    letterSpacing: -0.2,
+  },
+  itemSubtitle: {
+    fontSize: 12.5,
+    marginTop: 2,
+    lineHeight: 16,
+  },
+  rightCol: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  badgePill: {
+    paddingHorizontal: 7,
+    paddingVertical: 2.5,
+    borderRadius: 8,
+    borderWidth: 1,
+  },
+  badgePillText: {
+    fontSize: 11,
+    fontWeight: '700',
+  },
+  itemValueText: {
+    fontSize: 14,
+    fontWeight: '500',
+    marginRight: 4,
+  },
+  blueDot: {
+    width: 7,
+    height: 7,
+    borderRadius: 4,
+    backgroundColor: Brand.orange,
+    marginRight: 4,
+  },
+
+  /* Section Separation Line */
+  sectionDividerLine: {
+    height: StyleSheet.hairlineWidth,
+    marginVertical: 8,
+  },
+
+  /* Empty Search */
+  emptyContainer: {
     alignItems: 'center',
     justifyContent: 'center',
-    padding: 20,
+    paddingVertical: 40,
   },
-  modalContent: {
-    width: '100%',
-    maxWidth: 400,
-    borderRadius: 20,
-    padding: 20,
+  emptyText: {
+    fontSize: 15,
+    fontWeight: '500',
   },
-  modalHeader: {
+
+  /* Modal Sheets */
+  modalBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.5)',
+    justifyContent: 'flex-end',
+  },
+  modalDismissOverlay: {
+    flex: 1,
+  },
+  modalSheet: {
+    borderTopLeftRadius: 20,
+    borderTopRightRadius: 20,
+    paddingHorizontal: 16,
+    paddingTop: 10,
+    paddingBottom: Platform.OS === 'ios' ? 34 : 20,
+  },
+  modalGrabber: {
+    width: 36,
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: '#a8a8a8',
+    alignSelf: 'center',
+    marginBottom: 14,
+  },
+  modalHeaderRow: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
     alignItems: 'center',
+    justifyContent: 'space-between',
     marginBottom: 12,
   },
-  moduleTitleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-  },
-  moduleIconBox: {
-    width: 36,
-    height: 36,
-    borderRadius: 10,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
   modalTitle: {
-    fontSize: 18,
-    fontWeight: '800',
+    fontSize: 20,
+    fontWeight: '700',
   },
-  modalHelpText: {
+  modalDesc: {
     fontSize: 14,
-    marginBottom: 14,
+    marginBottom: 16,
     lineHeight: 20,
   },
-  moduleInfoBox: {
-    borderRadius: 12,
-    borderWidth: 1,
-    padding: 12,
-    gap: 8,
-    marginBottom: 16,
-  },
-  moduleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  moduleInfoText: {
-    fontSize: 14,
-    fontWeight: '600',
-  },
-  themeOptionsList: {
-    gap: 10,
+
+  /* Theme Radio Rows */
+  themeOptionsWrapper: {
+    marginTop: 4,
+    marginBottom: 10,
   },
   themeOptionRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    padding: 15,
-    borderRadius: 14,
-    borderWidth: 1,
+    paddingVertical: 15,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+  },
+  themeOptionLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
   },
   themeOptionTitle: {
     fontSize: 16,
-    fontWeight: '700',
+    fontWeight: '600',
   },
-  modalInput: {
-    borderWidth: 1,
-    borderRadius: 12,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    fontSize: 15,
+  radioCircle: {
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    borderWidth: 2,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  radioInnerDot: {
+    width: 10,
+    height: 10,
+    borderRadius: 5,
+    backgroundColor: '#ffffff',
+  },
+
+  /* Module Sheet Elements */
+  moduleIconBox: {
+    width: 42,
+    height: 42,
+    borderRadius: 21,
+    borderWidth: 1.5,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  moduleDetailsList: {
     marginBottom: 16,
   },
-  modalActions: {
+  moduleDetailRow: {
     flexDirection: 'row',
-    justifyContent: 'flex-end',
-    gap: 10,
+    justifyContent: 'space-between',
+    paddingVertical: 13,
+    borderBottomWidth: StyleSheet.hairlineWidth,
   },
-  modalCancelBtn: {
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-  },
-  modalCancelText: {
-    fontWeight: '700',
+  moduleDetailLabel: {
     fontSize: 14,
   },
-  modalSaveBtn: {
-    backgroundColor: Brand.orange,
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-    borderRadius: 10,
+  moduleDetailValue: {
+    fontSize: 14.5,
+    fontWeight: '600',
   },
-  modalSaveText: {
+  moduleActionBtn: {
+    height: 48,
+    borderRadius: 10,
+    backgroundColor: Brand.orange,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  moduleActionBtnText: {
     color: '#ffffff',
-    fontWeight: '800',
-    fontSize: 15,
+    fontSize: 16,
+    fontWeight: '700',
   },
 });
