@@ -32,7 +32,10 @@ export default function AdminDashboardScreen() {
   }, [refreshUser, refreshPermissions]);
 
   return (
-    <SafeAreaView style={[styles.safeArea, { backgroundColor: theme.headerBg }]}>
+    <SafeAreaView
+      style={[styles.safeArea, { backgroundColor: theme.headerBg }]}
+      edges={['top', 'left', 'right']}
+    >
       <AdminHeader />
       <ScrollView
         key={refreshKey}
@@ -61,7 +64,6 @@ const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
     backgroundColor: '#ffffff',
-    paddingTop: Platform.OS === 'android' ? 25 : 0,
   },
   container: {
     flex: 1,

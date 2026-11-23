@@ -108,7 +108,10 @@ export const AdminSidebarModal: React.FC<AdminSidebarModalProps> = ({
       transparent={false}
       onRequestClose={onClose}
     >
-      <SafeAreaView style={[styles.safeArea, { backgroundColor: theme.headerBg }]}>
+      <SafeAreaView
+        style={[styles.safeArea, { backgroundColor: theme.headerBg }]}
+        edges={['top', 'left', 'right']}
+      >
         {/* Sidebar Header */}
         <View style={[styles.header, { backgroundColor: theme.headerBg, borderBottomColor: theme.headerBorder }]}>
           <View style={styles.brandingRow}>
@@ -261,7 +264,6 @@ const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
     backgroundColor: '#ffffff',
-    paddingTop: Platform.OS === 'android' ? 25 : 0,
   },
   header: {
     flexDirection: 'row',
