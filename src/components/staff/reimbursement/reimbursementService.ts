@@ -1,5 +1,7 @@
 // Breadcrumb: bas_mobile/src/components/staff/reimbursement/reimbursementService.ts
 
+import { uploadMultipart } from '../../../utils/uploadHelper';
+
 export type ReimbursementCategory =
   | 'TRAVEL'
   | 'FOOD'
@@ -118,45 +120,30 @@ export const reimbursementService = {
     }));
   },
 
-  // Submit a new reimbursement claim with multipart FormData
+  // Submit a new reimbursement claim with multipart uploader
   async submitClaim(
     apiUrl: string,
     token: string,
     payload: CreateReimbursementPayload
   ): Promise<ReimbursementClaim> {
     const cleanUrl = apiUrl.replace(/\/+$/, '');
-    const formData = new FormData();
-    formData.append('category', payload.category);
-    formData.append('amount', String(payload.amount));
-    formData.append('description', payload.description);
-    if (payload.date) formData.append('date', payload.date);
+    const fields: Record<string, any> = {
+      category: payload.category,
+      amount: String(payload.amount),
+      description: payload.description,
+    };
+    if (payload.date) fields.date = payload.date;
 
-    if (payload.files && payload.files.length > 0) {
-      payload.files.forEach((f) => {
-        formData.append('receipt', {
-          uri: f.uri,
-          name: f.name || 'receipt.jpg',
-          type: f.type || 'image/jpeg',
-        } as any);
-      });
-    }
-
-    const res = await fetch(`${cleanUrl}/reimbursements`, {
+    const data = await uploadMultipart<{ data: ReimbursementClaim }>({
+      url: `${cleanUrl}/reimbursements`,
       method: 'POST',
-      headers: {
-        Authorization: `Bearer ${token}`,
-        // Note: fetch will automatically set multipart boundary for FormData
-      },
-      body: formData,
+      token,
+      fileFieldName: 'receipt',
+      files: payload.files && payload.files.length > 0 ? payload.files : null,
+      fields,
     });
 
-    if (!res.ok) {
-      const err = await res.json().catch(() => ({}));
-      throw new Error(err.message || `Submission failed (${res.status})`);
-    }
-
-    const json = await res.json();
-    return json.data || json;
+    return data?.data || data;
   },
 
   // Format currency

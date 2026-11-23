@@ -144,24 +144,6 @@ export const ChallanFilterBar: React.FC<ChallanFilterBarProps> = ({
             />
           </TouchableOpacity>
         )}
-
-        <TouchableOpacity
-          style={[
-            styles.iconBtn,
-            {
-              backgroundColor: isDark ? '#141414' : '#ffffff',
-              borderColor: isDark ? '#262626' : '#e2e8f0',
-            },
-          ]}
-          activeOpacity={0.7}
-          onPress={onRefresh}
-        >
-          <Feather
-            name="refresh-cw"
-            size={14}
-            color={loading ? Brand.orange : theme.textSecondary}
-          />
-        </TouchableOpacity>
       </View>
 
       {/* 2. Single-line Horizontal Scroll Pill Chips (Matching Penalties/Appointments page) */}

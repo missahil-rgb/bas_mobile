@@ -10,6 +10,7 @@ import {
   ScrollView,
   Linking,
   Alert,
+  Animated,
 } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { useTheme } from '../../../hooks/useTheme';
@@ -21,6 +22,7 @@ import {
 } from './reimbursementService';
 import { buildFileUrl } from '../../../utils/fileHelper';
 import { downloadFileToDevice } from '../../../utils/fileDownloadHelper';
+import { useBottomSheetDismiss } from '../../../hooks/useBottomSheetDismiss';
 
 export interface ReimbursementDetailModalProps {
   visible: boolean;
@@ -36,6 +38,18 @@ export const ReimbursementDetailModal: React.FC<ReimbursementDetailModalProps> =
   apiUrl,
 }) => {
   const { isDark } = useTheme();
+
+  const {
+    translateY,
+    panResponder,
+    closeWithAnimation,
+    handleBackdropPress,
+    handleScroll,
+    handleScrollEndDrag,
+  } = useBottomSheetDismiss({
+    visible,
+    onClose,
+  });
 
   if (!claim) return null;
 
@@ -54,15 +68,25 @@ export const ReimbursementDetailModal: React.FC<ReimbursementDetailModalProps> =
     <Modal
       visible={visible}
       transparent
-      animationType="slide"
-      onRequestClose={onClose}
+      animationType="none"
+      statusBarTranslucent
+      onRequestClose={closeWithAnimation}
     >
       <View style={styles.backdrop}>
-        <View
+        <TouchableOpacity
+          style={StyleSheet.absoluteFill}
+          activeOpacity={1}
+          onPress={handleBackdropPress}
+        />
+        <Animated.View
           style={[
             styles.sheetContainer,
-            { backgroundColor: isDark ? '#121212' : '#ffffff' },
+            {
+              backgroundColor: isDark ? '#121212' : '#ffffff',
+              transform: [{ translateY }],
+            },
           ]}
+          {...panResponder.panHandlers}
         >
           {/* Sheet Handle */}
           <View style={styles.handleContainer}>
@@ -106,7 +130,7 @@ export const ReimbursementDetailModal: React.FC<ReimbursementDetailModalProps> =
             </View>
 
             <TouchableOpacity
-              onPress={onClose}
+              onPress={closeWithAnimation}
               style={[
                 styles.closeBtn,
                 { backgroundColor: isDark ? '#262626' : '#f1f5f9' },
@@ -125,6 +149,9 @@ export const ReimbursementDetailModal: React.FC<ReimbursementDetailModalProps> =
             style={styles.scrollArea}
             contentContainerStyle={styles.scrollContent}
             showsVerticalScrollIndicator={false}
+            onScroll={handleScroll}
+            onScrollEndDrag={handleScrollEndDrag}
+            scrollEventThrottle={16}
           >
             {/* Amount Banner */}
             <View
@@ -466,13 +493,13 @@ export const ReimbursementDetailModal: React.FC<ReimbursementDetailModalProps> =
           >
             <TouchableOpacity
               style={[styles.closeBottomBtn, { backgroundColor: Brand.orange }]}
-              onPress={onClose}
+              onPress={closeWithAnimation}
               activeOpacity={0.8}
             >
               <Text style={styles.closeBottomBtnText}>Close</Text>
             </TouchableOpacity>
           </View>
-        </View>
+        </Animated.View>
       </View>
     </Modal>
   );

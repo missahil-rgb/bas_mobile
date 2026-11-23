@@ -11,11 +11,13 @@ import {
   Platform,
   ActivityIndicator,
   Alert,
+  Animated,
 } from 'react-native';
 import { Feather, MaterialCommunityIcons } from '@expo/vector-icons';
 import { useTheme } from '../../../hooks/useTheme';
 import { Brand } from '../../../constants/theme';
 import { Penalty } from './penaltyService';
+import { useBottomSheetDismiss } from '../../../hooks/useBottomSheetDismiss';
 
 interface PenaltyDetailModalProps {
   visible: boolean;
@@ -36,6 +38,18 @@ export const PenaltyDetailModal: React.FC<PenaltyDetailModalProps> = ({
 }) => {
   const { theme, isDark } = useTheme();
   const [updating, setUpdating] = useState(false);
+
+  const {
+    translateY,
+    panResponder,
+    closeWithAnimation,
+    handleBackdropPress,
+    handleScroll,
+    handleScrollEndDrag,
+  } = useBottomSheetDismiss({
+    visible,
+    onClose,
+  });
 
   if (!penalty) return null;
 
@@ -84,7 +98,7 @@ export const PenaltyDetailModal: React.FC<PenaltyDetailModalProps> = ({
       setUpdating(true);
       try {
         await onUpdateStatus(penalty.id, newStatus);
-        onClose();
+        closeWithAnimation();
       } catch (err: any) {
         Alert.alert('Update Failed', err.message || 'Could not update penalty status');
       } finally {
@@ -106,27 +120,29 @@ export const PenaltyDetailModal: React.FC<PenaltyDetailModalProps> = ({
     <Modal
       transparent
       visible={visible}
-      animationType="slide"
+      animationType="none"
       statusBarTranslucent
-      onRequestClose={onClose}
+      onRequestClose={closeWithAnimation}
     >
       <View style={styles.backdrop}>
         {/* Clickable Backdrop */}
         <TouchableOpacity
           style={StyleSheet.absoluteFill}
           activeOpacity={1}
-          onPress={onClose}
+          onPress={handleBackdropPress}
         />
 
         {/* Mobile Bottom Sheet Card */}
-        <View
+        <Animated.View
           style={[
             styles.bottomSheet,
             {
               backgroundColor: isDark ? '#141414' : '#ffffff',
               borderColor: isDark ? '#262626' : '#e2e8f0',
+              transform: [{ translateY }],
             },
           ]}
+          {...panResponder.panHandlers}
         >
           {/* Sheet Grabber Handle */}
           <View style={styles.handleContainer}>
@@ -221,7 +237,7 @@ export const PenaltyDetailModal: React.FC<PenaltyDetailModalProps> = ({
                 styles.closeCircleBtn,
                 { backgroundColor: isDark ? '#222222' : '#f1f5f9' },
               ]}
-              onPress={onClose}
+              onPress={closeWithAnimation}
               hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
             >
               <Feather
@@ -235,6 +251,9 @@ export const PenaltyDetailModal: React.FC<PenaltyDetailModalProps> = ({
           <ScrollView
             showsVerticalScrollIndicator={false}
             contentContainerStyle={styles.sheetScroll}
+            onScroll={handleScroll}
+            onScrollEndDrag={handleScrollEndDrag}
+            scrollEventThrottle={16}
           >
             {/* Fine Amount Display */}
             <View
@@ -479,7 +498,7 @@ export const PenaltyDetailModal: React.FC<PenaltyDetailModalProps> = ({
                 styles.closeSheetBtn,
                 { backgroundColor: isDark ? '#222222' : '#f1f5f9' },
               ]}
-              onPress={onClose}
+              onPress={closeWithAnimation}
               activeOpacity={0.7}
             >
               <Text
@@ -492,7 +511,7 @@ export const PenaltyDetailModal: React.FC<PenaltyDetailModalProps> = ({
               </Text>
             </TouchableOpacity>
           </ScrollView>
-        </View>
+        </Animated.View>
       </View>
     </Modal>
   );

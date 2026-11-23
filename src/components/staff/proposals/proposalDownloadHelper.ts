@@ -5,6 +5,21 @@ import { downloadFileToDevice } from '../../../utils/fileDownloadHelper';
 import { CrmProposalRequest } from '../../../services/crmProposalService';
 
 /**
+ * Normalizes proposal attachment paths.
+ * If backend saved `/uploads/filename.ext` without folder prefix,
+ * resolves it to `/uploads/documents/filename.ext` where proposal multer files reside.
+ */
+export const normalizeProposalAttachmentUrl = (url?: string): string => {
+  if (!url) return '';
+  const clean = url.trim().replace(/\\/g, '/');
+  const match = clean.match(/^\/?uploads\/([^/]+)$/i);
+  if (match) {
+    return `/uploads/documents/${match[1]}`;
+  }
+  return clean;
+};
+
+/**
  * Downloads a specific proposal attachment to the user's device inside the Bizzomation folder.
  */
 export const downloadProposalAttachment = async (
@@ -18,10 +33,12 @@ export const downloadProposalAttachment = async (
     return;
   }
 
+  const resolvedUrl = normalizeProposalAttachmentUrl(attachmentUrl);
+
   // Preserve the real extension from the uploaded file
   let resolvedFileName = customFileName;
   if (resolvedFileName) {
-    const originalFile = attachmentUrl.split('?')[0].split('/').pop()?.split('\\').pop() || '';
+    const originalFile = resolvedUrl.split('?')[0].split('/').pop()?.split('\\').pop() || '';
     const ext = originalFile.includes('.') ? `.${originalFile.split('.').pop()}` : '';
     if (ext && !resolvedFileName.endsWith(ext)) {
       resolvedFileName = `${resolvedFileName}${ext}`;
@@ -29,7 +46,7 @@ export const downloadProposalAttachment = async (
   }
 
   await downloadFileToDevice({
-    urlOrPath: attachmentUrl,
+    urlOrPath: resolvedUrl,
     fileName: resolvedFileName,
     apiUrl,
     token,
@@ -45,7 +62,13 @@ export const downloadProposalDocument = async (
   apiUrl?: string,
   token?: string
 ): Promise<void> => {
-  if (!proposal.attachmentUrl) {
+  const rawUrl =
+    proposal.attachmentUrl ||
+    (proposal as any).attachment ||
+    (proposal as any).documentUrl ||
+    (proposal as any).fileUrl;
+
+  if (!rawUrl) {
     Alert.alert(
       'No Document Uploaded',
       'No proposal document has been uploaded yet for this request.'
@@ -53,8 +76,9 @@ export const downloadProposalDocument = async (
     return;
   }
 
-  const originalFile = proposal.attachmentUrl.split('?')[0].split('/').pop()?.split('\\').pop() || '';
+  const resolvedUrl = normalizeProposalAttachmentUrl(rawUrl);
+  const originalFile = resolvedUrl.split('?')[0].split('/').pop()?.split('\\').pop() || '';
   const ext = originalFile.includes('.') ? `.${originalFile.split('.').pop()}` : '';
   const defaultName = `Proposal_${proposal.requestNo || proposal.id.slice(-6)}${ext}`;
-  await downloadProposalAttachment(proposal.attachmentUrl, apiUrl, token, defaultName);
+  await downloadProposalAttachment(resolvedUrl, apiUrl, token, defaultName);
 };

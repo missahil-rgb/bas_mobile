@@ -59,6 +59,7 @@ export const CreateDelegationModal: React.FC<CreateDelegationModalProps> = ({
   const [assigneeId, setAssigneeId] = useState('');
   const [dueDateDays, setDueDateDays] = useState(1);
   const [requiresVerification, setRequiresVerification] = useState(false);
+  const [requiresAttachment, setRequiresAttachment] = useState(false);
 
   // Templates / Sheets
   const [sheets, setSheets] = useState<DelegationSheet[]>([]);
@@ -82,6 +83,7 @@ export const CreateDelegationModal: React.FC<CreateDelegationModalProps> = ({
       setPriority('MEDIUM');
       setDueDateDays(1);
       setRequiresVerification(false);
+      setRequiresAttachment(false);
       setSubtasks([]);
       setNewSubtaskTitle('');
       setSelectedSheetId('');
@@ -152,6 +154,7 @@ export const CreateDelegationModal: React.FC<CreateDelegationModalProps> = ({
         assigneeId,
         dueDate: calculatedDueDate.toISOString(),
         requiresVerification,
+        requiresAttachment,
         sheetId: selectedSheetId || undefined,
         customData: Object.keys(templateFormData).length > 0 ? templateFormData : undefined,
         subtasks: subtasks.length > 0 ? subtasks : undefined,
@@ -171,6 +174,7 @@ export const CreateDelegationModal: React.FC<CreateDelegationModalProps> = ({
         customData: templateFormData,
         subtasks,
         requiresVerification,
+        requiresAttachment,
       };
 
       onCreated(createdTask);
@@ -559,6 +563,22 @@ export const CreateDelegationModal: React.FC<CreateDelegationModalProps> = ({
               <Switch
                 value={requiresVerification}
                 onValueChange={setRequiresVerification}
+                trackColor={{ false: isDark ? '#333' : '#cbd5e1', true: Brand.orange }}
+                thumbColor="#ffffff"
+              />
+            </View>
+
+            {/* Require Proof of Completion Toggle */}
+            <View style={[styles.toggleRow, { borderColor: theme.border, marginTop: 12 }]}>
+              <View style={{ flex: 1 }}>
+                <Text style={[styles.toggleTitle, { color: theme.text }]}>Require Proof of Completion</Text>
+                <Text style={[styles.toggleDesc, { color: theme.textSecondary }]}>
+                  Assignee must upload proof of completion documents before submitting.
+                </Text>
+              </View>
+              <Switch
+                value={requiresAttachment}
+                onValueChange={setRequiresAttachment}
                 trackColor={{ false: isDark ? '#333' : '#cbd5e1', true: Brand.orange }}
                 thumbColor="#ffffff"
               />

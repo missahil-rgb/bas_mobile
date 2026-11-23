@@ -1,7 +1,7 @@
 // Breadcrumb: bas_mobile/src/components/staff/proposals/ProposalCard.tsx
 
-import React from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, Linking, Alert } from 'react-native';
+import React, { useState } from 'react';
+import { View, Text, StyleSheet, TouchableOpacity, Linking, Alert, ActivityIndicator } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { useTheme } from '../../../hooks/useTheme';
 import { Brand } from '../../../constants/theme';
@@ -32,6 +32,7 @@ export const ProposalCard: React.FC<ProposalCardProps> = ({
   onDownload,
 }) => {
   const { isDark } = useTheme();
+  const [downloading, setDownloading] = useState(false);
 
   const isAssignee = currentEmployeeId && proposal.assignedToEmployeeId === currentEmployeeId;
   const isRequester = currentEmployeeId && proposal.requestedByEmployeeId === currentEmployeeId;
@@ -298,23 +299,33 @@ export const ProposalCard: React.FC<ProposalCardProps> = ({
           {/* Download Proposal Document Icon Button */}
           <TouchableOpacity
             style={styles.downloadIconBtn}
-            onPress={(e) => {
+            disabled={downloading}
+            onPress={async (e) => {
               e.stopPropagation();
               if (onDownload) {
                 onDownload(proposal);
               } else {
-                downloadProposalDocument(proposal, apiUrl, token);
+                setDownloading(true);
+                try {
+                  await downloadProposalDocument(proposal, apiUrl, token);
+                } finally {
+                  setDownloading(false);
+                }
               }
             }}
             activeOpacity={0.6}
             hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
             accessibilityLabel="Download Proposal Document"
           >
-            <Feather
-              name="download"
-              size={16}
-              color={isDark ? '#ffffff' : '#000000'}
-            />
+            {downloading ? (
+              <ActivityIndicator size="small" color={isDark ? '#ffffff' : '#000000'} />
+            ) : (
+              <Feather
+                name="download"
+                size={16}
+                color={isDark ? '#ffffff' : '#000000'}
+              />
+            )}
           </TouchableOpacity>
 
           {/* ASSIGNEE ACTION: Submit for Review */}
