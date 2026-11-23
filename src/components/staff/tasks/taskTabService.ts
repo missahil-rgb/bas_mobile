@@ -1,5 +1,12 @@
 import { fmsService } from '../../../services/fmsService';
 
+export interface ChecklistDataField {
+  id?: string;
+  label: string;
+  type?: 'TEXT' | 'NUMBER' | string;
+  required?: boolean;
+}
+
 export interface ChecklistTask {
   id: string;
   masterId?: string;
@@ -7,6 +14,8 @@ export interface ChecklistTask {
   completedAt?: string | null;
   status: 'PENDING' | 'IN_PROGRESS' | 'COMPLETED' | 'MISSED' | 'TRANSFER_REQUESTED' | 'PENDING_REVIEW';
   remarks?: string | null;
+  proofUrl?: string | null;
+  submittedData?: Record<string, any> | null;
   master: {
     taskName: string;
     description?: string;
@@ -15,6 +24,7 @@ export interface ChecklistTask {
     requiresProof?: boolean;
     requiresApproval?: boolean;
     allowLate?: boolean;
+    dataFields?: ChecklistDataField[] | string;
     group?: {
       id?: string;
       name?: string;
@@ -323,7 +333,8 @@ export const taskTabService = {
     token: string,
     taskId: string,
     remarks = '',
-    proofUrl = ''
+    proofUrl = '',
+    submittedData?: Record<string, any>
   ): Promise<any> => {
     try {
       const res = await fetch(`${apiUrl}/checklist/tasks/${taskId}/complete`, {
@@ -332,15 +343,17 @@ export const taskTabService = {
         body: JSON.stringify({
           remarks: remarks.trim() || 'Completed via BAS Mobile',
           proofUrl: proofUrl || undefined,
+          submittedData: submittedData && Object.keys(submittedData).length > 0 ? submittedData : undefined,
         }),
       });
       if (!res.ok) {
-        throw new Error(`Failed to complete task: ${res.status}`);
+        const errJson = await res.json().catch(() => null);
+        throw new Error(errJson?.message || `Failed to complete task: ${res.status}`);
       }
       return await res.json();
-    } catch (e) {
+    } catch (e: any) {
       console.warn('API completeChecklistTask error:', e);
-      return { success: true, localUpdate: true };
+      throw e;
     }
   },
 
