@@ -322,18 +322,33 @@ export const crmProposalService = {
   // 8. Fetch Employees Dropdown options
   async fetchEmployeesOptions(apiUrl: string, token: string): Promise<EmployeeLiteItem[]> {
     try {
-      // First try lite endpoint
+      // First try /employees/list
+      const resList = await fetch(`${apiUrl}/employees/list`, {
+        headers: authHeaders(token),
+      });
+      if (resList.ok) {
+        const json = await resList.json();
+        const list = Array.isArray(json) ? json : json.data || json.employees || [];
+        return list.map((e: any) => ({
+          id: e.id || e.employeeId || '',
+          name: `${e.firstName || ''} ${e.lastName || ''}`.trim() || e.name || e.username || 'Employee',
+          designation: typeof e.designation === 'object' ? e.designation?.title || e.designation?.name : e.designation || e.role,
+          department: typeof e.department === 'object' ? e.department?.name : e.department,
+        }));
+      }
+
+      // Then try lite endpoint
       const resLite = await fetch(`${apiUrl}/employees/lite`, {
         headers: authHeaders(token),
       });
       if (resLite.ok) {
         const json = await resLite.json();
-        const list = Array.isArray(json) ? json : json.data || [];
+        const list = Array.isArray(json) ? json : json.data || json.employees || [];
         return list.map((e: any) => ({
-          id: e.id,
-          name: `${e.firstName || ''} ${e.lastName || ''}`.trim() || 'Employee',
-          designation: e.designation || e.role,
-          department: e.department?.name || e.department,
+          id: e.id || e.employeeId || '',
+          name: `${e.firstName || ''} ${e.lastName || ''}`.trim() || e.name || e.username || 'Employee',
+          designation: typeof e.designation === 'object' ? e.designation?.title || e.designation?.name : e.designation || e.role,
+          department: typeof e.department === 'object' ? e.department?.name : e.department,
         }));
       }
 
@@ -343,12 +358,12 @@ export const crmProposalService = {
       });
       if (!resFull.ok) return [];
       const jsonFull = await resFull.json();
-      const list = jsonFull.data || [];
+      const list = Array.isArray(jsonFull) ? jsonFull : jsonFull.data || jsonFull.employees || [];
       return list.map((e: any) => ({
-        id: e.id,
-        name: `${e.firstName || ''} ${e.lastName || ''}`.trim() || 'Employee',
-        designation: e.designation?.title || e.designation,
-        department: e.department?.name || e.department,
+        id: e.id || e.employeeId || '',
+        name: `${e.firstName || ''} ${e.lastName || ''}`.trim() || e.name || e.username || 'Employee',
+        designation: typeof e.designation === 'object' ? e.designation?.title || e.designation?.name : e.designation || e.role,
+        department: typeof e.department === 'object' ? e.department?.name : e.department,
       }));
     } catch {
       return [];

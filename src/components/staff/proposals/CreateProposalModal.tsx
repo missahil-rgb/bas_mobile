@@ -16,6 +16,7 @@ import {
 } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { useTheme } from '../../../hooks/useTheme';
+import { useAuth } from '../../../context/AuthContext';
 import { Brand } from '../../../constants/theme';
 import { useBottomSheetDismiss } from '../../../hooks/useBottomSheetDismiss';
 import { Calendar } from '../../common/Calendar';
@@ -23,6 +24,7 @@ import {
   CreateProposalPayload,
   DropdownItem,
   EmployeeLiteItem,
+  crmProposalService,
 } from '../../../services/crmProposalService';
 
 interface CreateProposalModalProps {
@@ -43,6 +45,8 @@ export const CreateProposalModal: React.FC<CreateProposalModalProps> = ({
   employees,
 }) => {
   const { isDark } = useTheme();
+  const { apiUrl, token } = useAuth();
+  const [localEmployees, setLocalEmployees] = useState<EmployeeLiteItem[]>([]);
 
   const {
     translateY,
@@ -86,6 +90,18 @@ export const CreateProposalModal: React.FC<CreateProposalModalProps> = ({
       setEntityPickerSearch('');
       setEmployeePickerSearch('');
 
+      // Auto-fetch employees if props list is empty
+      if ((!employees || employees.length === 0) && apiUrl && token) {
+        crmProposalService
+          .fetchEmployeesOptions(apiUrl, token)
+          .then((emps) => {
+            if (emps && emps.length > 0) {
+              setLocalEmployees(emps);
+            }
+          })
+          .catch(() => {});
+      }
+
       // Default due date to 7 days from now
       const defaultDate = new Date();
       defaultDate.setDate(defaultDate.getDate() + 7);
@@ -94,7 +110,12 @@ export const CreateProposalModal: React.FC<CreateProposalModalProps> = ({
       const dd = String(defaultDate.getDate()).padStart(2, '0');
       setDueDateStr(`${yyyy}-${mm}-${dd}`);
     }
-  }, [visible]);
+  }, [visible, employees, apiUrl, token]);
+
+  // Active employees list (prefer props, fallback to locally fetched)
+  const activeEmployees = useMemo(() => {
+    return employees && employees.length > 0 ? employees : localEmployees;
+  }, [employees, localEmployees]);
 
   // Selected Entity details
   const selectedEntityObj = useMemo(() => {
@@ -104,8 +125,8 @@ export const CreateProposalModal: React.FC<CreateProposalModalProps> = ({
 
   // Selected Employee details
   const selectedEmployeeObj = useMemo(() => {
-    return employees.find((emp) => emp.id === assignedToEmployeeId);
-  }, [employees, assignedToEmployeeId]);
+    return activeEmployees.find((emp) => emp.id === assignedToEmployeeId);
+  }, [activeEmployees, assignedToEmployeeId]);
 
   // Auto-fill subject when entity selected
   const handleSelectEntity = (item: DropdownItem) => {
@@ -130,14 +151,14 @@ export const CreateProposalModal: React.FC<CreateProposalModalProps> = ({
 
   // Filtered employees list
   const filteredEmployees = useMemo(() => {
-    if (!employeePickerSearch.trim()) return employees;
+    if (!employeePickerSearch.trim()) return activeEmployees;
     const q = employeePickerSearch.trim().toLowerCase();
-    return employees.filter(
+    return activeEmployees.filter(
       (emp) =>
-        emp.name.toLowerCase().includes(q) ||
+        (emp.name || '').toLowerCase().includes(q) ||
         (emp.designation && emp.designation.toLowerCase().includes(q))
     );
-  }, [employees, employeePickerSearch]);
+  }, [activeEmployees, employeePickerSearch]);
 
   const handleSubmit = async () => {
     if (!subject.trim()) {
