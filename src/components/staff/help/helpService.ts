@@ -1,5 +1,7 @@
 // Breadcrumb: bas_mobile/src/components/staff/help/helpService.ts
 
+import { uploadMultipart } from '../../../utils/uploadHelper';
+
 export type HelpCategory =
   | 'GENERAL'
   | 'TECHNICAL_SUPPORT'
@@ -190,44 +192,32 @@ export const helpService = {
     }
   },
 
-  // Create a new Help Request ticket (supports file attachment via FormData)
+  // Create a new Help Request ticket (supports file attachment via multipart uploader)
   async createTicket(
     apiUrl: string,
     token: string,
     payload: CreateHelpPayload
   ): Promise<any> {
-    const formData = new FormData();
-    formData.append('title', payload.title.trim());
-    formData.append('description', payload.description.trim());
-    formData.append('category', payload.category);
-    formData.append('priority', payload.priority);
-    formData.append('resolverId', payload.resolverId);
+    const fields: Record<string, any> = {
+      title: payload.title.trim(),
+      description: payload.description.trim(),
+      category: payload.category,
+      priority: payload.priority,
+      resolverId: payload.resolverId,
+    };
 
     if (payload.dueDate) {
-      formData.append('dueDate', payload.dueDate);
+      fields.dueDate = payload.dueDate;
     }
 
-    if (payload.file) {
-      formData.append('file', {
-        uri: payload.file.uri,
-        name: payload.file.name || 'attachment.pdf',
-        type: payload.file.type || 'application/octet-stream',
-      } as any);
-    }
-
-    const res = await fetch(`${apiUrl}/help`, {
+    return await uploadMultipart({
+      url: `${apiUrl}/help`,
       method: 'POST',
-      headers: {
-        Authorization: `Bearer ${token}`,
-      },
-      body: formData,
+      token,
+      fileFieldName: 'file',
+      file: payload.file || null,
+      fields,
     });
-
-    const data = await res.json();
-    if (!res.ok) {
-      throw new Error(data?.message || data?.error || 'Failed to create help ticket');
-    }
-    return data;
   },
 
   // Accept a ticket (Resolver action)

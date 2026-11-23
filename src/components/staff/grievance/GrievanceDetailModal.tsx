@@ -14,6 +14,7 @@ import {
   Platform,
   Alert,
   KeyboardAvoidingView,
+  Animated,
 } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { useTheme } from '../../../hooks/useTheme';
@@ -25,6 +26,7 @@ import {
 } from './grievanceService';
 import { buildFileUrl } from '../../../utils/fileHelper';
 import { downloadFileToDevice } from '../../../utils/fileDownloadHelper';
+import { useBottomSheetDismiss } from '../../../hooks/useBottomSheetDismiss';
 
 export interface GrievanceDetailModalProps {
   visible: boolean;
@@ -47,6 +49,18 @@ export const GrievanceDetailModal: React.FC<GrievanceDetailModalProps> = ({
 }) => {
   const { isDark } = useTheme();
   const scrollViewRef = useRef<any>(null);
+
+  const {
+    translateY,
+    panResponder,
+    closeWithAnimation,
+    handleBackdropPress,
+    handleScroll,
+    handleScrollEndDrag,
+  } = useBottomSheetDismiss({
+    visible,
+    onClose,
+  });
 
   // Comments / Discussion State
   const [comments, setComments] = useState<GrievanceComment[]>([]);
@@ -151,9 +165,10 @@ export const GrievanceDetailModal: React.FC<GrievanceDetailModalProps> = ({
   return (
     <Modal
       visible={visible}
-      animationType="slide"
+      animationType="none"
       transparent
-      onRequestClose={onClose}
+      statusBarTranslucent
+      onRequestClose={closeWithAnimation}
     >
       <KeyboardAvoidingView
         style={styles.backdrop}
@@ -162,17 +177,19 @@ export const GrievanceDetailModal: React.FC<GrievanceDetailModalProps> = ({
         <TouchableOpacity
           style={styles.backdropOverlay}
           activeOpacity={1}
-          onPress={onClose}
+          onPress={handleBackdropPress}
         />
 
-        <View
+        <Animated.View
           style={[
             styles.sheetContainer,
             {
               backgroundColor: isDark ? '#141414' : '#ffffff',
               borderColor: isDark ? '#262626' : '#e2e8f0',
+              transform: [{ translateY }],
             },
           ]}
+          {...panResponder.panHandlers}
         >
           {/* Sheet Handle */}
           <View style={styles.sheetHandleWrapper}>
@@ -237,7 +254,7 @@ export const GrievanceDetailModal: React.FC<GrievanceDetailModalProps> = ({
             </View>
 
             <TouchableOpacity
-              onPress={onClose}
+              onPress={closeWithAnimation}
               style={[
                 styles.closeBtn,
                 { backgroundColor: isDark ? '#222222' : '#f1f5f9' },
@@ -259,6 +276,9 @@ export const GrievanceDetailModal: React.FC<GrievanceDetailModalProps> = ({
             contentContainerStyle={styles.scrollContent}
             showsVerticalScrollIndicator={false}
             keyboardShouldPersistTaps="handled"
+            onScroll={handleScroll}
+            onScrollEndDrag={handleScrollEndDrag}
+            scrollEventThrottle={16}
           >
             {/* Subject Title */}
             <Text
@@ -793,7 +813,7 @@ export const GrievanceDetailModal: React.FC<GrievanceDetailModalProps> = ({
                     width: '100%',
                   },
                 ]}
-                onPress={onClose}
+                onPress={closeWithAnimation}
                 activeOpacity={0.7}
               >
                 <Text
@@ -807,7 +827,7 @@ export const GrievanceDetailModal: React.FC<GrievanceDetailModalProps> = ({
               </TouchableOpacity>
             )}
           </View>
-        </View>
+        </Animated.View>
       </KeyboardAvoidingView>
     </Modal>
   );

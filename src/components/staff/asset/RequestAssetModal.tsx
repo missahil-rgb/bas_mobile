@@ -10,7 +10,6 @@ import {
   ScrollView,
   TextInput,
   ActivityIndicator,
-  Alert,
   KeyboardAvoidingView,
   Platform,
   Animated,
@@ -19,7 +18,7 @@ import { Feather } from '@expo/vector-icons';
 import { useTheme } from '../../../hooks/useTheme';
 import { Brand } from '../../../constants/theme';
 import { useBottomSheetDismiss } from '../../../hooks/useBottomSheetDismiss';
-import { ASSET_CATEGORY_LABELS, assetService } from './assetService';
+import { ASSET_CATEGORIES, ASSET_CATEGORY_LABELS, assetService } from './assetService';
 
 export interface RequestAssetModalProps {
   visible: boolean;
@@ -29,11 +28,7 @@ export interface RequestAssetModalProps {
   onSuccess: () => void;
 }
 
-const PRIORITIES = [
-  { id: 'LOW', label: 'Low', color: '#64748b' },
-  { id: 'MEDIUM', label: 'Medium', color: '#3b82f6' },
-  { id: 'HIGH', label: 'High', color: '#ef4444' },
-];
+const URGENCY_LEVELS = ['LOW', 'MEDIUM', 'HIGH'] as const;
 
 export const RequestAssetModal: React.FC<RequestAssetModalProps> = ({
   visible,
@@ -44,15 +39,22 @@ export const RequestAssetModal: React.FC<RequestAssetModalProps> = ({
 }) => {
   const { isDark } = useTheme();
 
-  const [category, setCategory] = useState('IT_HARDWARE');
-  const [priority, setPriority] = useState('MEDIUM');
-  const [reason, setReason] = useState('');
-  const [submitting, setSubmitting] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  // Form State matching website
+  const [formData, setFormData] = useState({
+    category: '',
+    urgency: 'MEDIUM',
+    reason: '',
+  });
+
+  const [showCategoryPicker, setShowCategoryPicker] = useState(false);
 
   const resetForm = () => {
-    setCategory('IT_HARDWARE');
-    setPriority('MEDIUM');
-    setReason('');
+    setFormData({ category: '', urgency: 'MEDIUM', reason: '' });
+    setError(null);
+    setShowCategoryPicker(false);
   };
 
   const handleClose = () => {
@@ -73,28 +75,46 @@ export const RequestAssetModal: React.FC<RequestAssetModalProps> = ({
   });
 
   const handleSubmit = async () => {
-    if (!reason.trim()) {
-      Alert.alert('Reason Required', 'Please explain why you need this asset equipment.');
+    setError(null);
+
+    // 1. STRICT Client-Side Validation matching website
+    if (!formData.category) {
+      setError('Please select a category.');
+      return;
+    }
+    if (formData.reason.trim().length < 10) {
+      setError('Reason must be at least 10 characters long.');
       return;
     }
 
-    setSubmitting(true);
+    setLoading(true);
+
     try {
-      await assetService.submitAssetRequest(apiUrl, token, {
-        category,
-        reason: reason.trim(),
-        priority,
-      });
-      Alert.alert('Request Submitted', 'Your asset request has been submitted to administration for review.');
-      resetForm();
+      // Prepare Payload
+      const payload = {
+        category: formData.category,
+        reason: formData.reason.trim(),
+        priority: formData.urgency,
+      };
+
+      await assetService.submitAssetRequest(apiUrl, token, payload);
+
       onSuccess();
       closeWithAnimation();
+      resetForm();
     } catch (err: any) {
-      Alert.alert('Request Failed', err.message || 'Could not submit asset request.');
+      const genericMsg = err?.message || 'Failed to submit request';
+      setError(genericMsg);
     } finally {
-      setSubmitting(false);
+      setLoading(false);
     }
   };
+
+  const isReasonWarning = formData.reason.length > 0 && formData.reason.length < 10;
+  const isSubmitDisabled = loading || formData.reason.length < 10 || !formData.category;
+  const selectedCategoryLabel = formData.category
+    ? ASSET_CATEGORY_LABELS[formData.category] || formData.category
+    : '';
 
   return (
     <Modal
@@ -102,6 +122,7 @@ export const RequestAssetModal: React.FC<RequestAssetModalProps> = ({
       transparent
       animationType="none"
       onRequestClose={closeWithAnimation}
+      statusBarTranslucent
     >
       <KeyboardAvoidingView
         style={styles.backdrop}
@@ -117,187 +138,263 @@ export const RequestAssetModal: React.FC<RequestAssetModalProps> = ({
           style={[
             styles.sheetContainer,
             {
-              backgroundColor: isDark ? '#121212' : '#ffffff',
+              backgroundColor: isDark ? '#141414' : '#ffffff',
+              borderColor: isDark ? '#262626' : '#e2e8f0',
               transform: [{ translateY }],
             },
           ]}
           {...panResponder.panHandlers}
         >
-            {/* Sheet Handle */}
-            <View style={styles.handleContainer}>
-              <View
-                style={[
-                  styles.handle,
-                  { backgroundColor: isDark ? '#333333' : '#cbd5e1' },
-                ]}
-              />
-            </View>
-
-            {/* Modal Navbar */}
+          {/* Sheet Handle */}
+          <View style={styles.handleContainer}>
             <View
               style={[
-                styles.navRow,
-                { borderBottomColor: isDark ? '#262626' : '#f1f5f9' },
+                styles.handle,
+                { backgroundColor: isDark ? '#333333' : '#cbd5e1' },
               ]}
+            />
+          </View>
+
+          {/* Modal Header matching website */}
+          <View
+            style={[
+              styles.headerRow,
+              {
+                borderBottomColor: isDark ? '#262626' : '#f1f5f9',
+                backgroundColor: isDark ? '#171717' : '#f8fafc',
+              },
+            ]}
+          >
+            <View style={styles.headerTitleWrap}>
+              <Feather name="alert-circle" size={18} color={Brand.orange} />
+              <Text
+                style={[
+                  styles.headerTitle,
+                  { color: isDark ? '#ffffff' : '#0f172a' },
+                ]}
+              >
+                Request New Asset
+              </Text>
+            </View>
+
+            <TouchableOpacity
+              onPress={closeWithAnimation}
+              style={[
+                styles.closeBtn,
+                { backgroundColor: isDark ? '#262626' : '#f1f5f9' },
+              ]}
+              hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
             >
-              <View style={styles.navTitleWrap}>
-                <View
+              <Feather
+                name="x"
+                size={18}
+                color={isDark ? '#d4d4d4' : '#475569'}
+              />
+            </TouchableOpacity>
+          </View>
+
+          <ScrollView
+            style={styles.scrollArea}
+            contentContainerStyle={styles.scrollContent}
+            showsVerticalScrollIndicator={false}
+            keyboardShouldPersistTaps="handled"
+            scrollEventThrottle={16}
+            onScroll={handleScroll}
+            onScrollEndDrag={handleScrollEndDrag}
+          >
+            {/* Error Banner */}
+            {error ? (
+              <View
+                style={[
+                  styles.errorBox,
+                  {
+                    backgroundColor: isDark
+                      ? 'rgba(239, 68, 68, 0.12)'
+                      : '#fef2f2',
+                    borderColor: isDark
+                      ? 'rgba(239, 68, 68, 0.3)'
+                      : '#fecaca',
+                  },
+                ]}
+              >
+                <Feather
+                  name="alert-circle"
+                  size={15}
+                  color="#ef4444"
+                  style={{ marginTop: 1 }}
+                />
+                <Text
                   style={[
-                    styles.navTag,
+                    styles.errorText,
+                    { color: isDark ? '#f87171' : '#dc2626' },
+                  ]}
+                >
+                  {error}
+                </Text>
+              </View>
+            ) : null}
+
+            {/* Asset Category Dropdown */}
+            <View style={styles.formGroup}>
+              <Text
+                style={[
+                  styles.fieldLabel,
+                  { color: isDark ? '#a3a3a3' : '#64748b' },
+                ]}
+              >
+                ASSET CATEGORY <Text style={{ color: '#ef4444' }}>*</Text>
+              </Text>
+
+              <TouchableOpacity
+                style={[
+                  styles.dropdownTrigger,
+                  {
+                    backgroundColor: isDark ? '#1a1a1a' : '#f8fafc',
+                    borderColor:
+                      !formData.category && error
+                        ? '#ef4444'
+                        : isDark
+                        ? '#262626'
+                        : '#e2e8f0',
+                  },
+                ]}
+                onPress={() => setShowCategoryPicker((prev) => !prev)}
+                activeOpacity={0.7}
+              >
+                <Text
+                  style={[
+                    styles.dropdownTriggerText,
                     {
-                      backgroundColor: isDark
-                        ? 'rgba(16, 185, 129, 0.15)'
-                        : '#ecfdf5',
+                      color: formData.category
+                        ? isDark
+                          ? '#ffffff'
+                          : '#0f172a'
+                        : isDark
+                        ? '#737373'
+                        : '#94a3b8',
                     },
                   ]}
                 >
-                  <Feather name="plus-circle" size={12} color="#10b981" />
-                  <Text style={styles.navTagText}>EQUIPMENT REQUEST</Text>
-                </View>
-                <Text
-                  style={[
-                    styles.navTitle,
-                    { color: isDark ? '#ffffff' : '#0f172a' },
-                  ]}
-                >
-                  Request Asset
+                  {selectedCategoryLabel || 'Select a category...'}
                 </Text>
-              </View>
-
-              <TouchableOpacity
-                onPress={closeWithAnimation}
-                style={[
-                  styles.closeBtn,
-                  { backgroundColor: isDark ? '#262626' : '#f1f5f9' },
-                ]}
-                hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-              >
                 <Feather
-                  name="x"
+                  name={showCategoryPicker ? 'chevron-up' : 'chevron-down'}
                   size={18}
-                  color={isDark ? '#d4d4d4' : '#475569'}
+                  color={isDark ? '#a3a3a3' : '#64748b'}
                 />
               </TouchableOpacity>
+
+              {/* Category Picker List */}
+              {showCategoryPicker && (
+                <View
+                  style={[
+                    styles.dropdownMenu,
+                    {
+                      backgroundColor: isDark ? '#1a1a1a' : '#ffffff',
+                      borderColor: isDark ? '#262626' : '#e2e8f0',
+                    },
+                  ]}
+                >
+                  {ASSET_CATEGORIES.map((cat) => {
+                    const isSelected = formData.category === cat.value;
+                    return (
+                      <TouchableOpacity
+                        key={cat.value}
+                        style={[
+                          styles.dropdownItem,
+                          isSelected && {
+                            backgroundColor: isDark
+                              ? 'rgba(234, 88, 12, 0.15)'
+                              : '#fff7ed',
+                          },
+                        ]}
+                        onPress={() => {
+                          setFormData((prev) => ({
+                            ...prev,
+                            category: cat.value,
+                          }));
+                          setShowCategoryPicker(false);
+                          if (error) setError(null);
+                        }}
+                        activeOpacity={0.7}
+                      >
+                        <Text
+                          style={[
+                            styles.dropdownItemText,
+                            {
+                              color: isSelected
+                                ? Brand.orange
+                                : isDark
+                                ? '#e5e5e5'
+                                : '#1e293b',
+                              fontWeight: isSelected ? '700' : '500',
+                            },
+                          ]}
+                        >
+                          {cat.label}
+                        </Text>
+                        {isSelected && (
+                          <Feather
+                            name="check"
+                            size={16}
+                            color={Brand.orange}
+                          />
+                        )}
+                      </TouchableOpacity>
+                    );
+                  })}
+                </View>
+              )}
             </View>
 
-            <ScrollView
-              style={styles.scrollArea}
-              contentContainerStyle={styles.scrollContent}
-              showsVerticalScrollIndicator={false}
-              keyboardShouldPersistTaps="handled"
-              scrollEventThrottle={16}
-              onScroll={handleScroll}
-              onScrollEndDrag={handleScrollEndDrag}
-            >
-            {/* Category */}
+            {/* Urgency Level Selection */}
             <View style={styles.formGroup}>
               <Text
                 style={[
-                  styles.formLabel,
-                  { color: isDark ? '#ffffff' : '#0f172a' },
+                  styles.fieldLabel,
+                  { color: isDark ? '#a3a3a3' : '#64748b' },
                 ]}
               >
-                Equipment Category <Text style={{ color: '#ef4444' }}>*</Text>
+                URGENCY LEVEL
               </Text>
 
-              <ScrollView
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                contentContainerStyle={styles.catChipsScroll}
-              >
-                {Object.entries(ASSET_CATEGORY_LABELS).map(([k, label]) => {
-                  const isSelected = category === k;
+              <View style={styles.urgencyGrid}>
+                {URGENCY_LEVELS.map((level) => {
+                  const isSelected = formData.urgency === level;
                   return (
                     <TouchableOpacity
-                      key={k}
+                      key={level}
                       style={[
-                        styles.catChip,
-                        {
-                          backgroundColor: isSelected
-                            ? Brand.orange
-                            : isDark
-                            ? '#1a1a1a'
-                            : '#f1f5f9',
-                          borderColor: isSelected
-                            ? Brand.orange
-                            : isDark
-                            ? '#262626'
-                            : '#e2e8f0',
-                        },
+                        styles.urgencyBtn,
+                        isSelected
+                          ? {
+                              backgroundColor: isDark ? '#262626' : '#1e293b',
+                              borderColor: isDark ? '#525252' : '#0f172a',
+                            }
+                          : {
+                              backgroundColor: isDark ? '#1a1a1a' : '#ffffff',
+                              borderColor: isDark ? '#262626' : '#e2e8f0',
+                            },
                       ]}
-                      onPress={() => setCategory(k)}
+                      onPress={() =>
+                        setFormData((prev) => ({ ...prev, urgency: level }))
+                      }
                       activeOpacity={0.7}
                     >
                       <Text
                         style={[
-                          styles.catChipText,
+                          styles.urgencyBtnText,
                           {
                             color: isSelected
                               ? '#ffffff'
                               : isDark
-                              ? '#d4d4d4'
-                              : '#475569',
+                              ? '#a3a3a3'
+                              : '#64748b',
                             fontWeight: isSelected ? '700' : '600',
                           },
                         ]}
                       >
-                        {label}
-                      </Text>
-                    </TouchableOpacity>
-                  );
-                })}
-              </ScrollView>
-            </View>
-
-            {/* Priority */}
-            <View style={styles.formGroup}>
-              <Text
-                style={[
-                  styles.formLabel,
-                  { color: isDark ? '#ffffff' : '#0f172a' },
-                ]}
-              >
-                Urgency / Priority <Text style={{ color: '#ef4444' }}>*</Text>
-              </Text>
-
-              <View style={styles.priorityRow}>
-                {PRIORITIES.map((p) => {
-                  const isSelected = priority === p.id;
-                  return (
-                    <TouchableOpacity
-                      key={p.id}
-                      style={[
-                        styles.priorityBtn,
-                        {
-                          backgroundColor: isSelected
-                            ? Brand.orange
-                            : isDark
-                            ? '#1a1a1a'
-                            : '#f1f5f9',
-                          borderColor: isSelected
-                            ? Brand.orange
-                            : isDark
-                            ? '#262626'
-                            : '#e2e8f0',
-                        },
-                      ]}
-                      onPress={() => setPriority(p.id)}
-                      activeOpacity={0.7}
-                    >
-                      <Text
-                        style={[
-                          styles.priorityBtnText,
-                          {
-                            color: isSelected
-                              ? '#ffffff'
-                              : isDark
-                              ? '#d4d4d4'
-                              : '#475569',
-                            fontWeight: isSelected ? '700' : '600',
-                          },
-                        ]}
-                      >
-                        {p.label}
+                        {level}
                       </Text>
                     </TouchableOpacity>
                   );
@@ -305,15 +402,15 @@ export const RequestAssetModal: React.FC<RequestAssetModalProps> = ({
               </View>
             </View>
 
-            {/* Reason */}
+            {/* Reason Textarea */}
             <View style={styles.formGroup}>
               <Text
                 style={[
-                  styles.formLabel,
-                  { color: isDark ? '#ffffff' : '#0f172a' },
+                  styles.fieldLabel,
+                  { color: isDark ? '#a3a3a3' : '#64748b' },
                 ]}
               >
-                Reason / Requirement Details <Text style={{ color: '#ef4444' }}>*</Text>
+                REASON / REQUIREMENTS <Text style={{ color: '#ef4444' }}>*</Text>
               </Text>
 
               <View
@@ -321,10 +418,11 @@ export const RequestAssetModal: React.FC<RequestAssetModalProps> = ({
                   styles.textInputWrap,
                   {
                     backgroundColor: isDark ? '#1a1a1a' : '#f8fafc',
-                    borderColor: isDark ? '#262626' : '#e2e8f0',
-                    height: 100,
-                    alignItems: 'flex-start',
-                    paddingTop: 8,
+                    borderColor: isReasonWarning
+                      ? '#f87171'
+                      : isDark
+                      ? '#262626'
+                      : '#e2e8f0',
                   },
                 ]}
               >
@@ -333,17 +431,39 @@ export const RequestAssetModal: React.FC<RequestAssetModalProps> = ({
                     styles.textInput,
                     { color: isDark ? '#ffffff' : '#0f172a' },
                   ]}
-                  placeholder="Explain what equipment you require and project justification (e.g. Laptop upgrade for high-load development, second monitor, etc.)..."
+                  placeholder="Please describe why you need this asset (min 10 chars)..."
                   placeholderTextColor={isDark ? '#525252' : '#94a3b8'}
-                  value={reason}
-                  onChangeText={setReason}
+                  value={formData.reason}
+                  onChangeText={(text) => {
+                    setFormData((prev) => ({ ...prev, reason: text }));
+                    if (error && text.trim().length >= 10) setError(null);
+                  }}
                   multiline
                   numberOfLines={4}
+                  textAlignVertical="top"
                 />
+              </View>
+
+              {/* Character Count Hint */}
+              <View style={styles.charCountRow}>
+                <Text
+                  style={[
+                    styles.charCountText,
+                    {
+                      color: isReasonWarning
+                        ? '#ef4444'
+                        : isDark
+                        ? '#737373'
+                        : '#94a3b8',
+                    },
+                  ]}
+                >
+                  {formData.reason.length} / 10 characters minimum
+                </Text>
               </View>
             </View>
 
-            <View style={{ height: 24 }} />
+            <View style={{ height: 16 }} />
           </ScrollView>
 
           {/* Sticky Submit Button */}
@@ -359,19 +479,25 @@ export const RequestAssetModal: React.FC<RequestAssetModalProps> = ({
             <TouchableOpacity
               style={[
                 styles.submitBtn,
-                { backgroundColor: Brand.orange },
+                {
+                  backgroundColor: Brand.orange,
+                  opacity: isSubmitDisabled ? 0.6 : 1,
+                },
               ]}
               onPress={handleSubmit}
-              disabled={submitting}
+              disabled={isSubmitDisabled}
               activeOpacity={0.8}
             >
-              {submitting ? (
-                <ActivityIndicator size="small" color="#ffffff" />
+              {loading ? (
+                <View style={styles.submitBtnInner}>
+                  <ActivityIndicator size="small" color="#ffffff" />
+                  <Text style={styles.submitBtnText}>Submitting Request...</Text>
+                </View>
               ) : (
-                <>
-                  <Feather name="send" size={16} color="#ffffff" />
-                  <Text style={styles.submitBtnText}>Submit Asset Request</Text>
-                </>
+                <View style={styles.submitBtnInner}>
+                  <Feather name="send" size={15} color="#ffffff" />
+                  <Text style={styles.submitBtnText}>Submit Request</Text>
+                </View>
               )}
             </TouchableOpacity>
           </View>
@@ -390,8 +516,11 @@ const styles = StyleSheet.create({
   sheetContainer: {
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
-    maxHeight: '85%',
-    minHeight: '60%',
+    borderWidth: 1,
+    borderBottomWidth: 0,
+    maxHeight: '90%',
+    minHeight: '65%',
+    overflow: 'hidden',
   },
   handleContainer: {
     alignItems: 'center',
@@ -402,35 +531,22 @@ const styles = StyleSheet.create({
     height: 4,
     borderRadius: 2,
   },
-  navRow: {
+  headerRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: 20,
-    paddingBottom: 12,
+    paddingVertical: 14,
     borderBottomWidth: 1,
   },
-  navTitleWrap: {
-    gap: 2,
-  },
-  navTag: {
+  headerTitleWrap: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 7,
-    paddingVertical: 2.5,
-    borderRadius: 6,
-    gap: 4,
-    alignSelf: 'flex-start',
+    gap: 8,
   },
-  navTagText: {
-    fontSize: 9.5,
-    fontWeight: '800',
-    color: '#10b981',
-    letterSpacing: 0.5,
-  },
-  navTitle: {
+  headerTitle: {
     fontSize: 16,
-    fontWeight: '800',
+    fontWeight: '700',
   },
   closeBtn: {
     width: 32,
@@ -443,70 +559,123 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   scrollContent: {
-    padding: 16,
-    gap: 14,
+    padding: 20,
+    gap: 18,
   },
-  formGroup: {
-    gap: 6,
-  },
-  formLabel: {
-    fontSize: 12,
-    fontWeight: '700',
-  },
-  catChipsScroll: {
+  errorBox: {
     flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingVertical: 2,
-  },
-  catChip: {
-    paddingHorizontal: 12,
-    paddingVertical: 7,
-    borderRadius: 10,
+    alignItems: 'flex-start',
+    gap: 8,
+    padding: 12,
+    borderRadius: 12,
     borderWidth: 1,
   },
-  catChipText: {
+  errorText: {
+    flex: 1,
     fontSize: 12,
+    fontWeight: '600',
+    lineHeight: 17,
   },
-  priorityRow: {
+  formGroup: {
+    gap: 7,
+  },
+  fieldLabel: {
+    fontSize: 11,
+    fontWeight: '800',
+    letterSpacing: 0.8,
+  },
+  dropdownTrigger: {
     flexDirection: 'row',
-    gap: 8,
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    height: 48,
+    borderRadius: 14,
+    borderWidth: 1,
+    paddingHorizontal: 14,
   },
-  priorityBtn: {
+  dropdownTriggerText: {
+    fontSize: 13.5,
+    fontWeight: '500',
+  },
+  dropdownMenu: {
+    borderRadius: 14,
+    borderWidth: 1,
+    marginTop: 4,
+    overflow: 'hidden',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.12,
+    shadowRadius: 8,
+    elevation: 4,
+  },
+  dropdownItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: 'rgba(128,128,128,0.15)',
+  },
+  dropdownItemText: {
+    fontSize: 13,
+  },
+  urgencyGrid: {
+    flexDirection: 'row',
+    gap: 10,
+  },
+  urgencyBtn: {
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 10,
-    borderRadius: 10,
+    paddingVertical: 11,
+    borderRadius: 12,
     borderWidth: 1,
   },
-  priorityBtnText: {
+  urgencyBtnText: {
     fontSize: 12,
   },
   textInputWrap: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 12,
-    borderRadius: 12,
+    borderRadius: 14,
     borderWidth: 1,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    minHeight: 110,
   },
   textInput: {
-    flex: 1,
     fontSize: 13,
     fontWeight: '500',
-    paddingVertical: 0,
+    lineHeight: 19,
+    minHeight: 85,
+  },
+  charCountRow: {
+    flexDirection: 'row',
+    justifyContent: 'flex-end',
+  },
+  charCountText: {
+    fontSize: 10.5,
+    fontWeight: '600',
   },
   footerActions: {
-    paddingHorizontal: 16,
-    paddingVertical: 12,
+    paddingHorizontal: 20,
+    paddingVertical: 14,
     borderTopWidth: 1,
   },
   submitBtn: {
+    height: 48,
+    borderRadius: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowColor: '#ea580c',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.25,
+    shadowRadius: 6,
+    elevation: 3,
+  },
+  submitBtnInner: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    height: 46,
-    borderRadius: 12,
     gap: 8,
   },
   submitBtnText: {
@@ -515,4 +684,3 @@ const styles = StyleSheet.create({
     color: '#ffffff',
   },
 });
-

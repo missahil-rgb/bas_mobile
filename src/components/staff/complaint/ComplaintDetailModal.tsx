@@ -12,6 +12,7 @@ import {
   Linking,
   Platform,
   Alert,
+  Animated,
 } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { useTheme } from '../../../hooks/useTheme';
@@ -23,6 +24,7 @@ import {
 } from './complaintService';
 import { buildFileUrl } from '../../../utils/fileHelper';
 import { downloadFileToDevice } from '../../../utils/fileDownloadHelper';
+import { useBottomSheetDismiss } from '../../../hooks/useBottomSheetDismiss';
 
 export interface ComplaintDetailModalProps {
   visible: boolean;
@@ -43,6 +45,18 @@ export const ComplaintDetailModal: React.FC<ComplaintDetailModalProps> = ({
 }) => {
   const { isDark } = useTheme();
   const [updating, setUpdating] = useState(false);
+
+  const {
+    translateY,
+    panResponder,
+    closeWithAnimation,
+    handleBackdropPress,
+    handleScroll,
+    handleScrollEndDrag,
+  } = useBottomSheetDismiss({
+    visible,
+    onClose,
+  });
 
   if (!complaint) return null;
 
@@ -79,7 +93,7 @@ export const ComplaintDetailModal: React.FC<ComplaintDetailModalProps> = ({
       try {
         await complaintService.updateStatus(apiUrl, token, complaint.id, newStatus);
         onUpdated();
-        onClose();
+        closeWithAnimation();
       } catch (err: any) {
         Alert.alert('Update Failed', err.message || 'Could not change status');
       } finally {
@@ -107,18 +121,26 @@ export const ComplaintDetailModal: React.FC<ComplaintDetailModalProps> = ({
     <Modal
       visible={visible}
       transparent
-      animationType="slide"
-      onRequestClose={onClose}
+      animationType="none"
+      statusBarTranslucent
+      onRequestClose={closeWithAnimation}
     >
       <View style={styles.overlay}>
-        <View
+        <TouchableOpacity
+          style={StyleSheet.absoluteFill}
+          activeOpacity={1}
+          onPress={handleBackdropPress}
+        />
+        <Animated.View
           style={[
             styles.modalContent,
             {
               backgroundColor: isDark ? '#141414' : '#ffffff',
               borderColor: isDark ? '#262626' : '#e2e8f0',
+              transform: [{ translateY }],
             },
           ]}
+          {...panResponder.panHandlers}
         >
           {/* Top Handle Bar */}
           <View style={styles.handleBar} />
@@ -148,7 +170,7 @@ export const ComplaintDetailModal: React.FC<ComplaintDetailModalProps> = ({
             </View>
 
             <TouchableOpacity
-              onPress={onClose}
+              onPress={closeWithAnimation}
               style={[
                 styles.closeBtn,
                 { backgroundColor: isDark ? '#262626' : '#f1f5f9' },
@@ -167,6 +189,9 @@ export const ComplaintDetailModal: React.FC<ComplaintDetailModalProps> = ({
           <ScrollView
             showsVerticalScrollIndicator={false}
             contentContainerStyle={styles.scrollBody}
+            onScroll={handleScroll}
+            onScrollEndDrag={handleScrollEndDrag}
+            scrollEventThrottle={16}
           >
             {/* 1. Client Card with Phone Action */}
             <View
@@ -609,7 +634,7 @@ export const ComplaintDetailModal: React.FC<ComplaintDetailModalProps> = ({
               </View>
             )}
           </View>
-        </View>
+        </Animated.View>
       </View>
     </Modal>
   );

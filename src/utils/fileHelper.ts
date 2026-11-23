@@ -8,20 +8,23 @@ export const buildFileUrl = (
   relativePath?: string | null,
   apiUrl?: string
 ): string | null => {
-  if (!relativePath) return null;
+  if (!relativePath || typeof relativePath !== 'string') return null;
   if (
     relativePath.startsWith('http://') ||
     relativePath.startsWith('https://') ||
     relativePath.startsWith('blob:') ||
-    relativePath.startsWith('data:')
+    relativePath.startsWith('data:') ||
+    relativePath.startsWith('file://') ||
+    relativePath.startsWith('content://')
   ) {
     return relativePath;
   }
   const base = apiUrl ? apiUrl.replace(/\/api\/?$/, '') : PROD_SERVER_ORIGIN;
-  let clean = relativePath.replace(/^\/+/, '');
+  let clean = relativePath.replace(/\\/g, '/').trim().replace(/^\/+/, '');
   if (clean.startsWith('uploads/')) {
     clean = clean.substring('uploads/'.length);
   }
+  clean = clean.replace(/^\/+/, '');
   return `${base}/uploads/${clean}`;
 };
 
@@ -32,18 +35,21 @@ export const buildFileUrl = (
 export const getProductionFileUrl = (
   relativePath?: string | null
 ): string | null => {
-  if (!relativePath) return null;
+  if (!relativePath || typeof relativePath !== 'string') return null;
   if (
     relativePath.startsWith('http://') ||
     relativePath.startsWith('https://') ||
     relativePath.startsWith('blob:') ||
-    relativePath.startsWith('data:')
+    relativePath.startsWith('data:') ||
+    relativePath.startsWith('file://') ||
+    relativePath.startsWith('content://')
   ) {
     return relativePath;
   }
-  let clean = relativePath.replace(/^\/+/, '');
+  let clean = relativePath.replace(/\\/g, '/').trim().replace(/^\/+/, '');
   if (clean.startsWith('uploads/')) {
     clean = clean.substring('uploads/'.length);
   }
+  clean = clean.replace(/^\/+/, '');
   return `${PROD_SERVER_ORIGIN}/uploads/${clean}`;
 };

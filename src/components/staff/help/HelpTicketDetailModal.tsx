@@ -14,6 +14,7 @@ import {
   Platform,
   Alert,
   KeyboardAvoidingView,
+  Animated,
 } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { useTheme } from '../../../hooks/useTheme';
@@ -21,6 +22,7 @@ import { Brand } from '../../../constants/theme';
 import { HelpTicket, HelpChatMessage, helpService } from './helpService';
 import { buildFileUrl } from '../../../utils/fileHelper';
 import { downloadFileToDevice } from '../../../utils/fileDownloadHelper';
+import { useBottomSheetDismiss } from '../../../hooks/useBottomSheetDismiss';
 
 export interface HelpTicketDetailModalProps {
   visible: boolean;
@@ -44,6 +46,18 @@ export const HelpTicketDetailModal: React.FC<HelpTicketDetailModalProps> = ({
   onActionComplete,
 }) => {
   const { theme, isDark } = useTheme();
+
+  const {
+    translateY,
+    panResponder,
+    closeWithAnimation,
+    handleBackdropPress,
+    handleScroll,
+    handleScrollEndDrag,
+  } = useBottomSheetDismiss({
+    visible,
+    onClose,
+  });
 
   // Local Chat Message State
   const scrollViewRef = useRef<any>(null);
@@ -244,9 +258,10 @@ export const HelpTicketDetailModal: React.FC<HelpTicketDetailModalProps> = ({
   return (
     <Modal
       visible={visible}
-      animationType="slide"
+      animationType="none"
       transparent
-      onRequestClose={onClose}
+      statusBarTranslucent
+      onRequestClose={closeWithAnimation}
     >
       <KeyboardAvoidingView
         style={styles.backdrop}
@@ -255,17 +270,19 @@ export const HelpTicketDetailModal: React.FC<HelpTicketDetailModalProps> = ({
         <TouchableOpacity
           style={styles.backdropOverlay}
           activeOpacity={1}
-          onPress={onClose}
+          onPress={handleBackdropPress}
         />
 
-        <View
+        <Animated.View
           style={[
             styles.sheetContainer,
             {
               backgroundColor: isDark ? '#141414' : '#ffffff',
               borderColor: isDark ? '#262626' : '#e2e8f0',
+              transform: [{ translateY }],
             },
           ]}
+          {...panResponder.panHandlers}
         >
           {/* Sheet Handle */}
           <View style={styles.sheetHandleWrapper}>
@@ -334,7 +351,7 @@ export const HelpTicketDetailModal: React.FC<HelpTicketDetailModalProps> = ({
             </View>
 
             <TouchableOpacity
-              onPress={onClose}
+              onPress={closeWithAnimation}
               style={[
                 styles.closeBtn,
                 { backgroundColor: isDark ? '#222222' : '#f1f5f9' },
@@ -357,6 +374,9 @@ export const HelpTicketDetailModal: React.FC<HelpTicketDetailModalProps> = ({
             contentContainerStyle={styles.scrollContent}
             keyboardShouldPersistTaps="handled"
             keyboardDismissMode="interactive"
+            onScroll={handleScroll}
+            onScrollEndDrag={handleScrollEndDrag}
+            scrollEventThrottle={16}
           >
             {/* Title */}
             <Text
@@ -1142,7 +1162,7 @@ export const HelpTicketDetailModal: React.FC<HelpTicketDetailModalProps> = ({
                       width: '100%',
                     },
                   ]}
-                  onPress={onClose}
+                  onPress={closeWithAnimation}
                   activeOpacity={0.7}
                 >
                   <Text
@@ -1156,7 +1176,7 @@ export const HelpTicketDetailModal: React.FC<HelpTicketDetailModalProps> = ({
                 </TouchableOpacity>
               )}
           </View>
-        </View>
+        </Animated.View>
       </KeyboardAvoidingView>
     </Modal>
   );

@@ -1,13 +1,34 @@
 // Breadcrumb: bas_mobile/src/components/staff/asset/assetService.ts
 
-export type AssetCategory =
-  | 'IT_HARDWARE'
-  | 'FURNITURE'
-  | 'OFFICE_EQUIPMENT'
-  | 'SOFTWARE_LICENSE'
-  | 'VEHICLE'
-  | 'OTHER'
-  | string;
+export const AssetCategory = {
+  LAPTOP: 'LAPTOP',
+  DESKTOP: 'DESKTOP',
+  MONITOR: 'MONITOR',
+  MOBILE: 'MOBILE',
+  KEYBOARD_MOUSE: 'KEYBOARD_MOUSE',
+  HEADSET: 'HEADSET',
+  PRINTER: 'PRINTER',
+  SERVER: 'SERVER',
+  ACCESSORY: 'ACCESSORY',
+  FURNITURE: 'FURNITURE',
+  OTHER: 'OTHER',
+} as const;
+
+export type AssetCategory = (typeof AssetCategory)[keyof typeof AssetCategory] | string;
+
+export const ASSET_CATEGORIES = [
+  { value: 'LAPTOP', label: 'Laptop' },
+  { value: 'DESKTOP', label: 'Desktop' },
+  { value: 'MONITOR', label: 'Monitor' },
+  { value: 'MOBILE', label: 'Mobile' },
+  { value: 'KEYBOARD_MOUSE', label: 'Keyboard / Mouse' },
+  { value: 'HEADSET', label: 'Headset' },
+  { value: 'PRINTER', label: 'Printer' },
+  { value: 'SERVER', label: 'Server' },
+  { value: 'ACCESSORY', label: 'Accessory' },
+  { value: 'FURNITURE', label: 'Furniture' },
+  { value: 'OTHER', label: 'Other' },
+] as const;
 
 export type AssetStatus =
   | 'AVAILABLE'
@@ -59,12 +80,22 @@ export interface AssetStats {
 }
 
 export const ASSET_CATEGORY_LABELS: Record<string, string> = {
+  LAPTOP: 'Laptop',
+  DESKTOP: 'Desktop',
+  MONITOR: 'Monitor',
+  MOBILE: 'Mobile',
+  KEYBOARD_MOUSE: 'Keyboard / Mouse',
+  HEADSET: 'Headset',
+  PRINTER: 'Printer',
+  SERVER: 'Server',
+  ACCESSORY: 'Accessory',
+  FURNITURE: 'Furniture',
+  OTHER: 'Other',
+  // Legacy mappings:
   IT_HARDWARE: 'IT Hardware & Laptops',
-  FURNITURE: 'Furniture & Fixtures',
   OFFICE_EQUIPMENT: 'Office Equipment',
   SOFTWARE_LICENSE: 'Software & Cloud Licenses',
   VEHICLE: 'Vehicles',
-  OTHER: 'Other Assets',
 };
 
 export const assetService = {
@@ -128,7 +159,11 @@ export const assetService = {
 
     if (!res.ok) {
       const err = await res.json().catch(() => ({}));
-      throw new Error(err.message || `Failed to submit asset request (${res.status})`);
+      const validationErrors = err.errors;
+      const firstValidationError = Array.isArray(validationErrors)
+        ? validationErrors[0]?.message
+        : null;
+      throw new Error(firstValidationError || err.message || `Failed to submit asset request (${res.status})`);
     }
 
     const json = await res.json();

@@ -9,6 +9,7 @@ import {
   TouchableOpacity,
   ScrollView,
   Platform,
+  Animated,
 } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -16,6 +17,7 @@ import { Brand } from '../../../constants/theme';
 import { useTheme } from '../../../hooks/useTheme';
 import { OfficeDoc } from './officeDocService';
 import { FLOW_CONFIG } from './officeDocConstants';
+import { useBottomSheetDismiss } from '../../../hooks/useBottomSheetDismiss';
 
 interface OfficeDocDetailsModalProps {
   visible: boolean;
@@ -39,6 +41,18 @@ export const OfficeDocDetailsModal: React.FC<OfficeDocDetailsModalProps> = ({
   const { theme, isDark } = useTheme();
   const insets = useSafeAreaInsets();
   const bottomInset = Math.max(insets.bottom, Platform.OS === 'ios' ? 24 : 16);
+
+  const {
+    translateY,
+    panResponder,
+    closeWithAnimation,
+    handleBackdropPress,
+    handleScroll,
+    handleScrollEndDrag,
+  } = useBottomSheetDismiss({
+    visible,
+    onClose,
+  });
 
   if (!doc) return null;
 
@@ -69,25 +83,27 @@ export const OfficeDocDetailsModal: React.FC<OfficeDocDetailsModalProps> = ({
     <Modal
       visible={visible}
       transparent
-      animationType="fade"
-      onRequestClose={onClose}
+      animationType="none"
+      onRequestClose={closeWithAnimation}
       statusBarTranslucent
     >
       <View style={styles.backdrop}>
         <TouchableOpacity
           style={StyleSheet.absoluteFill}
           activeOpacity={1}
-          onPress={onClose}
+          onPress={handleBackdropPress}
         />
 
-        <View
+        <Animated.View
           style={[
             styles.sheetContainer,
             {
               backgroundColor: isDark ? '#141414' : '#ffffff',
               borderColor: isDark ? '#262626' : '#e2e8f0',
+              transform: [{ translateY }],
             },
           ]}
+          {...panResponder.panHandlers}
         >
           {/* Top Drag Handle */}
           <View style={styles.dragHandleWrap}>
@@ -139,7 +155,7 @@ export const OfficeDocDetailsModal: React.FC<OfficeDocDetailsModalProps> = ({
             </View>
 
             <TouchableOpacity
-              onPress={onClose}
+              onPress={closeWithAnimation}
               style={[
                 styles.closeBtn,
                 { backgroundColor: isDark ? '#262626' : '#f1f5f9' },
@@ -154,6 +170,9 @@ export const OfficeDocDetailsModal: React.FC<OfficeDocDetailsModalProps> = ({
           <ScrollView
             showsVerticalScrollIndicator={false}
             contentContainerStyle={styles.bodyContent}
+            onScroll={handleScroll}
+            onScrollEndDrag={handleScrollEndDrag}
+            scrollEventThrottle={16}
           >
             {/* Document Title */}
             <Text style={[styles.docTitle, { color: theme.text }]}>
@@ -322,7 +341,7 @@ export const OfficeDocDetailsModal: React.FC<OfficeDocDetailsModalProps> = ({
                 <TouchableOpacity
                   style={[styles.editActionBtn, { backgroundColor: Brand.orange }]}
                   onPress={() => {
-                    onClose();
+                    closeWithAnimation();
                     onEdit(doc);
                   }}
                   activeOpacity={0.8}
@@ -333,7 +352,7 @@ export const OfficeDocDetailsModal: React.FC<OfficeDocDetailsModalProps> = ({
               )}
             </View>
           )}
-        </View>
+        </Animated.View>
       </View>
     </Modal>
   );

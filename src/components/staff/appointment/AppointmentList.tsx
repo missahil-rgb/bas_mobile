@@ -243,24 +243,6 @@ export const AppointmentList: React.FC<AppointmentListProps> = ({
             </TouchableOpacity>
           )}
         </View>
-
-        <TouchableOpacity
-          style={[
-            styles.refreshBtn,
-            {
-              backgroundColor: isDark ? '#141414' : '#ffffff',
-              borderColor: isDark ? '#262626' : '#e2e8f0',
-            },
-          ]}
-          activeOpacity={0.7}
-          onPress={onRefresh}
-        >
-          <Feather
-            name="refresh-cw"
-            size={14}
-            color={loading ? Brand.orange : theme.textSecondary}
-          />
-        </TouchableOpacity>
       </View>
 
       {/* Horizontal Status Chips with Counts in ONE line matching Penalties Page */}

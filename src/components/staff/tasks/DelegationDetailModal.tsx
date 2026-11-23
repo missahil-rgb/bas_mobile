@@ -10,10 +10,15 @@ import {
   ActivityIndicator,
   Alert,
   Platform,
+  Animated,
 } from 'react-native';
 import { Feather } from '@expo/vector-icons';
+import * as DocumentPicker from 'expo-document-picker';
 import { Brand } from '../../../constants/theme';
 import { useTheme } from '../../../hooks/useTheme';
+import { useBottomSheetDismiss } from '../../../hooks/useBottomSheetDismiss';
+import { Calendar } from '../../common/Calendar';
+import { downloadFileToDevice } from '../../../utils/fileDownloadHelper';
 import {
   DelegationTask,
   DelegationSubtask,
@@ -49,6 +54,18 @@ export const DelegationDetailModal: React.FC<DelegationDetailModalProps> = ({
 }) => {
   const { theme, isDark } = useTheme();
 
+  const {
+    translateY,
+    panResponder,
+    closeWithAnimation,
+    handleBackdropPress,
+    handleScroll,
+    handleScrollEndDrag,
+  } = useBottomSheetDismiss({
+    visible,
+    onClose,
+  });
+
   const [loadingAction, setLoadingAction] = useState(false);
   const [remarks, setRemarks] = useState('');
 
@@ -57,6 +74,33 @@ export const DelegationDetailModal: React.FC<DelegationDetailModalProps> = ({
   const [formData, setFormData] = useState<Record<string, any>>({});
   const [loadingSheet, setLoadingSheet] = useState(false);
 
+  // Calendar Picker state for DATE fields
+  const [showCalendarModal, setShowCalendarModal] = useState(false);
+  const [activeDateFieldKey, setActiveDateFieldKey] = useState<string | null>(null);
+
+  // Picked files state for FILE fields
+  const [pickedFiles, setPickedFiles] = useState<
+    Record<
+      string,
+      {
+        uri: string;
+        name: string;
+        type?: string;
+        size?: number;
+      } | null
+    >
+  >({});
+
+  // Proof of completion files
+  const [proofFiles, setProofFiles] = useState<
+    Array<{
+      uri: string;
+      name: string;
+      type?: string;
+      size?: number;
+    }>
+  >([]);
+
   // Return mode state (when verifier/assignor returns task for revision)
   const [isReturnMode, setIsReturnMode] = useState(false);
   const [returnFeedback, setReturnFeedback] = useState('');
@@ -64,6 +108,9 @@ export const DelegationDetailModal: React.FC<DelegationDetailModalProps> = ({
 
   // Subtasks local state
   const [subtasks, setSubtasks] = useState<DelegationSubtask[]>([]);
+  const [currentCompletionAttachments, setCurrentCompletionAttachments] = useState<string[]>(
+    task?.completionAttachments || []
+  );
 
   useEffect(() => {
     if (task) {
@@ -72,6 +119,17 @@ export const DelegationDetailModal: React.FC<DelegationDetailModalProps> = ({
       setReturnFeedback('');
       setReturnNewDueDate('');
       setSubtasks(task.subtasks || []);
+      setProofFiles([]);
+
+      if (task.completionAttachments) {
+        setCurrentCompletionAttachments(
+          Array.isArray(task.completionAttachments)
+            ? task.completionAttachments
+            : [task.completionAttachments]
+        );
+      } else {
+        setCurrentCompletionAttachments([]);
+      }
 
       const initialCustom = { ...(task.customData || {}) };
       delete initialCustom._subtasks;
@@ -108,6 +166,13 @@ export const DelegationDetailModal: React.FC<DelegationDetailModalProps> = ({
           .getDelegationById(apiUrl, token, task.id)
           .then((fresh) => {
             if (fresh) {
+              if (fresh.completionAttachments) {
+                setCurrentCompletionAttachments(
+                  Array.isArray(fresh.completionAttachments)
+                    ? fresh.completionAttachments
+                    : [fresh.completionAttachments]
+                );
+              }
               if (fresh.customData) {
                 const freshCustom = { ...fresh.customData };
                 delete freshCustom._subtasks;
@@ -123,6 +188,72 @@ export const DelegationDetailModal: React.FC<DelegationDetailModalProps> = ({
       }
     }
   }, [task?.id, apiUrl, token]);
+
+  const handlePickFileForField = async (fieldKey: string) => {
+    try {
+      const result = await DocumentPicker.getDocumentAsync({
+        type: '*/*',
+        copyToCacheDirectory: true,
+      });
+
+      if (!result.canceled && result.assets && result.assets.length > 0) {
+        const asset = result.assets[0];
+        setPickedFiles((prev) => ({
+          ...prev,
+          [fieldKey]: {
+            uri: asset.uri,
+            name: asset.name,
+            type: asset.mimeType || 'application/octet-stream',
+            size: asset.size,
+          },
+        }));
+        setFormData((prev) => ({ ...prev, [fieldKey]: asset.name }));
+      }
+    } catch {
+      Alert.alert('File Picker', 'Unable to pick a document.');
+    }
+  };
+
+  const handleRemoveFileForField = (fieldKey: string) => {
+    setPickedFiles((prev) => {
+      const copy = { ...prev };
+      delete copy[fieldKey];
+      return copy;
+    });
+    setFormData((prev) => {
+      const copy = { ...prev };
+      delete copy[fieldKey];
+      return copy;
+    });
+  };
+
+  const handlePickProofFile = async () => {
+    try {
+      const result = await DocumentPicker.getDocumentAsync({
+        type: '*/*',
+        copyToCacheDirectory: true,
+      });
+
+      if (!result.canceled && result.assets && result.assets.length > 0) {
+        const asset = result.assets[0];
+        setProofFiles((prev) => [
+          ...prev,
+          {
+            uri: asset.uri,
+            name: asset.name,
+            type: asset.mimeType || 'application/octet-stream',
+            size: asset.size,
+          },
+        ]);
+      }
+    } catch {
+      Alert.alert('File Picker', 'Unable to pick proof document.');
+    }
+  };
+
+  const handleRemoveProofFile = (index: number) => {
+    setProofFiles((prev) => prev.filter((_, i) => i !== index));
+  };
 
   const orangeIconColor = isDark ? '#fb923c' : '#ea580c';
   const effectiveDueDateStr = task ? getEffectiveDueDate(task) : undefined;
@@ -167,6 +298,105 @@ export const DelegationDetailModal: React.FC<DelegationDetailModalProps> = ({
   const isFormEditable = Boolean(
     isAssignee && (task?.status === 'IN_PROGRESS' || task?.status === 'RETURNED')
   );
+
+  const canEditSubtasks = Boolean(
+    task &&
+    task.status !== 'PENDING' &&
+    task.status !== 'COMPLETED' &&
+    task.status !== 'SUBMITTED'
+  );
+
+  // Proof requirement check
+  const isProofRequired = Boolean(
+    (task as any)?.requiresAttachment ||
+    (task as any)?.requiresProof
+  );
+
+  // Proof upload available during active in-progress or returned task
+  const canUploadProof = Boolean(
+    task &&
+    (task.status === 'IN_PROGRESS' || task.status === 'RETURNED')
+  );
+
+  // Authorized verifiers list
+  const displayVerifiers = useMemo(() => {
+    if (!task) return [];
+    if (Array.isArray(task.verifiers) && task.verifiers.length > 0) {
+      return task.verifiers;
+    }
+    return [];
+  }, [task?.verifiers]);
+
+  // Resolved completion attachments (safely parsed from array or JSON string)
+  const resolvedCompletionAttachments = useMemo(() => {
+    let rawList: any = currentCompletionAttachments;
+    if (!rawList || (Array.isArray(rawList) && rawList.length === 0)) {
+      rawList = task?.completionAttachments;
+    }
+    let list: string[] = [];
+    if (Array.isArray(rawList)) {
+      list = [...rawList];
+    } else if (typeof rawList === 'string' && rawList.trim()) {
+      try {
+        const parsed = JSON.parse(rawList);
+        if (Array.isArray(parsed)) list = parsed;
+        else list = [rawList];
+      } catch {
+        list = [rawList];
+      }
+    }
+    if (list.length === 0 && Array.isArray(task?.attachments) && task.attachments.length > 0) {
+      list = [...task.attachments];
+    }
+    return list.filter((item) => typeof item === 'string' && item.trim().length > 0);
+  }, [currentCompletionAttachments, task?.completionAttachments, task?.attachments]);
+
+  // Downloading state
+  const [downloadingIdx, setDownloadingIdx] = useState<number | 'all' | null>(null);
+
+  const handleDownloadProofFile = async (fileUri: string, fileName?: string, index?: number) => {
+    if (!fileUri) return;
+    if (index !== undefined) setDownloadingIdx(index);
+    try {
+      const name =
+        fileName ||
+        fileUri.split('?')[0].split('/').pop()?.split('\\').pop() ||
+        'Proof_Document';
+      await downloadFileToDevice({
+        urlOrPath: fileUri,
+        fileName: name,
+        apiUrl,
+        token,
+      });
+    } catch (err: any) {
+      Alert.alert('Download Error', err.message || 'Unable to download document.');
+    } finally {
+      if (index !== undefined) setDownloadingIdx(null);
+    }
+  };
+
+  const handleDownloadAllProofFiles = async () => {
+    if (resolvedCompletionAttachments.length === 0) return;
+    setDownloadingIdx('all');
+    try {
+      for (let i = 0; i < resolvedCompletionAttachments.length; i++) {
+        const uri = resolvedCompletionAttachments[i];
+        const name =
+          uri.split('?')[0].split('/').pop()?.split('\\').pop() || `Proof_Doc_${i + 1}`;
+        await downloadFileToDevice({
+          urlOrPath: uri,
+          fileName: name,
+          apiUrl,
+          token,
+          showSuccessAlert: i === resolvedCompletionAttachments.length - 1,
+        });
+      }
+    } catch (err: any) {
+      Alert.alert('Download Error', err.message || 'Unable to download all files.');
+    } finally {
+      setDownloadingIdx(null);
+    }
+  };
 
   // Return history parsing
   const latestReturn = useMemo(() => {
@@ -222,8 +452,9 @@ export const DelegationDetailModal: React.FC<DelegationDetailModalProps> = ({
     if (!subtasks || subtasks.length === 0) return null;
     const total = subtasks.length;
     const completed = subtasks.filter((s) => s.status === 'COMPLETED').length;
+    const skipped = subtasks.filter((s) => s.status === 'NOT_COMPLETED').length;
     const pending = subtasks.filter((s) => s.status === 'PENDING').length;
-    return { total, completed, pending };
+    return { total, completed, skipped, pending };
   }, [subtasks]);
 
   // Handle toggling subtask status
@@ -260,6 +491,23 @@ export const DelegationDetailModal: React.FC<DelegationDetailModalProps> = ({
     }
   };
 
+  const handleSubtaskRemarkChange = (subtaskId: string, remarkText: string) => {
+    setSubtasks((prev) =>
+      prev.map((s) => (s.id === subtaskId ? { ...s, remark: remarkText } : s))
+    );
+  };
+
+  const handleSubtaskRemarkBlur = async (subtaskId: string) => {
+    if (token && apiUrl && task) {
+      try {
+        await taskTabService.updateDelegationSubtasks(apiUrl, token, task.id, subtasks);
+        onTaskUpdated({ ...task, subtasks });
+      } catch (e) {
+        console.warn('Failed to sync subtask remark in backend:', e);
+      }
+    }
+  };
+
   // Status transitions
   const handleAcceptTask = async () => {
     if (!task || !token || !apiUrl) return;
@@ -288,6 +536,18 @@ export const DelegationDetailModal: React.FC<DelegationDetailModalProps> = ({
         );
         return;
       }
+
+      // Validate that all skipped subtasks have a mandatory remark
+      const skippedWithoutRemark = subtasks.find(
+        (s) => s.status === 'NOT_COMPLETED' && (!s.remark || !s.remark.trim())
+      );
+      if (skippedWithoutRemark) {
+        Alert.alert(
+          'Remark Required',
+          `Please provide a mandatory remark explaining why "${skippedWithoutRemark.title}" was skipped.`
+        );
+        return;
+      }
     }
 
     // Validate required template fields
@@ -309,6 +569,18 @@ export const DelegationDetailModal: React.FC<DelegationDetailModalProps> = ({
       }
     }
 
+    // Validate proof of completion if required
+    const hasExistingProof = resolvedCompletionAttachments.length > 0;
+    const hasNewProof = proofFiles.length > 0;
+
+    if (isProofRequired && !hasExistingProof && !hasNewProof) {
+      Alert.alert(
+        'Proof Required',
+        'This task requires you to upload Proof of Completion documents before submitting.'
+      );
+      return;
+    }
+
     setLoadingAction(true);
     try {
       const nextStatus = task.requiresVerification ? 'SUBMITTED' : 'COMPLETED';
@@ -323,25 +595,51 @@ export const DelegationDetailModal: React.FC<DelegationDetailModalProps> = ({
         _subtasks: subtasks,
       };
 
-      await taskTabService.updateDelegationStatus(
+      const pickedFileEntry = Object.values(pickedFiles).find(
+        (f) => f !== null && f !== undefined
+      );
+
+      // Sync latest subtasks and remarks to backend
+      if (token && apiUrl && subtasks && subtasks.length > 0) {
+        try {
+          await taskTabService.updateDelegationSubtasks(apiUrl, token, task.id, subtasks);
+        } catch (e) {
+          console.warn('Failed to update subtasks in backend before submission:', e);
+        }
+      }
+
+      const updateRes = await taskTabService.updateDelegationStatus(
         apiUrl,
         token,
         task.id,
         nextStatus,
-        customDataPayload
+        customDataPayload,
+        pickedFileEntry || null,
+        proofFiles.length > 0 ? proofFiles : null
       );
+
+      const serverTask = updateRes?.data || updateRes;
+      const returnedAttachments = Array.isArray(serverTask?.completionAttachments)
+        ? serverTask.completionAttachments
+        : (task.completionAttachments || []);
+
+      if (returnedAttachments && returnedAttachments.length > 0) {
+        setCurrentCompletionAttachments(returnedAttachments);
+      }
 
       const updated: DelegationTask = {
         ...task,
+        ...(serverTask && typeof serverTask === 'object' && serverTask.id ? serverTask : {}),
         status: nextStatus,
         completedAt: nextStatus === 'COMPLETED' ? new Date().toISOString() : null,
         submittedAt: new Date().toISOString(),
         customData: customDataPayload,
         subtasks,
+        completionAttachments: returnedAttachments,
       };
 
       onTaskUpdated(updated);
-      onClose();
+      closeWithAnimation();
     } catch (err: any) {
       Alert.alert('Error', err.message || 'Failed to submit delegation');
     } finally {
@@ -360,7 +658,7 @@ export const DelegationDetailModal: React.FC<DelegationDetailModalProps> = ({
         completedAt: new Date().toISOString(),
       };
       onTaskUpdated(updated);
-      onClose();
+      closeWithAnimation();
     } catch (err: any) {
       Alert.alert('Error', err.message || 'Failed to approve delegation');
     } finally {
@@ -394,7 +692,7 @@ export const DelegationDetailModal: React.FC<DelegationDetailModalProps> = ({
         ],
       };
       onTaskUpdated(updated);
-      onClose();
+      closeWithAnimation();
     } catch (err: any) {
       Alert.alert('Error', err.message || 'Failed to return delegation');
     } finally {
@@ -477,13 +775,28 @@ export const DelegationDetailModal: React.FC<DelegationDetailModalProps> = ({
   return (
     <Modal
       visible={visible}
-      animationType="slide"
+      animationType="none"
       transparent
-      onRequestClose={onClose}
+      statusBarTranslucent
+      onRequestClose={closeWithAnimation}
     >
       <View style={styles.modalOverlay}>
-        <TouchableOpacity style={styles.modalDismissArea} activeOpacity={1} onPress={onClose} />
-        <View style={[styles.modalSheet, { backgroundColor: isDark ? '#121212' : '#ffffff', borderColor: theme.border }]}>
+        <TouchableOpacity
+          style={styles.backdropOverlay}
+          activeOpacity={1}
+          onPress={handleBackdropPress}
+        />
+        <Animated.View
+          style={[
+            styles.modalSheet,
+            {
+              backgroundColor: isDark ? '#121212' : '#ffffff',
+              borderColor: theme.border,
+              transform: [{ translateY }],
+            },
+          ]}
+          {...panResponder.panHandlers}
+        >
           <View style={styles.sheetHandle} />
 
           {/* Modal Header */}
@@ -493,14 +806,20 @@ export const DelegationDetailModal: React.FC<DelegationDetailModalProps> = ({
               {renderStatusBadge(task.status)}
             </View>
             <TouchableOpacity
-              onPress={onClose}
+              onPress={closeWithAnimation}
               style={[styles.closeIconBtn, { backgroundColor: isDark ? '#1e1e1e' : '#f1f5f9' }]}
             >
               <Feather name="x" size={16} color={theme.text} />
             </TouchableOpacity>
           </View>
 
-          <ScrollView showsVerticalScrollIndicator={false} style={styles.modalBody}>
+          <ScrollView
+            showsVerticalScrollIndicator={false}
+            style={styles.modalBody}
+            onScroll={handleScroll}
+            onScrollEndDrag={handleScrollEndDrag}
+            scrollEventThrottle={16}
+          >
             {/* Title & Description */}
             <Text style={[styles.modalTitle, { color: theme.text }]}>{task.title}</Text>
             {task.description ? (
@@ -591,7 +910,9 @@ export const DelegationDetailModal: React.FC<DelegationDetailModalProps> = ({
                   <Text style={[styles.sectionTitle, { color: theme.text }]}>Subtasks Checklist</Text>
                   {subtaskStats && (
                     <Text style={[styles.sectionSub, { color: theme.textSecondary }]}>
-                      {`${subtaskStats.completed}/${subtaskStats.total} Completed`}
+                      {subtaskStats.skipped > 0
+                        ? `${subtaskStats.completed}/${subtaskStats.total} Done (${subtaskStats.skipped} Skipped)`
+                        : `${subtaskStats.completed}/${subtaskStats.total} Completed`}
                     </Text>
                   )}
                 </View>
@@ -603,62 +924,116 @@ export const DelegationDetailModal: React.FC<DelegationDetailModalProps> = ({
                     const isLast = sIdx === subtasks.length - 1;
 
                     return (
-                      <TouchableOpacity
+                      <View
                         key={sub.id || `sub-${sIdx}`}
                         style={[
-                          styles.subtaskRow,
+                          styles.subtaskItemContainer,
                           !isLast && { borderBottomColor: theme.border, borderBottomWidth: StyleSheet.hairlineWidth },
                         ]}
-                        activeOpacity={0.7}
-                        onPress={() => handleToggleSubtask(sub.id)}
                       >
-                        <View
-                          style={[
-                            styles.subCheck,
-                            isSubDone
-                              ? { backgroundColor: '#22c55e', borderColor: '#22c55e' }
-                              : isSubNotDone
-                              ? { backgroundColor: '#ef4444', borderColor: '#ef4444' }
-                              : { borderColor: isDark ? '#444' : '#cbd5e1' },
-                          ]}
+                        <TouchableOpacity
+                          style={styles.subtaskRow}
+                          activeOpacity={0.7}
+                          onPress={() => handleToggleSubtask(sub.id)}
                         >
-                          {isSubDone && <Feather name="check" size={12} color="#ffffff" />}
-                          {isSubNotDone && <Feather name="x" size={12} color="#ffffff" />}
-                        </View>
+                          <View
+                            style={[
+                              styles.subCheck,
+                              isSubDone
+                                ? { backgroundColor: '#22c55e', borderColor: '#22c55e' }
+                                : isSubNotDone
+                                ? { backgroundColor: '#ef4444', borderColor: '#ef4444' }
+                                : { borderColor: isDark ? '#444' : '#cbd5e1' },
+                            ]}
+                          >
+                            {isSubDone && <Feather name="check" size={12} color="#ffffff" />}
+                            {isSubNotDone && <Feather name="x" size={12} color="#ffffff" />}
+                          </View>
 
-                        <Text
-                          style={[
-                            styles.subtaskText,
-                            { color: theme.text },
-                            isSubDone && { textDecorationLine: 'line-through', color: theme.textMuted },
-                          ]}
-                        >
-                          {sub.title}
-                        </Text>
-
-                        <View style={styles.subtaskStatusPill}>
                           <Text
                             style={[
-                              styles.subtaskStatusText,
+                              styles.subtaskText,
+                              { color: theme.text },
+                              isSubDone && { textDecorationLine: 'line-through', color: theme.textMuted },
+                            ]}
+                          >
+                            {sub.title}
+                          </Text>
+
+                          <View style={styles.subtaskStatusPill}>
+                            <Text
+                              style={[
+                                styles.subtaskStatusText,
+                                {
+                                  color: isSubDone
+                                    ? '#22c55e'
+                                    : isSubNotDone
+                                    ? '#ef4444'
+                                    : isDark
+                                    ? '#fb923c'
+                                    : '#c2410c',
+                                },
+                              ]}
+                            >
+                              {sub.status === 'COMPLETED'
+                                ? 'Done'
+                                : sub.status === 'NOT_COMPLETED'
+                                ? 'Skipped'
+                                : 'Pending'}
+                            </Text>
+                          </View>
+                        </TouchableOpacity>
+
+                        {/* SKIPPED SUBTASK MANDATORY REMARK */}
+                        {isSubNotDone && (
+                          <View
+                            style={[
+                              styles.subtaskRemarkWrapper,
                               {
-                                color: isSubDone
-                                  ? '#22c55e'
-                                  : isSubNotDone
-                                  ? '#ef4444'
-                                  : isDark
-                                  ? '#fb923c'
-                                  : '#c2410c',
+                                backgroundColor: isDark ? 'rgba(239, 68, 68, 0.08)' : '#fef2f2',
+                                borderTopColor: isDark ? '#2e2e2e' : '#fee2e2',
                               },
                             ]}
                           >
-                            {sub.status === 'COMPLETED'
-                              ? 'Done'
-                              : sub.status === 'NOT_COMPLETED'
-                              ? 'Skipped'
-                              : 'Pending'}
-                          </Text>
-                        </View>
-                      </TouchableOpacity>
+                            <View style={styles.subtaskRemarkHeader}>
+                              <Feather name="alert-circle" size={12} color="#ef4444" />
+                              <Text style={[styles.subtaskRemarkLabel, { color: isDark ? '#f87171' : '#dc2626' }]}>
+                                Reason for skipping <Text style={styles.requiredAsterisk}>*</Text>
+                              </Text>
+                            </View>
+
+                            {canEditSubtasks ? (
+                              <>
+                                <TextInput
+                                  style={[
+                                    styles.subtaskRemarkInput,
+                                    {
+                                      backgroundColor: isDark ? '#222222' : '#ffffff',
+                                      borderColor: !sub.remark || !sub.remark.trim() ? '#ef4444' : theme.border,
+                                      color: theme.text,
+                                    },
+                                  ]}
+                                  placeholder="Enter mandatory reason for skipping..."
+                                  placeholderTextColor={theme.textMuted}
+                                  value={sub.remark || ''}
+                                  onChangeText={(text) => handleSubtaskRemarkChange(sub.id, text)}
+                                  onBlur={() => handleSubtaskRemarkBlur(sub.id)}
+                                  multiline
+                                />
+                                {(!sub.remark || !sub.remark.trim()) && (
+                                  <Text style={styles.subtaskRemarkErrorText}>
+                                    * Remark is mandatory when skipping this subtask
+                                  </Text>
+                                )}
+                              </>
+                            ) : (
+                              <Text style={[styles.subtaskRemarkReadonlyText, { color: theme.text }]}>
+                                {sub.remark || 'No remark provided'}
+                              </Text>
+                            )}
+                          </View>
+                        )}
+                      </View>
                     );
                   })}
                 </View>
@@ -816,11 +1191,12 @@ export const DelegationDetailModal: React.FC<DelegationDetailModalProps> = ({
                             <TouchableOpacity
                               style={[styles.quickDateBtn, { backgroundColor: isDark ? '#262626' : '#e2e8f0' }]}
                               onPress={() => {
-                                const todayStr = new Date().toISOString().split('T')[0];
-                                setFormData((prev) => ({ ...prev, [field.key]: todayStr }));
+                                setActiveDateFieldKey(field.key);
+                                setShowCalendarModal(true);
                               }}
+                              activeOpacity={0.7}
                             >
-                              <Text style={[styles.quickDateText, { color: theme.text }]}>Today</Text>
+                              <Feather name="calendar" size={16} color={Brand.orange} />
                             </TouchableOpacity>
                           </View>
                         )}
@@ -923,27 +1299,79 @@ export const DelegationDetailModal: React.FC<DelegationDetailModalProps> = ({
 
                         {/* FILE */}
                         {field.type === 'FILE' && (
-                          <View style={styles.fileInputBox}>
-                            <TextInput
-                              style={[
-                                styles.fieldInput,
-                                {
-                                  flex: 1,
-                                  backgroundColor: isDark ? '#202020' : '#ffffff',
-                                  borderColor: theme.border,
-                                  color: theme.text,
-                                },
-                              ]}
-                              placeholder="Attachment note / URL / file ref..."
-                              placeholderTextColor={theme.textMuted}
-                              value={currentValue !== undefined && currentValue !== null ? String(currentValue) : ''}
-                              onChangeText={(text) =>
-                                setFormData((prev) => ({ ...prev, [field.key]: text }))
-                              }
-                            />
-                            <View style={[styles.filePill, { backgroundColor: isDark ? '#262626' : '#e2e8f0' }]}>
-                              <Feather name="paperclip" size={14} color={Brand.orange} />
-                            </View>
+                          <View style={styles.fileFieldContainer}>
+                            {pickedFiles[field.key] || formData[field.key] ? (
+                              <View
+                                style={[
+                                  styles.pickedFileBox,
+                                  {
+                                    backgroundColor: isDark ? '#1e1e1e' : '#f8fafc',
+                                    borderColor: isDark ? '#333333' : '#e2e8f0',
+                                  },
+                                ]}
+                              >
+                                <View style={styles.pickedFileInfo}>
+                                  <View
+                                    style={[
+                                      styles.fileIconBadge,
+                                      { backgroundColor: isDark ? 'rgba(249, 115, 22, 0.15)' : '#fff7ed' },
+                                    ]}
+                                  >
+                                    <Feather name="file-text" size={16} color={Brand.orange} />
+                                  </View>
+                                  <View style={styles.pickedFileTextWrap}>
+                                    <Text
+                                      style={[styles.pickedFileName, { color: theme.text }]}
+                                      numberOfLines={1}
+                                      ellipsizeMode="middle"
+                                    >
+                                      {pickedFiles[field.key]?.name || (formData[field.key] !== undefined && formData[field.key] !== null ? String(formData[field.key]) : '')}
+                                    </Text>
+                                    {typeof pickedFiles[field.key]?.size === 'number' && !isNaN(pickedFiles[field.key]!.size!) ? (
+                                      <Text style={[styles.pickedFileSize, { color: theme.textSecondary }]}>
+                                        {(pickedFiles[field.key]!.size! / 1024).toFixed(1)} KB
+                                      </Text>
+                                    ) : null}
+                                  </View>
+                                </View>
+                                <TouchableOpacity
+                                  style={styles.fileRemoveBtn}
+                                  onPress={() => handleRemoveFileForField(field.key)}
+                                  hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                                >
+                                  <Feather name="x-circle" size={18} color={isDark ? '#9ca3af' : '#64748b'} />
+                                </TouchableOpacity>
+                              </View>
+                            ) : (
+                              <TouchableOpacity
+                                style={[
+                                  styles.fileUploadBtn,
+                                  {
+                                    backgroundColor: isDark ? '#202020' : '#f8fafc',
+                                    borderColor: isDark ? '#333333' : '#cbd5e1',
+                                  },
+                                ]}
+                                onPress={() => handlePickFileForField(field.key)}
+                                activeOpacity={0.7}
+                              >
+                                <View
+                                  style={[
+                                    styles.uploadIconCircle,
+                                    { backgroundColor: isDark ? '#2a2a2a' : '#f1f5f9' },
+                                  ]}
+                                >
+                                  <Feather name="upload-cloud" size={18} color={Brand.orange} />
+                                </View>
+                                <View style={styles.uploadTextContainer}>
+                                  <Text style={[styles.fileUploadBtnText, { color: theme.text }]}>
+                                    Tap to upload document
+                                  </Text>
+                                  <Text style={[styles.fileUploadSubText, { color: theme.textMuted }]}>
+                                    PDF, image, doc or any file
+                                  </Text>
+                                </View>
+                              </TouchableOpacity>
+                            )}
                           </View>
                         )}
                       </View>
@@ -982,6 +1410,262 @@ export const DelegationDetailModal: React.FC<DelegationDetailModalProps> = ({
                   </View>
                 );
               })()
+            )}
+
+            {/* AUTHORIZED VERIFIERS SECTION */}
+            {task.requiresVerification && (
+              <View
+                style={[
+                  styles.verifiersCard,
+                  {
+                    backgroundColor: isDark ? '#1a1a1a' : '#f8fafc',
+                    borderColor: isDark ? '#2e2e2e' : '#e2e8f0',
+                  },
+                ]}
+              >
+                <View style={styles.verifiersHeader}>
+                  <Text style={[styles.verifiersTitle, { color: theme.textSecondary }]}>
+                    AUTHORIZED VERIFIERS
+                  </Text>
+                  <Text style={[styles.verifiersSub, { color: theme.textMuted }]}>
+                    Can approve or return
+                  </Text>
+                </View>
+
+                <View style={styles.verifiersBadgesWrap}>
+                  {displayVerifiers.length > 0 ? (
+                    displayVerifiers.map((v, i) => (
+                      <View
+                        key={v.id || `verifier-${i}`}
+                        style={[
+                          styles.verifierBadge,
+                          {
+                            backgroundColor: isDark ? '#262626' : '#ffffff',
+                            borderColor: isDark ? '#3a3a3a' : '#e2e8f0',
+                          },
+                        ]}
+                      >
+                        <View style={[styles.verifierDot, { backgroundColor: '#a855f7' }]} />
+                        <Text style={[styles.verifierBadgeText, { color: theme.text }]}>
+                          {`${v.firstName || ''} ${v.lastName || ''}`.trim() || 'Verifier'}
+                        </Text>
+                      </View>
+                    ))
+                  ) : (
+                    <View
+                      style={[
+                        styles.verifierBadge,
+                        {
+                          backgroundColor: isDark ? '#262626' : '#ffffff',
+                          borderColor: isDark ? '#3a3a3a' : '#e2e8f0',
+                        },
+                      ]}
+                    >
+                      <View style={[styles.verifierDot, { backgroundColor: '#3b82f6' }]} />
+                      <Text style={[styles.verifierBadgeText, { color: theme.text }]}>
+                        Assignor ({assignerName})
+                      </Text>
+                    </View>
+                  )}
+                </View>
+              </View>
+            )}
+
+            {/* EXISTING PROOF OF COMPLETION DOCUMENTS */}
+            {resolvedCompletionAttachments.length > 0 && (
+              <View style={styles.sectionWrapper}>
+                <View style={styles.sectionHeaderRow}>
+                  <Text style={[styles.sectionTitle, { color: theme.text }]}>
+                    Proof of Completion Documents
+                  </Text>
+                  <View style={styles.proofHeaderActions}>
+                    <Text style={[styles.sectionSub, { color: theme.textSecondary }]}>
+                      {resolvedCompletionAttachments.length} document(s)
+                    </Text>
+                    {resolvedCompletionAttachments.length > 1 && (
+                      <TouchableOpacity
+                        style={[
+                          styles.proofDownloadAllBtn,
+                          {
+                            borderColor: isDark ? '#3e3e3e' : '#e2e8f0',
+                            backgroundColor: isDark ? '#222222' : '#f1f5f9',
+                          },
+                        ]}
+                        onPress={handleDownloadAllProofFiles}
+                        disabled={downloadingIdx !== null}
+                        activeOpacity={0.7}
+                      >
+                        {downloadingIdx === 'all' ? (
+                          <ActivityIndicator size="small" color={isDark ? '#ffffff' : '#000000'} />
+                        ) : (
+                          <>
+                            <Feather name="download" size={13} color={isDark ? '#ffffff' : '#000000'} />
+                            <Text style={[styles.proofDownloadAllText, { color: isDark ? '#ffffff' : '#000000' }]}>
+                              Download All
+                            </Text>
+                          </>
+                        )}
+                      </TouchableOpacity>
+                    )}
+                  </View>
+                </View>
+
+                <View style={[styles.proofListCard, { borderColor: theme.border }]}>
+                  {resolvedCompletionAttachments.map((fileUri, idx) => {
+                    const fileName =
+                      fileUri.split('?')[0].split('/').pop()?.split('\\').pop() ||
+                      `Proof_Doc_${idx + 1}`;
+                    const isDownloadingThis = downloadingIdx === idx;
+                    return (
+                      <View
+                        key={`${fileUri}_${idx}`}
+                        style={[
+                          styles.proofFileRow,
+                          idx < resolvedCompletionAttachments.length - 1 && {
+                            borderBottomColor: theme.border,
+                            borderBottomWidth: StyleSheet.hairlineWidth,
+                          },
+                        ]}
+                      >
+                        <View style={styles.proofFileInfo}>
+                          <View
+                            style={[
+                              styles.proofDocIconBox,
+                              { backgroundColor: isDark ? 'rgba(34, 197, 94, 0.12)' : '#ecfdf5' },
+                            ]}
+                          >
+                            <Feather name="file-text" size={15} color="#10b981" />
+                          </View>
+                          <Text
+                            style={[styles.proofFileName, { color: theme.text }]}
+                            numberOfLines={1}
+                            ellipsizeMode="middle"
+                          >
+                            {fileName}
+                          </Text>
+                        </View>
+
+                        <TouchableOpacity
+                          style={styles.proofDownloadBtn}
+                          onPress={() => handleDownloadProofFile(fileUri, fileName, idx)}
+                          disabled={downloadingIdx !== null}
+                          activeOpacity={0.6}
+                          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                          accessibilityLabel="Download Document"
+                        >
+                          {isDownloadingThis ? (
+                            <ActivityIndicator size="small" color={isDark ? '#ffffff' : '#000000'} />
+                          ) : (
+                            <Feather
+                              name="download"
+                              size={16}
+                              color={isDark ? '#ffffff' : '#000000'}
+                            />
+                          )}
+                        </TouchableOpacity>
+                      </View>
+                    );
+                  })}
+                </View>
+              </View>
+            )}
+
+            {/* UPLOAD PROOF OF COMPLETION (Available during active task completion) */}
+            {canUploadProof && (
+              <View
+                style={[
+                  styles.proofUploadSection,
+                  {
+                    backgroundColor: isDark ? '#1a1a1a' : '#f8fafc',
+                    borderColor: isDark ? '#2e2e2e' : '#e2e8f0',
+                  },
+                ]}
+              >
+                <View style={styles.proofUploadHeader}>
+                  <Text style={[styles.proofUploadTitle, { color: theme.text }]}>
+                    Upload Proof of Completion{' '}
+                    {isProofRequired ? (
+                      <Text style={{ color: '#ef4444', fontWeight: 'bold' }}>* (Required)</Text>
+                    ) : (
+                      <Text style={{ color: theme.textMuted, fontWeight: 'normal', fontSize: 12 }}>
+                        (Optional)
+                      </Text>
+                    )}
+                  </Text>
+                </View>
+
+                {/* Choose Files Button */}
+                <TouchableOpacity
+                  style={[
+                    styles.chooseFilesBtn,
+                    {
+                      backgroundColor: isDark ? '#2d2438' : '#f3e8ff',
+                      borderColor: isDark ? '#581c87' : '#d8b4fe',
+                    },
+                  ]}
+                  onPress={handlePickProofFile}
+                  activeOpacity={0.7}
+                >
+                  <Feather name="upload-cloud" size={16} color={isDark ? '#c084fc' : '#7e22ce'} />
+                  <Text style={[styles.chooseFilesBtnText, { color: isDark ? '#e9d5ff' : '#6b21a8' }]}>
+                    Choose Files
+                  </Text>
+                </TouchableOpacity>
+
+                {/* List of Picked Proof Files */}
+                {proofFiles.length > 0 ? (
+                  <View style={styles.proofFilesList}>
+                    {proofFiles.map((file, idx) => (
+                      <View
+                        key={file.uri || idx}
+                        style={[
+                          styles.pickedProofCard,
+                          {
+                            backgroundColor: isDark ? '#222222' : '#ffffff',
+                            borderColor: isDark ? '#333333' : '#e2e8f0',
+                          },
+                        ]}
+                      >
+                        <View style={styles.pickedProofLeft}>
+                          <View
+                            style={[
+                              styles.proofDocIconBox,
+                              { backgroundColor: isDark ? 'rgba(168, 85, 247, 0.15)' : '#f3e8ff' },
+                            ]}
+                          >
+                            <Feather name="file" size={14} color={isDark ? '#c084fc' : '#7e22ce'} />
+                          </View>
+                          <View style={{ flex: 1 }}>
+                            <Text
+                              style={[styles.pickedProofName, { color: theme.text }]}
+                              numberOfLines={1}
+                              ellipsizeMode="middle"
+                            >
+                              {file.name || 'document'}
+                            </Text>
+                            {typeof file.size === 'number' && !isNaN(file.size) ? (
+                              <Text style={[styles.pickedProofSize, { color: theme.textSecondary }]}>
+                                {(file.size / 1024).toFixed(1)} KB
+                              </Text>
+                            ) : null}
+                          </View>
+                        </View>
+                        <TouchableOpacity
+                          style={styles.proofRemoveBtn}
+                          onPress={() => handleRemoveProofFile(idx)}
+                          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                        >
+                          <Feather name="x-circle" size={18} color={isDark ? '#9ca3af' : '#64748b'} />
+                        </TouchableOpacity>
+                      </View>
+                    ))}
+                  </View>
+                ) : (
+                  <Text style={[styles.noFileChosenText, { color: theme.textMuted }]}>
+                    No file chosen
+                  </Text>
+                )}
+              </View>
             )}
 
             {/* REMARKS INPUT FOR SUBMISSION / VERIFICATION (Only shown once task is accepted/active) */}
@@ -1189,8 +1873,48 @@ export const DelegationDetailModal: React.FC<DelegationDetailModalProps> = ({
               </View>
             )}
           </ScrollView>
-        </View>
+        </Animated.View>
       </View>
+
+      {/* Calendar Picker Overlay (rendered as overlay inside parent modal, NOT nested <Modal> to prevent Android WindowManager crash) */}
+      {showCalendarModal && (
+        <View style={[StyleSheet.absoluteFill, styles.calendarModalOverlay]}>
+          <TouchableOpacity
+            style={styles.calendarModalBackdrop}
+            activeOpacity={1}
+            onPress={() => {
+              setShowCalendarModal(false);
+              setActiveDateFieldKey(null);
+            }}
+          />
+          <View
+            style={[
+              styles.calendarModalCard,
+              { backgroundColor: isDark ? '#1a1a1a' : '#ffffff', borderColor: theme.border },
+            ]}
+          >
+            <Calendar
+              selectedDate={
+                activeDateFieldKey && formData[activeDateFieldKey]
+                  ? String(formData[activeDateFieldKey])
+                  : new Date().toISOString().split('T')[0]
+              }
+              onSelectDate={(dateStr: string) => {
+                if (activeDateFieldKey) {
+                  setFormData((prev) => ({ ...prev, [activeDateFieldKey]: dateStr }));
+                }
+                setShowCalendarModal(false);
+                setActiveDateFieldKey(null);
+              }}
+              onClose={() => {
+                setShowCalendarModal(false);
+                setActiveDateFieldKey(null);
+              }}
+              title="Select Date"
+            />
+          </View>
+        </View>
+      )}
     </Modal>
   );
 };
@@ -1203,6 +1927,13 @@ const styles = StyleSheet.create({
   },
   modalDismissArea: {
     flex: 1,
+  },
+  backdropOverlay: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
   },
   modalSheet: {
     borderTopLeftRadius: 20,
@@ -1342,6 +2073,9 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     overflow: 'hidden',
   },
+  subtaskItemContainer: {
+    overflow: 'hidden',
+  },
   subtaskRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -1369,6 +2103,43 @@ const styles = StyleSheet.create({
   subtaskStatusText: {
     fontSize: 11,
     fontWeight: '600',
+  },
+  subtaskRemarkWrapper: {
+    paddingHorizontal: 14,
+    paddingTop: 8,
+    paddingBottom: 12,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    gap: 6,
+  },
+  subtaskRemarkHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+  },
+  subtaskRemarkLabel: {
+    fontSize: 11.5,
+    fontWeight: '700',
+  },
+  subtaskRemarkInput: {
+    borderWidth: 1,
+    borderRadius: 8,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+    fontSize: 12.5,
+    minHeight: 50,
+    textAlignVertical: 'top',
+  },
+  subtaskRemarkErrorText: {
+    color: '#ef4444',
+    fontSize: 11,
+    fontWeight: '600',
+    marginTop: -2,
+  },
+  subtaskRemarkReadonlyText: {
+    fontSize: 12,
+    fontStyle: 'italic',
+    paddingLeft: 4,
+    lineHeight: 16,
   },
   inputSection: {
     marginTop: 16,
@@ -1589,6 +2360,255 @@ const styles = StyleSheet.create({
     borderRadius: 18,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  calendarModalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.55)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 20,
+  },
+  calendarModalBackdrop: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+  },
+  calendarModalCard: {
+    width: '100%',
+    maxWidth: 380,
+    borderRadius: 16,
+    borderWidth: 1,
+    overflow: 'hidden',
+  },
+  fileFieldContainer: {
+    marginTop: 2,
+  },
+  fileUploadBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    padding: 12,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderStyle: 'dashed',
+    gap: 12,
+  },
+  uploadIconCircle: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  uploadTextContainer: {
+    flex: 1,
+  },
+  fileUploadBtnText: {
+    fontSize: 13,
+    fontWeight: '600',
+  },
+  fileUploadSubText: {
+    fontSize: 11,
+    marginTop: 2,
+  },
+  pickedFileBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    padding: 10,
+    borderRadius: 10,
+    borderWidth: 1,
+  },
+  pickedFileInfo: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flex: 1,
+    marginRight: 8,
+    gap: 10,
+  },
+  fileIconBadge: {
+    width: 36,
+    height: 36,
+    borderRadius: 8,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  pickedFileTextWrap: {
+    flex: 1,
+  },
+  pickedFileName: {
+    fontSize: 13,
+    fontWeight: '600',
+  },
+  pickedFileSize: {
+    fontSize: 11,
+    marginTop: 2,
+  },
+  fileRemoveBtn: {
+    padding: 4,
+  },
+  verifiersCard: {
+    marginTop: 16,
+    borderRadius: 14,
+    borderWidth: 1,
+    padding: 14,
+  },
+  verifiersHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 8,
+  },
+  verifiersTitle: {
+    fontSize: 11,
+    fontWeight: '700',
+    letterSpacing: 0.5,
+    textTransform: 'uppercase',
+  },
+  verifiersSub: {
+    fontSize: 11,
+  },
+  verifiersBadgesWrap: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  verifierBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 8,
+    borderWidth: 1,
+  },
+  verifierDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+  },
+  verifierBadgeText: {
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  proofUploadSection: {
+    marginTop: 16,
+    borderRadius: 14,
+    borderWidth: 1,
+    padding: 14,
+  },
+  proofUploadHeader: {
+    marginBottom: 10,
+  },
+  proofUploadTitle: {
+    fontSize: 13,
+    fontWeight: '700',
+  },
+  chooseFilesBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    alignSelf: 'flex-start',
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: 8,
+    borderWidth: 1,
+  },
+  chooseFilesBtnText: {
+    fontSize: 12.5,
+    fontWeight: '700',
+  },
+  noFileChosenText: {
+    fontSize: 12,
+    marginTop: 8,
+    fontStyle: 'italic',
+  },
+  proofFilesList: {
+    marginTop: 10,
+    gap: 8,
+  },
+  pickedProofCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    padding: 8,
+    paddingHorizontal: 10,
+    borderRadius: 8,
+    borderWidth: 1,
+  },
+  pickedProofLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    flex: 1,
+    marginRight: 8,
+  },
+  pickedProofName: {
+    fontSize: 12.5,
+    fontWeight: '600',
+  },
+  pickedProofSize: {
+    fontSize: 10.5,
+    marginTop: 1,
+  },
+  proofRemoveBtn: {
+    padding: 4,
+  },
+  proofListCard: {
+    borderWidth: 1,
+    borderRadius: 12,
+    overflow: 'hidden',
+    marginTop: 6,
+  },
+  proofFileRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+  },
+  proofFileInfo: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    flex: 1,
+    marginRight: 10,
+  },
+  proofDocIconBox: {
+    width: 28,
+    height: 28,
+    borderRadius: 6,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  proofFileName: {
+    fontSize: 12.5,
+    fontWeight: '600',
+    flex: 1,
+  },
+  proofDownloadBtn: {
+    padding: 6,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  proofHeaderActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  proofDownloadAllBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 6,
+    borderWidth: 1,
+  },
+  proofDownloadAllText: {
+    fontSize: 11,
+    fontWeight: '600',
   },
 });
 

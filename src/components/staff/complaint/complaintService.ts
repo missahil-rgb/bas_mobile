@@ -1,5 +1,7 @@
 // Breadcrumb: bas_mobile/src/components/staff/complaint/complaintService.ts
 
+import { uploadMultipart } from '../../../utils/uploadHelper';
+
 export type ComplaintStatus = 'OPEN' | 'IN_PROGRESS' | 'RESOLVED' | 'CLOSED';
 
 export interface Complaint {
@@ -343,26 +345,23 @@ export const complaintService = {
     token: string,
     file: { uri: string; name: string; type: string }
   ): Promise<string> {
-    const formData = new FormData();
-    formData.append('file', {
-      uri: file.uri,
-      name: file.name || 'complaint_document.pdf',
-      type: file.type || 'application/octet-stream',
-    } as any);
-
-    const res = await fetch(`${apiUrl}/upload`, {
+    const data = await uploadMultipart<{ url?: string; fileUrl?: string; data?: any }>({
+      url: `${apiUrl}/upload`,
       method: 'POST',
-      headers: {
-        ...authHeaders(token),
+      token,
+      fileFieldName: 'file',
+      file: {
+        uri: file.uri,
+        name: file.name || 'complaint_document.pdf',
+        type: file.type || 'application/octet-stream',
       },
-      body: formData,
     });
 
-    const data = await res.json();
-    if (!res.ok || !data?.url) {
-      throw new Error(data?.error || data?.message || 'Failed to upload attachment');
+    const url = data?.url || data?.fileUrl || data?.data?.url || data?.data?.fileUrl;
+    if (!url) {
+      throw new Error((data as any)?.error || (data as any)?.message || 'Failed to upload attachment');
     }
-    return data.url;
+    return url;
   },
 
   // Helper: Theme by Status

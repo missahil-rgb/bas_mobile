@@ -76,67 +76,65 @@ async function getOrCreateBizzomationFolderSAF(): Promise<string | null> {
     await AsyncStorage.removeItem(STORAGE_KEY_SAF_FOLDER).catch(() => {});
   }
 
-  // 2. Request directory permissions (suggesting Downloads root)
-  let initialUri: string | null = null;
+  // 2. Request directory permissions from user
   try {
-    initialUri = FileSystem.StorageAccessFramework.getUriForDirectoryInRoot('Download');
-  } catch {
-    initialUri = null;
-  }
+    const permissions =
+      await FileSystem.StorageAccessFramework.requestDirectoryPermissionsAsync();
 
-  const permissions =
-    await FileSystem.StorageAccessFramework.requestDirectoryPermissionsAsync(initialUri);
+    if (!permissions.granted) {
+      return null;
+    }
 
-  if (!permissions.granted) {
+    const baseDirectoryUri = permissions.directoryUri;
+    let bizzomationFolderUri = baseDirectoryUri;
+
+    // 3. Check if baseDirectoryUri is already the Bizzomation folder or contains it
+    const decodedBase = decodeURIComponent(baseDirectoryUri);
+    if (
+      decodedBase.endsWith(`/${BIZZOMATION_FOLDER_NAME}`) ||
+      decodedBase.endsWith(`%2F${BIZZOMATION_FOLDER_NAME}`) ||
+      decodedBase.endsWith(`:${BIZZOMATION_FOLDER_NAME}`)
+    ) {
+      bizzomationFolderUri = baseDirectoryUri;
+    } else {
+      // Look for existing "Bizzomation" child directory or create it
+      try {
+        const childUris =
+          await FileSystem.StorageAccessFramework.readDirectoryAsync(baseDirectoryUri);
+        const existing = childUris.find((u) => {
+          const dec = decodeURIComponent(u);
+          return (
+            dec.endsWith(`/${BIZZOMATION_FOLDER_NAME}`) ||
+            dec.endsWith(`%2F${BIZZOMATION_FOLDER_NAME}`) ||
+            dec.endsWith(`:${BIZZOMATION_FOLDER_NAME}`)
+          );
+        });
+
+        if (existing) {
+          bizzomationFolderUri = existing;
+        } else {
+          // Create the "Bizzomation" directory inside internal storage
+          bizzomationFolderUri =
+            await FileSystem.StorageAccessFramework.makeDirectoryAsync(
+              baseDirectoryUri,
+              BIZZOMATION_FOLDER_NAME
+            );
+        }
+      } catch (e) {
+        console.warn('Could not make Bizzomation subfolder, using selected directory:', e);
+        bizzomationFolderUri = baseDirectoryUri;
+      }
+    }
+
+    // 4. Save for future automatic downloads
+    await AsyncStorage.setItem(STORAGE_KEY_SAF_FOLDER, bizzomationFolderUri).catch(
+      () => {}
+    );
+    return bizzomationFolderUri;
+  } catch (safErr) {
+    console.warn('SAF directory permission request failed:', safErr);
     return null;
   }
-
-  const baseDirectoryUri = permissions.directoryUri;
-  let bizzomationFolderUri = baseDirectoryUri;
-
-  // 3. Check if baseDirectoryUri is already the Bizzomation folder or contains it
-  const decodedBase = decodeURIComponent(baseDirectoryUri);
-  if (
-    decodedBase.endsWith(`/${BIZZOMATION_FOLDER_NAME}`) ||
-    decodedBase.endsWith(`%2F${BIZZOMATION_FOLDER_NAME}`) ||
-    decodedBase.endsWith(`:${BIZZOMATION_FOLDER_NAME}`)
-  ) {
-    bizzomationFolderUri = baseDirectoryUri;
-  } else {
-    // Look for existing "Bizzomation" child directory or create it
-    try {
-      const childUris =
-        await FileSystem.StorageAccessFramework.readDirectoryAsync(baseDirectoryUri);
-      const existing = childUris.find((u) => {
-        const dec = decodeURIComponent(u);
-        return (
-          dec.endsWith(`/${BIZZOMATION_FOLDER_NAME}`) ||
-          dec.endsWith(`%2F${BIZZOMATION_FOLDER_NAME}`) ||
-          dec.endsWith(`:${BIZZOMATION_FOLDER_NAME}`)
-        );
-      });
-
-      if (existing) {
-        bizzomationFolderUri = existing;
-      } else {
-        // Create the "Bizzomation" directory inside internal storage
-        bizzomationFolderUri =
-          await FileSystem.StorageAccessFramework.makeDirectoryAsync(
-            baseDirectoryUri,
-            BIZZOMATION_FOLDER_NAME
-          );
-      }
-    } catch (e) {
-      console.warn('Could not make Bizzomation subfolder, using selected directory:', e);
-      bizzomationFolderUri = baseDirectoryUri;
-    }
-  }
-
-  // 4. Save for future automatic downloads
-  await AsyncStorage.setItem(STORAGE_KEY_SAF_FOLDER, bizzomationFolderUri).catch(
-    () => {}
-  );
-  return bizzomationFolderUri;
 }
 
 /**
@@ -195,28 +193,61 @@ export const downloadFileToDevice = async ({
 
     // 2. Android Platform: Download to cache, then save into "Bizzomation" internal storage folder
     if (Platform.OS === 'android') {
-      // Step A: Download file to temporary cache
-      const tempUri = `${FileSystem.cacheDirectory}${safeFileName}`;
-      const downloadRes = await FileSystem.downloadAsync(fullUrl, tempUri, {
-        headers: token ? { Authorization: `Bearer ${token}` } : {},
-      });
+      let sourceFileUri = fullUrl;
 
-      if (downloadRes.status !== 200 && downloadRes.status !== 304) {
-        throw new Error(`Server returned HTTP ${downloadRes.status}`);
+      // If remote web URL, download to cache first
+      if (fullUrl.startsWith('http://') || fullUrl.startsWith('https://')) {
+        const tempUri = `${FileSystem.cacheDirectory}${safeFileName}`;
+        const downloadRes = await FileSystem.downloadAsync(fullUrl, tempUri, {
+          headers: token ? { Authorization: `Bearer ${token}` } : {},
+        });
+
+        if (downloadRes.status !== 200 && downloadRes.status !== 304) {
+          // Automatic recovery: if 404 and URL is /uploads/filename, try /uploads/documents/filename
+          if (downloadRes.status === 404 && fullUrl.includes('/uploads/') && !fullUrl.includes('/uploads/documents/')) {
+            const fallbackUrl = fullUrl.replace('/uploads/', '/uploads/documents/');
+            const fallbackRes = await FileSystem.downloadAsync(fallbackUrl, tempUri, {
+              headers: token ? { Authorization: `Bearer ${token}` } : {},
+            });
+            if (fallbackRes.status === 200 || fallbackRes.status === 304) {
+              sourceFileUri = fallbackRes.uri;
+            } else {
+              throw new Error(`Server returned HTTP ${downloadRes.status}`);
+            }
+          } else {
+            throw new Error(`Server returned HTTP ${downloadRes.status}`);
+          }
+        } else {
+          sourceFileUri = downloadRes.uri;
+        }
       }
 
       // Step B: Get or create the "Bizzomation" folder in device internal storage
       let bizzomationFolderUri = await getOrCreateBizzomationFolderSAF();
       if (!bizzomationFolderUri) {
-        Alert.alert(
-          'Download Cancelled',
-          'Folder permission is required to save downloads.'
-        );
-        return false;
+        // Fallback: open via system browser / download manager if it's an http/https URL
+        if (fullUrl.startsWith('http://') || fullUrl.startsWith('https://')) {
+          try {
+            await Linking.openURL(fullUrl);
+            return true;
+          } catch {
+            Alert.alert(
+              'Download Cancelled',
+              'Folder permission is required to save downloads.'
+            );
+            return false;
+          }
+        } else {
+          Alert.alert(
+            'Download Cancelled',
+            'Folder permission is required to save downloads.'
+          );
+          return false;
+        }
       }
 
       // Step C: Read cached file as Base64
-      const base64Data = await FileSystem.readAsStringAsync(downloadRes.uri, {
+      const base64Data = await FileSystem.readAsStringAsync(sourceFileUri, {
         encoding: FileSystem.EncodingType.Base64,
       });
 
@@ -230,7 +261,7 @@ export const downloadFileToDevice = async ({
         );
       } catch (err) {
         // If cached folder URI became invalid, clear cache and prompt once more
-        await AsyncStorage.removeItem(STORAGE_KEY_FOLDER_SAF_FALLBACK).catch(() => {});
+        await AsyncStorage.removeItem(STORAGE_KEY_SAF_FOLDER).catch(() => {});
         bizzomationFolderUri = await getOrCreateBizzomationFolderSAF();
         if (!bizzomationFolderUri) {
           throw err;
@@ -267,29 +298,51 @@ export const downloadFileToDevice = async ({
     }
 
     const docUri = `${bizzomationIosDir}${safeFileName}`;
-    const downloadRes = await FileSystem.downloadAsync(fullUrl, docUri, {
-      headers: token ? { Authorization: `Bearer ${token}` } : {},
-    });
+    let iosSourceUri = fullUrl;
+    if (fullUrl.startsWith('http://') || fullUrl.startsWith('https://')) {
+      const downloadRes = await FileSystem.downloadAsync(fullUrl, docUri, {
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+      });
 
-    if (downloadRes.status === 200 || downloadRes.status === 304) {
-      if (showSuccessAlert) {
-        Alert.alert(
-          'Download Complete',
-          `"${safeFileName}" saved to "Bizzomation" folder in Documents.`
-        );
+      if (downloadRes.status !== 200 && downloadRes.status !== 304) {
+        if (downloadRes.status === 404 && fullUrl.includes('/uploads/') && !fullUrl.includes('/uploads/documents/')) {
+          const fallbackUrl = fullUrl.replace('/uploads/', '/uploads/documents/');
+          const fallbackRes = await FileSystem.downloadAsync(fallbackUrl, docUri, {
+            headers: token ? { Authorization: `Bearer ${token}` } : {},
+          });
+          if (fallbackRes.status !== 200 && fallbackRes.status !== 304) {
+            throw new Error(`Server returned HTTP ${downloadRes.status}`);
+          }
+        } else {
+          throw new Error(`Server returned HTTP ${downloadRes.status}`);
+        }
       }
-      return true;
     } else {
-      throw new Error(`Server returned HTTP ${downloadRes.status}`);
+      await FileSystem.copyAsync({ from: fullUrl, to: docUri });
     }
+
+    if (showSuccessAlert) {
+      Alert.alert(
+        'Download Complete',
+        `"${safeFileName}" saved to "Bizzomation" folder in Documents.`
+      );
+    }
+    return true;
   } catch (err: any) {
     console.error('downloadFileToDevice error:', err);
-    Linking.openURL(fullUrl).catch(() => {
+    if (fullUrl && (fullUrl.startsWith('http://') || fullUrl.startsWith('https://'))) {
+      Linking.openURL(fullUrl).catch(() => {
+        Alert.alert(
+          'Download Error',
+          err.message || 'Unable to download file to device.'
+        );
+      });
+    } else {
       Alert.alert(
         'Download Error',
         err.message || 'Unable to download file to device.'
       );
-    });
+    }
     return false;
   }
 };

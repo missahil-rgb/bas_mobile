@@ -1,4 +1,5 @@
 import { fmsService } from '../../../services/fmsService';
+import { uploadMultipart } from '../../../utils/uploadHelper';
 
 export interface ChecklistTask {
   id: string;
@@ -94,6 +95,8 @@ export interface DelegationTask {
   sheet?: DelegationSheet;
   fieldOverrides?: Record<string, any>;
   requiresVerification?: boolean;
+  requiresAttachment?: boolean;
+  requiresProof?: boolean;
   verifierIds?: string[];
   verifiers?: { id: string; firstName: string; lastName: string }[];
   verifiedBy?: { id?: string; firstName?: string; lastName?: string } | null;
@@ -402,9 +405,29 @@ export const taskTabService = {
     token: string,
     delegationId: string,
     status: string,
-    customData?: Record<string, any>
+    customData?: Record<string, any>,
+    file?: { uri: string; name: string; type?: string; size?: number } | null,
+    files?: Array<{ uri: string; name: string; type?: string; size?: number }> | null
   ): Promise<any> => {
     try {
+      const allFilesToUpload: Array<{ uri: string; name: string; type?: string; size?: number }> = [];
+      if (file) allFilesToUpload.push(file);
+      if (files && files.length > 0) allFilesToUpload.push(...files);
+
+      if (allFilesToUpload.length > 0) {
+        return await uploadMultipart({
+          url: `${apiUrl}/delegation/${delegationId}/status`,
+          method: 'PATCH',
+          token,
+          fileFieldName: 'files',
+          files: allFilesToUpload,
+          fields: {
+            status,
+            customData: customData ? JSON.stringify(customData) : undefined,
+          },
+        });
+      }
+
       const res = await fetch(`${apiUrl}/delegation/${delegationId}/status`, {
         method: 'PATCH',
         headers: getHeaders(token),
@@ -489,6 +512,7 @@ export const taskTabService = {
       dueDate?: string;
       sheetId?: string;
       requiresVerification?: boolean;
+      requiresAttachment?: boolean;
       subtasks?: DelegationSubtask[];
       customData?: Record<string, any>;
     }

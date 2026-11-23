@@ -13,6 +13,7 @@ export interface UploadMultipartOptions {
   token?: string | null;
   fileFieldName?: string;
   file?: FileAttachment | null;
+  files?: FileAttachment[] | null;
   fields?: Record<string, string | number | boolean | null | undefined>;
 }
 
@@ -43,25 +44,32 @@ export function uploadMultipart<T = any>(options: UploadMultipartOptions): Promi
         }
       });
 
-      // Append file
-      if (file) {
+      // Append file(s)
+      const allFilesToUpload: FileAttachment[] = [];
+      if (options.files && options.files.length > 0) {
+        allFilesToUpload.push(...options.files);
+      } else if (file) {
+        allFilesToUpload.push(file);
+      }
+
+      for (const f of allFilesToUpload) {
         if (Platform.OS === 'web') {
           try {
-            const resBlob = await fetch(file.uri);
+            const resBlob = await fetch(f.uri);
             const blob = await resBlob.blob();
-            formData.append(fileFieldName, blob, file.name);
+            formData.append(fileFieldName, blob, f.name);
           } catch {
             formData.append(fileFieldName, {
-              uri: file.uri,
-              name: file.name,
-              type: file.type || 'application/octet-stream',
+              uri: f.uri,
+              name: f.name,
+              type: f.type || 'application/octet-stream',
             } as any);
           }
         } else {
           formData.append(fileFieldName, {
-            uri: file.uri,
-            name: file.name,
-            type: file.type || 'application/octet-stream',
+            uri: f.uri,
+            name: f.name,
+            type: f.type || 'application/octet-stream',
           } as any);
         }
       }

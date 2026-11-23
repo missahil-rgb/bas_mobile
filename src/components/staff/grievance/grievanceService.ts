@@ -1,5 +1,7 @@
 // Breadcrumb: bas_mobile/src/components/staff/grievance/grievanceService.ts
 
+import { uploadMultipart } from '../../../utils/uploadHelper';
+
 export type GrievanceStatus =
   | 'OPEN'
   | 'IN_PROGRESS'
@@ -129,46 +131,34 @@ export const grievanceService = {
     return [];
   },
 
-  // Submit a new grievance (supports attachment via FormData)
+  // Submit a new grievance (supports attachment via multipart uploader)
   async createGrievance(
     apiUrl: string,
     token: string,
     payload: CreateGrievancePayload
   ): Promise<any> {
-    const formData = new FormData();
-    formData.append('category', payload.category);
-    formData.append('title', payload.title.trim());
-    formData.append('description', payload.description.trim());
+    const fields: Record<string, any> = {
+      category: payload.category,
+      title: payload.title.trim(),
+      description: payload.description.trim(),
+    };
 
     if (payload.subcategory && payload.subcategory.trim()) {
-      formData.append('subcategory', payload.subcategory.trim());
+      fields.subcategory = payload.subcategory.trim();
     }
 
     if (payload.priority) {
-      formData.append('priority', payload.priority);
+      fields.priority = payload.priority;
     }
 
-    if (payload.file) {
-      formData.append('file', {
-        uri: payload.file.uri,
-        name: payload.file.name || 'attachment.pdf',
-        type: payload.file.type || 'application/octet-stream',
-      } as any);
-    }
-
-    const res = await fetch(`${apiUrl}/grievances`, {
+    return await uploadMultipart({
+      url: `${apiUrl}/grievances`,
       method: 'POST',
-      headers: {
-        Authorization: `Bearer ${token}`,
-      },
-      body: formData,
+      token,
+      fileFieldName: 'file',
+      file: payload.file || null,
+      fields,
     });
-
-    const data = await res.json();
-    if (!res.ok) {
-      throw new Error(data?.message || 'Failed to file grievance');
-    }
-    return data;
   },
 
   // Add comment / message in grievance conversation
