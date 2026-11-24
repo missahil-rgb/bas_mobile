@@ -86,7 +86,7 @@ export default function AdminTabLayout() {
         }}
       />
       <Tabs.Screen
-        name="penalty"
+        name="penalties"
         options={{
           tabBarItemStyle: { display: 'none' },
           tabBarButton: () => null,

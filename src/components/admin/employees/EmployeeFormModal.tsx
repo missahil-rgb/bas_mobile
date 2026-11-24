@@ -239,20 +239,17 @@ export const EmployeeFormModal: React.FC<EmployeeFormModalProps> = ({
             </TouchableOpacity>
           </View>
 
-          {/* Keyboard Aware Scrollable Form */}
-          <KeyboardAvoidingView
-            style={{ flex: 1 }}
-            behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+          {/* Scrollable Form Body matching LeaveApplyModal */}
+          <ScrollView
+            showsVerticalScrollIndicator={false}
+            keyboardShouldPersistTaps="handled"
+            style={[styles.formScroll, { backgroundColor: cardBg }]}
+            contentContainerStyle={styles.formContent}
+            onScroll={handleScroll}
+            onScrollEndDrag={handleScrollEndDrag}
+            scrollEventThrottle={16}
           >
-            <ScrollView
-              showsVerticalScrollIndicator={false}
-              keyboardShouldPersistTaps="handled"
-              style={[styles.formScroll, { backgroundColor: cardBg }]}
-              contentContainerStyle={styles.formContent}
-              onScroll={handleScroll}
-              onScrollEndDrag={handleScrollEndDrag}
-            >
-              {/* Section 1: Basic Profile */}
+            {/* Section 1: Basic Profile */}
                   <View style={styles.sectionHeader}>
                     <View style={[styles.headingAccentBar, { backgroundColor: orangeAccent }]} />
                     <Text style={[styles.sectionHeading, { color: textMutedColor }]}>
@@ -597,7 +594,6 @@ export const EmployeeFormModal: React.FC<EmployeeFormModalProps> = ({
                     </TouchableOpacity>
                   </View>
                 </ScrollView>
-              </KeyboardAvoidingView>
 
               {/* Sticky Bottom Bar */}
               <View style={[styles.bottomBar, { backgroundColor: cardBg, borderTopColor: dividerColor }]}>
@@ -646,9 +642,9 @@ const styles = StyleSheet.create({
     borderTopLeftRadius: 28,
     borderTopRightRadius: 28,
     borderTopWidth: 1,
-    maxHeight: '88%',
-    paddingBottom: Platform.OS === 'ios' ? 36 : 24,
-    overflow: 'hidden',
+    height: '90%',
+    maxHeight: '90%',
+    paddingBottom: Platform.OS === 'ios' ? 24 : 16,
   },
   handleWrap: {
     alignItems: 'center',
