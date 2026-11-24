@@ -172,10 +172,9 @@ export default function AdminSettingsScreen() {
         item.to === '/admin/approvals' ||
         item.to === '/admin/crm' ||
         item.to === '/admin/penalties' ||
-        item.to === '/admin/penalty' ||
         item.to === '/admin/referrals'
       ) {
-        router.push(item.to === '/admin/penalties' ? ('/admin/penalty' as any) : (item.to as any));
+        router.push(item.to as any);
         return;
       }
     }
@@ -628,10 +627,9 @@ export default function AdminSettingsScreen() {
                       targetTo === '/admin/approvals' ||
                       targetTo === '/admin/crm' ||
                       targetTo === '/admin/penalties' ||
-                      targetTo === '/admin/penalty' ||
                       targetTo === '/admin/referrals'
                     ) {
-                      router.push(targetTo === '/admin/penalties' ? ('/admin/penalty' as any) : (targetTo as any));
+                      router.push(targetTo as any);
                       return;
                     }
                   }
@@ -644,7 +642,6 @@ export default function AdminSettingsScreen() {
                     activeModule.item.to === '/admin/approvals' ||
                     activeModule.item.to === '/admin/crm' ||
                     activeModule.item.to === '/admin/penalties' ||
-                    activeModule.item.to === '/admin/penalty' ||
                     activeModule.item.to === '/admin/referrals'
                   ) ? 'Open Module' : 'Close'}
                 </Text>
