@@ -36,6 +36,7 @@ interface AttendancePunchHeroProps {
   actionLoading: boolean;
   canMarkAttendance: boolean;
   currentIp: string;
+  onRefreshIp?: () => void;
   isGpsLocating?: boolean;
   onRefreshGps?: () => void;
   currentLocation?: LocationResult | null;
@@ -52,6 +53,7 @@ export const AttendancePunchHero: React.FC<AttendancePunchHeroProps> = ({
   actionLoading,
   canMarkAttendance,
   currentIp,
+  onRefreshIp,
   isGpsLocating = false,
   onRefreshGps,
   currentLocation,
@@ -532,6 +534,35 @@ export const AttendancePunchHero: React.FC<AttendancePunchHeroProps> = ({
               </TouchableOpacity>
             )
           )}
+        </View>
+      )}
+
+      {/* Live Wi-Fi Network IP Indicator */}
+      {selectedMode === 'IP_BASED' && (
+        <View style={styles.gpsBannerWrapper}>
+          <TouchableOpacity
+            style={[
+              styles.gpsBanner,
+              {
+                backgroundColor: isDark ? 'rgba(59,130,246,0.1)' : '#eff6ff',
+                borderColor: isDark ? 'rgba(59,130,246,0.25)' : '#bfdbfe',
+              },
+            ]}
+            onPress={onRefreshIp}
+            activeOpacity={0.7}
+          >
+            <Feather name="wifi" size={13} color="#3b82f6" />
+            <Text
+              style={[
+                styles.gpsBannerText,
+                { color: isDark ? '#93c5fd' : '#1d4ed8', flex: 1 },
+              ]}
+              numberOfLines={1}
+            >
+              Office Wi-Fi IP: {currentIp && currentIp !== 'Detecting...' ? currentIp : 'Detecting...'}
+            </Text>
+            {onRefreshIp && <Feather name="refresh-cw" size={11} color="#3b82f6" />}
+          </TouchableOpacity>
         </View>
       )}
 

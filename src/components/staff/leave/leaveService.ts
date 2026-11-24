@@ -18,6 +18,12 @@ export interface LeaveType {
   approvalLevels: number;
   eligibleRoles?: string[];
   isActive: boolean;
+  isArchived?: boolean;
+  accrualEnabled?: boolean;
+  accrualRate?: number;
+  carryForwardEnabled?: boolean;
+  maxCarryForwardDays?: number | null;
+  minTenureMonths?: number;
 }
 
 export interface LeaveBalance {
@@ -76,6 +82,14 @@ export interface LeaveRequest {
     id: string;
     name: string;
     code: string;
+  };
+  employee?: {
+    id?: string;
+    username?: string;
+    email?: string;
+    firstName?: string;
+    lastName?: string;
+    department?: string;
   };
 }
 
@@ -240,6 +254,84 @@ export const leaveService = {
       console.warn('Error in getLeaveTypes:', e.message || e);
       return [];
     }
+  },
+
+  /**
+   * Admin: Create new leave policy / type
+   */
+  async createLeaveType(
+    apiUrl: string,
+    token: string | null,
+    data: Partial<LeaveType>
+  ): Promise<{ success: boolean; data: LeaveType }> {
+    const res = await fetch(`${apiUrl}/leave-types`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
+      body: JSON.stringify(data),
+    });
+
+    const json = await res.json();
+    if (!res.ok) {
+      throw new Error(json.message || `Failed to create leave policy: HTTP ${res.status}`);
+    }
+
+    cachedTypes = null;
+    return json;
+  },
+
+  /**
+   * Admin: Update leave policy / type
+   */
+  async updateLeaveType(
+    apiUrl: string,
+    token: string | null,
+    id: string,
+    data: Partial<LeaveType>
+  ): Promise<{ success: boolean; data: LeaveType }> {
+    const res = await fetch(`${apiUrl}/leave-types/${id}`, {
+      method: 'PATCH',
+      headers: {
+        'Content-Type': 'application/json',
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
+      body: JSON.stringify(data),
+    });
+
+    const json = await res.json();
+    if (!res.ok) {
+      throw new Error(json.message || `Failed to update leave policy: HTTP ${res.status}`);
+    }
+
+    cachedTypes = null;
+    return json;
+  },
+
+  /**
+   * Admin: Archive / Delete leave policy / type
+   */
+  async deleteLeaveType(
+    apiUrl: string,
+    token: string | null,
+    id: string
+  ): Promise<{ success: boolean; message: string }> {
+    const res = await fetch(`${apiUrl}/leave-types/${id}`, {
+      method: 'DELETE',
+      headers: {
+        'Content-Type': 'application/json',
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
+    });
+
+    const json = await res.json();
+    if (!res.ok) {
+      throw new Error(json.message || `Failed to archive leave policy: HTTP ${res.status}`);
+    }
+
+    cachedTypes = null;
+    return json;
   },
 
   /**
@@ -469,6 +561,159 @@ export const leaveService = {
       return Array.isArray(json) ? json : json.data || [];
     } catch {
       return [];
+    }
+  },
+
+  /**
+   * Update leave status (Admin Approve / Reject)
+   */
+  async updateLeaveStatus(
+    apiUrl: string,
+    token: string | null,
+    leaveId: string,
+    action: 'APPROVE' | 'REJECT',
+    note?: string
+  ): Promise<any> {
+    const res = await fetch(`${apiUrl}/leave-requests/${leaveId}/status`, {
+      method: 'PATCH',
+      headers: {
+        'Content-Type': 'application/json',
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
+      body: JSON.stringify({ action, note }),
+    });
+
+    const json = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      const errMsg = json.error || json.message || `Failed to ${action.toLowerCase()} leave request (HTTP ${res.status})`;
+      throw new Error(errMsg);
+    }
+    leaveService.invalidateCache();
+    return json;
+  },
+
+  /**
+   * Compute aggregate metrics for admin leave management
+   */
+  calculateAdminLeaveStats(requests: LeaveRequest[]) {
+    let pendingCount = 0;
+    let approvedCount = 0;
+    let rejectedCount = 0;
+    let totalDaysApproved = 0;
+
+    for (const r of requests) {
+      const s = (r.status || '').toUpperCase();
+      if (s === 'APPROVED') {
+        approvedCount++;
+        totalDaysApproved += Number(r.totalDays || 1);
+      } else if (s === 'REJECTED') {
+        rejectedCount++;
+      } else if (s === 'PENDING') {
+        pendingCount++;
+      }
+    }
+
+    return {
+      totalCount: requests.length,
+      pendingCount,
+      approvedCount,
+      rejectedCount,
+      totalDaysApproved,
+    };
+  },
+
+  /**
+   * Status styling badge theme
+   */
+  getStatusTheme(status?: string): {
+    label: string;
+    color: string;
+    bg: string;
+    border: string;
+    icon: string;
+  } {
+    const s = (status || '').toUpperCase();
+    switch (s) {
+      case 'APPROVED':
+        return {
+          label: 'Approved',
+          color: '#10b981',
+          bg: 'rgba(16, 185, 129, 0.12)',
+          border: 'rgba(16, 185, 129, 0.3)',
+          icon: 'check-circle',
+        };
+      case 'REJECTED':
+        return {
+          label: 'Rejected',
+          color: '#ef4444',
+          bg: 'rgba(239, 68, 68, 0.12)',
+          border: 'rgba(239, 68, 68, 0.3)',
+          icon: 'x-circle',
+        };
+      case 'CANCELLED':
+      case 'WITHDRAWN':
+        return {
+          label: 'Cancelled',
+          color: '#64748b',
+          bg: 'rgba(100, 116, 139, 0.12)',
+          border: 'rgba(100, 116, 139, 0.3)',
+          icon: 'slash',
+        };
+      case 'PENDING':
+      default:
+        return {
+          label: 'In Review',
+          color: '#f59e0b',
+          bg: 'rgba(245, 158, 11, 0.12)',
+          border: 'rgba(245, 158, 11, 0.3)',
+          icon: 'clock',
+        };
+    }
+  },
+
+  /**
+   * Format date range into readable string
+   */
+  formatDateRange(startDate?: string, endDate?: string): string {
+    if (!startDate) return '-';
+    try {
+      const s = new Date(startDate);
+      const sFormatted = s.toLocaleDateString('en-GB', { day: '2-digit', month: 'short' });
+      if (!endDate || endDate === startDate) {
+        return `${sFormatted}, ${s.getFullYear()}`;
+      }
+      const e = new Date(endDate);
+      const eFormatted = e.toLocaleDateString('en-GB', {
+        day: '2-digit',
+        month: 'short',
+        year: 'numeric',
+      });
+      return `${sFormatted} - ${eFormatted}`;
+    } catch {
+      return startDate;
+    }
+  },
+
+  /**
+   * Relative time formatting
+   */
+  getRelativeTime(dateString?: string | null): string {
+    if (!dateString) return '';
+    try {
+      const diffMs = Date.now() - new Date(dateString).getTime();
+      const diffMins = Math.floor(diffMs / 60000);
+      if (diffMins < 1) return 'Just now';
+      if (diffMins < 60) return `${diffMins}m ago`;
+      const diffHours = Math.floor(diffMins / 60);
+      if (diffHours < 24) return `${diffHours}h ago`;
+      const diffDays = Math.floor(diffHours / 24);
+      if (diffDays === 1) return 'Yesterday';
+      if (diffDays < 7) return `${diffDays}d ago`;
+      const diffWeeks = Math.floor(diffDays / 7);
+      if (diffWeeks < 4) return `${diffWeeks}w ago`;
+      return this.formatDateRange(dateString);
+    } catch {
+      return '';
     }
   },
 };

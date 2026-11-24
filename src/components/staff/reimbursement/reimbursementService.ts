@@ -146,6 +146,160 @@ export const reimbursementService = {
     return data?.data || data;
   },
 
+  // Fetch all claims (Admin view)
+  async fetchAllClaims(apiUrl: string, token: string, status?: string): Promise<ReimbursementClaim[]> {
+    const cleanUrl = apiUrl.replace(/\/+$/, '');
+    const query = status && status !== 'ALL' ? `?status=${status}` : '';
+    const res = await fetch(`${cleanUrl}/reimbursements${query}`, {
+      headers: {
+        Authorization: `Bearer ${token}`,
+        'Content-Type': 'application/json',
+      },
+    });
+
+    if (!res.ok) {
+      if (res.status === 403) throw new Error('PERMISSION_DENIED');
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.message || `Failed to fetch all claims (${res.status})`);
+    }
+
+    const json = await res.json();
+    return json.data || (Array.isArray(json) ? json : []);
+  },
+
+  // Update claim status (Admin approval / rejection / payout status)
+  async updateClaimStatus(
+    apiUrl: string,
+    token: string,
+    claimId: string,
+    payload: {
+      status: 'APPROVED' | 'REJECTED';
+      rejectionReason?: string;
+      payoutStatus?: string;
+    }
+  ): Promise<any> {
+    const cleanUrl = apiUrl.replace(/\/+$/, '');
+    const res = await fetch(`${cleanUrl}/reimbursements/${claimId}`, {
+      method: 'PATCH',
+      headers: {
+        Authorization: `Bearer ${token}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(payload),
+    });
+
+    const json = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      throw new Error(json.message || `Failed to update claim (${res.status})`);
+    }
+    return json.data || json;
+  },
+
+  // Compute aggregate statistics for admin overview
+  calculateAdminStats(claims: ReimbursementClaim[]) {
+    let totalAmount = 0;
+    let pendingAmount = 0;
+    let pendingCount = 0;
+    let approvedAmount = 0;
+    let approvedCount = 0;
+    let rejectedAmount = 0;
+    let rejectedCount = 0;
+    let paidAmount = 0;
+    let paidCount = 0;
+
+    for (const c of claims) {
+      const amt = Number(c.amount || 0);
+      totalAmount += amt;
+
+      const s = (c.status || '').toUpperCase();
+      const p = (c.payoutStatus || '').toUpperCase();
+
+      if (s === 'APPROVED') {
+        approvedAmount += amt;
+        approvedCount++;
+        if (p === 'PAID') {
+          paidAmount += amt;
+          paidCount++;
+        }
+      } else if (s === 'REJECTED') {
+        rejectedAmount += amt;
+        rejectedCount++;
+      } else {
+        pendingAmount += amt;
+        pendingCount++;
+      }
+    }
+
+    return {
+      totalAmount,
+      totalCount: claims.length,
+      pendingAmount,
+      pendingCount,
+      approvedAmount,
+      approvedCount,
+      rejectedAmount,
+      rejectedCount,
+      paidAmount,
+      paidCount,
+    };
+  },
+
+  getStatusTheme(status?: string): {
+    label: string;
+    color: string;
+    bg: string;
+    border: string;
+    icon: string;
+  } {
+    const s = (status || '').toUpperCase();
+    switch (s) {
+      case 'APPROVED':
+        return {
+          label: 'Approved',
+          color: '#10b981',
+          bg: 'rgba(16, 185, 129, 0.12)',
+          border: 'rgba(16, 185, 129, 0.3)',
+          icon: 'check-circle',
+        };
+      case 'REJECTED':
+        return {
+          label: 'Rejected',
+          color: '#ef4444',
+          bg: 'rgba(239, 68, 68, 0.12)',
+          border: 'rgba(239, 68, 68, 0.3)',
+          icon: 'x-circle',
+        };
+      case 'PENDING':
+      default:
+        return {
+          label: 'Pending',
+          color: '#f97316',
+          bg: 'rgba(249, 115, 22, 0.12)',
+          border: 'rgba(249, 115, 22, 0.3)',
+          icon: 'clock',
+        };
+    }
+  },
+
+  getCategoryIcon(category?: string): string {
+    const c = (category || '').toUpperCase();
+    switch (c) {
+      case 'TRAVEL':
+        return 'navigation';
+      case 'FOOD':
+        return 'coffee';
+      case 'ACCOMMODATION':
+        return 'home';
+      case 'INTERNET':
+        return 'wifi';
+      case 'MEDICAL':
+        return 'activity';
+      case 'MISC':
+      default:
+        return 'file-text';
+    }
+  },
+
   // Format currency
   formatInr(amount?: number | null): string {
     if (amount === undefined || amount === null || isNaN(amount)) return '₹0';
@@ -164,6 +318,27 @@ export const reimbursementService = {
       });
     } catch {
       return dateStr;
+    }
+  },
+
+  // Relative time format
+  getRelativeTime(dateString?: string | null): string {
+    if (!dateString) return '';
+    try {
+      const diffMs = Date.now() - new Date(dateString).getTime();
+      const diffMins = Math.floor(diffMs / 60000);
+      if (diffMins < 1) return 'Just now';
+      if (diffMins < 60) return `${diffMins}m ago`;
+      const diffHours = Math.floor(diffMins / 60);
+      if (diffHours < 24) return `${diffHours}h ago`;
+      const diffDays = Math.floor(diffHours / 24);
+      if (diffDays === 1) return 'Yesterday';
+      if (diffDays < 7) return `${diffDays}d ago`;
+      const diffWeeks = Math.floor(diffDays / 7);
+      if (diffWeeks < 4) return `${diffWeeks}w ago`;
+      return this.formatDate(dateString);
+    } catch {
+      return '';
     }
   },
 

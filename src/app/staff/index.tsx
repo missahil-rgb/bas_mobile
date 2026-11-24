@@ -187,7 +187,7 @@ export default function StaffHomeScreen() {
 
         const configObj = {
           ...raw,
-          allowedModes: allowed.length > 0 ? allowed : ['IP_BASED', 'GEO_FENCE', 'FIELD_LOCATION'],
+          allowedModes: allowed.length > 0 ? allowed : ['IP_BASED', 'GEO_FENCE'],
         };
         setAttendanceConfig(configObj);
       }
@@ -729,19 +729,20 @@ export default function StaffHomeScreen() {
     };
   }, [refreshIpAddress, token, fetchData, fetchAttendanceConfig]);
 
-  // Initial load, IP address fetch, and periodic 30s refresh
+  // Initial load, IP address fetch, and periodic background refresh (8s on IP mode, 30s otherwise)
   useEffect(() => {
     refreshIpAddress();
 
     if (token) fetchData();
 
+    const intervalTime = selectedMarkMode === 'IP_BASED' ? 8000 : 30000;
     const interval = setInterval(() => {
       refreshIpAddress();
       if (token) fetchData();
-    }, 30000);
+    }, intervalTime);
 
     return () => clearInterval(interval);
-  }, [token, fetchData, refreshIpAddress]);
+  }, [token, fetchData, refreshIpAddress, selectedMarkMode]);
 
   // Real-time WebSocket listener: refresh home data on FMS task completion or update
   useEffect(() => {
@@ -827,23 +828,31 @@ export default function StaffHomeScreen() {
     setActionLoading(true);
     setAttendanceError(null);
 
-    // 🔄 Real-time dynamic IP resolution right before clocking
-    // Ensures switching to office Wi-Fi while app is open immediately captures fresh office IP
-    let activeIp = ipAddress;
-    if (
-      selectedMarkMode === 'IP_BASED' ||
-      !activeIp ||
-      activeIp === 'Detecting...' ||
-      activeIp === 'Offline'
-    ) {
+    // 🔄 Dynamic fresh IP resolution right before clocking
+    // Unconditionally fetches the fresh network IP so switching to office Wi-Fi is immediately captured.
+    let activeIp = '';
+    if (selectedMarkMode === 'IP_BASED') {
       try {
-        const fresh = await refreshIpAddress();
-        if (fresh && fresh !== 'Offline') {
+        const fresh = await attendanceService.fetchPublicIp(apiUrl);
+        if (fresh) {
           activeIp = fresh;
+          setIpAddress(fresh);
         }
-      } catch {
-        // Fallback to currently available activeIp
+      } catch {}
+
+      // If the first attempt was empty (e.g. Wi-Fi route still switching), wait 350ms and retry once
+      if (!activeIp) {
+        try {
+          await new Promise((resolve) => setTimeout(resolve, 350));
+          const retry = await attendanceService.fetchPublicIp(apiUrl);
+          if (retry) {
+            activeIp = retry;
+            setIpAddress(retry);
+          }
+        } catch {}
       }
+    } else {
+      activeIp = ipAddress && ipAddress !== 'Detecting...' && ipAddress !== 'Offline' ? ipAddress : '';
     }
 
     const url = isOut
@@ -876,22 +885,21 @@ export default function StaffHomeScreen() {
       const requestHeaders: Record<string, string> = {
         ...getHeaders(),
       };
-      if (activeIp && activeIp !== 'Offline' && activeIp !== 'Detecting...') {
-        requestHeaders['x-client-ip'] = activeIp;
-      }
+      // Do not inject x-client-ip header. Let the reverse proxy (Nginx) and backend
+      // evaluate the authentic connection socket IP directly.
 
       const requestBody = isOut
         ? {
           checkOutTime: new Date().toISOString(),
           markMode: selectedMarkMode,
-          clientIp: activeIp,
+          clientIp: activeIp || undefined,
           deviceInfo: Platform.OS === 'ios' ? 'iOS BAS App' : 'Android BAS App',
           ...locationPayload,
         }
         : {
           checkInTime: new Date().toISOString(),
           markMode: selectedMarkMode,
-          clientIp: activeIp,
+          clientIp: activeIp || undefined,
           deviceInfo: Platform.OS === 'ios' ? 'iOS BAS App' : 'Android BAS App',
           status: 'PRESENT',
           ...locationPayload,
@@ -1153,13 +1161,13 @@ export default function StaffHomeScreen() {
               'Staff'
             }
             ipAddress={ipAddress}
+            onRefreshIp={refreshIpAddress}
             currentDateDisplay={currentDateDisplay}
             selectedMarkMode={selectedMarkMode}
             allowedModes={
               attendanceConfig?.allowedModes || [
                 'IP_BASED',
                 'GEO_FENCE',
-                'FIELD_LOCATION',
               ]
             }
             onSelectMode={(mode) => setSelectedMarkMode(mode)}

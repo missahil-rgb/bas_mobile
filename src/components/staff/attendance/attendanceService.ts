@@ -312,9 +312,8 @@ export const attendanceService = {
     const headers: Record<string, string> = {
       ...authHeaders(token),
     };
-    if (payload.clientIp && payload.clientIp !== 'Offline' && payload.clientIp !== 'Detecting...') {
-      headers['x-client-ip'] = payload.clientIp;
-    }
+    // Do not inject x-client-ip header. Let the backend reverse proxy / socket
+    // naturally determine the genuine client connection IP.
 
     const res = await fetch(`${apiUrl}/attendance`, {
       method: 'POST',
@@ -342,9 +341,8 @@ export const attendanceService = {
     const headers: Record<string, string> = {
       ...authHeaders(token),
     };
-    if (payload.clientIp && payload.clientIp !== 'Offline' && payload.clientIp !== 'Detecting...') {
-      headers['x-client-ip'] = payload.clientIp;
-    }
+    // Do not inject x-client-ip header. Let the backend reverse proxy / socket
+    // naturally determine the genuine client connection IP.
 
     const res = await fetch(`${apiUrl}/attendance/${attendanceId}/checkout`, {
       method: 'PATCH',
@@ -362,26 +360,51 @@ export const attendanceService = {
     return data;
   },
 
+  /**
+   * Resolves the device's public IP address.
+   * Prioritizes the backend's own /attendance/my-ip or /attendance/ip endpoint,
+   * which gives the 100% authoritative IP that the backend server actually sees.
+   * Falls back to an uncached parallel race across public echo services.
+   */
   async fetchPublicIp(apiUrl?: string): Promise<string> {
-    const fetchWithTimeout = async (url: string, timeoutMs = 3000): Promise<string> => {
-      let timer: any;
-      const timeoutPromise = new Promise<string>((resolve) => {
-        timer = setTimeout(() => resolve(''), timeoutMs);
-      });
+    const isValidIp = (ip: string): boolean => {
+      if (!ip || typeof ip !== 'string') return false;
+      const t = ip.trim();
+      if (/^(?:[0-9]{1,3}\.){3}[0-9]{1,3}$/.test(t)) {
+        const parts = t.split('.').map(Number);
+        return parts.every((p) => p >= 0 && p <= 255);
+      }
+      return /^([0-9a-fA-F]{1,4}:){1,7}[0-9a-fA-F]{1,4}$/.test(t);
+    };
 
-      const networkPromise = (async (): Promise<string> => {
-        try {
-          const res = await fetch(url);
-          if (!res.ok) return '';
-          const data = await res.json();
-          return (data?.ip || data?.data?.ip || '').trim();
-        } catch {
-          return '';
-        }
-      })();
-
+    const fetchSingle = async (url: string, isJson: boolean, jsonKey?: string): Promise<string> => {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 2200);
       try {
-        return await Promise.race([networkPromise, timeoutPromise]);
+        const cacheBuster = `cb=${Date.now()}_${Math.random().toString(36).substring(2, 8)}`;
+        const separator = url.includes('?') ? '&' : '?';
+        const targetUrl = `${url}${separator}${cacheBuster}`;
+
+        const res = await fetch(targetUrl, {
+          method: 'GET',
+          headers: {
+            'Cache-Control': 'no-cache, no-store, must-revalidate',
+            Pragma: 'no-cache',
+            Expires: '0',
+          },
+          signal: controller.signal,
+        });
+
+        if (!res.ok) return '';
+        let resolvedIp = '';
+        if (isJson) {
+          const data = await res.json();
+          resolvedIp = (jsonKey ? data?.[jsonKey] : data?.ip || data?.data?.ip || data?.query || '') || '';
+        } else {
+          resolvedIp = await res.text();
+        }
+        resolvedIp = resolvedIp.trim();
+        return isValidIp(resolvedIp) ? resolvedIp : '';
       } catch {
         return '';
       } finally {
@@ -389,24 +412,50 @@ export const attendanceService = {
       }
     };
 
-    // 1. Try api.ipify.org
-    let ip = await fetchWithTimeout('https://api.ipify.org?format=json', 3000);
-    if (ip) return ip;
-
-    // 2. Try backend /attendance/my-ip if apiUrl is available
+    // 1. Authoritative: Ask the backend directly what IP it sees for this device
     if (apiUrl) {
       const cleanUrl = apiUrl.endsWith('/') ? apiUrl.slice(0, -1) : apiUrl;
-      ip = await fetchWithTimeout(`${cleanUrl}/attendance/my-ip`, 3000);
-      if (ip) return ip;
+      try {
+        const backendIp = await fetchSingle(`${cleanUrl}/attendance/my-ip`, true, 'ip');
+        if (backendIp) return backendIp;
+        const publicFallback = await fetchSingle(`${cleanUrl}/attendance/ip`, true, 'ip');
+        if (publicFallback) return publicFallback;
+      } catch {}
     }
 
-    // 3. Fallback to api64.ipify.org
-    ip = await fetchWithTimeout('https://api64.ipify.org?format=json', 3000);
-    if (ip) return ip;
+    // 2. Parallel fast race across reliable public IP echo services (if backend is direct/unreachable)
+    const resolvers = [
+      fetchSingle('https://api.seeip.org/json', true, 'ip'),
+      fetchSingle('https://api.ipify.org?format=json', true, 'ip'),
+      fetchSingle('https://api64.ipify.org?format=json', true, 'ip'),
+      fetchSingle('https://checkip.amazonaws.com', false),
+      fetchSingle('https://icanhazip.com', false),
+    ];
 
-    // 4. Fallback to ipapi.co
-    ip = await fetchWithTimeout('https://ipapi.co/json/', 3000);
-    return ip || '';
+    try {
+      const winner = await new Promise<string>((resolve) => {
+        let pending = resolvers.length;
+        for (const p of resolvers) {
+          p.then((ip) => {
+            if (ip) {
+              resolve(ip);
+            } else {
+              pending -= 1;
+              if (pending === 0) resolve('');
+            }
+          }).catch(() => {
+            pending -= 1;
+            if (pending === 0) resolve('');
+          });
+        }
+      });
+
+      if (winner) return winner;
+    } catch {
+      // Fall through
+    }
+
+    return '';
   },
 
   calculateStats(

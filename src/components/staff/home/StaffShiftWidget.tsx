@@ -23,6 +23,7 @@ import { hapticFeedback } from '../../../utils/haptics';
 interface StaffShiftWidgetProps {
   userName?: string;
   ipAddress?: string;
+  onRefreshIp?: () => void;
   currentDateDisplay: string;
   selectedMarkMode: string;
   allowedModes: string[];
@@ -38,6 +39,8 @@ interface StaffShiftWidgetProps {
 
 export const StaffShiftWidget: React.FC<StaffShiftWidgetProps> = ({
   userName,
+  ipAddress,
+  onRefreshIp,
   currentDateDisplay,
   selectedMarkMode,
   allowedModes = [],
@@ -206,28 +209,54 @@ export const StaffShiftWidget: React.FC<StaffShiftWidgetProps> = ({
           </View>
         </View>
 
-        {/* Mode Selector Pill (Tap to Switch Mode) */}
-        <TouchableOpacity
-          style={[
-            styles.modePill,
-            {
-              backgroundColor: isDark ? 'rgba(99,102,241,0.12)' : '#eef2ff',
-              borderColor: isDark ? 'rgba(99,102,241,0.28)' : '#c7d2fe',
-            },
-          ]}
-          onPress={() => setModeModalVisible(true)}
-          activeOpacity={0.7}
-        >
-          <Feather
-            name={getModeIcon(selectedMarkMode)}
-            size={11}
-            color="#6366f1"
-          />
-          <Text style={[styles.modePillText, { color: '#4f46e5' }]}>
-            {getModeLabel(selectedMarkMode)}
-          </Text>
-          <Feather name="chevron-down" size={10} color="#4f46e5" />
-        </TouchableOpacity>
+        {/* Right Action Group: Live Network IP (if Wi-Fi Mode) + Mode Selector */}
+        <View style={styles.headerRightGroup}>
+          {selectedMarkMode === 'IP_BASED' && (
+            <TouchableOpacity
+              style={[
+                styles.ipPill,
+                {
+                  backgroundColor: isDark ? 'rgba(59,130,246,0.1)' : '#eff6ff',
+                  borderColor: isDark ? 'rgba(59,130,246,0.25)' : '#bfdbfe',
+                },
+              ]}
+              onPress={onRefreshIp}
+              activeOpacity={0.7}
+            >
+              <Feather name="wifi" size={10} color="#3b82f6" />
+              <Text
+                style={[styles.ipPillText, { color: isDark ? '#93c5fd' : '#1d4ed8' }]}
+                numberOfLines={1}
+              >
+                {ipAddress && ipAddress !== 'Detecting...' ? ipAddress : 'Detecting...'}
+              </Text>
+              <Feather name="refresh-cw" size={9} color="#3b82f6" />
+            </TouchableOpacity>
+          )}
+
+          {/* Mode Selector Pill (Tap to Switch Mode) */}
+          <TouchableOpacity
+            style={[
+              styles.modePill,
+              {
+                backgroundColor: isDark ? 'rgba(99,102,241,0.12)' : '#eef2ff',
+                borderColor: isDark ? 'rgba(99,102,241,0.28)' : '#c7d2fe',
+              },
+            ]}
+            onPress={() => setModeModalVisible(true)}
+            activeOpacity={0.7}
+          >
+            <Feather
+              name={getModeIcon(selectedMarkMode)}
+              size={11}
+              color="#6366f1"
+            />
+            <Text style={[styles.modePillText, { color: '#4f46e5' }]}>
+              {getModeLabel(selectedMarkMode)}
+            </Text>
+            <Feather name="chevron-down" size={10} color="#4f46e5" />
+          </TouchableOpacity>
+        </View>
       </View>
 
       {/* 2. Direct Main Content (No Card Container): Status & Timings on Left, Tactile Dial on Right */}
@@ -559,6 +588,26 @@ const styles = StyleSheet.create({
     fontSize: 9,
     fontWeight: '800',
     letterSpacing: 0.3,
+  },
+  headerRightGroup: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  ipPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 7,
+    paddingVertical: 3.5,
+    borderRadius: 12,
+    borderWidth: 1,
+    maxWidth: 145,
+  },
+  ipPillText: {
+    fontSize: 10,
+    fontWeight: '700',
+    letterSpacing: 0.1,
   },
   modePill: {
     flexDirection: 'row',

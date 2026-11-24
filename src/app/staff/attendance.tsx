@@ -80,7 +80,7 @@ export default function StaffAttendanceScreen() {
   // Configuration & policies
   const [employeeConfig, setEmployeeConfig] = useState<EmployeeAttendanceConfig>({
     attendanceRequired: true,
-    allowedModes: ['IP_BASED', 'GEO_FENCE', 'FIELD_LOCATION'],
+    allowedModes: ['IP_BASED', 'GEO_FENCE'],
     defaultMode: 'IP_BASED',
     useEmployeeShift: false,
   });
@@ -197,15 +197,28 @@ export default function StaffAttendanceScreen() {
     hapticFeedback.punchIn();
     setActionLoading(true);
     try {
-      let liveIp = currentIp;
-      if (selectedMode === 'IP_BASED' || !liveIp || liveIp === 'Offline') {
+      let liveIp = '';
+      if (selectedMode === 'IP_BASED') {
         try {
           const fresh = await attendanceService.fetchPublicIp(apiUrl);
-          if (fresh && fresh !== 'Offline') {
+          if (fresh) {
             liveIp = fresh;
             setCurrentIp(fresh);
           }
         } catch {}
+
+        if (!liveIp) {
+          try {
+            await new Promise((resolve) => setTimeout(resolve, 350));
+            const retry = await attendanceService.fetchPublicIp(apiUrl);
+            if (retry) {
+              liveIp = retry;
+              setCurrentIp(retry);
+            }
+          } catch {}
+        }
+      } else {
+        liveIp = currentIp && currentIp !== 'Offline' && currentIp !== 'Detecting...' ? currentIp : '';
       }
 
       let locationPayload: any = {};
@@ -260,15 +273,28 @@ export default function StaffAttendanceScreen() {
     hapticFeedback.punchOut();
     setActionLoading(true);
     try {
-      let liveIp = currentIp;
-      if (selectedMode === 'IP_BASED' || !liveIp || liveIp === 'Offline') {
+      let liveIp = '';
+      if (selectedMode === 'IP_BASED') {
         try {
           const fresh = await attendanceService.fetchPublicIp(apiUrl);
-          if (fresh && fresh !== 'Offline') {
+          if (fresh) {
             liveIp = fresh;
             setCurrentIp(fresh);
           }
         } catch {}
+
+        if (!liveIp) {
+          try {
+            await new Promise((resolve) => setTimeout(resolve, 350));
+            const retry = await attendanceService.fetchPublicIp(apiUrl);
+            if (retry) {
+              liveIp = retry;
+              setCurrentIp(retry);
+            }
+          } catch {}
+        }
+      } else {
+        liveIp = currentIp && currentIp !== 'Offline' && currentIp !== 'Detecting...' ? currentIp : '';
       }
 
       let locationPayload: any = {};

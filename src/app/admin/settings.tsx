@@ -157,12 +157,28 @@ export default function AdminSettingsScreen() {
   };
 
   const handleItemPress = (item: AdminMenuItem, categoryName: string) => {
-    if (item.id === 'attendance') {
-      router.push('/staff/attendance' as any);
+    if (item.id === 'attendance' || item.to === '/admin/attendance') {
+      router.push('/admin/attendance' as any);
       return;
     }
     if (item.id === 'referrals' || item.to === '/admin/referrals') {
       router.push('/admin/referrals' as any);
+      return;
+    }
+    if (item.id === 'reimbursements' || item.to === '/admin/reimbursements') {
+      router.push('/admin/reimbursements' as any);
+      return;
+    }
+    if (item.id === 'leaves' || item.to === '/admin/leaves') {
+      router.push('/admin/leaves' as any);
+      return;
+    }
+    if (item.id === 'assets' || item.to === '/admin/assets') {
+      router.push('/admin/assets' as any);
+      return;
+    }
+    if (item.id === 'grievance' || item.id === 'grievances' || item.to === '/admin/grievances') {
+      router.push('/admin/grievances' as any);
       return;
     }
     if (item.to) {
@@ -173,7 +189,12 @@ export default function AdminSettingsScreen() {
         item.to === '/admin/crm' ||
         item.to === '/admin/penalties' ||
         item.to === '/admin/penalty' ||
-        item.to === '/admin/referrals'
+        item.to === '/admin/referrals' ||
+        item.to === '/admin/reimbursements' ||
+        item.to === '/admin/leaves' ||
+        item.to === '/admin/assets' ||
+        item.to === '/admin/attendance' ||
+        item.to === '/admin/grievances'
       ) {
         router.push(item.to === '/admin/penalties' ? ('/admin/penalty' as any) : (item.to as any));
         return;
@@ -417,7 +438,7 @@ export default function AdminSettingsScreen() {
                   />
                 </View>
 
-                {/* Title & Subtitle Column */}
+                {/* Title Column */}
                 <View style={styles.titleCol}>
                   <Text
                     style={[
@@ -428,14 +449,6 @@ export default function AdminSettingsScreen() {
                   >
                     {item.label}
                   </Text>
-                  {item.subtitle ? (
-                    <Text
-                      style={[styles.itemSubtitle, { color: theme.textSecondary }]}
-                      numberOfLines={1}
-                    >
-                      {item.subtitle}
-                    </Text>
-                  ) : null}
                 </View>
 
                 {/* Right Side: Badge Pill, Value, Dot, Chevron */}
