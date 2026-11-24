@@ -219,11 +219,15 @@ export default function AdminEmployeesScreen() {
 
   // Status Toggle
   const handleToggleStatus = (emp: AdminEmployee) => {
-    setSelectedViewEmp(null);
     if (emp.status === 'ACTIVE') {
-      setTimeout(() => {
+      if (selectedViewEmp) {
+        setSelectedViewEmp(null);
+        setTimeout(() => {
+          setDeactivationEmp(emp);
+        }, Platform.OS === 'ios' ? 250 : 80);
+      } else {
         setDeactivationEmp(emp);
-      }, Platform.OS === 'ios' ? 250 : 80);
+      }
     } else {
       Alert.alert(
         'Activate Employee',
@@ -1076,8 +1080,10 @@ export default function AdminEmployeesScreen() {
         token={token || ''}
         onEdit={(emp) => {
           setSelectedViewEmp(null);
-          setFormModalEmp(emp);
-          setFormModalOpen(true);
+          setTimeout(() => {
+            setFormModalEmp(emp);
+            setFormModalOpen(true);
+          }, Platform.OS === 'ios' ? 250 : 80);
         }}
         onToggleStatus={(emp) => {
           handleToggleStatus(emp);
