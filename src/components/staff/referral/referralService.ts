@@ -82,6 +82,64 @@ export const referralService = {
     return [];
   },
 
+  // Fetch all company referrals (Admin / HR)
+  async fetchAllReferrals(
+    apiUrl: string,
+    token: string,
+    statusFilter?: string
+  ): Promise<ReferralCandidate[]> {
+    const cleanUrl = apiUrl.replace(/\/+$/, '');
+    let endpoint = `${cleanUrl}/referrals`;
+    if (statusFilter && statusFilter !== 'ALL') {
+      endpoint += `?status=${encodeURIComponent(statusFilter)}`;
+    }
+
+    const res = await fetch(endpoint, {
+      headers: {
+        ...authHeaders(token),
+        'Content-Type': 'application/json',
+      },
+    });
+
+    const data = await res.json();
+    if (!res.ok) {
+      throw new Error(data?.message || 'Failed to fetch all referrals');
+    }
+
+    if (data.success && Array.isArray(data.data)) {
+      return data.data;
+    }
+    if (Array.isArray(data)) {
+      return data;
+    }
+    return [];
+  },
+
+  // Update referral status (Admin / HR)
+  async updateReferralStatus(
+    apiUrl: string,
+    token: string,
+    id: string,
+    status: ReferralStatus | string,
+    notes?: string
+  ): Promise<any> {
+    const cleanUrl = apiUrl.replace(/\/+$/, '');
+    const res = await fetch(`${cleanUrl}/referrals/${id}`, {
+      method: 'PATCH',
+      headers: {
+        ...authHeaders(token),
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ status, notes }),
+    });
+
+    const data = await res.json();
+    if (!res.ok) {
+      throw new Error(data?.message || 'Failed to update referral status');
+    }
+    return data;
+  },
+
   // Submit a new candidate referral (supports resume file via uploadMultipart)
   async createReferral(
     apiUrl: string,

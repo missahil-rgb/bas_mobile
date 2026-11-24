@@ -287,6 +287,12 @@ export const registerForPushNotificationsAsync = async (): Promise<string | null
   if (Platform.OS === 'web') return null;
 
   try {
+    // Expo Go does not support remote push tokens on Android
+    if (Constants.appOwnership === 'expo') {
+      console.log('[Push] Running inside Expo Go: remote push token generation skipped safely.');
+      return null;
+    }
+
     await setupNotificationChannels();
 
     const { status: existingStatus } = await Notifications.getPermissionsAsync();
