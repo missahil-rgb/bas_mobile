@@ -812,9 +812,9 @@ const styles = StyleSheet.create({
     borderTopLeftRadius: 28,
     borderTopRightRadius: 28,
     borderTopWidth: 1,
-    maxHeight: '88%',
+    height: '90%',
+    maxHeight: '90%',
     paddingBottom: Platform.OS === 'ios' ? 36 : 24,
-    overflow: 'hidden',
   },
   handleWrap: {
     alignItems: 'center',

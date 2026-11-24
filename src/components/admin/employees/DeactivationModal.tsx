@@ -526,9 +526,9 @@ const styles = StyleSheet.create({
     borderTopLeftRadius: 28,
     borderTopRightRadius: 28,
     borderTopWidth: 1,
-    maxHeight: '88%',
-    paddingBottom: Platform.OS === 'ios' ? 36 : 24,
-    overflow: 'hidden',
+    height: '90%',
+    maxHeight: '90%',
+    paddingBottom: Platform.OS === 'ios' ? 24 : 16,
   },
   handleWrap: {
     alignItems: 'center',
