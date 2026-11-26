@@ -189,6 +189,42 @@ export default function AdminSettingsScreen() {
       router.push('/admin/grievances' as any);
       return;
     }
+    if (item.id === 'payroll' || item.to === '/admin/payroll') {
+      router.push('/admin/payroll' as any);
+      return;
+    }
+    if (item.id === 'roles' || item.to === '/admin/roles') {
+      router.push('/admin/roles' as any);
+      return;
+    }
+    if (item.id === 'ip-mgmt' || item.to === '/admin/attendance-controls') {
+      router.push('/admin/attendance-controls' as any);
+      return;
+    }
+    if (item.id === 'holidays' || item.to === '/admin/holidays') {
+      router.push('/admin/holidays' as any);
+      return;
+    }
+    if (item.id === 'tally-sync' || item.to === '/admin/tally') {
+      router.push('/admin/tally' as any);
+      return;
+    }
+    if (item.id === 'notifications' || item.to === '/admin/notifications') {
+      router.push('/admin/notifications' as any);
+      return;
+    }
+    if (item.id === 'help' || item.to === '/admin/help') {
+      router.push('/admin/help' as any);
+      return;
+    }
+    if (item.id === 'complaints' || item.to === '/admin/complaints') {
+      router.push('/admin/complaints' as any);
+      return;
+    }
+    if (item.id === 'payments' || item.to === '/admin/payments') {
+      router.push('/admin/payments' as any);
+      return;
+    }
     if (item.to) {
       if (
         item.to === '/admin' ||
@@ -197,7 +233,16 @@ export default function AdminSettingsScreen() {
         item.to === '/admin/crm' ||
         item.to === '/admin/penalties' ||
         item.to === '/admin/penalty' ||
-        item.to === '/admin/referrals'
+        item.to === '/admin/referrals' ||
+        item.to === '/admin/payroll' ||
+        item.to === '/admin/roles' ||
+        item.to === '/admin/attendance-controls' ||
+        item.to === '/admin/holidays' ||
+        item.to === '/admin/tally' ||
+        item.to === '/admin/notifications' ||
+        item.to === '/admin/help' ||
+        item.to === '/admin/complaints' ||
+        item.to === '/admin/payments'
       ) {
         router.push(item.to as any);
         return;

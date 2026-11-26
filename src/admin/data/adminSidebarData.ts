@@ -108,13 +108,12 @@ export const ADMIN_MENU_STRUCTURE: AdminMenuCategory[] = [
     category: 'System',
     icon: 'cpu',
     items: [
-      { id: 'roles', label: 'Roles & Permissions', subtitle: 'RBAC capability tags & module access', icon: 'shield', to: '/admin/settings', badge: 'Security' },
-      { id: 'ip-mgmt', label: 'Attendance Controls', subtitle: 'Allowed IP ranges & office Wi-Fi rules', icon: 'wifi', to: '/admin/settings' },
-      { id: 'notifications', label: 'Notifications', subtitle: 'Trigger rules, SMS & email templates', icon: 'bell', to: '/admin/settings' },
-      { id: 'tally-sync', label: 'Tally Connections', subtitle: 'Tally XML / ODBC real-time sync server', icon: 'server', to: '/admin/settings' },
+      { id: 'roles', label: 'Roles & Permissions', subtitle: 'RBAC capability tags & module access', icon: 'shield', to: '/admin/roles', badge: 'Security' },
+      { id: 'ip-mgmt', label: 'Attendance Controls', subtitle: 'Allowed IP ranges & office Wi-Fi rules', icon: 'wifi', to: '/admin/attendance-controls' },
+      { id: 'notifications', label: 'Notifications', subtitle: 'Trigger rules, SMS & email templates', icon: 'bell', to: '/admin/notifications' },
+      { id: 'tally-sync', label: 'Tally Connections', subtitle: 'Tally XML / ODBC real-time sync server', icon: 'server', to: '/admin/tally' },
       { id: 'gst-api', label: 'GST API Tracker', subtitle: 'GSP quota consumption & rate limits', icon: 'activity', to: '/admin/settings' },
-      { id: 'holidays', label: 'Holidays', subtitle: 'Company declared gazetted calendar', icon: 'sun', to: '/admin/settings' },
-      { id: 'profile', label: 'My Profile', subtitle: 'Super admin security credentials', icon: 'user', to: '/admin/settings' },
+      { id: 'holidays', label: 'Holidays', subtitle: 'Company declared gazetted calendar', icon: 'sun', to: '/admin/holidays' },
     ],
   },
 ];

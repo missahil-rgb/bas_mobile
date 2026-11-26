@@ -66,7 +66,23 @@ export const AdminSidebarModal: React.FC<AdminSidebarModalProps> = ({
         item.to === '/admin/employees' ||
         item.to === '/admin/approvals' ||
         item.to === '/admin/crm' ||
-        item.to === '/admin/settings'
+        item.to === '/admin/settings' ||
+        item.to === '/admin/roles' ||
+        item.to === '/admin/payroll' ||
+        item.to === '/admin/referrals' ||
+        item.to === '/admin/leaves' ||
+        item.to === '/admin/attendance' ||
+        item.to === '/admin/penalties' ||
+        item.to === '/admin/reimbursements' ||
+        item.to === '/admin/assets' ||
+        item.to === '/admin/grievances' ||
+        item.to === '/admin/attendance-controls' ||
+        item.to === '/admin/holidays' ||
+        item.to === '/admin/tally' ||
+        item.to === '/admin/notifications' ||
+        item.to === '/admin/help' ||
+        item.to === '/admin/complaints' ||
+        item.to === '/admin/payments'
       ) {
         router.push(item.to as any);
         return;
