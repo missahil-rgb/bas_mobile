@@ -157,6 +157,14 @@ export default function AdminSettingsScreen() {
   };
 
   const handleItemPress = (item: AdminMenuItem, categoryName: string) => {
+    if (item.id === 'departments' || item.to === '/admin/departments') {
+      router.push('/admin/departments' as any);
+      return;
+    }
+    if (item.id === 'users' || item.to === '/admin/users') {
+      router.push('/admin/users' as any);
+      return;
+    }
     if (item.id === 'attendance' || item.to === '/admin/attendance') {
       router.push('/admin/attendance' as any);
       return;
@@ -682,15 +690,8 @@ export default function AdminSettingsScreen() {
                       targetTo === '/admin/crm' ||
                       targetTo === '/admin/penalties' ||
                       targetTo === '/admin/referrals' ||
-                      targetTo === '/admin/payroll' ||
-                      targetTo === '/admin/roles' ||
-                      targetTo === '/admin/attendance-controls' ||
-                      targetTo === '/admin/holidays' ||
-                      targetTo === '/admin/tally' ||
-                      targetTo === '/admin/notifications' ||
-                      targetTo === '/admin/help' ||
-                      targetTo === '/admin/complaints' ||
-                      targetTo === '/admin/payments'
+                      targetTo === '/admin/users' ||
+                      targetTo === '/admin/departments'
                     ) {
                       router.push(targetTo as any);
                       return;
@@ -706,15 +707,8 @@ export default function AdminSettingsScreen() {
                     activeModule.item.to === '/admin/crm' ||
                     activeModule.item.to === '/admin/penalties' ||
                     activeModule.item.to === '/admin/referrals' ||
-                    activeModule.item.to === '/admin/payroll' ||
-                    activeModule.item.to === '/admin/roles' ||
-                    activeModule.item.to === '/admin/attendance-controls' ||
-                    activeModule.item.to === '/admin/holidays' ||
-                    activeModule.item.to === '/admin/tally' ||
-                    activeModule.item.to === '/admin/notifications' ||
-                    activeModule.item.to === '/admin/help' ||
-                    activeModule.item.to === '/admin/complaints' ||
-                    activeModule.item.to === '/admin/payments'
+                    activeModule.item.to === '/admin/users' ||
+                    activeModule.item.to === '/admin/departments'
                   ) ? 'Open Module' : 'Close'}
                 </Text>
               </TouchableOpacity>

@@ -142,7 +142,7 @@ export default function AdminTabLayout() {
         }}
       />
       <Tabs.Screen
-        name="payroll"
+        name="users"
         options={{
           tabBarItemStyle: { display: 'none' },
           tabBarButton: () => null,
@@ -150,63 +150,7 @@ export default function AdminTabLayout() {
         }}
       />
       <Tabs.Screen
-        name="roles"
-        options={{
-          tabBarItemStyle: { display: 'none' },
-          tabBarButton: () => null,
-          tabBarStyle: { display: 'none' },
-        }}
-      />
-      <Tabs.Screen
-        name="attendance-controls"
-        options={{
-          tabBarItemStyle: { display: 'none' },
-          tabBarButton: () => null,
-          tabBarStyle: { display: 'none' },
-        }}
-      />
-      <Tabs.Screen
-        name="holidays"
-        options={{
-          tabBarItemStyle: { display: 'none' },
-          tabBarButton: () => null,
-          tabBarStyle: { display: 'none' },
-        }}
-      />
-      <Tabs.Screen
-        name="tally"
-        options={{
-          tabBarItemStyle: { display: 'none' },
-          tabBarButton: () => null,
-          tabBarStyle: { display: 'none' },
-        }}
-      />
-      <Tabs.Screen
-        name="notifications"
-        options={{
-          tabBarItemStyle: { display: 'none' },
-          tabBarButton: () => null,
-          tabBarStyle: { display: 'none' },
-        }}
-      />
-      <Tabs.Screen
-        name="help"
-        options={{
-          tabBarItemStyle: { display: 'none' },
-          tabBarButton: () => null,
-          tabBarStyle: { display: 'none' },
-        }}
-      />
-      <Tabs.Screen
-        name="complaints"
-        options={{
-          tabBarItemStyle: { display: 'none' },
-          tabBarButton: () => null,
-          tabBarStyle: { display: 'none' },
-        }}
-      />
-      <Tabs.Screen
-        name="payments"
+        name="departments"
         options={{
           tabBarItemStyle: { display: 'none' },
           tabBarButton: () => null,

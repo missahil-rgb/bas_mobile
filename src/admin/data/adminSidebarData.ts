@@ -28,7 +28,7 @@ export const ADMIN_MENU_STRUCTURE: AdminMenuCategory[] = [
     category: 'Management',
     icon: 'layers',
     items: [
-      { id: 'users', label: 'Users & Access', subtitle: 'System login accounts & credentials', icon: 'users', to: '/admin/users' },
+      { id: 'users', label: 'Users Management', subtitle: 'System login accounts & credentials', icon: 'users', to: '/admin/users' },
       { id: 'employees', label: 'Employee Directory', subtitle: 'Staff profiles, designations & records', icon: 'briefcase', to: '/admin/employees', badge: 'Active' },
       { id: 'departments', label: 'Departments', subtitle: 'GST, Audit, Accounts, IT & HR units', icon: 'layers', to: '/admin/departments' },
       { id: 'clients', label: 'Client Portfolio', subtitle: 'Corporate accounts & active GSTINs', icon: 'globe', to: '/admin/clients' },
