@@ -157,6 +157,14 @@ export default function AdminSettingsScreen() {
   };
 
   const handleItemPress = (item: AdminMenuItem, categoryName: string) => {
+    if (item.id === 'departments' || item.to === '/admin/departments') {
+      router.push('/admin/departments' as any);
+      return;
+    }
+    if (item.id === 'users' || item.to === '/admin/users') {
+      router.push('/admin/users' as any);
+      return;
+    }
     if (item.id === 'attendance' || item.to === '/admin/attendance') {
       router.push('/admin/attendance' as any);
       return;
@@ -636,7 +644,9 @@ export default function AdminSettingsScreen() {
                       targetTo === '/admin/approvals' ||
                       targetTo === '/admin/crm' ||
                       targetTo === '/admin/penalties' ||
-                      targetTo === '/admin/referrals'
+                      targetTo === '/admin/referrals' ||
+                      targetTo === '/admin/users' ||
+                      targetTo === '/admin/departments'
                     ) {
                       router.push(targetTo as any);
                       return;
@@ -651,7 +661,9 @@ export default function AdminSettingsScreen() {
                     activeModule.item.to === '/admin/approvals' ||
                     activeModule.item.to === '/admin/crm' ||
                     activeModule.item.to === '/admin/penalties' ||
-                    activeModule.item.to === '/admin/referrals'
+                    activeModule.item.to === '/admin/referrals' ||
+                    activeModule.item.to === '/admin/users' ||
+                    activeModule.item.to === '/admin/departments'
                   ) ? 'Open Module' : 'Close'}
                 </Text>
               </TouchableOpacity>
