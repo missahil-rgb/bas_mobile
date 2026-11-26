@@ -21,6 +21,7 @@ import { useTheme } from '../../hooks/useTheme';
 import { useAuth } from '../../context/AuthContext';
 import { SkeletonLoader } from '../../components/common';
 import { DateRangeCalendar, DateRange } from '../../components/common/DateRangeCalendar';
+import { hapticFeedback } from '../../utils/haptics';
 import {
   AdminEmployee,
   AdminDepartment,
@@ -883,7 +884,10 @@ export default function AdminEmployeesScreen() {
                     {/* Entire Card Body is Clickable to View Employee Details */}
                     <TouchableOpacity
                       activeOpacity={0.7}
-                      onPress={() => setSelectedViewEmp(emp)}
+                      onPress={() => {
+                        hapticFeedback.selection();
+                        setSelectedViewEmp(emp);
+                      }}
                       style={styles.cardMainTouch}
                     >
                       {/* Card Top Row */}
@@ -919,11 +923,19 @@ export default function AdminEmployeesScreen() {
                             </Text>
                           </View>
 
-                          {/* Name & Role (Tick sign removed) */}
+                          {/* Name & Role (Clickable with inline chevron indicator) */}
                           <View style={styles.nameBox}>
-                            <Text style={[styles.cardName, { color: theme.text }]} numberOfLines={1}>
-                              {fullName}
-                            </Text>
+                            <View style={styles.nameRow}>
+                              <Text style={[styles.cardName, { color: theme.text }]} numberOfLines={1}>
+                                {fullName}
+                              </Text>
+                              <Feather
+                                name="chevron-right"
+                                size={14}
+                                color={isDark ? '#6b7280' : '#94a3b8'}
+                                style={{ marginLeft: 3, marginTop: 2 }}
+                              />
+                            </View>
                             <Text style={[styles.cardRole, { color: theme.textSecondary }]} numberOfLines={1}>
                               {emp.designation || 'Staff'} • {deptName}
                             </Text>
