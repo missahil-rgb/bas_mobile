@@ -7,6 +7,12 @@ import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../context/ThemeContext';
 import { LiquidGlassTabBar } from '../../components/navigation/LiquidGlassTabBar';
 
+const HIDDEN_TAB_OPTIONS = {
+  tabBarItemStyle: { display: 'none' as const },
+  tabBarButton: () => null,
+  tabBarStyle: { display: 'none' as const },
+};
+
 export default function AdminTabLayout() {
   const { isAuthenticated, isLoading, portal } = useAuth();
   const { theme, isDark } = useTheme();
@@ -85,78 +91,25 @@ export default function AdminTabLayout() {
           ),
         }}
       />
-      <Tabs.Screen
-        name="penalties"
-        options={{
-          tabBarItemStyle: { display: 'none' },
-          tabBarButton: () => null,
-          tabBarStyle: { display: 'none' },
-        }}
-      />
-      <Tabs.Screen
-        name="referrals"
-        options={{
-          tabBarItemStyle: { display: 'none' },
-          tabBarButton: () => null,
-          tabBarStyle: { display: 'none' },
-        }}
-      />
-      <Tabs.Screen
-        name="reimbursements"
-        options={{
-          tabBarItemStyle: { display: 'none' },
-          tabBarButton: () => null,
-          tabBarStyle: { display: 'none' },
-        }}
-      />
-      <Tabs.Screen
-        name="leaves"
-        options={{
-          tabBarItemStyle: { display: 'none' },
-          tabBarButton: () => null,
-          tabBarStyle: { display: 'none' },
-        }}
-      />
-      <Tabs.Screen
-        name="assets"
-        options={{
-          tabBarItemStyle: { display: 'none' },
-          tabBarButton: () => null,
-          tabBarStyle: { display: 'none' },
-        }}
-      />
-      <Tabs.Screen
-        name="attendance"
-        options={{
-          tabBarItemStyle: { display: 'none' },
-          tabBarButton: () => null,
-          tabBarStyle: { display: 'none' },
-        }}
-      />
-      <Tabs.Screen
-        name="grievances"
-        options={{
-          tabBarItemStyle: { display: 'none' },
-          tabBarButton: () => null,
-          tabBarStyle: { display: 'none' },
-        }}
-      />
-      <Tabs.Screen
-        name="users"
-        options={{
-          tabBarItemStyle: { display: 'none' },
-          tabBarButton: () => null,
-          tabBarStyle: { display: 'none' },
-        }}
-      />
-      <Tabs.Screen
-        name="departments"
-        options={{
-          tabBarItemStyle: { display: 'none' },
-          tabBarButton: () => null,
-          tabBarStyle: { display: 'none' },
-        }}
-      />
+      <Tabs.Screen name="penalties" options={HIDDEN_TAB_OPTIONS} />
+      <Tabs.Screen name="referrals" options={HIDDEN_TAB_OPTIONS} />
+      <Tabs.Screen name="reimbursements" options={HIDDEN_TAB_OPTIONS} />
+      <Tabs.Screen name="leaves" options={HIDDEN_TAB_OPTIONS} />
+      <Tabs.Screen name="assets" options={HIDDEN_TAB_OPTIONS} />
+      <Tabs.Screen name="attendance" options={HIDDEN_TAB_OPTIONS} />
+      <Tabs.Screen name="grievances" options={HIDDEN_TAB_OPTIONS} />
+      <Tabs.Screen name="users" options={HIDDEN_TAB_OPTIONS} />
+      <Tabs.Screen name="departments" options={HIDDEN_TAB_OPTIONS} />
+      <Tabs.Screen name="payroll" options={HIDDEN_TAB_OPTIONS} />
+      <Tabs.Screen name="roles" options={HIDDEN_TAB_OPTIONS} />
+      <Tabs.Screen name="attendance-controls" options={HIDDEN_TAB_OPTIONS} />
+      <Tabs.Screen name="holidays" options={HIDDEN_TAB_OPTIONS} />
+      <Tabs.Screen name="tally" options={HIDDEN_TAB_OPTIONS} />
+      <Tabs.Screen name="notifications" options={HIDDEN_TAB_OPTIONS} />
+      <Tabs.Screen name="help" options={HIDDEN_TAB_OPTIONS} />
+      <Tabs.Screen name="complaints" options={HIDDEN_TAB_OPTIONS} />
+      <Tabs.Screen name="payments" options={HIDDEN_TAB_OPTIONS} />
+      <Tabs.Screen name="parcels" options={HIDDEN_TAB_OPTIONS} />
     </Tabs>
   );
 }

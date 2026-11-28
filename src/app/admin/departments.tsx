@@ -104,6 +104,15 @@ export default function AdminDepartmentsScreen() {
     loadAllData();
   }, [loadAllData]);
 
+  const handleBack = useCallback(() => {
+    hapticFeedback.selection();
+    if (router.canGoBack()) {
+      router.back();
+    } else {
+      router.replace('/admin/settings' as any);
+    }
+  }, [router]);
+
   // Hardware Back Handler for Android
   useEffect(() => {
     const onBackPress = () => {
@@ -127,22 +136,13 @@ export default function AdminDepartmentsScreen() {
         setSelectedDepartment(null);
         return true;
       }
-      router.back();
+      handleBack();
       return true;
     };
 
     const sub = BackHandler.addEventListener('hardwareBackPress', onBackPress);
     return () => sub.remove();
-  }, [addMemberModalVisible, deleteModalVisible, viewSheetVisible, formModalVisible, router]);
-
-  const handleBack = () => {
-    hapticFeedback.selection();
-    if (router.canGoBack()) {
-      router.back();
-    } else {
-      router.replace('/admin/settings' as any);
-    }
-  };
+  }, [addMemberModalVisible, deleteModalVisible, viewSheetVisible, formModalVisible, handleBack]);
 
   // Compute live department stats for the Penalties-style grid header
   const stats: DepartmentStats = useMemo(() => {

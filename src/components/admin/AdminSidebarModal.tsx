@@ -17,7 +17,11 @@ import { Brand } from '../../constants/theme';
 import { COMPANY_NAME } from '../../config/api';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../hooks/useTheme';
-import { ADMIN_MENU_STRUCTURE, AdminMenuItem } from '../../admin/data/adminSidebarData';
+import {
+  ADMIN_MENU_STRUCTURE,
+  AdminMenuItem,
+  isImplementedAdminRoute,
+} from '../../admin/data/adminSidebarData';
 
 interface AdminSidebarModalProps {
   visible: boolean;
@@ -60,33 +64,9 @@ export const AdminSidebarModal: React.FC<AdminSidebarModalProps> = ({
 
   const handleItemPress = (item: AdminMenuItem) => {
     onClose();
-    if (item.to) {
-      if (
-        item.to === '/admin' ||
-        item.to === '/admin/employees' ||
-        item.to === '/admin/approvals' ||
-        item.to === '/admin/crm' ||
-        item.to === '/admin/settings' ||
-        item.to === '/admin/roles' ||
-        item.to === '/admin/payroll' ||
-        item.to === '/admin/referrals' ||
-        item.to === '/admin/leaves' ||
-        item.to === '/admin/attendance' ||
-        item.to === '/admin/penalties' ||
-        item.to === '/admin/reimbursements' ||
-        item.to === '/admin/assets' ||
-        item.to === '/admin/grievances' ||
-        item.to === '/admin/attendance-controls' ||
-        item.to === '/admin/holidays' ||
-        item.to === '/admin/tally' ||
-        item.to === '/admin/notifications' ||
-        item.to === '/admin/help' ||
-        item.to === '/admin/complaints' ||
-        item.to === '/admin/payments'
-      ) {
-        router.push(item.to as any);
-        return;
-      }
+    if (item.to && isImplementedAdminRoute(item.to)) {
+      router.push(item.to as any);
+      return;
     }
     if (onSelectModule) {
       onSelectModule(item);
