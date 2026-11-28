@@ -214,7 +214,8 @@ export default function AdminPaymentsScreen() {
         ...p,
         client: {
           ...p.client,
-          phoneNumber: p.client?.phoneNumber || extra.phone,
+          phoneNumber:
+            p.client?.phoneNumber || p.client?.contactNumber || extra.phone,
           fileNo: p.client?.fileNo || extra.fileNo,
         },
       };

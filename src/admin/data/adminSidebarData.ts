@@ -117,3 +117,39 @@ export const ADMIN_MENU_STRUCTURE: AdminMenuCategory[] = [
     ],
   },
 ];
+
+/**
+ * Route paths corresponding to actual screen files under `src/app/admin/`.
+ * Used by both `AdminSettingsScreen` and `AdminSidebarModal` so navigation
+ * stays consistent across the Settings tab and Sidebar drawer.
+ */
+export const IMPLEMENTED_ADMIN_ROUTES = new Set<string>([
+  '/admin',
+  '/admin/employees',
+  '/admin/approvals',
+  '/admin/crm',
+  '/admin/settings',
+  '/admin/users',
+  '/admin/departments',
+  '/admin/payments',
+  '/admin/parcels',
+  '/admin/complaints',
+  '/admin/help',
+  '/admin/penalties',
+  '/admin/referrals',
+  '/admin/reimbursements',
+  '/admin/grievances',
+  '/admin/payroll',
+  '/admin/leaves',
+  '/admin/attendance',
+  '/admin/assets',
+  '/admin/roles',
+  '/admin/attendance-controls',
+  '/admin/notifications',
+  '/admin/tally',
+  '/admin/holidays',
+]);
+
+export function isImplementedAdminRoute(route?: string): boolean {
+  return Boolean(route && IMPLEMENTED_ADMIN_ROUTES.has(route));
+}

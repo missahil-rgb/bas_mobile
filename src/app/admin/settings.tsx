@@ -28,7 +28,7 @@ import { WorkspaceSetupModal } from '../../components/workspace/WorkspaceSetupMo
 import {
   ADMIN_MENU_STRUCTURE,
   AdminMenuItem,
-  AdminMenuCategory,
+  isImplementedAdminRoute,
 } from '../../admin/data/adminSidebarData';
 
 interface AdminSettingItem extends AdminMenuItem {
@@ -157,96 +157,9 @@ export default function AdminSettingsScreen() {
   };
 
   const handleItemPress = (item: AdminMenuItem, categoryName: string) => {
-    if (item.id === 'departments' || item.to === '/admin/departments') {
-      router.push('/admin/departments' as any);
+    if (item.to && item.to !== '/admin/settings' && isImplementedAdminRoute(item.to)) {
+      router.push(item.to as any);
       return;
-    }
-    if (item.id === 'users' || item.to === '/admin/users') {
-      router.push('/admin/users' as any);
-      return;
-    }
-    if (item.id === 'attendance' || item.to === '/admin/attendance') {
-      router.push('/admin/attendance' as any);
-      return;
-    }
-    if (item.id === 'referrals' || item.to === '/admin/referrals') {
-      router.push('/admin/referrals' as any);
-      return;
-    }
-    if (item.id === 'reimbursements' || item.to === '/admin/reimbursements') {
-      router.push('/admin/reimbursements' as any);
-      return;
-    }
-    if (item.id === 'leaves' || item.to === '/admin/leaves') {
-      router.push('/admin/leaves' as any);
-      return;
-    }
-    if (item.id === 'assets' || item.to === '/admin/assets') {
-      router.push('/admin/assets' as any);
-      return;
-    }
-    if (item.id === 'grievance' || item.id === 'grievances' || item.to === '/admin/grievances') {
-      router.push('/admin/grievances' as any);
-      return;
-    }
-    if (item.id === 'payroll' || item.to === '/admin/payroll') {
-      router.push('/admin/payroll' as any);
-      return;
-    }
-    if (item.id === 'roles' || item.to === '/admin/roles') {
-      router.push('/admin/roles' as any);
-      return;
-    }
-    if (item.id === 'ip-mgmt' || item.to === '/admin/attendance-controls') {
-      router.push('/admin/attendance-controls' as any);
-      return;
-    }
-    if (item.id === 'holidays' || item.to === '/admin/holidays') {
-      router.push('/admin/holidays' as any);
-      return;
-    }
-    if (item.id === 'tally-sync' || item.to === '/admin/tally') {
-      router.push('/admin/tally' as any);
-      return;
-    }
-    if (item.id === 'notifications' || item.to === '/admin/notifications') {
-      router.push('/admin/notifications' as any);
-      return;
-    }
-    if (item.id === 'help' || item.to === '/admin/help') {
-      router.push('/admin/help' as any);
-      return;
-    }
-    if (item.id === 'complaints' || item.to === '/admin/complaints') {
-      router.push('/admin/complaints' as any);
-      return;
-    }
-    if (item.id === 'payments' || item.to === '/admin/payments') {
-      router.push('/admin/payments' as any);
-      return;
-    }
-    if (item.to) {
-      if (
-        item.to === '/admin' ||
-        item.to === '/admin/employees' ||
-        item.to === '/admin/approvals' ||
-        item.to === '/admin/crm' ||
-        item.to === '/admin/penalties' ||
-        item.to === '/admin/penalty' ||
-        item.to === '/admin/referrals' ||
-        item.to === '/admin/payroll' ||
-        item.to === '/admin/roles' ||
-        item.to === '/admin/attendance-controls' ||
-        item.to === '/admin/holidays' ||
-        item.to === '/admin/tally' ||
-        item.to === '/admin/notifications' ||
-        item.to === '/admin/help' ||
-        item.to === '/admin/complaints' ||
-        item.to === '/admin/payments'
-      ) {
-        router.push(item.to as any);
-        return;
-      }
     }
     setActiveModule({ item, category: categoryName });
   };
@@ -403,7 +316,7 @@ export default function AdminSettingsScreen() {
             </View>
             <TouchableOpacity
               activeOpacity={0.65}
-              onPress={() => router.push('/staff/profile' as any)}
+              onPress={() => router.push('/profile' as any)}
               style={styles.accountRow}
             >
               {/* Profile Avatar with Warm Accent Ring */}
@@ -682,34 +595,21 @@ export default function AdminSettingsScreen() {
                 onPress={() => {
                   const targetTo = activeModule.item.to;
                   setActiveModule(null);
-                  if (targetTo) {
-                    if (
-                      targetTo === '/admin' ||
-                      targetTo === '/admin/employees' ||
-                      targetTo === '/admin/approvals' ||
-                      targetTo === '/admin/crm' ||
-                      targetTo === '/admin/penalties' ||
-                      targetTo === '/admin/referrals' ||
-                      targetTo === '/admin/users' ||
-                      targetTo === '/admin/departments'
-                    ) {
-                      router.push(targetTo as any);
-                      return;
-                    }
+                  if (
+                    targetTo &&
+                    targetTo !== '/admin/settings' &&
+                    isImplementedAdminRoute(targetTo)
+                  ) {
+                    router.push(targetTo as any);
                   }
                 }}
               >
                 <Text style={styles.moduleActionBtnText}>
-                  {activeModule.item.to && (
-                    activeModule.item.to === '/admin' ||
-                    activeModule.item.to === '/admin/employees' ||
-                    activeModule.item.to === '/admin/approvals' ||
-                    activeModule.item.to === '/admin/crm' ||
-                    activeModule.item.to === '/admin/penalties' ||
-                    activeModule.item.to === '/admin/referrals' ||
-                    activeModule.item.to === '/admin/users' ||
-                    activeModule.item.to === '/admin/departments'
-                  ) ? 'Open Module' : 'Close'}
+                  {activeModule.item.to &&
+                  activeModule.item.to !== '/admin/settings' &&
+                  isImplementedAdminRoute(activeModule.item.to)
+                    ? 'Open Module'
+                    : 'Close'}
                 </Text>
               </TouchableOpacity>
             </View>

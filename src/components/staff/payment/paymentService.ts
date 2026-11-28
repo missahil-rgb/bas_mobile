@@ -6,6 +6,7 @@ export interface PaymentClient {
   firstName?: string;
   lastName?: string;
   phoneNumber?: string;
+  contactNumber?: string;
   emailId?: string;
   fileNo?: string;
 }

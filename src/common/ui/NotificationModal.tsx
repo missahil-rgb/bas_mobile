@@ -18,7 +18,9 @@ import { Feather } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { Brand } from '../../constants/theme';
 import { SkeletonLoader } from '../../components/common';
+import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../hooks/useTheme';
+import { isImplementedAdminRoute } from '../../admin/data/adminSidebarData';
 import {
   AppNotification,
   stripHtml,
@@ -48,6 +50,7 @@ export const NotificationModal: React.FC<NotificationModalProps> = ({
   markAllAsRead,
 }) => {
   const { theme, isDark } = useTheme();
+  const { portal } = useAuth();
 
   // Synchronized animation refs
   const slideAnim = useRef(new Animated.Value(SHEET_OFFSET)).current;
@@ -169,14 +172,73 @@ export const NotificationModal: React.FC<NotificationModalProps> = ({
   const resolveNotificationRoute = (item: AppNotification): string | null => {
     if (!item) return null;
 
-    // 1. Direct external web links
+    const ADMIN_ROUTE_ALIASES: Record<string, string> = {
+      '/admin/dashboard': '/admin',
+      '/admin/profile': '/profile',
+      '/admin/grievance': '/admin/grievances',
+      '/admin/ip-management': '/admin/attendance-controls',
+      '/admin/notification-control': '/admin/notifications',
+      '/admin/tally-connections': '/admin/tally',
+      '/logistics/my-parcels': '/admin/parcels',
+      '/staff/profile': '/profile',
+      '/staff/help': '/admin/help',
+      '/staff/penalty': '/admin/penalties',
+      '/staff/attendance': '/admin/attendance',
+      '/staff/leave': '/admin/leaves',
+      '/staff/grievance': '/admin/grievances',
+      '/staff/complaints': '/admin/complaints',
+      '/staff/reimbursement': '/admin/reimbursements',
+      '/staff/payroll': '/admin/payroll',
+      '/staff/referral': '/admin/referrals',
+      '/staff/payments': '/admin/payments',
+      '/staff/leads': '/admin/crm',
+      '/staff/assets': '/admin/assets',
+      '/staff/settings': '/admin/settings',
+    };
+
+    const normalizeAdminPath = (routePath: string): string | null => {
+      const [cleanPath] = routePath.split(/[?#]/);
+      const normalized = cleanPath.replace(/\/+$/, '') || '/';
+      const mapped =
+        ADMIN_ROUTE_ALIASES[normalized] ||
+        (normalized.startsWith('/admin/crm') ? '/admin/crm' : normalized);
+      if (mapped === '/profile' || isImplementedAdminRoute(mapped)) {
+        return mapped;
+      }
+      return null;
+    };
+
+    const mapPortalRoute = (staffRoute: string): string => {
+      if (portal === 'admin') {
+        return normalizeAdminPath(staffRoute) || '/admin';
+      }
+      if (portal === 'client') {
+        if (staffRoute.includes('payment')) return '/client/billing';
+        if (staffRoute.includes('complaint') || staffRoute.includes('help') || staffRoute.includes('grievance')) {
+          return '/client/support';
+        }
+        if (staffRoute.includes('profile') || staffRoute.includes('settings')) return '/client/settings';
+        return '/client';
+      }
+      return staffRoute;
+    };
+
+    // 1. Direct external web links & explicit app routes
     if (item.link) {
       const rawLink = item.link.trim();
       if (rawLink.startsWith('http://') || rawLink.startsWith('https://')) {
         return rawLink;
       }
-      // If it is already an explicit mobile route
-      if (rawLink.startsWith('/staff/') || rawLink.startsWith('/admin/') || rawLink.startsWith('/client/')) {
+      if (
+        portal === 'admin' &&
+        (rawLink.startsWith('/admin') ||
+          rawLink.startsWith('/staff/') ||
+          rawLink.startsWith('/logistics/') ||
+          rawLink === '/profile')
+      ) {
+        const mappedAdmin = normalizeAdminPath(rawLink);
+        if (mappedAdmin) return mappedAdmin;
+      } else if (rawLink.startsWith('/staff/') || rawLink.startsWith('/admin/') || rawLink.startsWith('/client/')) {
         return rawLink;
       }
     }
@@ -192,6 +254,13 @@ export const NotificationModal: React.FC<NotificationModalProps> = ({
     // SPECIFIC DOMAIN MATCHING (CHECKED BEFORE GENERIC 'TASK')
     // -----------------------------------------------------------------
 
+    if (
+      portal === 'admin' &&
+      (rawLinkLower.includes('parcel') || fullText.includes('parcel'))
+    ) {
+      return '/admin/parcels';
+    }
+
     // 1. Help Desk / Tickets / Queries
     if (
       rawLinkLower.includes('help') ||
@@ -206,7 +275,7 @@ export const NotificationModal: React.FC<NotificationModalProps> = ({
       fullText.includes('reputation_gained') ||
       titleLower.includes('help')
     ) {
-      return '/staff/help';
+      return mapPortalRoute('/staff/help');
     }
 
     // 2. Penalties / Violations / Fines
@@ -223,7 +292,7 @@ export const NotificationModal: React.FC<NotificationModalProps> = ({
       titleLower.includes('penalty') ||
       titleLower.includes('violation')
     ) {
-      return '/staff/penalty';
+      return mapPortalRoute('/staff/penalty');
     }
 
     // 3. Attendance / Shift / Punch
@@ -242,7 +311,7 @@ export const NotificationModal: React.FC<NotificationModalProps> = ({
       fullText.includes('shift timing') ||
       titleLower.includes('attendance')
     ) {
-      return '/staff/attendance';
+      return mapPortalRoute('/staff/attendance');
     }
 
     // 4. Leave / Time Off / Vacation
@@ -261,20 +330,25 @@ export const NotificationModal: React.FC<NotificationModalProps> = ({
       fullText.includes('earned leave') ||
       titleLower.includes('leave')
     ) {
-      return '/staff/leave';
+      return mapPortalRoute('/staff/leave');
     }
 
-    // 5. Grievance / Complaints
+    // 5. Client Complaints vs Staff Grievances
     if (
-      rawLinkLower.includes('grievance') ||
       rawLinkLower.includes('complaint') ||
-      fullText.includes('grievance') ||
       fullText.includes('complaint') ||
-      fullText.includes('dispute') ||
-      titleLower.includes('grievance') ||
       titleLower.includes('complaint')
     ) {
-      return '/staff/grievance';
+      return portal === 'admin' ? '/admin/complaints' : mapPortalRoute('/staff/grievance');
+    }
+
+    if (
+      rawLinkLower.includes('grievance') ||
+      fullText.includes('grievance') ||
+      fullText.includes('dispute') ||
+      titleLower.includes('grievance')
+    ) {
+      return mapPortalRoute('/staff/grievance');
     }
 
     // 6. Reimbursements / Claims / Expenses
@@ -290,7 +364,7 @@ export const NotificationModal: React.FC<NotificationModalProps> = ({
       titleLower.includes('claim') ||
       titleLower.includes('reimbursement')
     ) {
-      return '/staff/reimbursement';
+      return mapPortalRoute('/staff/reimbursement');
     }
 
     // 7. Payroll / Salary / Payslips
@@ -306,7 +380,7 @@ export const NotificationModal: React.FC<NotificationModalProps> = ({
       titleLower.includes('payroll') ||
       titleLower.includes('salary')
     ) {
-      return '/staff/payroll';
+      return mapPortalRoute('/staff/payroll');
     }
 
     // 8. Memo
@@ -317,7 +391,7 @@ export const NotificationModal: React.FC<NotificationModalProps> = ({
       fullText.includes('memo') ||
       titleLower.includes('memo')
     ) {
-      return '/staff/memo';
+      return mapPortalRoute('/staff/memo');
     }
 
     // 9. Chat / Direct Messages
@@ -330,7 +404,7 @@ export const NotificationModal: React.FC<NotificationModalProps> = ({
       titleLower.includes('chat') ||
       titleLower.includes('message')
     ) {
-      return '/staff/chat';
+      return mapPortalRoute('/staff/chat');
     }
 
     // 10. Appointments / Meetings / Calendar
@@ -346,7 +420,7 @@ export const NotificationModal: React.FC<NotificationModalProps> = ({
       titleLower.includes('appointment') ||
       titleLower.includes('meeting')
     ) {
-      return '/staff/appointment';
+      return mapPortalRoute('/staff/appointment');
     }
 
     // 11. Leads / CRM
@@ -359,7 +433,7 @@ export const NotificationModal: React.FC<NotificationModalProps> = ({
       fullText.includes('new lead') ||
       titleLower.includes('lead')
     ) {
-      return '/staff/leads';
+      return mapPortalRoute('/staff/leads');
     }
 
     // 12. Office Documents
@@ -371,7 +445,7 @@ export const NotificationModal: React.FC<NotificationModalProps> = ({
       fullText.includes('new company policy') ||
       titleLower.includes('document')
     ) {
-      return '/staff/office-docs';
+      return mapPortalRoute('/staff/office-docs');
     }
 
     // 13. Assets / Inventory
@@ -383,7 +457,7 @@ export const NotificationModal: React.FC<NotificationModalProps> = ({
       fullText.includes('inventory request') ||
       titleLower.includes('asset')
     ) {
-      return '/staff/assets';
+      return mapPortalRoute('/staff/assets');
     }
 
     // 14. Profile / Password / Settings
@@ -396,7 +470,10 @@ export const NotificationModal: React.FC<NotificationModalProps> = ({
       titleLower.includes('profile') ||
       titleLower.includes('password')
     ) {
-      return '/staff/profile';
+      if (portal === 'admin') {
+        return rawLinkLower.includes('settings') ? '/admin/settings' : '/profile';
+      }
+      return mapPortalRoute('/staff/profile');
     }
 
     // 15. Tasks (Delegation, Checklist, FMS)
@@ -416,11 +493,11 @@ export const NotificationModal: React.FC<NotificationModalProps> = ({
       fullText.includes('task delayed') ||
       fullText.includes('task')
     ) {
-      return '/staff/tasks';
+      return mapPortalRoute('/staff/tasks');
     }
 
-    // General fallback: Staff Home
-    return '/staff';
+    // General fallback by portal
+    return mapPortalRoute('/staff');
   };
 
   /**

@@ -49,7 +49,7 @@ export interface DocTypeOption {
 
 export default function StaffProfileScreen() {
   const router = useRouter();
-  const { token, user, apiUrl, refreshUser } = useAuth();
+  const { token, user, apiUrl, portal, refreshUser } = useAuth();
   const userRef = useRef(user);
   userRef.current = user;
   const { theme, isDark } = useTheme();
@@ -887,15 +887,26 @@ export default function StaffProfileScreen() {
   const pillBorder = isDark ? 'rgba(249, 115, 22, 0.22)' : '#ffedd5';
   const pillText = isDark ? '#fb923c' : '#c2410c';
 
-  // Android hardware back handler: returns to Settings
+  const fallbackSettingsRoute =
+    portal === 'admin'
+      ? '/admin/settings'
+      : portal === 'client'
+        ? '/client/settings'
+        : '/staff/settings';
+
+  // Android hardware back handler: returns to previous screen or portal settings
   useEffect(() => {
     const onBackPress = () => {
-      router.replace('/staff/settings' as any);
+      if (router.canGoBack()) {
+        router.back();
+      } else {
+        router.replace(fallbackSettingsRoute as any);
+      }
       return true;
     };
     const sub = BackHandler.addEventListener('hardwareBackPress', onBackPress);
     return () => sub.remove();
-  }, [router]);
+  }, [router, fallbackSettingsRoute]);
 
   return (
     <SafeAreaView style={[styles.safeArea, { backgroundColor: bg }]} edges={['top']}>
@@ -906,7 +917,7 @@ export default function StaffProfileScreen() {
             if (router.canGoBack()) {
               router.back();
             } else {
-              router.replace('/staff/settings' as any);
+              router.replace(fallbackSettingsRoute as any);
             }
           }}
           hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
