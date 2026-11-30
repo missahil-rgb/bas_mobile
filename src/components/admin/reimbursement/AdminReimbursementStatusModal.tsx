@@ -74,6 +74,7 @@ export const AdminReimbursementStatusModal: React.FC<AdminReimbursementStatusMod
   const [selectedStatus, setSelectedStatus] = useState<string>('APPROVED');
   const [adminNotes, setAdminNotes] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const scrollViewRef = React.useRef<any>(null);
 
   const {
     translateY,
@@ -222,9 +223,11 @@ export const AdminReimbursementStatusModal: React.FC<AdminReimbursementStatusMod
           </View>
 
           <ScrollView
+            ref={scrollViewRef}
             style={styles.scrollArea}
-            contentContainerStyle={styles.scrollContent}
+            contentContainerStyle={[styles.scrollContent, { paddingBottom: 220 }]}
             showsVerticalScrollIndicator={false}
+            keyboardShouldPersistTaps="handled"
             onScroll={handleScroll}
             onScrollEndDrag={handleScrollEndDrag}
             scrollEventThrottle={16}
@@ -349,6 +352,11 @@ export const AdminReimbursementStatusModal: React.FC<AdminReimbursementStatusMod
               placeholderTextColor={isDark ? '#666666' : '#94a3b8'}
               value={adminNotes}
               onChangeText={setAdminNotes}
+              onFocus={() => {
+                setTimeout(() => {
+                  scrollViewRef.current?.scrollToEnd({ animated: true });
+                }, 120);
+              }}
             />
 
             {/* Submit Button */}

@@ -20,6 +20,7 @@ import { useBottomSheetDismiss } from '../../../hooks/useBottomSheetDismiss';
 import { useKeyboardOffset } from '../../../hooks/useKeyboardOffset';
 import { hapticFeedback } from '../../../utils/haptics';
 import { ClientOption, PAYMENT_MODE_OPTIONS } from './adminPaymentService';
+import { DateRangeCalendar, DateRange } from '../../common/DateRangeCalendar';
 
 export interface AdminPaymentFiltersModalProps {
   visible: boolean;
@@ -54,6 +55,7 @@ export const AdminPaymentFiltersModal: React.FC<
 }) => {
   const { isDark } = useTheme();
   const [clientSearch, setClientSearch] = useState('');
+  const [calendarOpen, setCalendarOpen] = useState(false);
 
   const {
     translateY,
@@ -402,39 +404,65 @@ export const AdminPaymentFiltersModal: React.FC<
                 ))}
               </View>
 
-              <View style={styles.dateRow}>
-                <TextInput
+                <TouchableOpacity
                   style={[
-                    styles.dateInput,
+                    styles.datePickerBtn,
                     {
-                      backgroundColor: isDark ? '#1a1a1a' : '#f8fafc',
-                      borderColor: isDark ? '#262626' : '#e2e8f0',
-                      color: isDark ? '#ffffff' : '#0f172a',
+                      backgroundColor: isDark ? '#141414' : '#f8fafc',
+                      borderColor:
+                        startDate || endDate
+                          ? Brand.orange
+                          : isDark
+                          ? '#262626'
+                          : '#e2e8f0',
+                      marginTop: 8,
                     },
                   ]}
-                  placeholder="From YYYY-MM-DD"
-                  placeholderTextColor={isDark ? '#737373' : '#94a3b8'}
-                  value={startDate}
-                  onChangeText={setStartDate}
-                  onFocus={() => handleFieldFocus('dateRange')}
-                />
-                <TextInput
-                  style={[
-                    styles.dateInput,
-                    {
-                      backgroundColor: isDark ? '#1a1a1a' : '#f8fafc',
-                      borderColor: isDark ? '#262626' : '#e2e8f0',
-                      color: isDark ? '#ffffff' : '#0f172a',
-                    },
-                  ]}
-                  placeholder="To YYYY-MM-DD"
-                  placeholderTextColor={isDark ? '#737373' : '#94a3b8'}
-                  value={endDate}
-                  onChangeText={setEndDate}
-                  onFocus={() => handleFieldFocus('dateRange')}
-                />
+                  onPress={() => {
+                    hapticFeedback.selection();
+                    setCalendarOpen(true);
+                  }}
+                  activeOpacity={0.8}
+                >
+                  <View style={styles.datePickerLeft}>
+                    <Feather
+                      name="calendar"
+                      size={15}
+                      color={Brand.orange}
+                      style={{ marginRight: 8 }}
+                    />
+                    <Text
+                      style={[
+                        styles.datePickerValueText,
+                        {
+                          color:
+                            startDate || endDate
+                              ? isDark
+                                ? '#ffffff'
+                                : '#0f172a'
+                              : isDark
+                              ? '#64748b'
+                              : '#94a3b8',
+                        },
+                      ]}
+                    >
+                      {startDate && endDate
+                        ? `${startDate}  ➔  ${endDate}`
+                        : startDate
+                        ? `From: ${startDate}`
+                        : endDate
+                        ? `Until: ${endDate}`
+                        : 'Select Date Range (All Time)'}
+                    </Text>
+                  </View>
+
+                  <Feather
+                    name="chevron-right"
+                    size={16}
+                    color={isDark ? '#64748b' : '#94a3b8'}
+                  />
+                </TouchableOpacity>
               </View>
-            </View>
 
             <View style={styles.footerRow}>
               <TouchableOpacity
@@ -472,6 +500,18 @@ export const AdminPaymentFiltersModal: React.FC<
           </ScrollView>
         </Animated.View>
       </KeyboardAvoidingView>
+
+      <DateRangeCalendar
+        visible={calendarOpen}
+        onClose={() => setCalendarOpen(false)}
+        startDate={startDate}
+        endDate={endDate}
+        onApply={(range: DateRange) => {
+          setStartDate(range.startDate);
+          setEndDate(range.endDate);
+          setCalendarOpen(false);
+        }}
+      />
     </Modal>
   );
 };
@@ -580,6 +620,23 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 9,
     borderBottomWidth: 1,
+  },
+  datePickerBtn: {
+    height: 44,
+    borderRadius: 12,
+    borderWidth: 1,
+    paddingHorizontal: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  datePickerLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  datePickerValueText: {
+    fontSize: 13,
+    fontWeight: '600',
   },
   presetRow: {
     flexDirection: 'row',

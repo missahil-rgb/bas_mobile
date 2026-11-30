@@ -346,14 +346,8 @@ export default function AdminUsersScreen() {
           </Text>
         </View>
 
-        {/* Refresh Button */}
-        <TouchableOpacity
-          style={[styles.navIconBtn, { backgroundColor: isDark ? '#1a1a1a' : '#f1f5f9' }]}
-          onPress={() => loadAllData(true)}
-          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-        >
-          <Feather name="refresh-cw" size={15} color={isDark ? '#d4d4d4' : '#475569'} />
-        </TouchableOpacity>
+        {/* Clean right spacer to keep title centered */}
+        <View style={styles.topRightSpacer} />
       </View>
 
       {/* Main Content Area */}
@@ -422,7 +416,7 @@ export default function AdminUsersScreen() {
           onPress={handlePrimaryAddAction}
         >
           <Feather name="plus" size={17} color="#ffffff" />
-          <Text style={styles.floatingActionBtnText}>+ New User</Text>
+          <Text style={styles.floatingActionBtnText}>New User</Text>
         </TouchableOpacity>
       </View>
 
@@ -522,6 +516,10 @@ const styles = StyleSheet.create({
     borderRadius: 8,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  topRightSpacer: {
+    width: 54,
+    height: 32,
   },
   loadingContainer: {
     flex: 1,

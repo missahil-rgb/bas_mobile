@@ -383,7 +383,7 @@ export const AdminParcelFormModal: React.FC<AdminParcelFormModalProps> = ({
             scrollEventThrottle={16}
             contentContainerStyle={[
               styles.body,
-              { paddingBottom: 26 + androidPaddingBottom },
+              { paddingBottom: 240 + androidPaddingBottom },
             ]}
           >
             {/* Flow Toggle / Locked Indicator */}
@@ -957,7 +957,12 @@ export const AdminParcelFormModal: React.FC<AdminParcelFormModalProps> = ({
                   placeholderTextColor={isDark ? '#666666' : '#94a3b8'}
                   value={purpose}
                   onChangeText={setPurpose}
-                  onFocus={() => handleFieldFocus('purpose')}
+                  onFocus={() => {
+                    handleFieldFocus('purpose');
+                    setTimeout(() => {
+                      scrollViewRef.current?.scrollToEnd({ animated: true });
+                    }, 120);
+                  }}
                 />
               </View>
             </View>
@@ -999,7 +1004,12 @@ export const AdminParcelFormModal: React.FC<AdminParcelFormModalProps> = ({
                       ? setDispatchAddress(txt)
                       : setDeliveryAddress(txt)
                   }
-                  onFocus={() => handleFieldFocus('address')}
+                  onFocus={() => {
+                    handleFieldFocus('address');
+                    setTimeout(() => {
+                      scrollViewRef.current?.scrollToEnd({ animated: true });
+                    }, 120);
+                  }}
                 />
               </View>
             </View>
@@ -1028,7 +1038,12 @@ export const AdminParcelFormModal: React.FC<AdminParcelFormModalProps> = ({
                   keyboardType="numeric"
                   value={cost}
                   onChangeText={setCost}
-                  onFocus={() => handleFieldFocus('cost')}
+                  onFocus={() => {
+                    handleFieldFocus('cost');
+                    setTimeout(() => {
+                      scrollViewRef.current?.scrollToEnd({ animated: true });
+                    }, 120);
+                  }}
                 />
               </View>
             </View>
@@ -1061,7 +1076,12 @@ export const AdminParcelFormModal: React.FC<AdminParcelFormModalProps> = ({
                     placeholderTextColor={isDark ? '#666666' : '#94a3b8'}
                     value={dateStr}
                     onChangeText={setDateStr}
-                    onFocus={() => handleFieldFocus('datetime')}
+                    onFocus={() => {
+                      handleFieldFocus('datetime');
+                      setTimeout(() => {
+                        scrollViewRef.current?.scrollToEnd({ animated: true });
+                      }, 120);
+                    }}
                   />
                 </View>
 
@@ -1079,7 +1099,12 @@ export const AdminParcelFormModal: React.FC<AdminParcelFormModalProps> = ({
                     placeholderTextColor={isDark ? '#666666' : '#94a3b8'}
                     value={timeStr}
                     onChangeText={setTimeStr}
-                    onFocus={() => handleFieldFocus('datetime')}
+                    onFocus={() => {
+                      handleFieldFocus('datetime');
+                      setTimeout(() => {
+                        scrollViewRef.current?.scrollToEnd({ animated: true });
+                      }, 120);
+                    }}
                   />
                 </View>
               </View>

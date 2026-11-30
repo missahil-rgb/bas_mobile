@@ -102,6 +102,7 @@ export const AdminGrievanceActionModal: React.FC<AdminGrievanceActionModalProps>
   const [selectedStatus, setSelectedStatus] = useState<GrievanceStatus>('IN_PROGRESS');
   const [remarks, setRemarks] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const scrollViewRef = React.useRef<any>(null);
 
   // Employee list for assigning handler
   const [employees, setEmployees] = useState<any[]>([]);
@@ -277,8 +278,9 @@ export const AdminGrievanceActionModal: React.FC<AdminGrievanceActionModalProps>
 
           {/* Scrollable Body */}
           <ScrollView
+            ref={scrollViewRef}
             style={styles.scrollBody}
-            contentContainerStyle={styles.scrollContent}
+            contentContainerStyle={[styles.scrollContent, { paddingBottom: 220 + bottomInset }]}
             showsVerticalScrollIndicator={false}
             onScroll={handleScroll}
             onScrollEndDrag={handleScrollEndDrag}
@@ -556,6 +558,11 @@ export const AdminGrievanceActionModal: React.FC<AdminGrievanceActionModalProps>
               numberOfLines={3}
               value={remarks}
               onChangeText={setRemarks}
+              onFocus={() => {
+                setTimeout(() => {
+                  scrollViewRef.current?.scrollToEnd({ animated: true });
+                }, 120);
+              }}
             />
           </ScrollView>
 

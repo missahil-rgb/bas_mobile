@@ -13,6 +13,7 @@ import {
   Alert,
   Share,
   Linking,
+  Image,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Feather } from '@expo/vector-icons';
@@ -27,6 +28,7 @@ import {
   AdminDepartment,
   CreateEmployeePayload,
   UpdateEmployeePayload,
+  EmployeeAttendanceConfigPayload,
   adminEmployeeService,
 } from '../../services/adminEmployeeService';
 import {
@@ -34,6 +36,7 @@ import {
   EmployeeFormModal,
   DeactivationModal,
 } from '../../components/admin/employees';
+import { buildFileUrl } from '../../utils/fileHelper';
 
 const getEmpDeptName = (dept: unknown): string => {
   if (!dept) return '';
@@ -42,6 +45,71 @@ const getEmpDeptName = (dept: unknown): string => {
   }
   if (typeof dept === 'string') return dept;
   return '';
+};
+
+interface EmployeeDirectoryAvatarProps {
+  profilePicture?: string | null;
+  apiUrl?: string;
+  isActive: boolean;
+  isDark: boolean;
+  initials: string;
+  orangeIconColor: string;
+}
+
+const EmployeeDirectoryAvatar: React.FC<EmployeeDirectoryAvatarProps> = ({
+  profilePicture,
+  apiUrl,
+  isActive,
+  isDark,
+  initials,
+  orangeIconColor,
+}) => {
+  const [imageError, setImageError] = useState(false);
+
+  const avatarUri = useMemo(() => {
+    if (!profilePicture || imageError) return null;
+    return buildFileUrl(profilePicture, apiUrl);
+  }, [profilePicture, apiUrl, imageError]);
+
+  return (
+    <View
+      style={[
+        styles.avatarCircle,
+        {
+          backgroundColor: isActive
+            ? isDark
+              ? 'rgba(249, 115, 22, 0.12)'
+              : '#fff7ed'
+            : isDark
+              ? 'rgba(239, 68, 68, 0.12)'
+              : '#fef2f2',
+          borderColor: isActive
+            ? isDark
+              ? 'rgba(249, 115, 22, 0.35)'
+              : '#fed7aa'
+            : '#fca5a5',
+        },
+      ]}
+    >
+      {avatarUri ? (
+        <Image
+          source={{ uri: avatarUri }}
+          style={styles.avatarImg}
+          onError={() => setImageError(true)}
+          resizeMode="cover"
+        />
+      ) : (
+        <Text
+          style={[
+            styles.avatarInitials,
+            { color: isActive ? orangeIconColor : '#ef4444' },
+          ]}
+        >
+          {initials}
+        </Text>
+      )}
+    </View>
+  );
 };
 
 export default function AdminEmployeesScreen() {
@@ -299,11 +367,17 @@ export default function AdminEmployeesScreen() {
   // Submit Add or Edit Employee
   const handleFormSubmit = async (
     payload: CreateEmployeePayload | UpdateEmployeePayload,
-    isEditMode: boolean
+    isEditMode: boolean,
+    attendanceConfig?: EmployeeAttendanceConfigPayload | null
   ) => {
     if (!apiUrl || !token) return;
     if (isEditMode && formModalEmp) {
       const updated = await adminEmployeeService.updateEmployee(apiUrl, token, formModalEmp.id, payload);
+      if (attendanceConfig) {
+        await adminEmployeeService
+          .updateEmployeeAttendanceConfig(apiUrl, token, formModalEmp.id, attendanceConfig)
+          .catch((err) => console.warn('Attendance config update warning:', err));
+      }
       setEmployees((prev) =>
         prev.map((e) => (e.id === formModalEmp.id ? { ...e, ...updated } : e))
       );
@@ -313,6 +387,11 @@ export default function AdminEmployeesScreen() {
       Alert.alert('Success', 'Employee record updated successfully.');
     } else {
       const created = await adminEmployeeService.createEmployee(apiUrl, token, payload as CreateEmployeePayload);
+      if (attendanceConfig && created?.id) {
+        await adminEmployeeService
+          .updateEmployeeAttendanceConfig(apiUrl, token, created.id, attendanceConfig)
+          .catch((err) => console.warn('Attendance config create warning:', err));
+      }
       setEmployees((prev) => [created, ...prev]);
       Alert.alert('Success', 'New employee created successfully.');
     }
@@ -904,35 +983,15 @@ export default function AdminEmployeesScreen() {
                       {/* Card Top Row */}
                       <View style={styles.cardHeader}>
                         <View style={styles.cardHeaderLeft}>
-                          {/* Avatar with subtle warm accent ring */}
-                          <View
-                            style={[
-                              styles.avatarCircle,
-                              {
-                                backgroundColor: isActive
-                                  ? isDark
-                                    ? 'rgba(249, 115, 22, 0.12)'
-                                    : '#fff7ed'
-                                  : isDark
-                                    ? 'rgba(239, 68, 68, 0.12)'
-                                    : '#fef2f2',
-                                borderColor: isActive
-                                  ? isDark
-                                    ? 'rgba(249, 115, 22, 0.35)'
-                                    : '#fed7aa'
-                                  : '#fca5a5',
-                              },
-                            ]}
-                          >
-                            <Text
-                              style={[
-                                styles.avatarInitials,
-                                { color: isActive ? orangeIconColor : '#ef4444' },
-                              ]}
-                            >
-                              {initials}
-                            </Text>
-                          </View>
+                          {/* Avatar with subtle warm accent ring / Profile Picture */}
+                          <EmployeeDirectoryAvatar
+                            profilePicture={emp.profilePicture || (emp as any).avatar || (emp as any).avatarUrl}
+                            apiUrl={apiUrl || undefined}
+                            isActive={isActive}
+                            isDark={isDark}
+                            initials={initials}
+                            orangeIconColor={orangeIconColor}
+                          />
 
                           {/* Name & Role (Clickable with inline chevron indicator) */}
                           <View style={styles.nameBox}>
@@ -1123,6 +1182,8 @@ export default function AdminEmployeesScreen() {
         onSubmit={handleFormSubmit}
         employee={formModalEmp}
         departments={departments}
+        apiUrl={apiUrl || ''}
+        token={token || ''}
       />
 
       {/* Smart Deactivation Modal */}
@@ -1508,6 +1569,12 @@ const styles = StyleSheet.create({
     borderWidth: 2,
     alignItems: 'center',
     justifyContent: 'center',
+    overflow: 'hidden',
+  },
+  avatarImg: {
+    width: '100%',
+    height: '100%',
+    borderRadius: 20,
   },
   avatarInitials: {
     fontSize: 15,

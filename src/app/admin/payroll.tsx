@@ -688,40 +688,8 @@ export default function AdminPayrollScreen() {
           </Text>
         </View>
 
-        <View style={styles.navRightActions}>
-          <TouchableOpacity
-            style={[
-              styles.navRightBtn,
-              { backgroundColor: isDark ? '#1a1a1a' : '#f1f5f9' },
-            ]}
-            onPress={() => {
-              hapticFeedback.selection();
-              setShowSettingsModal(true);
-            }}
-            hitSlop={{ top: 8, bottom: 8, left: 6, right: 6 }}
-          >
-            <Feather
-              name="settings"
-              size={16}
-              color={isDark ? '#d4d4d4' : '#475569'}
-            />
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            style={[
-              styles.navRightBtn,
-              { backgroundColor: isDark ? '#1a1a1a' : '#f1f5f9' },
-            ]}
-            onPress={handleRefreshActive}
-            hitSlop={{ top: 8, bottom: 8, left: 6, right: 8 }}
-          >
-            <Feather
-              name="refresh-cw"
-              size={15}
-              color={isDark ? '#d4d4d4' : '#475569'}
-            />
-          </TouchableOpacity>
-        </View>
+        {/* Clean right spacer to keep title centered */}
+        <View style={styles.topRightSpacer} />
       </View>
 
       {/* Dual Tab Switcher: History vs Structures */}
@@ -986,6 +954,10 @@ export default function AdminPayrollScreen() {
                       onChangeYear={setSelectedYear}
                       onPrevMonth={handlePrevMonth}
                       onNextMonth={handleNextMonth}
+                      onOpenSettings={() => {
+                        hapticFeedback.selection();
+                        setShowSettingsModal(true);
+                      }}
                       onInteractionStart={() => setOuterScrollEnabled(false)}
                       onInteractionEnd={() => setOuterScrollEnabled(true)}
                     />
@@ -1051,6 +1023,10 @@ export default function AdminPayrollScreen() {
                       onOpenComponents={() => {
                         hapticFeedback.selection();
                         setShowComponentsModal(true);
+                      }}
+                      onOpenSettings={() => {
+                        hapticFeedback.selection();
+                        setShowSettingsModal(true);
                       }}
                       onInteractionStart={() => setOuterScrollEnabled(false)}
                       onInteractionEnd={() => setOuterScrollEnabled(true)}
@@ -1231,6 +1207,10 @@ const styles = StyleSheet.create({
     borderRadius: 11,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  topRightSpacer: {
+    width: 54,
+    height: 32,
   },
   textTabBarContainer: {
     flexDirection: 'row',

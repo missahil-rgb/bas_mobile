@@ -1,6 +1,6 @@
 // Breadcrumb: bas_mobile/src/components/admin/employees/EmployeeFormModal.tsx
 
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import {
   View,
   Text,
@@ -11,7 +11,6 @@ import {
   TextInput,
   Platform,
   ActivityIndicator,
-  KeyboardAvoidingView,
   Alert,
   Animated,
 } from 'react-native';
@@ -19,22 +18,62 @@ import { Feather } from '@expo/vector-icons';
 import { Brand } from '../../../constants/theme';
 import { useTheme } from '../../../hooks/useTheme';
 import { useBottomSheetDismiss } from '../../../hooks/useBottomSheetDismiss';
+import { useKeyboardOffset } from '../../../hooks/useKeyboardOffset';
+import { hapticFeedback } from '../../../utils/haptics';
 import {
   AdminEmployee,
   AdminDepartment,
   CreateEmployeePayload,
   UpdateEmployeePayload,
+  AttendanceMode,
+  OfficeLocation,
+  EmployeeAttendanceConfigPayload,
+  adminEmployeeService,
 } from '../../../services/adminEmployeeService';
 
-interface EmployeeFormModalProps {
+export type EmployeeFormTab = 'PROFILE' | 'SCHEDULE' | 'ATTENDANCE';
+
+export interface EmployeeFormModalProps {
   visible: boolean;
   onClose: () => void;
-  onSubmit: (data: CreateEmployeePayload | UpdateEmployeePayload, isEdit: boolean) => Promise<void>;
+  onSubmit: (
+    data: CreateEmployeePayload | UpdateEmployeePayload,
+    isEdit: boolean,
+    attendanceConfig?: EmployeeAttendanceConfigPayload | null
+  ) => Promise<void>;
   employee: AdminEmployee | null;
   departments: AdminDepartment[];
+  apiUrl?: string;
+  token?: string;
 }
 
 const GENDER_OPTIONS = ['MALE', 'FEMALE', 'OTHER', 'UNDISCLOSED'];
+
+const ATTENDANCE_MODE_OPTIONS: {
+  key: AttendanceMode;
+  title: string;
+  short: string;
+  iconName: keyof typeof Feather.glyphMap;
+}[] = [
+  {
+    key: 'IP_BASED',
+    title: 'IP Based',
+    short: 'Office IP',
+    iconName: 'shield',
+  },
+  {
+    key: 'GEO_FENCE',
+    title: 'Lat-Long Based',
+    short: 'Office radius',
+    iconName: 'navigation',
+  },
+  {
+    key: 'FIELD_LOCATION',
+    title: 'Location Based',
+    short: 'Approved location',
+    iconName: 'map-pin',
+  },
+];
 
 export const EmployeeFormModal: React.FC<EmployeeFormModalProps> = ({
   visible,
@@ -42,11 +81,16 @@ export const EmployeeFormModal: React.FC<EmployeeFormModalProps> = ({
   onSubmit,
   employee,
   departments,
+  apiUrl,
+  token,
 }) => {
   const { theme, isDark } = useTheme();
   const isEdit = !!employee;
 
-  // Bottom Sheet gesture and dismiss logic matching LeaveApplyModal
+  // Active Tab
+  const [activeTab, setActiveTab] = useState<EmployeeFormTab>('PROFILE');
+
+  // Bottom Sheet gesture and dismiss logic
   const {
     translateY,
     panResponder,
@@ -60,7 +104,20 @@ export const EmployeeFormModal: React.FC<EmployeeFormModalProps> = ({
     onClose,
   });
 
-  // Form Fields
+  // Dynamic keyboard offset
+  const {
+    keyboardHeight,
+    androidPaddingBottom,
+    scrollViewRef,
+    handleContainerLayout,
+    registerFieldY,
+    handleFieldFocus,
+  } = useKeyboardOffset(visible);
+
+  const keyboardAvoidPadding =
+    Platform.OS === 'ios' ? keyboardHeight : androidPaddingBottom;
+
+  // Profile Form Fields
   const [firstName, setFirstName] = useState('');
   const [lastName, setLastName] = useState('');
   const [email, setEmail] = useState('');
@@ -73,66 +130,184 @@ export const EmployeeFormModal: React.FC<EmployeeFormModalProps> = ({
   const [address, setAddress] = useState('');
   const [status, setStatus] = useState<'ACTIVE' | 'INACTIVE'>('ACTIVE');
 
+  // Schedule Settings Fields
+  const [useEmployeeShift, setUseEmployeeShift] = useState(false);
+  const [shiftStartTime, setShiftStartTime] = useState('');
+  const [shiftEndTime, setShiftEndTime] = useState('');
+  const [lateGraceMinutes, setLateGraceMinutes] = useState('');
+  const [halfDayTime, setHalfDayTime] = useState('');
+  const [earlyLeaveTime, setEarlyLeaveTime] = useState('');
+  const [overtimeThresholdHours, setOvertimeThresholdHours] = useState('');
+
+  // Attendance Rules Fields
+  const [attendanceRequired, setAttendanceRequired] = useState(true);
+  const [allowedModes, setAllowedModes] = useState<AttendanceMode[]>(['IP_BASED']);
+  const [defaultMode, setDefaultMode] = useState<AttendanceMode | null>('IP_BASED');
+  const [geofenceLocationId, setGeofenceLocationId] = useState<string | null>(null);
+  const [requireFaceAuthForGeofence, setRequireFaceAuthForGeofence] = useState(false);
+  const [requireFaceAuthForField, setRequireFaceAuthForField] = useState(false);
+
+  // Office Locations & Config loading state
+  const [officeLocations, setOfficeLocations] = useState<OfficeLocation[]>([]);
+  const [configLoading, setConfigLoading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [deptPickerOpen, setDeptPickerOpen] = useState(false);
+  const [locationPickerOpen, setLocationPickerOpen] = useState(false);
 
-  // Populate form on open
+  // Populate form on open & load attendance config
   useEffect(() => {
-    if (visible) {
-      if (employee) {
-        setFirstName(employee.firstName || '');
-        setLastName(employee.lastName || '');
-        setEmail(employee.email || employee.user?.email || '');
-        setPhoneNumber(employee.phoneNumber || '');
-        setDesignation(employee.designation || '');
-        setDepartmentId(
-          employee.departmentId ||
-          (typeof employee.department === 'object' ? employee.department?.id || '' : '')
-        );
-        setGender(employee.gender ? employee.gender.toUpperCase() : 'MALE');
-        setDateOfJoining(employee.dateOfJoining ? employee.dateOfJoining.split('T')[0] : '');
-        setDateOfBirth(employee.dateOfBirth ? employee.dateOfBirth.split('T')[0] : '');
-        setAddress(employee.address || '');
-        setStatus(employee.status || 'ACTIVE');
-      } else {
-        setFirstName('');
-        setLastName('');
-        setEmail('');
-        setPhoneNumber('');
-        setDesignation('');
-        setDepartmentId(departments.length > 0 ? departments[0].id : '');
-        setGender('MALE');
-        setDateOfJoining(new Date().toISOString().split('T')[0]);
-        setDateOfBirth('');
-        setAddress('');
-        setStatus('ACTIVE');
-      }
-      setDeptPickerOpen(false);
+    if (!visible) return;
+
+    setActiveTab('PROFILE');
+    setDeptPickerOpen(false);
+    setLocationPickerOpen(false);
+
+    // 1. Populate basic profile fields
+    if (employee) {
+      setFirstName(employee.firstName || '');
+      setLastName(employee.lastName || '');
+      setEmail(employee.email || employee.user?.email || '');
+      setPhoneNumber(employee.phoneNumber || '');
+      setDesignation(employee.designation || '');
+      setDepartmentId(
+        employee.departmentId ||
+        (typeof employee.department === 'object' ? employee.department?.id || '' : '')
+      );
+      setGender(employee.gender ? employee.gender.toUpperCase() : 'MALE');
+      setDateOfJoining(employee.dateOfJoining ? employee.dateOfJoining.split('T')[0] : '');
+      setDateOfBirth(employee.dateOfBirth ? employee.dateOfBirth.split('T')[0] : '');
+      setAddress(employee.address || '');
+      setStatus(employee.status || 'ACTIVE');
+    } else {
+      setFirstName('');
+      setLastName('');
+      setEmail('');
+      setPhoneNumber('');
+      setDesignation('');
+      setDepartmentId(departments.length > 0 ? departments[0].id : '');
+      setGender('MALE');
+      setDateOfJoining(new Date().toISOString().split('T')[0]);
+      setDateOfBirth('');
+      setAddress('');
+      setStatus('ACTIVE');
     }
-  }, [visible, employee, departments]);
+
+    // 2. Fetch office locations and employee attendance configuration
+    let isMounted = true;
+    const fetchDependencies = async () => {
+      if (!apiUrl || !token) return;
+      setConfigLoading(true);
+
+      try {
+        // Load locations
+        const locations = await adminEmployeeService.getOfficeLocations(apiUrl, token);
+        if (isMounted) setOfficeLocations(locations);
+
+        // Load attendance configuration for this employee
+        if (employee?.id) {
+          const config = await adminEmployeeService.getEmployeeAttendanceConfig(
+            apiUrl,
+            token,
+            employee.id
+          );
+          if (isMounted && config) {
+            setAttendanceRequired(config.attendanceRequired ?? true);
+            setAllowedModes(config.allowedModes?.length ? config.allowedModes : ['IP_BASED']);
+            setDefaultMode(config.defaultMode || config.allowedModes?.[0] || 'IP_BASED');
+            setGeofenceLocationId(config.geofenceLocationId || null);
+            setRequireFaceAuthForGeofence(!!config.requireFaceAuthForGeofence);
+            setRequireFaceAuthForField(!!config.requireFaceAuthForField);
+
+            setUseEmployeeShift(!!config.useEmployeeShift);
+            setShiftStartTime(config.shiftStartTime || '');
+            setShiftEndTime(config.shiftEndTime || '');
+            setLateGraceMinutes(
+              config.lateGraceMinutes != null ? String(config.lateGraceMinutes) : ''
+            );
+            setHalfDayTime(config.halfDayTime || '');
+            setEarlyLeaveTime(config.earlyLeaveTime || '');
+            setOvertimeThresholdHours(
+              config.overtimeThresholdHours != null ? String(config.overtimeThresholdHours) : ''
+            );
+          }
+        } else {
+          // Defaults for new employee
+          if (isMounted) {
+            setAttendanceRequired(true);
+            setAllowedModes(['IP_BASED']);
+            setDefaultMode('IP_BASED');
+            setGeofenceLocationId(null);
+            setRequireFaceAuthForGeofence(false);
+            setRequireFaceAuthForField(false);
+            setUseEmployeeShift(false);
+            setShiftStartTime('09:30');
+            setShiftEndTime('18:30');
+            setLateGraceMinutes('15');
+            setHalfDayTime('14:00');
+            setEarlyLeaveTime('17:30');
+            setOvertimeThresholdHours('9');
+          }
+        }
+      } catch (err) {
+        console.warn('[EmployeeFormModal] Failed to load attendance config/locations:', err);
+      } finally {
+        if (isMounted) setConfigLoading(false);
+      }
+    };
+
+    fetchDependencies();
+    return () => {
+      isMounted = false;
+    };
+  }, [visible, employee, departments, apiUrl, token]);
 
   const selectedDeptName = useMemo(() => {
     const d = departments.find((dep) => dep.id === departmentId);
     return d ? d.name : 'Select Department';
   }, [departments, departmentId]);
 
-  const bg = isDark ? '#000000' : '#ffffff';
-  const cardBg = isDark ? '#141414' : '#ffffff';
-  const dividerColor = isDark ? '#1f1f1f' : '#f1f5f9';
+  const selectedOfficeLocation = useMemo(() => {
+    return officeLocations.find((loc) => loc.id === geofenceLocationId) || null;
+  }, [officeLocations, geofenceLocationId]);
+
+  const toggleAllowedMode = (mode: AttendanceMode) => {
+    hapticFeedback.selection();
+    let updated: AttendanceMode[];
+    if (allowedModes.includes(mode)) {
+      if (allowedModes.length === 1) {
+        Alert.alert('Selection Error', 'At least one attendance mode must remain enabled.');
+        return;
+      }
+      updated = allowedModes.filter((m) => m !== mode);
+    } else {
+      updated = [...allowedModes, mode];
+    }
+    setAllowedModes(updated);
+    if (!updated.includes(defaultMode as AttendanceMode)) {
+      setDefaultMode(updated[0]);
+    }
+  };
+
+  const cardBg = isDark ? '#121212' : '#ffffff';
+  const inputBg = isDark ? '#1a1a1a' : '#f8fafc';
+  const dividerColor = isDark ? '#262626' : '#e2e8f0';
   const textColor = isDark ? '#ffffff' : '#0f172a';
   const textMutedColor = isDark ? '#94a3b8' : '#64748b';
   const orangeAccent = Brand.orange;
 
   const handleSubmit = async () => {
     if (!firstName.trim()) {
+      setActiveTab('PROFILE');
       Alert.alert('Required Field', 'Please enter employee first name.');
       return;
     }
     if (!lastName.trim()) {
+      setActiveTab('PROFILE');
       Alert.alert('Required Field', 'Please enter employee last name.');
       return;
     }
     if (!designation.trim()) {
+      setActiveTab('PROFILE');
       Alert.alert('Required Field', 'Please enter employee designation/role.');
       return;
     }
@@ -154,7 +329,41 @@ export const EmployeeFormModal: React.FC<EmployeeFormModalProps> = ({
       if (dateOfBirth) payload.dateOfBirth = dateOfBirth;
       if (address.trim()) payload.address = address.trim();
 
-      await onSubmit(payload, isEdit);
+      // Attendance & Schedule Config Payload
+      const attendancePayload: EmployeeAttendanceConfigPayload = {
+        employeeId: employee?.id || '',
+        attendanceRequired,
+        allowedModes: attendanceRequired ? (allowedModes.length ? allowedModes : ['IP_BASED']) : [],
+        defaultMode: attendanceRequired ? (defaultMode || allowedModes[0] || 'IP_BASED') : null,
+        geofenceLocationId:
+          attendanceRequired && allowedModes.includes('GEO_FENCE')
+            ? geofenceLocationId
+            : null,
+        geofenceRadius: selectedOfficeLocation ? selectedOfficeLocation.radius : null,
+        requireFaceAuthForGeofence:
+          attendanceRequired && allowedModes.includes('GEO_FENCE')
+            ? requireFaceAuthForGeofence
+            : false,
+        requireFaceAuthForField:
+          attendanceRequired && allowedModes.includes('FIELD_LOCATION')
+            ? requireFaceAuthForField
+            : false,
+        useEmployeeShift: attendanceRequired ? useEmployeeShift : false,
+        shiftStartTime: attendanceRequired && useEmployeeShift ? shiftStartTime || null : null,
+        shiftEndTime: attendanceRequired && useEmployeeShift ? shiftEndTime || null : null,
+        lateGraceMinutes:
+          attendanceRequired && useEmployeeShift && lateGraceMinutes.trim()
+            ? Number(lateGraceMinutes)
+            : null,
+        halfDayTime: attendanceRequired && useEmployeeShift ? halfDayTime || null : null,
+        earlyLeaveTime: attendanceRequired && useEmployeeShift ? earlyLeaveTime || null : null,
+        overtimeThresholdHours:
+          attendanceRequired && useEmployeeShift && overtimeThresholdHours.trim()
+            ? Number(overtimeThresholdHours)
+            : null,
+      };
+
+      await onSubmit(payload, isEdit, attendancePayload);
       closeWithAnimation();
     } catch (err: any) {
       Alert.alert('Error', err.message || 'Failed to save employee record');
@@ -193,10 +402,9 @@ export const EmployeeFormModal: React.FC<EmployeeFormModalProps> = ({
               transform: [{ translateY }],
             },
           ]}
-          {...panResponder.panHandlers}
         >
-          {/* Top Drag Handle (Swiping/dragging down closes the sheet) */}
-          <View style={styles.handleWrap}>
+          {/* Top Drag Handle */}
+          <View {...panResponder.panHandlers} style={styles.handleWrap}>
             <View
               style={[
                 styles.dragHandle,
@@ -205,7 +413,7 @@ export const EmployeeFormModal: React.FC<EmployeeFormModalProps> = ({
             />
           </View>
 
-          {/* Modal Header Bar matching LeaveApplyModal */}
+          {/* Modal Header Bar */}
           <View style={styles.modalHeader}>
             <View style={styles.headerTitleWrap}>
               <View style={[styles.headerIcon, { backgroundColor: orangeAccent }]}>
@@ -217,8 +425,8 @@ export const EmployeeFormModal: React.FC<EmployeeFormModalProps> = ({
                 </Text>
                 <Text style={[styles.modalSub, { color: textMutedColor }]}>
                   {isEdit
-                    ? `Update ${firstName || 'employee'} details`
-                    : 'Fields with * are required'}
+                    ? `Update profile, shifts & attendance rules for ${firstName || 'staff'}`
+                    : 'Manage profile, schedule & attendance rules'}
                 </Text>
               </View>
             </View>
@@ -227,11 +435,7 @@ export const EmployeeFormModal: React.FC<EmployeeFormModalProps> = ({
               onPress={closeWithAnimation}
               style={[
                 styles.closeBtn,
-                {
-                  backgroundColor: isDark
-                    ? 'rgba(255,255,255,0.06)'
-                    : '#f1f5f9',
-                },
+                { backgroundColor: isDark ? 'rgba(255,255,255,0.06)' : '#f1f5f9' },
               ]}
               hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
             >
@@ -239,267 +443,470 @@ export const EmployeeFormModal: React.FC<EmployeeFormModalProps> = ({
             </TouchableOpacity>
           </View>
 
-          {/* Scrollable Form Body matching LeaveApplyModal */}
+          {/* Segmented Tab Navigation Bar */}
+          <View
+            style={[
+              styles.tabBarRow,
+              { borderBottomColor: dividerColor, backgroundColor: cardBg },
+            ]}
+          >
+            <TouchableOpacity
+              style={[
+                styles.tabBtn,
+                activeTab === 'PROFILE' && styles.tabBtnActive,
+                activeTab === 'PROFILE' && { borderBottomColor: orangeAccent },
+              ]}
+              onPress={() => {
+                hapticFeedback.selection();
+                setActiveTab('PROFILE');
+                scrollViewRef.current?.scrollTo({ y: 0, animated: false });
+              }}
+              activeOpacity={0.7}
+            >
+              <Feather
+                name="user"
+                size={14}
+                color={activeTab === 'PROFILE' ? orangeAccent : textMutedColor}
+                style={{ marginRight: 6 }}
+              />
+              <Text
+                style={[
+                  styles.tabBtnText,
+                  { color: activeTab === 'PROFILE' ? orangeAccent : textMutedColor },
+                  activeTab === 'PROFILE' && { fontWeight: '800' },
+                ]}
+              >
+                Profile
+              </Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={[
+                styles.tabBtn,
+                activeTab === 'SCHEDULE' && styles.tabBtnActive,
+                activeTab === 'SCHEDULE' && { borderBottomColor: orangeAccent },
+              ]}
+              onPress={() => {
+                hapticFeedback.selection();
+                setActiveTab('SCHEDULE');
+                scrollViewRef.current?.scrollTo({ y: 0, animated: false });
+              }}
+              activeOpacity={0.7}
+            >
+              <Feather
+                name="clock"
+                size={14}
+                color={activeTab === 'SCHEDULE' ? orangeAccent : textMutedColor}
+                style={{ marginRight: 6 }}
+              />
+              <Text
+                style={[
+                  styles.tabBtnText,
+                  { color: activeTab === 'SCHEDULE' ? orangeAccent : textMutedColor },
+                  activeTab === 'SCHEDULE' && { fontWeight: '800' },
+                ]}
+              >
+                Schedule
+              </Text>
+              {useEmployeeShift && (
+                <View style={styles.activeDot} />
+              )}
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={[
+                styles.tabBtn,
+                activeTab === 'ATTENDANCE' && styles.tabBtnActive,
+                activeTab === 'ATTENDANCE' && { borderBottomColor: orangeAccent },
+              ]}
+              onPress={() => {
+                hapticFeedback.selection();
+                setActiveTab('ATTENDANCE');
+                scrollViewRef.current?.scrollTo({ y: 0, animated: false });
+              }}
+              activeOpacity={0.7}
+            >
+              <Feather
+                name="check-circle"
+                size={14}
+                color={activeTab === 'ATTENDANCE' ? orangeAccent : textMutedColor}
+                style={{ marginRight: 6 }}
+              />
+              <Text
+                style={[
+                  styles.tabBtnText,
+                  { color: activeTab === 'ATTENDANCE' ? orangeAccent : textMutedColor },
+                  activeTab === 'ATTENDANCE' && { fontWeight: '800' },
+                ]}
+              >
+                Attendance
+              </Text>
+              {attendanceRequired && (
+                <View style={styles.activeDot} />
+              )}
+            </TouchableOpacity>
+          </View>
+
+          {/* Scrollable Form Body */}
           <ScrollView
+            ref={scrollViewRef}
             showsVerticalScrollIndicator={false}
             keyboardShouldPersistTaps="handled"
             style={[styles.formScroll, { backgroundColor: cardBg }]}
-            contentContainerStyle={styles.formContent}
+            contentContainerStyle={[
+              styles.formContent,
+              { paddingBottom: 220 + keyboardAvoidPadding },
+            ]}
+            onLayout={handleContainerLayout}
             onScroll={handleScroll}
             onScrollEndDrag={handleScrollEndDrag}
             scrollEventThrottle={16}
           >
-            {/* Section 1: Basic Profile */}
-                  <View style={styles.sectionHeader}>
-                    <View style={[styles.headingAccentBar, { backgroundColor: orangeAccent }]} />
-                    <Text style={[styles.sectionHeading, { color: textMutedColor }]}>
-                      BASIC INFORMATION
-                    </Text>
-                  </View>
+            {configLoading && (
+              <View style={[styles.loadingBanner, { backgroundColor: isDark ? '#1a1a1a' : '#f1f5f9' }]}>
+                <ActivityIndicator size="small" color={orangeAccent} style={{ marginRight: 8 }} />
+                <Text style={[styles.loadingText, { color: textMutedColor }]}>
+                  Loading attendance & shift rules...
+                </Text>
+              </View>
+            )}
 
-                  <View style={styles.nameRow}>
-                    <View style={[styles.inputGroup, { flex: 1 }]}>
-                      <Text style={[styles.inputLabel, { color: textColor }]}>
-                        First Name <Text style={{ color: '#ef4444' }}>*</Text>
-                      </Text>
-                      <TextInput
-                        style={[
-                          styles.textInput,
-                          {
-                            backgroundColor: cardBg,
-                            borderColor: dividerColor,
-                            color: textColor,
-                          },
-                        ]}
-                        placeholder="e.g. Rahul"
-                        placeholderTextColor={textMutedColor}
-                        value={firstName}
-                        onChangeText={setFirstName}
-                      />
-                    </View>
+            {/* TAB 1: PROFILE */}
+            {activeTab === 'PROFILE' && (
+              <View>
+                {/* Basic Information Section */}
+                <View style={styles.sectionHeader}>
+                  <View style={[styles.headingAccentBar, { backgroundColor: orangeAccent }]} />
+                  <Text style={[styles.sectionHeading, { color: textMutedColor }]}>
+                    BASIC INFORMATION
+                  </Text>
+                </View>
 
-                    <View style={[styles.inputGroup, { flex: 1 }]}>
-                      <Text style={[styles.inputLabel, { color: textColor }]}>
-                        Last Name <Text style={{ color: '#ef4444' }}>*</Text>
-                      </Text>
-                      <TextInput
-                        style={[
-                          styles.textInput,
-                          {
-                            backgroundColor: cardBg,
-                            borderColor: dividerColor,
-                            color: textColor,
-                          },
-                        ]}
-                        placeholder="e.g. Verma"
-                        placeholderTextColor={textMutedColor}
-                        value={lastName}
-                        onChangeText={setLastName}
-                      />
-                    </View>
-                  </View>
-
-                  <View style={styles.inputGroup}>
-                    <Text style={[styles.inputLabel, { color: textColor }]}>Email Address</Text>
-                    <TextInput
-                      style={[
-                        styles.textInput,
-                        {
-                          backgroundColor: cardBg,
-                          borderColor: dividerColor,
-                          color: textColor,
-                        },
-                      ]}
-                      placeholder="e.g. rahul.verma@example.com"
-                      placeholderTextColor={textMutedColor}
-                      keyboardType="email-address"
-                      autoCapitalize="none"
-                      value={email}
-                      onChangeText={setEmail}
-                    />
-                  </View>
-
-                  <View style={styles.inputGroup}>
-                    <Text style={[styles.inputLabel, { color: textColor }]}>Phone Number</Text>
-                    <TextInput
-                      style={[
-                        styles.textInput,
-                        {
-                          backgroundColor: cardBg,
-                          borderColor: dividerColor,
-                          color: textColor,
-                        },
-                      ]}
-                      placeholder="e.g. 9876543210"
-                      placeholderTextColor={textMutedColor}
-                      keyboardType="phone-pad"
-                      value={phoneNumber}
-                      onChangeText={setPhoneNumber}
-                    />
-                  </View>
-
-                  {/* Section 2: Department & Designation */}
-                  <View style={[styles.sectionHeader, { marginTop: 14 }]}>
-                    <View style={[styles.headingAccentBar, { backgroundColor: '#3b82f6' }]} />
-                    <Text style={[styles.sectionHeading, { color: textMutedColor }]}>
-                      WORK & EMPLOYMENT
-                    </Text>
-                  </View>
-
-                  <View style={styles.inputGroup}>
+                <View
+                  style={styles.nameRow}
+                  onLayout={(e) => registerFieldY('nameRow', e.nativeEvent.layout.y)}
+                >
+                  <View style={[styles.inputGroup, { flex: 1 }]}>
                     <Text style={[styles.inputLabel, { color: textColor }]}>
-                      Designation / Role <Text style={{ color: '#ef4444' }}>*</Text>
+                      First Name <Text style={{ color: '#ef4444' }}>*</Text>
                     </Text>
                     <TextInput
                       style={[
                         styles.textInput,
                         {
-                          backgroundColor: cardBg,
+                          backgroundColor: inputBg,
                           borderColor: dividerColor,
                           color: textColor,
                         },
                       ]}
-                      placeholder="e.g. Senior Associate, Accounts Lead"
+                      placeholder="e.g. Rahul"
                       placeholderTextColor={textMutedColor}
-                      value={designation}
-                      onChangeText={setDesignation}
+                      value={firstName}
+                      onChangeText={setFirstName}
+                      onFocus={() => handleFieldFocus('nameRow')}
                     />
                   </View>
 
-                  {/* Department Picker Dropdown */}
-                  <View style={styles.inputGroup}>
-                    <Text style={[styles.inputLabel, { color: textColor }]}>Department</Text>
-                    <TouchableOpacity
+                  <View style={[styles.inputGroup, { flex: 1 }]}>
+                    <Text style={[styles.inputLabel, { color: textColor }]}>
+                      Last Name <Text style={{ color: '#ef4444' }}>*</Text>
+                    </Text>
+                    <TextInput
                       style={[
-                        styles.pickerTrigger,
-                        { backgroundColor: cardBg, borderColor: dividerColor },
+                        styles.textInput,
+                        {
+                          backgroundColor: inputBg,
+                          borderColor: dividerColor,
+                          color: textColor,
+                        },
                       ]}
-                      onPress={() => setDeptPickerOpen(!deptPickerOpen)}
-                      activeOpacity={0.7}
-                    >
-                      <Text
-                        style={[
-                          styles.pickerTriggerText,
-                          { color: departmentId ? textColor : textMutedColor },
-                        ]}
-                      >
-                        {selectedDeptName}
-                      </Text>
-                      <Feather
-                        name={deptPickerOpen ? 'chevron-up' : 'chevron-down'}
-                        size={16}
-                        color={textMutedColor}
-                      />
-                    </TouchableOpacity>
-
-                    {deptPickerOpen && (
-                      <View
-                        style={[
-                          styles.deptOptionsContainer,
-                          {
-                            backgroundColor: isDark ? '#1a1a1a' : '#ffffff',
-                            borderColor: dividerColor,
-                          },
-                        ]}
-                      >
-                        {departments.length === 0 ? (
-                          <Text style={[styles.noDeptText, { color: textMutedColor }]}>
-                            No departments available
-                          </Text>
-                        ) : (
-                          departments.map((dept) => {
-                            const isSelected = dept.id === departmentId;
-                            return (
-                              <TouchableOpacity
-                                key={dept.id}
-                                style={[
-                                  styles.deptOptionRow,
-                                  isSelected && {
-                                    backgroundColor: isDark
-                                      ? 'rgba(249,115,22,0.15)'
-                                      : '#fff7ed',
-                                  },
-                                ]}
-                                onPress={() => {
-                                  setDepartmentId(dept.id);
-                                  setDeptPickerOpen(false);
-                                }}
-                              >
-                                <Text
-                                  style={[
-                                    styles.deptOptionText,
-                                    { color: isSelected ? Brand.orange : textColor },
-                                    isSelected && { fontWeight: '700' },
-                                  ]}
-                                >
-                                  {dept.name}
-                                </Text>
-                                {isSelected && <Feather name="check" size={14} color={Brand.orange} />}
-                              </TouchableOpacity>
-                            );
-                          })
-                        )}
-                      </View>
-                    )}
+                      placeholder="e.g. Verma"
+                      placeholderTextColor={textMutedColor}
+                      value={lastName}
+                      onChangeText={setLastName}
+                      onFocus={() => handleFieldFocus('nameRow')}
+                    />
                   </View>
+                </View>
 
-                  {/* Section 3: Demographic & Dates */}
-                  <View style={[styles.sectionHeader, { marginTop: 14 }]}>
-                    <View style={[styles.headingAccentBar, { backgroundColor: '#10b981' }]} />
-                    <Text style={[styles.sectionHeading, { color: textMutedColor }]}>
-                      DEMOGRAPHIC & DATES
+                <View
+                  style={styles.inputGroup}
+                  onLayout={(e) => registerFieldY('email', e.nativeEvent.layout.y)}
+                >
+                  <Text style={[styles.inputLabel, { color: textColor }]}>Email Address</Text>
+                  <TextInput
+                    style={[
+                      styles.textInput,
+                      {
+                        backgroundColor: inputBg,
+                        borderColor: dividerColor,
+                        color: textColor,
+                      },
+                    ]}
+                    placeholder="e.g. rahul.verma@example.com"
+                    placeholderTextColor={textMutedColor}
+                    keyboardType="email-address"
+                    autoCapitalize="none"
+                    value={email}
+                    onChangeText={setEmail}
+                    onFocus={() => handleFieldFocus('email')}
+                  />
+                </View>
+
+                <View
+                  style={styles.inputGroup}
+                  onLayout={(e) => registerFieldY('phoneNumber', e.nativeEvent.layout.y)}
+                >
+                  <Text style={[styles.inputLabel, { color: textColor }]}>Phone Number</Text>
+                  <TextInput
+                    style={[
+                      styles.textInput,
+                      {
+                        backgroundColor: inputBg,
+                        borderColor: dividerColor,
+                        color: textColor,
+                      },
+                    ]}
+                    placeholder="e.g. 9876543210"
+                    placeholderTextColor={textMutedColor}
+                    keyboardType="phone-pad"
+                    value={phoneNumber}
+                    onChangeText={setPhoneNumber}
+                    onFocus={() => handleFieldFocus('phoneNumber')}
+                  />
+                </View>
+
+                {/* Work & Employment Section */}
+                <View style={[styles.sectionHeader, { marginTop: 16 }]}>
+                  <View style={[styles.headingAccentBar, { backgroundColor: '#3b82f6' }]} />
+                  <Text style={[styles.sectionHeading, { color: textMutedColor }]}>
+                    WORK & EMPLOYMENT
+                  </Text>
+                </View>
+
+                <View
+                  style={styles.inputGroup}
+                  onLayout={(e) => registerFieldY('designation', e.nativeEvent.layout.y)}
+                >
+                  <Text style={[styles.inputLabel, { color: textColor }]}>
+                    Designation / Role <Text style={{ color: '#ef4444' }}>*</Text>
+                  </Text>
+                  <TextInput
+                    style={[
+                      styles.textInput,
+                      {
+                        backgroundColor: inputBg,
+                        borderColor: dividerColor,
+                        color: textColor,
+                      },
+                    ]}
+                    placeholder="e.g. Senior Associate, Accounts Lead"
+                    placeholderTextColor={textMutedColor}
+                    value={designation}
+                    onChangeText={setDesignation}
+                    onFocus={() => handleFieldFocus('designation')}
+                  />
+                </View>
+
+                {/* Department Picker Dropdown */}
+                <View style={styles.inputGroup}>
+                  <Text style={[styles.inputLabel, { color: textColor }]}>Department</Text>
+                  <TouchableOpacity
+                    style={[
+                      styles.pickerTrigger,
+                      { backgroundColor: inputBg, borderColor: dividerColor },
+                    ]}
+                    onPress={() => setDeptPickerOpen(!deptPickerOpen)}
+                    activeOpacity={0.7}
+                  >
+                    <Text
+                      style={[
+                        styles.pickerTriggerText,
+                        { color: departmentId ? textColor : textMutedColor },
+                      ]}
+                    >
+                      {selectedDeptName}
+                    </Text>
+                    <Feather
+                      name={deptPickerOpen ? 'chevron-up' : 'chevron-down'}
+                      size={16}
+                      color={textMutedColor}
+                    />
+                  </TouchableOpacity>
+
+                  {deptPickerOpen && (
+                    <View
+                      style={[
+                        styles.deptOptionsContainer,
+                        {
+                          backgroundColor: isDark ? '#1a1a1a' : '#ffffff',
+                          borderColor: dividerColor,
+                        },
+                      ]}
+                    >
+                      {departments.length === 0 ? (
+                        <Text style={[styles.noDeptText, { color: textMutedColor }]}>
+                          No departments available
+                        </Text>
+                      ) : (
+                        departments.map((dept) => {
+                          const isSelected = dept.id === departmentId;
+                          return (
+                            <TouchableOpacity
+                              key={dept.id}
+                              style={[
+                                styles.deptOptionRow,
+                                isSelected && {
+                                  backgroundColor: isDark
+                                    ? 'rgba(249,115,22,0.15)'
+                                    : '#fff7ed',
+                                },
+                              ]}
+                              onPress={() => {
+                                setDepartmentId(dept.id);
+                                setDeptPickerOpen(false);
+                              }}
+                            >
+                              <Text
+                                style={[
+                                  styles.deptOptionText,
+                                  { color: isSelected ? Brand.orange : textColor },
+                                  isSelected && { fontWeight: '700' },
+                                ]}
+                              >
+                                {dept.name}
+                              </Text>
+                              {isSelected && <Feather name="check" size={14} color={Brand.orange} />}
+                            </TouchableOpacity>
+                          );
+                        })
+                      )}
+                    </View>
+                  )}
+                </View>
+
+                {/* Employment Status Toggle */}
+                <View
+                  style={[
+                    styles.statusToggleCard,
+                    { backgroundColor: inputBg, borderColor: dividerColor },
+                  ]}
+                >
+                  <View style={{ flex: 1, marginRight: 12 }}>
+                    <Text style={[styles.toggleTitle, { color: textColor }]}>Employment Status</Text>
+                    <Text style={[styles.toggleDesc, { color: textMutedColor }]}>
+                      {status === 'ACTIVE'
+                        ? 'Active staff can log in and perform duties'
+                        : 'Inactive staff cannot log in to the portal'}
                     </Text>
                   </View>
 
-                  {/* Gender Chips */}
-                  <View style={styles.inputGroup}>
-                    <Text style={[styles.inputLabel, { color: textColor }]}>Gender</Text>
-                    <View style={styles.genderRow}>
-                      {GENDER_OPTIONS.map((g) => {
-                        const isSelected = gender === g;
-                        return (
-                          <TouchableOpacity
-                            key={g}
-                            style={[
-                              styles.genderChip,
-                              {
-                                backgroundColor: isSelected
-                                  ? Brand.orange
-                                  : isDark
-                                    ? '#1a1a1a'
-                                    : '#f1f5f9',
-                                borderColor: isSelected ? Brand.orange : dividerColor,
-                              },
-                            ]}
-                            onPress={() => setGender(g)}
-                            activeOpacity={0.7}
-                          >
-                            <Text
-                              style={[
-                                styles.genderChipText,
-                                { color: isSelected ? '#ffffff' : textMutedColor },
-                                isSelected && { fontWeight: '800' },
-                              ]}
-                            >
-                              {g}
-                            </Text>
-                          </TouchableOpacity>
-                        );
-                      })}
-                    </View>
-                  </View>
+                  <TouchableOpacity
+                    style={[
+                      styles.toggleBtn,
+                      {
+                        backgroundColor:
+                          status === 'ACTIVE'
+                            ? '#10b981'
+                            : isDark
+                            ? '#333333'
+                            : '#cbd5e1',
+                      },
+                    ]}
+                    onPress={() => {
+                      hapticFeedback.medium();
+                      setStatus(status === 'ACTIVE' ? 'INACTIVE' : 'ACTIVE');
+                    }}
+                    activeOpacity={0.8}
+                  >
+                    <View
+                      style={[
+                        styles.toggleThumb,
+                        status === 'ACTIVE' ? styles.toggleThumbRight : styles.toggleThumbLeft,
+                      ]}
+                    />
+                  </TouchableOpacity>
+                </View>
 
-                  <View style={styles.nameRow}>
-                    <View style={[styles.inputGroup, { flex: 1 }]}>
-                      <Text style={[styles.inputLabel, { color: textColor }]}>
-                        Date of Joining (YYYY-MM-DD)
-                      </Text>
+                {/* Demographic & Dates Section */}
+                <View style={[styles.sectionHeader, { marginTop: 16 }]}>
+                  <View style={[styles.headingAccentBar, { backgroundColor: '#10b981' }]} />
+                  <Text style={[styles.sectionHeading, { color: textMutedColor }]}>
+                    DEMOGRAPHIC & DATES
+                  </Text>
+                </View>
+
+                {/* Gender Chips */}
+                <View style={styles.inputGroup}>
+                  <Text style={[styles.inputLabel, { color: textColor }]}>Gender</Text>
+                  <View style={styles.genderRow}>
+                    {GENDER_OPTIONS.map((g) => {
+                      const isSelected = gender === g;
+                      return (
+                        <TouchableOpacity
+                          key={g}
+                          style={[
+                            styles.genderChip,
+                            {
+                              backgroundColor: isSelected
+                                ? Brand.orange
+                                : isDark
+                                ? '#1a1a1a'
+                                : '#f1f5f9',
+                              borderColor: isSelected ? Brand.orange : dividerColor,
+                            },
+                          ]}
+                          onPress={() => {
+                            hapticFeedback.selection();
+                            setGender(g);
+                          }}
+                          activeOpacity={0.7}
+                        >
+                          <Text
+                            style={[
+                              styles.genderChipText,
+                              { color: isSelected ? '#ffffff' : textMutedColor },
+                              isSelected && { fontWeight: '800' },
+                            ]}
+                          >
+                            {g}
+                          </Text>
+                        </TouchableOpacity>
+                      );
+                    })}
+                  </View>
+                </View>
+
+                <View
+                  style={styles.dateFieldsRow}
+                  onLayout={(e) => registerFieldY('dates', e.nativeEvent.layout.y)}
+                >
+                  <View style={[styles.dateCol, { flex: 1 }]}>
+                    <Text
+                      style={[styles.inputLabel, { color: textColor }]}
+                      numberOfLines={1}
+                    >
+                      Date of Joining
+                    </Text>
+                    <View
+                      style={[
+                        styles.dateInputBox,
+                        {
+                          backgroundColor: inputBg,
+                          borderColor: dividerColor,
+                        },
+                      ]}
+                    >
+                      <Feather
+                        name="calendar"
+                        size={15}
+                        color={Brand.orange}
+                        style={{ marginRight: 8 }}
+                      />
                       <TextInput
                         style={[
-                          styles.textInput,
+                          styles.dateTextInput,
                           {
-                            backgroundColor: cardBg,
-                            borderColor: dividerColor,
                             color: textColor,
                           },
                         ]}
@@ -507,19 +914,46 @@ export const EmployeeFormModal: React.FC<EmployeeFormModalProps> = ({
                         placeholderTextColor={textMutedColor}
                         value={dateOfJoining}
                         onChangeText={setDateOfJoining}
+                        onFocus={() => {
+                          handleFieldFocus('dates');
+                          setTimeout(() => {
+                            scrollViewRef.current?.scrollTo({
+                              y: Math.max(0, 360),
+                              animated: true,
+                            });
+                          }, 100);
+                        }}
+                        maxLength={10}
                       />
                     </View>
+                  </View>
 
-                    <View style={[styles.inputGroup, { flex: 1 }]}>
-                      <Text style={[styles.inputLabel, { color: textColor }]}>
-                        Date of Birth (YYYY-MM-DD)
-                      </Text>
+                  <View style={[styles.dateCol, { flex: 1 }]}>
+                    <Text
+                      style={[styles.inputLabel, { color: textColor }]}
+                      numberOfLines={1}
+                    >
+                      Date of Birth
+                    </Text>
+                    <View
+                      style={[
+                        styles.dateInputBox,
+                        {
+                          backgroundColor: inputBg,
+                          borderColor: dividerColor,
+                        },
+                      ]}
+                    >
+                      <Feather
+                        name="calendar"
+                        size={15}
+                        color={Brand.orange}
+                        style={{ marginRight: 8 }}
+                      />
                       <TextInput
                         style={[
-                          styles.textInput,
+                          styles.dateTextInput,
                           {
-                            backgroundColor: cardBg,
-                            borderColor: dividerColor,
                             color: textColor,
                           },
                         ]}
@@ -527,102 +961,836 @@ export const EmployeeFormModal: React.FC<EmployeeFormModalProps> = ({
                         placeholderTextColor={textMutedColor}
                         value={dateOfBirth}
                         onChangeText={setDateOfBirth}
+                        onFocus={() => {
+                          handleFieldFocus('dates');
+                          setTimeout(() => {
+                            scrollViewRef.current?.scrollTo({
+                              y: Math.max(0, 360),
+                              animated: true,
+                            });
+                          }, 100);
+                        }}
+                        maxLength={10}
                       />
                     </View>
                   </View>
+                </View>
 
-                  <View style={styles.inputGroup}>
-                    <Text style={[styles.inputLabel, { color: textColor }]}>Residential Address</Text>
-                    <TextInput
-                      style={[
-                        styles.textArea,
-                        {
-                          backgroundColor: cardBg,
-                          borderColor: dividerColor,
-                          color: textColor,
-                        },
-                      ]}
-                      placeholder="Street address, city, state, pin code..."
-                      placeholderTextColor={textMutedColor}
-                      multiline
-                      numberOfLines={3}
-                      textAlignVertical="top"
-                      value={address}
-                      onChangeText={setAddress}
-                    />
-                  </View>
+                <View
+                  style={styles.inputGroup}
+                  onLayout={(e) => registerFieldY('address', e.nativeEvent.layout.y)}
+                >
+                  <Text style={[styles.inputLabel, { color: textColor }]}>Residential Address</Text>
+                  <TextInput
+                    style={[
+                      styles.textArea,
+                      {
+                        backgroundColor: inputBg,
+                        borderColor: dividerColor,
+                        color: textColor,
+                      },
+                    ]}
+                    placeholder="Street address, city, state, pin code..."
+                    placeholderTextColor={textMutedColor}
+                    multiline
+                    numberOfLines={3}
+                    textAlignVertical="top"
+                    value={address}
+                    onChangeText={setAddress}
+                    onFocus={() => {
+                      handleFieldFocus('address');
+                      setTimeout(() => {
+                        scrollViewRef.current?.scrollToEnd({ animated: true });
+                      }, 120);
+                    }}
+                  />
+                </View>
+              </View>
+            )}
 
-                  {/* Status Toggle */}
+            {/* TAB 2: SCHEDULE SETTINGS */}
+            {activeTab === 'SCHEDULE' && (
+              <View>
+                <View style={styles.sectionHeader}>
+                  <View style={[styles.headingAccentBar, { backgroundColor: '#8b5cf6' }]} />
+                  <Text style={[styles.sectionHeading, { color: textMutedColor }]}>
+                    EMPLOYEE SHIFT RULES
+                  </Text>
+                </View>
+
+                {!attendanceRequired && (
                   <View
                     style={[
-                      styles.statusToggleCard,
-                      { backgroundColor: cardBg, borderColor: dividerColor },
+                      styles.disabledBanner,
+                      {
+                        backgroundColor: isDark ? 'rgba(239, 68, 68, 0.08)' : '#fef2f2',
+                        borderColor: isDark ? 'rgba(239, 68, 68, 0.25)' : '#fecaca',
+                        marginBottom: 12,
+                      },
                     ]}
                   >
-                    <View style={{ flex: 1, marginRight: 12 }}>
-                      <Text style={[styles.toggleTitle, { color: textColor }]}>Employment Status</Text>
-                      <Text style={[styles.toggleDesc, { color: textMutedColor }]}>
-                        {status === 'ACTIVE'
-                          ? 'Active staff can log in and receive task assignments'
-                          : 'Inactive staff cannot log in to the portal'}
+                    <Feather
+                      name="eye-off"
+                      size={15}
+                      color="#ef4444"
+                      style={{ marginRight: 8, marginTop: 1 }}
+                    />
+                    <View style={{ flex: 1 }}>
+                      <Text
+                        style={[
+                          styles.disabledBannerTitle,
+                          { color: isDark ? '#f87171' : '#dc2626' },
+                        ]}
+                      >
+                        Attendance Is Disabled
+                      </Text>
+                      <Text style={[styles.disabledBannerDesc, { color: textMutedColor }]}>
+                        Custom shift rules are inactive because attendance tracking is disabled for this employee.
                       </Text>
                     </View>
-
-                    <TouchableOpacity
-                      style={[
-                        styles.toggleBtn,
-                        {
-                          backgroundColor:
-                            status === 'ACTIVE'
-                              ? '#10b981'
-                              : isDark
-                                ? '#333333'
-                                : '#cbd5e1',
-                        },
-                      ]}
-                      onPress={() => setStatus(status === 'ACTIVE' ? 'INACTIVE' : 'ACTIVE')}
-                      activeOpacity={0.8}
-                    >
-                      <View
-                        style={[
-                          styles.toggleThumb,
-                          status === 'ACTIVE'
-                            ? styles.toggleThumbActive
-                            : styles.toggleThumbInactive,
-                        ]}
-                      />
-                    </TouchableOpacity>
                   </View>
-                </ScrollView>
+                )}
 
-              {/* Sticky Bottom Bar */}
-              <View style={[styles.bottomBar, { backgroundColor: cardBg, borderTopColor: dividerColor }]}>
-                <TouchableOpacity
-                  style={[styles.cancelBtn, { borderColor: dividerColor }]}
-                  onPress={closeWithAnimation}
-                  disabled={submitting}
-                  activeOpacity={0.7}
+                {/* Custom Shift Toggle Card */}
+                <View
+                  style={[
+                    styles.statusToggleCard,
+                    { backgroundColor: inputBg, borderColor: dividerColor },
+                    !attendanceRequired && styles.attendanceOptionsBlurred,
+                  ]}
+                  pointerEvents={attendanceRequired ? 'auto' : 'none'}
                 >
-                  <Text style={[styles.cancelBtnText, { color: textMutedColor }]}>Cancel</Text>
-                </TouchableOpacity>
+                  <View style={{ flex: 1, marginRight: 12 }}>
+                    <Text style={[styles.toggleTitle, { color: textColor }]}>
+                      Use Employee-Specific Shift
+                    </Text>
+                    <Text style={[styles.toggleDesc, { color: textMutedColor }]}>
+                      Override default payroll shift and define custom timing for this employee.
+                    </Text>
+                  </View>
 
-                <TouchableOpacity
-                  style={[styles.saveBtn, { backgroundColor: orangeAccent }]}
-                  onPress={handleSubmit}
-                  disabled={submitting}
-                  activeOpacity={0.85}
-                >
-                  {submitting ? (
-                    <ActivityIndicator size="small" color="#ffffff" />
-                  ) : (
-                    <>
-                      <Feather name="check" size={16} color="#ffffff" style={{ marginRight: 6 }} />
-                      <Text style={styles.saveBtnText}>
-                        {isEdit ? 'Save Changes' : 'Create Employee'}
+                  <TouchableOpacity
+                    style={[
+                      styles.toggleBtn,
+                      {
+                        backgroundColor:
+                          useEmployeeShift && attendanceRequired
+                            ? orangeAccent
+                            : isDark
+                            ? '#333333'
+                            : '#cbd5e1',
+                      },
+                    ]}
+                    disabled={!attendanceRequired}
+                    onPress={() => {
+                      hapticFeedback.medium();
+                      setUseEmployeeShift(!useEmployeeShift);
+                    }}
+                    activeOpacity={0.8}
+                  >
+                    <View
+                      style={[
+                        styles.toggleThumb,
+                        useEmployeeShift && attendanceRequired
+                          ? styles.toggleThumbRight
+                          : styles.toggleThumbLeft,
+                      ]}
+                    />
+                  </TouchableOpacity>
+                </View>
+
+                {(!useEmployeeShift || !attendanceRequired) && (
+                  <View
+                    style={[
+                      styles.disabledBanner,
+                      {
+                        backgroundColor: isDark ? 'rgba(255, 255, 255, 0.04)' : '#f8fafc',
+                        borderColor: dividerColor,
+                        marginTop: 10,
+                      },
+                    ]}
+                  >
+                    <Feather
+                      name="calendar"
+                      size={15}
+                      color={orangeAccent}
+                      style={{ marginRight: 8, marginTop: 1 }}
+                    />
+                    <View style={{ flex: 1 }}>
+                      <Text
+                        style={[
+                          styles.disabledBannerTitle,
+                          { color: textColor },
+                        ]}
+                      >
+                        Company Default Shift Policy Active
                       </Text>
-                    </>
-                  )}
-                </TouchableOpacity>
+                      <Text style={[styles.disabledBannerDesc, { color: textMutedColor }]}>
+                        This employee follows standard company attendance timing. Options below are blurred. Enable 'Use Employee-Specific Shift' above to configure custom hours.
+                      </Text>
+                    </View>
+                  </View>
+                )}
+
+                <View
+                  style={[
+                    styles.customShiftContainer,
+                    { borderColor: dividerColor, marginTop: 10 },
+                    (!useEmployeeShift || !attendanceRequired) && styles.attendanceOptionsBlurred,
+                  ]}
+                  pointerEvents={useEmployeeShift && attendanceRequired ? 'auto' : 'none'}
+                >
+                  <View
+                    style={styles.nameRow}
+                    onLayout={(e) => registerFieldY('shiftTimes', e.nativeEvent.layout.y)}
+                  >
+                    <View style={[styles.inputGroup, { flex: 1 }]}>
+                      <Text style={[styles.inputLabel, { color: textColor }]}>Shift Start Time</Text>
+                      <View style={[styles.iconInputBox, { backgroundColor: inputBg, borderColor: dividerColor }]}>
+                        <Feather name="clock" size={14} color={textMutedColor} style={{ marginRight: 8 }} />
+                        <TextInput
+                          style={[styles.boxInputText, { color: textColor }]}
+                          placeholder="09:30"
+                          placeholderTextColor={textMutedColor}
+                          value={shiftStartTime}
+                          onChangeText={setShiftStartTime}
+                          onFocus={() => handleFieldFocus('shiftTimes')}
+                        />
+                      </View>
+                    </View>
+
+                    <View style={[styles.inputGroup, { flex: 1 }]}>
+                      <Text style={[styles.inputLabel, { color: textColor }]}>Shift End Time</Text>
+                      <View style={[styles.iconInputBox, { backgroundColor: inputBg, borderColor: dividerColor }]}>
+                        <Feather name="clock" size={14} color={textMutedColor} style={{ marginRight: 8 }} />
+                        <TextInput
+                          style={[styles.boxInputText, { color: textColor }]}
+                          placeholder="18:30"
+                          placeholderTextColor={textMutedColor}
+                          value={shiftEndTime}
+                          onChangeText={setShiftEndTime}
+                          onFocus={() => handleFieldFocus('shiftTimes')}
+                        />
+                      </View>
+                    </View>
+                  </View>
+
+                  <View
+                    style={styles.nameRow}
+                    onLayout={(e) => registerFieldY('graceHalfDay', e.nativeEvent.layout.y)}
+                  >
+                    <View style={[styles.inputGroup, { flex: 1 }]}>
+                      <Text style={[styles.inputLabel, { color: textColor }]}>Late Grace (min)</Text>
+                      <TextInput
+                        style={[
+                          styles.textInput,
+                          {
+                            backgroundColor: inputBg,
+                            borderColor: dividerColor,
+                            color: textColor,
+                          },
+                        ]}
+                        placeholder="15"
+                        placeholderTextColor={textMutedColor}
+                        keyboardType="numeric"
+                        value={lateGraceMinutes}
+                        onChangeText={setLateGraceMinutes}
+                        onFocus={() => handleFieldFocus('graceHalfDay')}
+                      />
+                    </View>
+
+                    <View style={[styles.inputGroup, { flex: 1 }]}>
+                      <Text style={[styles.inputLabel, { color: textColor }]}>Half-Day Time</Text>
+                      <TextInput
+                        style={[
+                          styles.textInput,
+                          {
+                            backgroundColor: inputBg,
+                            borderColor: dividerColor,
+                            color: textColor,
+                          },
+                        ]}
+                        placeholder="14:00"
+                        placeholderTextColor={textMutedColor}
+                        value={halfDayTime}
+                        onChangeText={setHalfDayTime}
+                        onFocus={() => handleFieldFocus('graceHalfDay')}
+                      />
+                    </View>
+                  </View>
+
+                  <View
+                    style={styles.nameRow}
+                    onLayout={(e) => registerFieldY('earlyOvertime', e.nativeEvent.layout.y)}
+                  >
+                    <View style={[styles.inputGroup, { flex: 1 }]}>
+                      <Text style={[styles.inputLabel, { color: textColor }]}>Early Leave Time</Text>
+                      <TextInput
+                        style={[
+                          styles.textInput,
+                          {
+                            backgroundColor: inputBg,
+                            borderColor: dividerColor,
+                            color: textColor,
+                          },
+                        ]}
+                        placeholder="17:30"
+                        placeholderTextColor={textMutedColor}
+                        value={earlyLeaveTime}
+                        onChangeText={setEarlyLeaveTime}
+                        onFocus={() => {
+                          handleFieldFocus('earlyOvertime');
+                          setTimeout(() => {
+                            scrollViewRef.current?.scrollToEnd({ animated: true });
+                          }, 120);
+                        }}
+                      />
+                    </View>
+
+                    <View style={[styles.inputGroup, { flex: 1 }]}>
+                      <Text style={[styles.inputLabel, { color: textColor }]}>Overtime Threshold (hrs)</Text>
+                      <TextInput
+                        style={[
+                          styles.textInput,
+                          {
+                            backgroundColor: inputBg,
+                            borderColor: dividerColor,
+                            color: textColor,
+                          },
+                        ]}
+                        placeholder="9"
+                        placeholderTextColor={textMutedColor}
+                        keyboardType="numeric"
+                        value={overtimeThresholdHours}
+                        onChangeText={setOvertimeThresholdHours}
+                        onFocus={() => {
+                          handleFieldFocus('earlyOvertime');
+                          setTimeout(() => {
+                            scrollViewRef.current?.scrollToEnd({ animated: true });
+                          }, 120);
+                        }}
+                      />
+                    </View>
+                  </View>
+
+                  <View
+                    style={[
+                      styles.infoAlertBanner,
+                      {
+                        backgroundColor: isDark ? 'rgba(249, 115, 22, 0.1)' : '#fff7ed',
+                        borderColor: isDark ? 'rgba(249, 115, 22, 0.3)' : '#fed7aa',
+                      },
+                    ]}
+                  >
+                    <Feather name="info" size={14} color={orangeAccent} style={{ marginRight: 8, marginTop: 1 }} />
+                    <Text style={[styles.infoAlertText, { color: isDark ? '#fdba74' : '#c2410c' }]}>
+                      These values override the default payroll shift only for this employee.
+                    </Text>
+                  </View>
+                </View>
+              </View>
+            )}
+
+            {/* TAB 3: ATTENDANCE RULES */}
+            {activeTab === 'ATTENDANCE' && (
+              <View>
+                <View style={styles.sectionHeader}>
+                  <View style={[styles.headingAccentBar, { backgroundColor: '#06b6d4' }]} />
+                  <Text style={[styles.sectionHeading, { color: textMutedColor }]}>
+                    ATTENDANCE RULES & GEOFENCE
+                  </Text>
+                </View>
+
+                {/* Attendance Required Toggle */}
+                <View
+                  style={[
+                    styles.statusToggleCard,
+                    { backgroundColor: inputBg, borderColor: dividerColor },
+                  ]}
+                >
+                  <View style={{ flex: 1, marginRight: 12 }}>
+                    <Text style={[styles.toggleTitle, { color: textColor }]}>Attendance Required</Text>
+                    <Text style={[styles.toggleDesc, { color: textMutedColor }]}>
+                      Turn this off if attendance punch tracking is not required for this employee.
+                    </Text>
+                  </View>
+
+                  <TouchableOpacity
+                    style={[
+                      styles.toggleBtn,
+                      {
+                        backgroundColor: attendanceRequired
+                          ? '#10b981'
+                          : isDark
+                          ? '#333333'
+                          : '#cbd5e1',
+                      },
+                    ]}
+                    onPress={() => {
+                      hapticFeedback.medium();
+                      setAttendanceRequired((prev) => !prev);
+                    }}
+                    activeOpacity={0.8}
+                  >
+                    <View
+                      style={[
+                        styles.toggleThumb,
+                        attendanceRequired ? styles.toggleThumbRight : styles.toggleThumbLeft,
+                      ]}
+                    />
+                  </TouchableOpacity>
+                </View>
+
+                {!attendanceRequired && (
+                  <View
+                    style={[
+                      styles.disabledBanner,
+                      {
+                        backgroundColor: isDark ? 'rgba(239, 68, 68, 0.08)' : '#fef2f2',
+                        borderColor: isDark ? 'rgba(239, 68, 68, 0.25)' : '#fecaca',
+                      },
+                    ]}
+                  >
+                    <Feather
+                      name="eye-off"
+                      size={15}
+                      color="#ef4444"
+                      style={{ marginRight: 8, marginTop: 1 }}
+                    />
+                    <View style={{ flex: 1 }}>
+                      <Text
+                        style={[
+                          styles.disabledBannerTitle,
+                          { color: isDark ? '#f87171' : '#dc2626' },
+                        ]}
+                      >
+                        Attendance Punch Tracking Disabled
+                      </Text>
+                      <Text style={[styles.disabledBannerDesc, { color: textMutedColor }]}>
+                        Options below are blurred and read-only. Turn on 'Attendance Required' above to configure punch modes, geofence rules, and face authentication.
+                      </Text>
+                    </View>
+                  </View>
+                )}
+
+                <View
+                  style={[
+                    styles.attendanceOptionsContainer,
+                    !attendanceRequired && styles.attendanceOptionsBlurred,
+                  ]}
+                  pointerEvents={attendanceRequired ? 'auto' : 'none'}
+                >
+                    {/* Allowed Modes Selector */}
+                    <Text style={[styles.inputLabel, { color: textColor, marginBottom: 8 }]}>
+                      Allowed Punch Modes
+                    </Text>
+                    <View style={styles.modeCardsRow}>
+                      {ATTENDANCE_MODE_OPTIONS.map((modeItem) => {
+                        const isSelected = allowedModes.includes(modeItem.key);
+                        return (
+                          <TouchableOpacity
+                            key={modeItem.key}
+                            style={[
+                              styles.modeCardItem,
+                              {
+                                backgroundColor: isSelected
+                                  ? isDark
+                                    ? 'rgba(249, 115, 22, 0.12)'
+                                    : '#fff7ed'
+                                  : inputBg,
+                                borderColor: isSelected ? orangeAccent : dividerColor,
+                              },
+                            ]}
+                            onPress={() => toggleAllowedMode(modeItem.key)}
+                            activeOpacity={0.75}
+                          >
+                            <View
+                              style={[
+                                styles.modeIconCircle,
+                                {
+                                  backgroundColor: isSelected
+                                    ? orangeAccent
+                                    : isDark
+                                    ? '#262626'
+                                    : '#e2e8f0',
+                                },
+                              ]}
+                            >
+                              <Feather
+                                name={modeItem.iconName}
+                                size={14}
+                                color={isSelected ? '#ffffff' : textMutedColor}
+                              />
+                            </View>
+                            <View style={{ flex: 1 }}>
+                              <Text
+                                style={[
+                                  styles.modeTitleText,
+                                  { color: isSelected ? orangeAccent : textColor },
+                                  isSelected && { fontWeight: '800' },
+                                ]}
+                                numberOfLines={1}
+                              >
+                                {modeItem.title}
+                              </Text>
+                              <Text style={[styles.modeShortText, { color: textMutedColor }]}>
+                                {modeItem.short}
+                              </Text>
+                            </View>
+                            {isSelected && (
+                              <Feather name="check" size={14} color={orangeAccent} />
+                            )}
+                          </TouchableOpacity>
+                        );
+                      })}
+                    </View>
+
+                    {/* Default Mode Selector */}
+                    {allowedModes.length > 0 && (
+                      <View style={{ marginTop: 14 }}>
+                        <Text style={[styles.inputLabel, { color: textColor, marginBottom: 8 }]}>
+                          Default Punch Mode (Preselected)
+                        </Text>
+                        <View style={styles.defaultModeRow}>
+                          {allowedModes.map((modeKey) => {
+                            const option = ATTENDANCE_MODE_OPTIONS.find((m) => m.key === modeKey);
+                            const isSelected = defaultMode === modeKey;
+                            return (
+                              <TouchableOpacity
+                                key={modeKey}
+                                style={[
+                                  styles.radioChip,
+                                  {
+                                    backgroundColor: isSelected
+                                      ? orangeAccent
+                                      : isDark
+                                      ? '#1a1a1a'
+                                      : '#f1f5f9',
+                                    borderColor: isSelected ? orangeAccent : dividerColor,
+                                  },
+                                ]}
+                                onPress={() => {
+                                  hapticFeedback.selection();
+                                  setDefaultMode(modeKey);
+                                }}
+                                activeOpacity={0.7}
+                              >
+                                <Feather
+                                  name={isSelected ? 'disc' : 'circle'}
+                                  size={13}
+                                  color={isSelected ? '#ffffff' : textMutedColor}
+                                  style={{ marginRight: 6 }}
+                                />
+                                <Text
+                                  style={[
+                                    styles.radioChipText,
+                                    { color: isSelected ? '#ffffff' : textColor },
+                                    isSelected && { fontWeight: '800' },
+                                  ]}
+                                >
+                                  {option?.title || modeKey}
+                                </Text>
+                              </TouchableOpacity>
+                            );
+                          })}
+                        </View>
+                      </View>
+                    )}
+
+                    {/* Geofence Configuration (If GEO_FENCE is selected) */}
+                    {allowedModes.includes('GEO_FENCE') && (
+                      <View style={[styles.rulesDetailCard, { borderColor: dividerColor, marginTop: 14 }]}>
+                        <View style={styles.cardSectionHead}>
+                          <Feather name="navigation" size={14} color={orangeAccent} style={{ marginRight: 6 }} />
+                          <Text style={[styles.cardSectionHeadTitle, { color: textColor }]}>
+                            Geofence Location & Radius
+                          </Text>
+                        </View>
+
+                        {/* Office Location Picker */}
+                        <View style={{ marginTop: 8 }}>
+                          <Text style={[styles.inputLabel, { color: textColor }]}>Assigned Office Location</Text>
+                          <TouchableOpacity
+                            style={[
+                              styles.pickerTrigger,
+                              { backgroundColor: inputBg, borderColor: dividerColor },
+                            ]}
+                            onPress={() => setLocationPickerOpen(!locationPickerOpen)}
+                            activeOpacity={0.7}
+                          >
+                            <Text
+                              style={[
+                                styles.pickerTriggerText,
+                                { color: geofenceLocationId ? textColor : textMutedColor },
+                              ]}
+                            >
+                              {selectedOfficeLocation
+                                ? `${selectedOfficeLocation.name} (${selectedOfficeLocation.radius}m)`
+                                : officeLocations.length === 0
+                                ? 'No locations configured'
+                                : 'Select Office Location'}
+                            </Text>
+                            <Feather
+                              name={locationPickerOpen ? 'chevron-up' : 'chevron-down'}
+                              size={16}
+                              color={textMutedColor}
+                            />
+                          </TouchableOpacity>
+
+                          {locationPickerOpen && (
+                            <View
+                              style={[
+                                styles.deptOptionsContainer,
+                                {
+                                  backgroundColor: isDark ? '#1a1a1a' : '#ffffff',
+                                  borderColor: dividerColor,
+                                },
+                              ]}
+                            >
+                              {officeLocations.map((loc) => {
+                                const isSel = loc.id === geofenceLocationId;
+                                return (
+                                  <TouchableOpacity
+                                    key={loc.id}
+                                    style={[
+                                      styles.deptOptionRow,
+                                      isSel && {
+                                        backgroundColor: isDark
+                                          ? 'rgba(249,115,22,0.15)'
+                                          : '#fff7ed',
+                                      },
+                                    ]}
+                                    onPress={() => {
+                                      setGeofenceLocationId(loc.id);
+                                      setLocationPickerOpen(false);
+                                    }}
+                                  >
+                                    <View style={{ flex: 1 }}>
+                                      <Text
+                                        style={[
+                                          styles.deptOptionText,
+                                          { color: isSel ? Brand.orange : textColor },
+                                          isSel && { fontWeight: '700' },
+                                        ]}
+                                      >
+                                        {loc.name}
+                                      </Text>
+                                      <Text style={[styles.locSubText, { color: textMutedColor }]}>
+                                        Radius: {loc.radius}m {loc.address ? `• ${loc.address}` : ''}
+                                      </Text>
+                                    </View>
+                                    {isSel && <Feather name="check" size={14} color={Brand.orange} />}
+                                  </TouchableOpacity>
+                                );
+                              })}
+                            </View>
+                          )}
+                        </View>
+
+                        {/* Applied Details Preview */}
+                        {selectedOfficeLocation && (
+                          <View
+                            style={[
+                              styles.locDetailsBox,
+                              { backgroundColor: inputBg, borderColor: dividerColor },
+                            ]}
+                          >
+                            <Text style={[styles.locDetailsTitle, { color: textColor }]}>
+                              {selectedOfficeLocation.name}
+                            </Text>
+                            <Text style={[styles.locDetailsSub, { color: textMutedColor }]}>
+                              Lat: {selectedOfficeLocation.latitude.toFixed(4)}, Long:{' '}
+                              {selectedOfficeLocation.longitude.toFixed(4)} • Radius:{' '}
+                              {selectedOfficeLocation.radius} meters
+                            </Text>
+                          </View>
+                        )}
+
+                        {/* Face Auth for Geofence Toggle */}
+                        <View
+                          style={[
+                            styles.inlineOptionRow,
+                            { borderTopColor: dividerColor, marginTop: 10, paddingTop: 10 },
+                          ]}
+                        >
+                          <View style={{ flex: 1, marginRight: 10 }}>
+                            <Text style={[styles.inlineOptionTitle, { color: textColor }]}>
+                              Face Auth for Lat-Long Mode
+                            </Text>
+                            <Text style={[styles.inlineOptionDesc, { color: textMutedColor }]}>
+                              Require face authentication along with geofence proximity check.
+                            </Text>
+                          </View>
+
+                          <TouchableOpacity
+                            style={[
+                              styles.toggleBtnSmall,
+                              {
+                                backgroundColor: requireFaceAuthForGeofence
+                                  ? orangeAccent
+                                  : isDark
+                                  ? '#333333'
+                                  : '#cbd5e1',
+                              },
+                            ]}
+                            onPress={() => {
+                              hapticFeedback.selection();
+                              setRequireFaceAuthForGeofence(!requireFaceAuthForGeofence);
+                            }}
+                            activeOpacity={0.8}
+                          >
+                            <View
+                              style={[
+                                styles.toggleThumbSmall,
+                                requireFaceAuthForGeofence
+                                  ? styles.toggleThumbSmallRight
+                                  : styles.toggleThumbSmallLeft,
+                              ]}
+                            />
+                          </TouchableOpacity>
+                        </View>
+                      </View>
+                    )}
+
+                    {/* Field Location Configuration (If FIELD_LOCATION is selected) */}
+                    {allowedModes.includes('FIELD_LOCATION') && (
+                      <View style={[styles.rulesDetailCard, { borderColor: dividerColor, marginTop: 14 }]}>
+                        <View style={styles.cardSectionHead}>
+                          <Feather name="map-pin" size={14} color={orangeAccent} style={{ marginRight: 6 }} />
+                          <Text style={[styles.cardSectionHeadTitle, { color: textColor }]}>
+                            Field Location Rules
+                          </Text>
+                        </View>
+
+                        <View style={[styles.inlineOptionRow, { marginTop: 8 }]}>
+                          <View style={{ flex: 1, marginRight: 10 }}>
+                            <Text style={[styles.inlineOptionTitle, { color: textColor }]}>
+                              Face Auth for Field Location
+                            </Text>
+                            <Text style={[styles.inlineOptionDesc, { color: textMutedColor }]}>
+                              Require face authentication for field users when punching location.
+                            </Text>
+                          </View>
+
+                          <TouchableOpacity
+                            style={[
+                              styles.toggleBtnSmall,
+                              {
+                                backgroundColor: requireFaceAuthForField
+                                  ? orangeAccent
+                                  : isDark
+                                  ? '#333333'
+                                  : '#cbd5e1',
+                              },
+                            ]}
+                            onPress={() => {
+                              hapticFeedback.selection();
+                              setRequireFaceAuthForField(!requireFaceAuthForField);
+                            }}
+                            activeOpacity={0.8}
+                          >
+                            <View
+                              style={[
+                                styles.toggleThumbSmall,
+                                requireFaceAuthForField
+                                  ? styles.toggleThumbSmallRight
+                                  : styles.toggleThumbSmallLeft,
+                              ]}
+                            />
+                          </TouchableOpacity>
+                        </View>
+                      </View>
+                    )}
+
+                    {/* Quick Summary Grid */}
+                    <View style={[styles.rulesDetailCard, { borderColor: dividerColor, marginTop: 14 }]}>
+                      <View style={styles.cardSectionHead}>
+                        <Feather name="file-text" size={14} color={orangeAccent} style={{ marginRight: 6 }} />
+                        <Text style={[styles.cardSectionHeadTitle, { color: textColor }]}>
+                          Quick Summary
+                        </Text>
+                      </View>
+
+                      <View style={styles.summaryGrid}>
+                        <View style={[styles.summaryTile, { backgroundColor: inputBg, borderColor: dividerColor }]}>
+                          <Text style={[styles.summaryTileLabel, { color: textMutedColor }]}>Attendance</Text>
+                          <Text
+                            style={[
+                              styles.summaryTileValue,
+                              { color: attendanceRequired ? textColor : '#ef4444' },
+                            ]}
+                          >
+                            {attendanceRequired ? 'Required' : 'Disabled'}
+                          </Text>
+                        </View>
+
+                        <View style={[styles.summaryTile, { backgroundColor: inputBg, borderColor: dividerColor }]}>
+                          <Text style={[styles.summaryTileLabel, { color: textMutedColor }]}>Shift Source</Text>
+                          <Text style={[styles.summaryTileValue, { color: textColor }]}>
+                            {useEmployeeShift ? 'Custom shift' : 'Company policy'}
+                          </Text>
+                        </View>
+
+                        <View style={[styles.summaryTile, { backgroundColor: inputBg, borderColor: dividerColor }]}>
+                          <Text style={[styles.summaryTileLabel, { color: textMutedColor }]}>Default Mode</Text>
+                          <Text style={[styles.summaryTileValue, { color: textColor }]}>
+                            {defaultMode || 'Not set'}
+                          </Text>
+                        </View>
+
+                        <View style={[styles.summaryTile, { backgroundColor: inputBg, borderColor: dividerColor }]}>
+                          <Text style={[styles.summaryTileLabel, { color: textMutedColor }]}>Overtime Rule</Text>
+                          <Text style={[styles.summaryTileValue, { color: textColor }]}>
+                            {overtimeThresholdHours.trim() ? `${overtimeThresholdHours} hrs` : 'Default'}
+                          </Text>
+                        </View>
+                      </View>
+                    </View>
+                  </View>
+                </View>
+              )}
+          </ScrollView>
+
+          {/* Modal Footer with Actions */}
+          <View
+            style={[
+              styles.modalFooter,
+              { backgroundColor: cardBg, borderTopColor: dividerColor },
+            ]}
+          >
+            <TouchableOpacity
+              style={[
+                styles.cancelBtn,
+                { backgroundColor: isDark ? '#1a1a1a' : '#f1f5f9', borderColor: dividerColor },
+              ]}
+              onPress={closeWithAnimation}
+              disabled={submitting}
+              activeOpacity={0.7}
+            >
+              <Text style={[styles.cancelBtnText, { color: textMutedColor }]}>Cancel</Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={[
+                styles.submitBtn,
+                { backgroundColor: orangeAccent },
+                submitting && { opacity: 0.7 },
+              ]}
+              onPress={handleSubmit}
+              disabled={submitting}
+              activeOpacity={0.85}
+            >
+              {submitting ? (
+                <ActivityIndicator size="small" color="#ffffff" />
+              ) : (
+                <>
+                  <Feather name="check" size={16} color="#ffffff" style={{ marginRight: 6 }} />
+                  <Text style={styles.submitBtnText}>
+                    {isEdit ? 'Save Changes' : 'Create Employee'}
+                  </Text>
+                </>
+              )}
+            </TouchableOpacity>
           </View>
         </Animated.View>
       </View>
@@ -636,238 +1804,500 @@ const styles = StyleSheet.create({
     justifyContent: 'flex-end',
   },
   touchOutside: {
-    flex: 1,
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
   },
   modalSheet: {
-    borderTopLeftRadius: 28,
-    borderTopRightRadius: 28,
+    maxHeight: '92%',
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
     borderTopWidth: 1,
-    height: '90%',
-    maxHeight: '90%',
-    paddingBottom: Platform.OS === 'ios' ? 24 : 16,
+    display: 'flex',
+    flexDirection: 'column',
+    overflow: 'hidden',
   },
   handleWrap: {
     alignItems: 'center',
-    paddingTop: 12,
+    paddingTop: 10,
     paddingBottom: 6,
-    width: '100%',
   },
   dragHandle: {
-    width: 44,
-    height: 5,
-    borderRadius: 2.5,
+    width: 38,
+    height: 4,
+    borderRadius: 2,
   },
   modalHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 20,
-    paddingTop: 12,
-    paddingBottom: 14,
-        borderBottomWidth: 1,
-        borderBottomColor: 'rgba(150, 150, 150, 0.1)',
+    paddingHorizontal: 16,
+    paddingBottom: 10,
   },
-        headerTitleWrap: {
-          flexDirection: 'row',
-        alignItems: 'center',
-        gap: 12,
-        flex: 1,
+  headerTitleWrap: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flex: 1,
+    marginRight: 10,
   },
-        headerIcon: {
-          width: 32,
-        height: 32,
-        borderRadius: 10,
-        alignItems: 'center',
-        justifyContent: 'center',
+  headerIcon: {
+    width: 32,
+    height: 32,
+    borderRadius: 8,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: 10,
   },
-        headerTextWrap: {
-          flex: 1,
+  headerTextWrap: {
+    flex: 1,
   },
-        modalTitle: {
-          fontSize: 17,
-        fontWeight: '800',
+  modalTitle: {
+    fontSize: 16,
+    fontWeight: '800',
+    letterSpacing: -0.2,
   },
-        modalSub: {
-          fontSize: 11,
-        fontWeight: '500',
+  modalSub: {
+    fontSize: 11.5,
+    marginTop: 2,
   },
-        closeBtn: {
-          width: 32,
-        height: 32,
-        borderRadius: 16,
-        alignItems: 'center',
-        justifyContent: 'center',
+  closeBtn: {
+    width: 32,
+    height: 32,
+    borderRadius: 8,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-        formScroll: {
-          flex: 1,
+  tabBarRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderBottomWidth: 1,
+    paddingHorizontal: 12,
   },
-        formContent: {
-          padding: 16,
-        paddingBottom: 36,
-        gap: 12,
+  tabBtn: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 10,
+    borderBottomWidth: 2,
+    borderBottomColor: 'transparent',
+    position: 'relative',
   },
-        sectionHeader: {
-          flexDirection: 'row',
-        alignItems: 'center',
-        gap: 8,
-        marginTop: 6,
-        marginBottom: 4,
+  tabBtnActive: {
+    borderBottomWidth: 2,
   },
-        headingAccentBar: {
-          width: 3,
-        height: 14,
-        borderRadius: 2,
+  tabBtnText: {
+    fontSize: 12.5,
+    fontWeight: '600',
   },
-        sectionHeading: {
-          fontSize: 11,
-        fontWeight: '800',
-        letterSpacing: 0.8,
+  activeDot: {
+    width: 5,
+    height: 5,
+    borderRadius: 2.5,
+    backgroundColor: Brand.orange,
+    marginLeft: 4,
   },
-        nameRow: {
-          flexDirection: 'row',
-        gap: 12,
+  formScroll: {
+    flexShrink: 1,
   },
-        inputGroup: {
-          marginBottom: 4,
+  formContent: {
+    paddingHorizontal: 16,
+    paddingTop: 14,
   },
-        inputLabel: {
-          fontSize: 12,
-        fontWeight: '700',
-        marginBottom: 6,
+  loadingBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 8,
+    marginBottom: 12,
   },
-        textInput: {
-          height: 46,
-        borderRadius: 14,
-        borderWidth: 1,
-        paddingHorizontal: 14,
-        fontSize: 13,
+  loadingText: {
+    fontSize: 12,
+    fontWeight: '500',
   },
-        textArea: {
-          minHeight: 75,
-        borderRadius: 14,
-        borderWidth: 1,
-        padding: 12,
-        fontSize: 13,
+  sectionHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 10,
   },
-        pickerTrigger: {
-          height: 46,
-        borderRadius: 14,
-        borderWidth: 1,
-        paddingHorizontal: 14,
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'space-between',
+  headingAccentBar: {
+    width: 3,
+    height: 12,
+    borderRadius: 2,
+    marginRight: 6,
   },
-        pickerTriggerText: {
-          fontSize: 13,
-        fontWeight: '600',
+  sectionHeading: {
+    fontSize: 11,
+    fontWeight: '800',
+    letterSpacing: 0.5,
   },
-        deptOptionsContainer: {
-          borderRadius: 14,
-        borderWidth: 1,
-        marginTop: 6,
-        overflow: 'hidden',
+  nameRow: {
+    flexDirection: 'row',
+    gap: 10,
   },
-        deptOptionRow: {
-          flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        paddingHorizontal: 14,
-        paddingVertical: 12,
-        borderBottomWidth: StyleSheet.hairlineWidth,
-        borderBottomColor: 'rgba(255, 255, 255, 0.05)',
+  inputGroup: {
+    marginBottom: 12,
   },
-        deptOptionText: {
-          fontSize: 13,
+  inputLabel: {
+    fontSize: 12,
+    fontWeight: '700',
+    marginBottom: 6,
   },
-        noDeptText: {
-          padding: 14,
-        fontSize: 12,
-        textAlign: 'center',
+  textInput: {
+    height: 44,
+    borderRadius: 10,
+    borderWidth: 1,
+    paddingHorizontal: 12,
+    fontSize: 13,
   },
-        genderRow: {
-          flexDirection: 'row',
-        gap: 8,
-        flexWrap: 'wrap',
+  textArea: {
+    minHeight: 68,
+    borderRadius: 10,
+    borderWidth: 1,
+    paddingHorizontal: 12,
+    paddingTop: 10,
+    fontSize: 13,
   },
-        genderChip: {
-          paddingHorizontal: 14,
-        paddingVertical: 8,
-        borderRadius: 12,
-        borderWidth: 1,
+  pickerTrigger: {
+    height: 44,
+    borderRadius: 10,
+    borderWidth: 1,
+    paddingHorizontal: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
   },
-        genderChipText: {
-          fontSize: 11,
+  pickerTriggerText: {
+    fontSize: 13,
+    fontWeight: '500',
   },
-        statusToggleCard: {
-          flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        padding: 14,
-        borderRadius: 16,
-        borderWidth: 1,
-        marginTop: 6,
+  deptOptionsContainer: {
+    marginTop: 4,
+    borderRadius: 10,
+    borderWidth: 1,
+    overflow: 'hidden',
+    maxHeight: 180,
   },
-        toggleTitle: {
-          fontSize: 13,
-        fontWeight: '800',
+  noDeptText: {
+    padding: 12,
+    fontSize: 12,
+    textAlign: 'center',
   },
-        toggleDesc: {
-          fontSize: 11,
-        marginTop: 2,
-        lineHeight: 15,
+  deptOptionRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 12,
+    paddingVertical: 10,
   },
-        toggleBtn: {
-          width: 48,
-        height: 28,
-        borderRadius: 14,
-        padding: 2,
-        justifyContent: 'center',
+  deptOptionText: {
+    fontSize: 13,
   },
-        toggleThumb: {
-          width: 24,
-        height: 24,
-        borderRadius: 12,
-        backgroundColor: '#ffffff',
+  locSubText: {
+    fontSize: 11,
+    marginTop: 2,
   },
-        toggleThumbActive: {
-          alignSelf: 'flex-end',
+  statusToggleCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    padding: 12,
+    borderRadius: 12,
+    borderWidth: 1,
+    marginBottom: 12,
   },
-        toggleThumbInactive: {
-          alignSelf: 'flex-start',
+  toggleTitle: {
+    fontSize: 13,
+    fontWeight: '700',
   },
-        bottomBar: {
-          flexDirection: 'row',
-        alignItems: 'center',
-        gap: 12,
-        paddingHorizontal: 16,
-        paddingTop: 12,
-        paddingBottom: Platform.OS === 'ios' ? 28 : 16,
-        borderTopWidth: StyleSheet.hairlineWidth,
+  toggleDesc: {
+    fontSize: 11,
+    marginTop: 2,
   },
-        cancelBtn: {
-          flex: 1,
-        height: 46,
-        borderRadius: 14,
-        borderWidth: 1,
-        alignItems: 'center',
-        justifyContent: 'center',
+  toggleBtn: {
+    width: 44,
+    height: 24,
+    borderRadius: 12,
+    padding: 2,
+    justifyContent: 'center',
   },
-        cancelBtnText: {
-          fontSize: 13,
-        fontWeight: '700',
+  toggleThumb: {
+    width: 20,
+    height: 20,
+    borderRadius: 10,
+    backgroundColor: '#ffffff',
   },
-        saveBtn: {
-          flex: 2,
-        height: 46,
-        borderRadius: 14,
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'center',
+  toggleThumbLeft: {
+    alignSelf: 'flex-start',
   },
-        saveBtnText: {
-          fontSize: 13,
-        fontWeight: '800',
-        color: '#ffffff',
+  toggleThumbRight: {
+    alignSelf: 'flex-end',
+  },
+  genderRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  genderChip: {
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 8,
+    borderWidth: 1,
+  },
+  genderChipText: {
+    fontSize: 11.5,
+    fontWeight: '600',
+  },
+  customShiftContainer: {
+    borderWidth: 1,
+    borderRadius: 12,
+    padding: 12,
+    marginBottom: 12,
+  },
+  iconInputBox: {
+    height: 44,
+    borderRadius: 10,
+    borderWidth: 1,
+    paddingHorizontal: 10,
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  boxInputText: {
+    flex: 1,
+    fontSize: 13,
+  },
+  infoAlertBanner: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    padding: 10,
+    borderRadius: 8,
+    borderWidth: 1,
+    marginTop: 4,
+  },
+  infoAlertText: {
+    flex: 1,
+    fontSize: 11.5,
+    lineHeight: 16,
+    fontWeight: '500',
+  },
+  infoCardMuted: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    padding: 14,
+    borderRadius: 10,
+    borderWidth: 1,
+    marginBottom: 12,
+  },
+  infoCardMutedText: {
+    flex: 1,
+    fontSize: 12,
+    lineHeight: 16,
+  },
+  modeCardsRow: {
+    gap: 8,
+  },
+  modeCardItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    padding: 10,
+    borderRadius: 10,
+    borderWidth: 1,
+    gap: 10,
+  },
+  modeIconCircle: {
+    width: 30,
+    height: 30,
+    borderRadius: 6,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  modeTitleText: {
+    fontSize: 13,
+    fontWeight: '700',
+  },
+  modeShortText: {
+    fontSize: 11,
+    marginTop: 1,
+  },
+  defaultModeRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  radioChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: 8,
+    borderWidth: 1,
+  },
+  radioChipText: {
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  rulesDetailCard: {
+    borderWidth: 1,
+    borderRadius: 12,
+    padding: 12,
+    marginBottom: 12,
+  },
+  cardSectionHead: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 6,
+  },
+  cardSectionHeadTitle: {
+    fontSize: 12.5,
+    fontWeight: '800',
+  },
+  locDetailsBox: {
+    marginTop: 8,
+    padding: 8,
+    borderRadius: 8,
+    borderWidth: 1,
+  },
+  locDetailsTitle: {
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  locDetailsSub: {
+    fontSize: 11,
+    marginTop: 2,
+  },
+  inlineOptionRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  inlineOptionTitle: {
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  inlineOptionDesc: {
+    fontSize: 10.5,
+    marginTop: 2,
+  },
+  toggleBtnSmall: {
+    width: 36,
+    height: 20,
+    borderRadius: 10,
+    padding: 2,
+    justifyContent: 'center',
+  },
+  toggleThumbSmall: {
+    width: 16,
+    height: 16,
+    borderRadius: 8,
+    backgroundColor: '#ffffff',
+  },
+  toggleThumbSmallLeft: {
+    alignSelf: 'flex-start',
+  },
+  toggleThumbSmallRight: {
+    alignSelf: 'flex-end',
+  },
+  summaryGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+    marginTop: 8,
+  },
+  summaryTile: {
+    width: '48%',
+    padding: 8,
+    borderRadius: 8,
+    borderWidth: 1,
+  },
+  summaryTileLabel: {
+    fontSize: 10.5,
+    fontWeight: '600',
+  },
+  summaryTileValue: {
+    fontSize: 12,
+    fontWeight: '700',
+    marginTop: 2,
+  },
+  dateFieldsRow: {
+    flexDirection: 'row',
+    gap: 12,
+    alignItems: 'flex-start',
+    marginBottom: 12,
+  },
+  dateCol: {
+    flex: 1,
+  },
+  dateInputBox: {
+    height: 44,
+    borderRadius: 10,
+    borderWidth: 1,
+    paddingHorizontal: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  dateTextInput: {
+    flex: 1,
+    height: '100%',
+    fontSize: 13,
+    padding: 0,
+  },
+  attendanceOptionsContainer: {
+    marginTop: 12,
+  },
+  attendanceOptionsBlurred: {
+    opacity: 0.35,
+  },
+  disabledBanner: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    padding: 12,
+    borderRadius: 10,
+    borderWidth: 1,
+    marginTop: 10,
+  },
+  disabledBannerTitle: {
+    fontSize: 12.5,
+    fontWeight: '700',
+    marginBottom: 2,
+  },
+  disabledBannerDesc: {
+    fontSize: 11.5,
+    lineHeight: 16,
+  },
+  modalFooter: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    borderTopWidth: 1,
+    gap: 10,
+  },
+  cancelBtn: {
+    flex: 1,
+    height: 44,
+    borderRadius: 10,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  cancelBtnText: {
+    fontSize: 13,
+    fontWeight: '700',
+  },
+  submitBtn: {
+    flex: 2,
+    height: 44,
+    borderRadius: 10,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  submitBtnText: {
+    color: '#ffffff',
+    fontSize: 13.5,
+    fontWeight: '800',
   },
 });

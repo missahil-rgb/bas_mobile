@@ -76,6 +76,7 @@ export const AdminIssuePenaltyModal: React.FC<AdminIssuePenaltyModalProps> = ({
   const [amount, setAmount] = useState('');
   const [reason, setReason] = useState('');
   const [penaltyDate, setPenaltyDate] = useState(() => new Date().toISOString().split('T')[0]);
+  const scrollViewRef = React.useRef<any>(null);
 
   // Employee Picker Dropdown State
   const [showEmployeePicker, setShowEmployeePicker] = useState(false);
@@ -259,10 +260,11 @@ export const AdminIssuePenaltyModal: React.FC<AdminIssuePenaltyModalProps> = ({
 
           {/* Scrollable Form Body matching EmployeeFormModal */}
           <ScrollView
+            ref={scrollViewRef}
             showsVerticalScrollIndicator={false}
             keyboardShouldPersistTaps="handled"
             style={[styles.formScroll, { backgroundColor: cardBg }]}
-            contentContainerStyle={styles.formContent}
+            contentContainerStyle={[styles.formContent, { paddingBottom: 240 }]}
             onScroll={handleScroll}
             onScrollEndDrag={handleScrollEndDrag}
             scrollEventThrottle={16}
@@ -523,6 +525,11 @@ export const AdminIssuePenaltyModal: React.FC<AdminIssuePenaltyModalProps> = ({
                       if (error) setError(null);
                     }}
                     keyboardType="numeric"
+                    onFocus={() => {
+                      setTimeout(() => {
+                        scrollViewRef.current?.scrollToEnd({ animated: true });
+                      }, 120);
+                    }}
                   />
                 </View>
               </View>
@@ -576,6 +583,11 @@ export const AdminIssuePenaltyModal: React.FC<AdminIssuePenaltyModalProps> = ({
                 onChangeText={(val) => {
                   setReason(val);
                   if (error) setError(null);
+                }}
+                onFocus={() => {
+                  setTimeout(() => {
+                    scrollViewRef.current?.scrollToEnd({ animated: true });
+                  }, 120);
                 }}
               />
             </View>

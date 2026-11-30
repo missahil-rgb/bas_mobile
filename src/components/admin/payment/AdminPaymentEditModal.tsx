@@ -214,7 +214,7 @@ export const AdminPaymentEditModal: React.FC<AdminPaymentEditModalProps> = ({
             showsVerticalScrollIndicator={false}
             contentContainerStyle={[
               styles.body,
-              { paddingBottom: Math.max(androidPaddingBottom, 28) },
+              { paddingBottom: 240 + androidPaddingBottom },
             ]}
           >
             {/* Reason for Edit */}
@@ -446,7 +446,12 @@ export const AdminPaymentEditModal: React.FC<AdminPaymentEditModalProps> = ({
                 placeholderTextColor={isDark ? '#737373' : '#94a3b8'}
                 value={purpose}
                 onChangeText={setPurpose}
-                onFocus={() => handleFieldFocus('purpose')}
+                onFocus={() => {
+                  handleFieldFocus('purpose');
+                  setTimeout(() => {
+                    scrollViewRef.current?.scrollToEnd({ animated: true });
+                  }, 120);
+                }}
               />
             </View>
 
@@ -475,7 +480,12 @@ export const AdminPaymentEditModal: React.FC<AdminPaymentEditModalProps> = ({
                 placeholderTextColor={isDark ? '#737373' : '#94a3b8'}
                 value={remark}
                 onChangeText={setRemark}
-                onFocus={() => handleFieldFocus('remark')}
+                onFocus={() => {
+                  handleFieldFocus('remark');
+                  setTimeout(() => {
+                    scrollViewRef.current?.scrollToEnd({ animated: true });
+                  }, 120);
+                }}
               />
             </View>
 

@@ -537,7 +537,7 @@ export default function AdminClientsScreen() {
         >
           {hasFilters
             ? 'No clients match your active search or filter criteria.'
-            : 'Tap "+ Add Client" below to register your first client.'}
+            : 'Tap "New Client" below to register your first client.'}
         </Text>
         {hasFilters ? (
           <TouchableOpacity
@@ -600,39 +600,8 @@ export default function AdminClientsScreen() {
           </Text>
         </View>
 
-        <View style={styles.navActionsRow}>
-          <TouchableOpacity
-            style={[
-              styles.navRightBtn,
-              { backgroundColor: isDark ? '#1a1a1a' : '#f1f5f9' },
-            ]}
-            onPress={handleExportCsv}
-            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-            accessibilityLabel="Export CSV"
-          >
-            <Feather
-              name="download"
-              size={15}
-              color={isDark ? '#d4d4d4' : '#475569'}
-            />
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            style={[
-              styles.navRightBtn,
-              { backgroundColor: isDark ? '#1a1a1a' : '#f1f5f9' },
-            ]}
-            onPress={() => fetchClients({ pageNum: 1, refresh: true })}
-            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-            accessibilityLabel="Refresh"
-          >
-            <Feather
-              name="refresh-cw"
-              size={15}
-              color={isDark ? '#d4d4d4' : '#475569'}
-            />
-          </TouchableOpacity>
-        </View>
+        {/* Clean right spacer to keep title centered */}
+        <View style={styles.topRightSpacer} />
       </View>
 
       {/* Main Content */}
@@ -747,7 +716,7 @@ export default function AdminClientsScreen() {
               }}
             >
               <Feather name="plus" size={17} color="#ffffff" />
-              <Text style={styles.floatingActionBtnText}>Add Client</Text>
+              <Text style={styles.floatingActionBtnText}>New Client</Text>
             </TouchableOpacity>
           </View>
         ) : null}
@@ -843,6 +812,10 @@ const styles = StyleSheet.create({
     minWidth: 68,
     justifyContent: 'flex-end',
   },
+  topRightSpacer: {
+    minWidth: 68,
+    height: 34,
+  },
   navRightBtn: {
     width: 34,
     height: 34,
@@ -921,27 +894,32 @@ const styles = StyleSheet.create({
   },
   floatingActionContainer: {
     position: 'absolute',
-    right: 16,
-    bottom: 20,
+    bottom: Platform.OS === 'ios' ? 24 : 18,
+    left: 0,
+    right: 0,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   floatingActionBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 7,
+    justifyContent: 'center',
     backgroundColor: Brand.orange,
-    paddingHorizontal: 18,
-    paddingVertical: 13,
-    borderRadius: 999,
-    shadowColor: '#000',
+    paddingHorizontal: 22,
+    paddingVertical: 12,
+    borderRadius: 24,
+    shadowColor: Brand.orange,
     shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.22,
+    shadowOpacity: 0.35,
     shadowRadius: 8,
     elevation: 6,
+    gap: 8,
   },
   floatingActionBtnText: {
     color: '#ffffff',
-    fontSize: 13.5,
+    fontSize: 13,
     fontWeight: '800',
+    letterSpacing: 0.2,
   },
 });
 

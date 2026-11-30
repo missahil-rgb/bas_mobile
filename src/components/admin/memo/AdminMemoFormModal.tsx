@@ -177,10 +177,10 @@ export const AdminMemoFormModal: React.FC<AdminMemoFormModalProps> = ({
       setFirmName(initialData.firmName || c?.companyName || '');
       setClientContact(
         initialData.clientContact ||
-          c?.phoneNumber ||
-          c?.emailId ||
-          initialData.client?.phoneNumber ||
-          ''
+        c?.phoneNumber ||
+        c?.emailId ||
+        initialData.client?.phoneNumber ||
+        ''
       );
       setFileNo(initialData.fileNo || c?.fileNo || initialData.client?.fileNo || '');
       setWorkType(initialData.workType || '');
@@ -457,18 +457,18 @@ export const AdminMemoFormModal: React.FC<AdminMemoFormModalProps> = ({
       const saved =
         isEditing && initialData?.id
           ? await adminMemoService.updateMemo(
-              apiUrl,
-              token,
-              initialData.id,
-              payload,
-              selectedFiles
-            )
+            apiUrl,
+            token,
+            initialData.id,
+            payload,
+            selectedFiles
+          )
           : await adminMemoService.createMemo(
-              apiUrl,
-              token,
-              payload,
-              selectedFiles
-            );
+            apiUrl,
+            token,
+            payload,
+            selectedFiles
+          );
 
       hapticFeedback.success();
       onSaved(saved);
@@ -659,7 +659,7 @@ export const AdminMemoFormModal: React.FC<AdminMemoFormModalProps> = ({
               showsVerticalScrollIndicator={false}
               contentContainerStyle={[
                 styles.scrollContent,
-                { paddingBottom: 24 + androidPaddingBottom },
+                { paddingBottom: 240 + androidPaddingBottom },
               ]}
             >
               <Text
@@ -951,7 +951,12 @@ export const AdminMemoFormModal: React.FC<AdminMemoFormModalProps> = ({
                 <TextInput
                   value={specialNotes}
                   onChangeText={setSpecialNotes}
-                  onFocus={() => handleFieldFocus('specialNotes')}
+                  onFocus={() => {
+                    handleFieldFocus('specialNotes');
+                    setTimeout(() => {
+                      scrollViewRef.current?.scrollToEnd({ animated: true });
+                    }, 120);
+                  }}
                   placeholder="Any specific client instructions..."
                   placeholderTextColor={isDark ? '#525252' : '#94a3b8'}
                   style={[
@@ -1066,7 +1071,12 @@ export const AdminMemoFormModal: React.FC<AdminMemoFormModalProps> = ({
                   <TextInput
                     value={editRemark}
                     onChangeText={setEditRemark}
-                    onFocus={() => handleFieldFocus('editRemark')}
+                    onFocus={() => {
+                      handleFieldFocus('editRemark');
+                      setTimeout(() => {
+                        scrollViewRef.current?.scrollToEnd({ animated: true });
+                      }, 120);
+                    }}
                     placeholder="Reason for modifying this work memo..."
                     placeholderTextColor={isDark ? '#525252' : '#94a3b8'}
                     style={[

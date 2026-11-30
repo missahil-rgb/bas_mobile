@@ -1,6 +1,6 @@
 // Breadcrumb: bas_mobile/src/components/admin/memo/AdminMemoFiltersModal.tsx
 
-import React from 'react';
+import React, { useState } from 'react';
 import {
   Modal,
   View,
@@ -19,6 +19,7 @@ import { Brand } from '../../../constants/theme';
 import { useBottomSheetDismiss } from '../../../hooks/useBottomSheetDismiss';
 import { useKeyboardOffset } from '../../../hooks/useKeyboardOffset';
 import { hapticFeedback } from '../../../utils/haptics';
+import { DateRangeCalendar, DateRange } from '../../common/DateRangeCalendar';
 import {
   AdminMemoDepartmentOption,
   AdminMemoEmployeeOption,
@@ -70,6 +71,7 @@ export const AdminMemoFiltersModal: React.FC<AdminMemoFiltersModalProps> = ({
   onResetAll,
 }) => {
   const { isDark } = useTheme();
+  const [calendarOpen, setCalendarOpen] = useState(false);
 
   const {
     translateY,
@@ -130,71 +132,69 @@ export const AdminMemoFiltersModal: React.FC<AdminMemoFiltersModalProps> = ({
             },
           ]}
         >
-          <KeyboardAvoidingView
-            behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-          >
-            <View {...panResponder.panHandlers} style={styles.handleZone}>
-              <View
-                style={[
-                  styles.handleBar,
-                  { backgroundColor: isDark ? '#333333' : '#cbd5e1' },
-                ]}
-              />
-            </View>
-
+          <View {...panResponder.panHandlers} style={styles.handleZone}>
             <View
               style={[
-                styles.header,
-                { borderBottomColor: isDark ? '#262626' : '#f1f5f9' },
+                styles.handleBar,
+                { backgroundColor: isDark ? '#333333' : '#cbd5e1' },
               ]}
-            >
-              <View>
-                <Text
-                  style={[
-                    styles.headerTitle,
-                    { color: isDark ? '#ffffff' : '#0f172a' },
-                  ]}
-                >
-                  Filter Work Memos
-                </Text>
-                <Text
-                  style={[
-                    styles.headerSub,
-                    { color: isDark ? '#a3a3a3' : '#64748b' },
-                  ]}
-                >
-                  Filter by priority, work type, department, staff & date
-                </Text>
-              </View>
+            />
+          </View>
 
-              <TouchableOpacity
-                onPress={closeWithAnimation}
+          <View
+            style={[
+              styles.header,
+              { borderBottomColor: isDark ? '#262626' : '#f1f5f9' },
+            ]}
+          >
+            <View>
+              <Text
                 style={[
-                  styles.closeBtn,
-                  { backgroundColor: isDark ? '#1a1a1a' : '#f1f5f9' },
+                  styles.headerTitle,
+                  { color: isDark ? '#ffffff' : '#0f172a' },
                 ]}
               >
-                <Feather
-                  name="x"
-                  size={18}
-                  color={isDark ? '#d4d4d4' : '#475569'}
-                />
-              </TouchableOpacity>
+                Filter Work Memos
+              </Text>
+              <Text
+                style={[
+                  styles.headerSub,
+                  { color: isDark ? '#a3a3a3' : '#64748b' },
+                ]}
+              >
+                Filter by priority, work type, department, staff & date
+              </Text>
             </View>
 
-            <ScrollView
-              ref={scrollViewRef}
-              onLayout={handleContainerLayout}
-              onScroll={handleScroll}
-              onScrollEndDrag={handleScrollEndDrag}
-              scrollEventThrottle={16}
-              keyboardShouldPersistTaps="handled"
-              showsVerticalScrollIndicator={false}
-              contentContainerStyle={[
-                styles.scrollContent,
-                { paddingBottom: 24 + androidPaddingBottom },
+            <TouchableOpacity
+              onPress={closeWithAnimation}
+              style={[
+                styles.closeBtn,
+                { backgroundColor: isDark ? '#1a1a1a' : '#f1f5f9' },
               ]}
             >
+              <Feather
+                name="x"
+                size={18}
+                color={isDark ? '#d4d4d4' : '#475569'}
+              />
+            </TouchableOpacity>
+          </View>
+
+          <ScrollView
+            ref={scrollViewRef}
+            style={styles.scrollBody}
+            onLayout={handleContainerLayout}
+            onScroll={handleScroll}
+            onScrollEndDrag={handleScrollEndDrag}
+            scrollEventThrottle={16}
+            keyboardShouldPersistTaps="handled"
+            showsVerticalScrollIndicator={false}
+            contentContainerStyle={[
+              styles.scrollContent,
+              { paddingBottom: 28 + androidPaddingBottom },
+            ]}
+          >
               {/* Priority */}
               <Text style={styles.sectionTitle}>PRIORITY</Text>
               <View style={styles.chipsWrap}>
@@ -503,48 +503,91 @@ export const AdminMemoFiltersModal: React.FC<AdminMemoFiltersModalProps> = ({
               </View>
 
               <View
-                style={styles.dateRow}
+                style={{ marginTop: 4 }}
                 onLayout={(e) =>
                   registerFieldY('dateRange', e.nativeEvent.layout.y)
                 }
               >
-                <View style={styles.dateCol}>
-                  <Text style={styles.dateLabel}>From (YYYY-MM-DD)</Text>
-                  <TextInput
-                    value={startDate}
-                    onChangeText={setStartDate}
-                    onFocus={() => handleFieldFocus('dateRange')}
-                    placeholder="2026-01-01"
-                    placeholderTextColor={isDark ? '#525252' : '#94a3b8'}
+                <View style={styles.sectionHeaderRow}>
+                  <Text
                     style={[
-                      styles.dateInput,
-                      {
-                        backgroundColor: isDark ? '#141414' : '#f8fafc',
-                        borderColor: isDark ? '#262626' : '#e2e8f0',
-                        color: isDark ? '#ffffff' : '#0f172a',
-                      },
+                      styles.sectionTitle,
+                      { color: isDark ? '#a3a3a3' : '#64748b', marginBottom: 6 },
                     ]}
-                  />
+                  >
+                    DATE RANGE
+                  </Text>
+                  {(startDate || endDate) ? (
+                    <TouchableOpacity
+                      onPress={() => {
+                        hapticFeedback.selection();
+                        setStartDate('');
+                        setEndDate('');
+                      }}
+                      hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                    >
+                      <Text style={[styles.clearText, { color: Brand.orange }]}>Clear Date</Text>
+                    </TouchableOpacity>
+                  ) : null}
                 </View>
 
-                <View style={styles.dateCol}>
-                  <Text style={styles.dateLabel}>To (YYYY-MM-DD)</Text>
-                  <TextInput
-                    value={endDate}
-                    onChangeText={setEndDate}
-                    onFocus={() => handleFieldFocus('dateRange')}
-                    placeholder="2026-12-31"
-                    placeholderTextColor={isDark ? '#525252' : '#94a3b8'}
-                    style={[
-                      styles.dateInput,
-                      {
-                        backgroundColor: isDark ? '#141414' : '#f8fafc',
-                        borderColor: isDark ? '#262626' : '#e2e8f0',
-                        color: isDark ? '#ffffff' : '#0f172a',
-                      },
-                    ]}
+                <TouchableOpacity
+                  style={[
+                    styles.datePickerBtn,
+                    {
+                      backgroundColor: isDark ? '#141414' : '#f8fafc',
+                      borderColor:
+                        startDate || endDate
+                          ? Brand.orange
+                          : isDark
+                          ? '#262626'
+                          : '#e2e8f0',
+                    },
+                  ]}
+                  onPress={() => {
+                    hapticFeedback.selection();
+                    setCalendarOpen(true);
+                  }}
+                  activeOpacity={0.8}
+                >
+                  <View style={styles.datePickerLeft}>
+                    <Feather
+                      name="calendar"
+                      size={15}
+                      color={Brand.orange}
+                      style={{ marginRight: 8 }}
+                    />
+                    <Text
+                      style={[
+                        styles.datePickerValueText,
+                        {
+                          color:
+                            startDate || endDate
+                              ? isDark
+                                ? '#ffffff'
+                                : '#0f172a'
+                              : isDark
+                              ? '#64748b'
+                              : '#94a3b8',
+                        },
+                      ]}
+                    >
+                      {startDate && endDate
+                        ? `${startDate}  ➔  ${endDate}`
+                        : startDate
+                        ? `From: ${startDate}`
+                        : endDate
+                        ? `Until: ${endDate}`
+                        : 'Select Date Range (All Time)'}
+                    </Text>
+                  </View>
+
+                  <Feather
+                    name="chevron-right"
+                    size={16}
+                    color={isDark ? '#64748b' : '#94a3b8'}
                   />
-                </View>
+                </TouchableOpacity>
               </View>
             </ScrollView>
 
@@ -590,9 +633,20 @@ export const AdminMemoFiltersModal: React.FC<AdminMemoFiltersModalProps> = ({
                 <Text style={styles.applyBtnText}>Apply Filters</Text>
               </TouchableOpacity>
             </View>
-          </KeyboardAvoidingView>
         </Animated.View>
       </View>
+
+      <DateRangeCalendar
+        visible={calendarOpen}
+        onClose={() => setCalendarOpen(false)}
+        startDate={startDate}
+        endDate={endDate}
+        onApply={(range: DateRange) => {
+          setStartDate(range.startDate);
+          setEndDate(range.endDate);
+          setCalendarOpen(false);
+        }}
+      />
     </Modal>
   );
 };
@@ -614,6 +668,11 @@ const styles = StyleSheet.create({
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
     maxHeight: '88%',
+    flexDirection: 'column',
+    overflow: 'hidden',
+  },
+  scrollBody: {
+    flexShrink: 1,
   },
   handleZone: {
     alignItems: 'center',
@@ -693,6 +752,33 @@ const styles = StyleSheet.create({
   presetText: {
     fontSize: 12,
     fontWeight: '700',
+  },
+  sectionHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 8,
+  },
+  clearText: {
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  datePickerBtn: {
+    height: 44,
+    borderRadius: 12,
+    borderWidth: 1,
+    paddingHorizontal: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  datePickerLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  datePickerValueText: {
+    fontSize: 13,
+    fontWeight: '600',
   },
   dateRow: {
     flexDirection: 'row',

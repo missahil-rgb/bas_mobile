@@ -67,6 +67,7 @@ export const AdminLeaveStatusModal: React.FC<AdminLeaveStatusModalProps> = ({
   const [selectedAction, setSelectedAction] = useState<'APPROVE' | 'REJECT'>('REJECT');
   const [adminNote, setAdminNote] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const scrollViewRef = React.useRef<any>(null);
 
   const {
     translateY,
@@ -80,9 +81,15 @@ export const AdminLeaveStatusModal: React.FC<AdminLeaveStatusModalProps> = ({
     onClose,
   });
 
+  const isAlreadyApproved = (leave?.status || '').toUpperCase() === 'APPROVED';
+  const availableActionOptions = isAlreadyApproved
+    ? ACTION_OPTIONS.filter((o) => o.action === 'REJECT')
+    : ACTION_OPTIONS;
+
   useEffect(() => {
     if (leave) {
-      setSelectedAction(initialAction);
+      const isApproved = (leave.status || '').toUpperCase() === 'APPROVED';
+      setSelectedAction(isApproved ? 'REJECT' : initialAction);
       setAdminNote('');
     }
   }, [leave, initialAction, visible]);
@@ -180,7 +187,7 @@ export const AdminLeaveStatusModal: React.FC<AdminLeaveStatusModalProps> = ({
                   { color: isDark ? '#ffffff' : '#0f172a' },
                 ]}
               >
-                Review Leave Request
+                {isAlreadyApproved ? 'Revoke / Reject Leave' : 'Review Leave Request'}
               </Text>
               <Text
                 style={[
@@ -209,9 +216,11 @@ export const AdminLeaveStatusModal: React.FC<AdminLeaveStatusModalProps> = ({
           </View>
 
           <ScrollView
+            ref={scrollViewRef}
             style={styles.scrollArea}
-            contentContainerStyle={styles.scrollContent}
+            contentContainerStyle={[styles.scrollContent, { paddingBottom: 220 }]}
             showsVerticalScrollIndicator={false}
+            keyboardShouldPersistTaps="handled"
             onScroll={handleScroll}
             onScrollEndDrag={handleScrollEndDrag}
             scrollEventThrottle={16}
@@ -227,7 +236,7 @@ export const AdminLeaveStatusModal: React.FC<AdminLeaveStatusModalProps> = ({
             </Text>
 
             <View style={styles.optionsList}>
-              {ACTION_OPTIONS.map((opt) => {
+              {availableActionOptions.map((opt) => {
                 const isSelected = selectedAction === opt.action;
 
                 return (
@@ -336,6 +345,11 @@ export const AdminLeaveStatusModal: React.FC<AdminLeaveStatusModalProps> = ({
               placeholderTextColor={isDark ? '#666666' : '#94a3b8'}
               value={adminNote}
               onChangeText={setAdminNote}
+              onFocus={() => {
+                setTimeout(() => {
+                  scrollViewRef.current?.scrollToEnd({ animated: true });
+                }, 120);
+              }}
             />
 
             {/* Submit Button */}
@@ -362,7 +376,11 @@ export const AdminLeaveStatusModal: React.FC<AdminLeaveStatusModalProps> = ({
                     style={{ marginRight: 6 }}
                   />
                   <Text style={styles.submitBtnText}>
-                    {selectedAction === 'REJECT' ? 'Confirm Rejection' : 'Confirm Approval'}
+                    {selectedAction === 'REJECT'
+                      ? isAlreadyApproved
+                        ? 'Revoke & Reject Leave'
+                        : 'Confirm Rejection'
+                      : 'Confirm Approval'}
                   </Text>
                 </>
               )}

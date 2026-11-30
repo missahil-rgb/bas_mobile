@@ -55,6 +55,58 @@ export interface UpdateEmployeePayload extends Partial<CreateEmployeePayload> {
   isScorable?: boolean;
 }
 
+export type AttendanceMode = 'IP_BASED' | 'GEO_FENCE' | 'FIELD_LOCATION';
+
+export interface OfficeLocation {
+  id: string;
+  name: string;
+  latitude: number;
+  longitude: number;
+  radius: number;
+  isActive: boolean;
+  address?: string | null;
+}
+
+export interface EmployeeAttendanceConfig {
+  id?: string;
+  employeeId: string;
+  attendanceRequired: boolean;
+  allowedModes: AttendanceMode[];
+  geofenceLocationId?: string | null;
+  geofenceRadius?: number | null;
+  requireFaceAuthForGeofence?: boolean;
+  requireFaceAuthForField?: boolean;
+  defaultMode?: AttendanceMode | null;
+  isActive?: boolean;
+
+  useEmployeeShift?: boolean;
+  shiftStartTime?: string | null;
+  shiftEndTime?: string | null;
+  lateGraceMinutes?: number | null;
+  halfDayTime?: string | null;
+  earlyLeaveTime?: string | null;
+  overtimeThresholdHours?: number | null;
+}
+
+export interface EmployeeAttendanceConfigPayload {
+  employeeId: string;
+  attendanceRequired: boolean;
+  allowedModes: AttendanceMode[];
+  geofenceLocationId?: string | null;
+  geofenceRadius?: number | null;
+  requireFaceAuthForGeofence?: boolean;
+  requireFaceAuthForField?: boolean;
+  defaultMode?: AttendanceMode | null;
+
+  useEmployeeShift?: boolean;
+  shiftStartTime?: string | null;
+  shiftEndTime?: string | null;
+  lateGraceMinutes?: number | null;
+  halfDayTime?: string | null;
+  earlyLeaveTime?: string | null;
+  overtimeThresholdHours?: number | null;
+}
+
 export interface EmployeeDocumentItem {
   id: string;
   documentType: string;
@@ -325,6 +377,117 @@ export const adminEmployeeService = {
         createdAt: doc.createdAt || new Date().toISOString(),
         updatedAt: doc.updatedAt,
       }));
+    } catch {
+      return [];
+    }
+  },
+
+  // 11. Get Employee Attendance Config
+  async getEmployeeAttendanceConfig(
+    apiUrl: string,
+    token: string,
+    employeeId: string
+  ): Promise<EmployeeAttendanceConfig | null> {
+    try {
+      const clean = apiUrl.replace(/\/+$/, '');
+      const res = await fetch(`${clean}/attendance/config/employees/${employeeId}?_t=${Date.now()}`, {
+        headers: authHeaders(token),
+      });
+      if (!res.ok) return null;
+      const json = await res.json();
+      const raw = unwrap<any>(json);
+      if (!raw) return null;
+
+      const allowedModes: AttendanceMode[] = [];
+      if (raw.allowIpBased) allowedModes.push('IP_BASED');
+      if (raw.allowGeoFence) allowedModes.push('GEO_FENCE');
+      if (raw.allowFieldLocation) allowedModes.push('FIELD_LOCATION');
+
+      return {
+        id: raw.id,
+        employeeId: raw.employeeId || employeeId,
+        attendanceRequired: raw.isAttendanceRequired ?? raw.attendanceRequired ?? true,
+        allowedModes: allowedModes.length ? allowedModes : ['IP_BASED'],
+        geofenceLocationId: raw.assignedOfficeLocationId ?? raw.geofenceLocationId ?? null,
+        geofenceRadius: raw.assignedOfficeLocation?.radius ?? raw.geofenceRadius ?? null,
+        requireFaceAuthForGeofence: raw.requireFaceForGeoFence ?? raw.requireFaceAuthForGeofence ?? false,
+        requireFaceAuthForField: raw.requireFaceForField ?? raw.requireFaceAuthForField ?? false,
+        defaultMode: raw.defaultMode || 'IP_BASED',
+        isActive: raw.isActive ?? true,
+        useEmployeeShift: raw.useEmployeeShift ?? false,
+        shiftStartTime: raw.shiftStartTime ?? null,
+        shiftEndTime: raw.shiftEndTime ?? null,
+        lateGraceMinutes: raw.lateGraceMinutes ?? null,
+        halfDayTime: raw.halfDayTime ?? null,
+        earlyLeaveTime: raw.earlyLeaveTime ?? null,
+        overtimeThresholdHours: raw.overtimeThresholdHours ?? null,
+      };
+    } catch {
+      return null;
+    }
+  },
+
+  // 12. Update Employee Attendance Config
+  async updateEmployeeAttendanceConfig(
+    apiUrl: string,
+    token: string,
+    employeeId: string,
+    payload: Partial<EmployeeAttendanceConfigPayload>
+  ): Promise<any> {
+    const clean = apiUrl.replace(/\/+$/, '');
+    const requestBody = {
+      isAttendanceRequired: payload.attendanceRequired ?? true,
+      allowIpBased: payload.allowedModes ? payload.allowedModes.includes('IP_BASED') : true,
+      allowGeoFence: payload.allowedModes ? payload.allowedModes.includes('GEO_FENCE') : false,
+      allowFieldLocation: payload.allowedModes ? payload.allowedModes.includes('FIELD_LOCATION') : false,
+      defaultMode: payload.defaultMode || payload.allowedModes?.[0] || 'IP_BASED',
+      assignedOfficeLocationId: payload.geofenceLocationId ?? null,
+      geofenceRadius: payload.geofenceRadius ?? null,
+      requireFaceForGeoFence: payload.requireFaceAuthForGeofence ?? false,
+      requireFaceForField: payload.requireFaceAuthForField ?? false,
+      useEmployeeShift: payload.useEmployeeShift ?? false,
+      shiftStartTime: payload.useEmployeeShift ? payload.shiftStartTime ?? null : null,
+      shiftEndTime: payload.useEmployeeShift ? payload.shiftEndTime ?? null : null,
+      lateGraceMinutes: payload.useEmployeeShift ? payload.lateGraceMinutes ?? null : null,
+      halfDayTime: payload.useEmployeeShift ? payload.halfDayTime ?? null : null,
+      earlyLeaveTime: payload.useEmployeeShift ? payload.earlyLeaveTime ?? null : null,
+      overtimeThresholdHours: payload.useEmployeeShift ? payload.overtimeThresholdHours ?? null : null,
+    };
+
+    const res = await fetch(`${clean}/attendance/config/employees/${employeeId}`, {
+      method: 'PUT',
+      headers: authHeaders(token),
+      body: JSON.stringify(requestBody),
+    });
+    if (!res.ok) {
+      const errJson = await res.json().catch(() => null);
+      throw new Error(errJson?.details || errJson?.error || errJson?.message || `Failed to update attendance rules (HTTP ${res.status})`);
+    }
+    return res.json();
+  },
+
+  // 13. Get Office Locations for Geofencing
+  async getOfficeLocations(
+    apiUrl: string,
+    token: string
+  ): Promise<OfficeLocation[]> {
+    try {
+      const clean = apiUrl.replace(/\/+$/, '');
+      const res = await fetch(`${clean}/attendance/policy/locations?_t=${Date.now()}`, {
+        headers: authHeaders(token),
+      });
+      if (!res.ok) return [];
+      const json = await res.json();
+      const list = unwrap<any[]>(json);
+      return Array.isArray(list) ? list.map((loc: any) => ({
+        id: String(loc.id),
+        name: String(loc.name || 'Office Location'),
+        latitude: Number(loc.latitude || 0),
+        longitude: Number(loc.longitude || 0),
+        radius: Number(loc.radius || 100),
+        isActive: loc.isActive !== false,
+        address: loc.address || null,
+      })) : [];
     } catch {
       return [];
     }

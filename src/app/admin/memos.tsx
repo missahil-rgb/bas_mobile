@@ -627,23 +627,8 @@ export default function AdminMemosScreen() {
           </Text>
         </View>
 
-        <TouchableOpacity
-          style={[
-            styles.navRightBtn,
-            { backgroundColor: isDark ? '#1a1a1a' : '#f1f5f9' },
-          ]}
-          onPress={() => {
-            hapticFeedback.selection();
-            fetchMemos({ pageNum: 1, refresh: true });
-          }}
-          hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-        >
-          <Feather
-            name="refresh-cw"
-            size={16}
-            color={isDark ? '#d4d4d4' : '#475569'}
-          />
-        </TouchableOpacity>
+        {/* Clean right spacer to keep title centered */}
+        <View style={styles.topRightSpacer} />
       </View>
 
       {/* Main Content */}
@@ -697,6 +682,8 @@ export default function AdminMemosScreen() {
                 stats={stats}
                 activeAdvancedCount={activeAdvancedCount}
                 onOpenAdvancedFilters={() => setShowFiltersModal(true)}
+                onResetFilters={handleResetFilters}
+                isFiltered={isFiltered}
                 onChipsTouchStart={() => setIsChipsScrolling(true)}
                 onChipsTouchEnd={() => setIsChipsScrolling(false)}
               />
@@ -872,6 +859,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  topRightSpacer: {
+    width: 48,
+    height: 34,
+  },
   body: {
     flex: 1,
   },
@@ -947,27 +938,32 @@ const styles = StyleSheet.create({
   },
   floatingActionContainer: {
     position: 'absolute',
-    right: 16,
-    bottom: 20,
+    bottom: Platform.OS === 'ios' ? 24 : 18,
+    left: 0,
+    right: 0,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   floatingActionBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 7,
+    justifyContent: 'center',
     backgroundColor: Brand.orange,
-    paddingHorizontal: 18,
-    paddingVertical: 13,
-    borderRadius: 999,
-    shadowColor: '#000',
+    paddingHorizontal: 22,
+    paddingVertical: 12,
+    borderRadius: 24,
+    shadowColor: Brand.orange,
     shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.22,
+    shadowOpacity: 0.35,
     shadowRadius: 8,
     elevation: 6,
+    gap: 8,
   },
   floatingActionBtnText: {
     color: '#ffffff',
-    fontSize: 13.5,
+    fontSize: 13,
     fontWeight: '800',
+    letterSpacing: 0.2,
   },
 });
 

@@ -47,6 +47,21 @@ export const AdminLeaveCard: React.FC<AdminLeaveCardProps> = ({
   const initial = (employeeName || 'S').charAt(0).toUpperCase();
 
   const isPending = (leave.status || '').toUpperCase() === 'PENDING';
+  const isApproved = (leave.status || '').toUpperCase() === 'APPROVED';
+
+  const isDateNotPassed = () => {
+    const targetDateStr = leave.endDate || leave.startDate;
+    if (!targetDateStr) return true;
+    try {
+      const end = new Date(targetDateStr);
+      end.setHours(23, 59, 59, 999);
+      return end.getTime() >= Date.now();
+    } catch {
+      return true;
+    }
+  };
+
+  const canRejectApproved = isApproved && isDateNotPassed();
   const hasDocument = Boolean(leave.documentUrl);
 
   const durationStr = leave.isHalfDay
@@ -230,8 +245,8 @@ export const AdminLeaveCard: React.FC<AdminLeaveCardProps> = ({
           </View>
         </View>
 
-        {/* Right: Quick Action Buttons (Only shown when In Review / Pending) */}
-        {isPending && onReject && onApprove ? (
+        {/* Right: Quick Action Buttons (Pending: Approve & Reject; Approved before date passed: Reject) */}
+        {onReject && (isPending ? (
           <View style={styles.actionGroup}>
             <TouchableOpacity
               style={[
@@ -256,30 +271,57 @@ export const AdminLeaveCard: React.FC<AdminLeaveCardProps> = ({
               <Text style={styles.rejectBtnText}>Reject</Text>
             </TouchableOpacity>
 
+            {onApprove && (
+              <TouchableOpacity
+                style={[
+                  styles.quickActionBtn,
+                  styles.approveBtn,
+                  {
+                    backgroundColor: isDark
+                      ? 'rgba(16, 185, 129, 0.18)'
+                      : '#dcfce7',
+                    borderColor: isDark
+                      ? 'rgba(16, 185, 129, 0.35)'
+                      : '#bbf7d0',
+                  },
+                ]}
+                onPress={() => {
+                  hapticFeedback.selection();
+                  onApprove();
+                }}
+                activeOpacity={0.8}
+              >
+                <Feather name="check" size={11} color="#10b981" />
+                <Text style={styles.approveBtnText}>Approve</Text>
+              </TouchableOpacity>
+            )}
+          </View>
+        ) : canRejectApproved ? (
+          <View style={styles.actionGroup}>
             <TouchableOpacity
               style={[
                 styles.quickActionBtn,
-                styles.approveBtn,
+                styles.rejectBtn,
                 {
                   backgroundColor: isDark
-                    ? 'rgba(16, 185, 129, 0.18)'
-                    : '#dcfce7',
+                    ? 'rgba(239, 68, 68, 0.15)'
+                    : '#fee2e2',
                   borderColor: isDark
-                    ? 'rgba(16, 185, 129, 0.35)'
-                    : '#bbf7d0',
+                    ? 'rgba(239, 68, 68, 0.3)'
+                    : '#fecaca',
                 },
               ]}
               onPress={() => {
                 hapticFeedback.selection();
-                onApprove();
+                onReject();
               }}
               activeOpacity={0.8}
             >
-              <Feather name="check" size={11} color="#10b981" />
-              <Text style={styles.approveBtnText}>Approve</Text>
+              <Feather name="x" size={11} color="#ef4444" />
+              <Text style={styles.rejectBtnText}>Reject</Text>
             </TouchableOpacity>
           </View>
-        ) : null}
+        ) : null)}
       </View>
     </TouchableOpacity>
   );
