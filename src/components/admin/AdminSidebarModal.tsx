@@ -20,6 +20,7 @@ import { useTheme } from '../../hooks/useTheme';
 import {
   ADMIN_MENU_STRUCTURE,
   AdminMenuItem,
+  hasAdminMenuAccess,
   isImplementedAdminRoute,
 } from '../../admin/data/adminSidebarData';
 
@@ -34,7 +35,7 @@ export const AdminSidebarModal: React.FC<AdminSidebarModalProps> = ({
   onClose,
   onSelectModule,
 }) => {
-  const { user, logout } = useAuth();
+  const { user, logout, hasCapability } = useAuth();
   const { theme, isDark } = useTheme();
   const router = useRouter();
 
@@ -48,10 +49,17 @@ export const AdminSidebarModal: React.FC<AdminSidebarModalProps> = ({
     }));
   };
 
+  const accessibleCategories = useMemo(() => {
+    return ADMIN_MENU_STRUCTURE.map((cat) => ({
+      ...cat,
+      items: cat.items.filter((item) => hasAdminMenuAccess(item, hasCapability)),
+    })).filter((cat) => cat.items.length > 0);
+  }, [hasCapability, user]);
+
   const filteredCategories = useMemo(() => {
-    if (!search.trim()) return ADMIN_MENU_STRUCTURE;
+    if (!search.trim()) return accessibleCategories;
     const q = search.toLowerCase();
-    return ADMIN_MENU_STRUCTURE.map((cat) => {
+    return accessibleCategories.map((cat) => {
       const matchingItems = cat.items.filter(
         (item) =>
           item.label.toLowerCase().includes(q) ||
@@ -60,7 +68,7 @@ export const AdminSidebarModal: React.FC<AdminSidebarModalProps> = ({
       );
       return { ...cat, items: matchingItems };
     }).filter((cat) => cat.items.length > 0);
-  }, [search]);
+  }, [accessibleCategories, search]);
 
   const handleItemPress = (item: AdminMenuItem) => {
     onClose();

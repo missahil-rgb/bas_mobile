@@ -1,5 +1,6 @@
 import { Platform } from 'react-native';
 import { uploadMultipart } from '../utils/uploadHelper';
+import { authFetch } from '../utils/authFetch';
 
 export interface ChatUser {
   id: string;
@@ -296,9 +297,12 @@ export const chatService = {
     pushToken: string
   ): Promise<boolean> => {
     try {
-      const res = await fetch(`${apiUrl}/chat/push-token`, {
+      const res = await authFetch(`${apiUrl}/chat/push-token`, {
         method: 'POST',
-        headers: getHeaders(token),
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
         body: JSON.stringify({ pushToken }),
       });
       return res.ok;

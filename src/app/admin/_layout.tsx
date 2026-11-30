@@ -5,6 +5,8 @@ import { Platform } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../context/ThemeContext';
+import { useChat } from '../../context/ChatContext';
+import { Brand } from '../../constants/theme';
 import { LiquidGlassTabBar } from '../../components/navigation/LiquidGlassTabBar';
 
 const HIDDEN_TAB_OPTIONS = {
@@ -16,6 +18,7 @@ const HIDDEN_TAB_OPTIONS = {
 export default function AdminTabLayout() {
   const { isAuthenticated, isLoading, portal } = useAuth();
   const { theme, isDark } = useTheme();
+  const { totalUnreadCount } = useChat();
   const insets = useSafeAreaInsets();
 
   if (!isLoading && !isAuthenticated) {
@@ -49,18 +52,18 @@ export default function AdminTabLayout() {
       <Tabs.Screen
         name="index"
         options={{
-          title: 'Dashboard',
-          tabBarIcon: ({ color }) => (
-            <Feather name="grid" size={20} color={color as string} />
+          title: 'Home',
+          tabBarIcon: ({ color, size }) => (
+            <Feather name="grid" size={size || 18} color={color as string} />
           ),
         }}
       />
       <Tabs.Screen
         name="employees"
         options={{
-          title: 'Staff & HR',
-          tabBarIcon: ({ color }) => (
-            <Feather name="users" size={20} color={color as string} />
+          title: 'Staff',
+          tabBarIcon: ({ color, size }) => (
+            <Feather name="users" size={size || 18} color={color as string} />
           ),
         }}
       />
@@ -68,8 +71,8 @@ export default function AdminTabLayout() {
         name="approvals"
         options={{
           title: 'Approvals',
-          tabBarIcon: ({ color }) => (
-            <Feather name="check-circle" size={20} color={color as string} />
+          tabBarIcon: ({ color, size }) => (
+            <Feather name="check-circle" size={size || 18} color={color as string} />
           ),
         }}
       />
@@ -77,8 +80,29 @@ export default function AdminTabLayout() {
         name="crm"
         options={{
           title: 'CRM',
-          tabBarIcon: ({ color }) => (
-            <Feather name="trending-up" size={20} color={color as string} />
+          tabBarIcon: ({ color, size }) => (
+            <Feather name="trending-up" size={size || 18} color={color as string} />
+          ),
+        }}
+      />
+      <Tabs.Screen
+        name="chat"
+        options={{
+          title: 'Chat',
+          tabBarBadge:
+            totalUnreadCount > 0
+              ? totalUnreadCount > 99
+                ? '99+'
+                : totalUnreadCount
+              : undefined,
+          tabBarBadgeStyle: {
+            backgroundColor: Brand.orange,
+            color: '#ffffff',
+            fontSize: 10,
+            fontWeight: '800',
+          },
+          tabBarIcon: ({ color, size }) => (
+            <Feather name="message-square" size={size || 18} color={color as string} />
           ),
         }}
       />
@@ -86,8 +110,8 @@ export default function AdminTabLayout() {
         name="settings"
         options={{
           title: 'Settings',
-          tabBarIcon: ({ color }) => (
-            <Feather name="sliders" size={20} color={color as string} />
+          tabBarIcon: ({ color, size }) => (
+            <Feather name="sliders" size={size || 18} color={color as string} />
           ),
         }}
       />
@@ -116,6 +140,9 @@ export default function AdminTabLayout() {
       <Tabs.Screen name="clients" options={HIDDEN_TAB_OPTIONS} />
       <Tabs.Screen name="gst" options={HIDDEN_TAB_OPTIONS} />
       <Tabs.Screen name="memos" options={HIDDEN_TAB_OPTIONS} />
+      <Tabs.Screen name="checklists" options={HIDDEN_TAB_OPTIONS} />
+      <Tabs.Screen name="delegation" options={HIDDEN_TAB_OPTIONS} />
+      <Tabs.Screen name="workflows" options={HIDDEN_TAB_OPTIONS} />
     </Tabs>
   );
 }

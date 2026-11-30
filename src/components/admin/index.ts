@@ -8,4 +8,5 @@ export * from './EmployeeManagementCard';
 export * from './PendingApprovalsCard';
 export * from './StatusBadge';
 export * from './SettingsRow';
+export * from './dashboard';
 

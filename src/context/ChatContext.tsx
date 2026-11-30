@@ -12,7 +12,7 @@ import React, {
   ReactNode,
 } from 'react';
 import { useRouter, usePathname } from 'expo-router';
-import { Platform } from 'react-native';
+import { AppState, Platform } from 'react-native';
 import * as Notifications from 'expo-notifications';
 import { useAuth } from './AuthContext';
 import { chatService, Conversation } from '../services/chatService';
@@ -29,6 +29,10 @@ import {
   requestNotificationPermission,
   triggerSystemShutterNotification,
   registerForPushNotificationsAsync,
+  subscribeToPushTokenUpdates,
+  setActiveChatScreen,
+  markForegroundNotificationHandled,
+  claimNotificationResponse,
 } from '../components/staff/chat/chatNotificationHelper';
 
 export interface ChatContextType {
@@ -59,7 +63,7 @@ export const ChatProvider: React.FC<{ children: ReactNode }> = ({
 }) => {
   const router = useRouter();
   const pathname = usePathname();
-  const { token, user, apiUrl, isAuthenticated } = useAuth();
+  const { token, user, apiUrl, isAuthenticated, isLoading: isAuthLoading, portal } = useAuth();
 
   const [conversations, setConversations] = useState<Conversation[]>([]);
   const [loading, setLoading] = useState(true);
@@ -94,7 +98,7 @@ export const ChatProvider: React.FC<{ children: ReactNode }> = ({
     }
   }, [user?.id, user?.userId]);
 
-  // Register push notification token with backend to receive notifications when app is closed
+  // Register push notification token with backend & sync rotated tokens
   useEffect(() => {
     if (!token || !apiUrl || !isAuthenticated) return;
     let isMounted = true;
@@ -108,10 +112,22 @@ export const ChatProvider: React.FC<{ children: ReactNode }> = ({
         console.warn('Could not register push token with backend:', e);
       }
     })();
+
+    const unsubscribeTokenUpdates = subscribeToPushTokenUpdates((rotatedToken) => {
+      chatService.registerPushToken(apiUrl, token, rotatedToken).catch(() => {});
+    });
+
     return () => {
       isMounted = false;
+      unsubscribeTokenUpdates();
     };
   }, [token, apiUrl, isAuthenticated]);
+
+  // Keep foreground notification handler informed of active chat conversation
+  useEffect(() => {
+    const onChatScreen = pathname ? pathname.includes('/chat') : false;
+    setActiveChatScreen(onChatScreen && activeChatId ? activeChatId : null);
+  }, [pathname, activeChatId]);
 
   // Determine if the user is currently viewing this exact conversation
   const isUserViewingChat = useCallback(
@@ -188,12 +204,13 @@ export const ChatProvider: React.FC<{ children: ReactNode }> = ({
     (conversationId: string) => {
       setActiveChatId(conversationId);
       setIsShutterVisible(false);
+      const chatPath = portal === 'admin' ? '/admin/chat' : '/staff/chat';
       router.push({
-        pathname: '/staff/chat' as any,
+        pathname: chatPath as any,
         params: { chatId: conversationId },
       });
     },
-    [router]
+    [router, portal]
   );
 
   // Trigger shutter drop-down notification banner with sound chime, haptic vibration, and system shutter alert
@@ -229,7 +246,8 @@ export const ChatProvider: React.FC<{ children: ReactNode }> = ({
       // Trigger mobile vibration
       triggerVibration();
 
-      // Trigger system shutter notification
+      // Trigger system shutter notification (also prevents duplicate remote push alert)
+      markForegroundNotificationHandled(msg.id);
       const title =
         details.isGroup && details.groupName
           ? `${details.groupName} • ${details.senderName}`
@@ -239,6 +257,7 @@ export const ChatProvider: React.FC<{ children: ReactNode }> = ({
         details.messageText,
         {
           isChat: true,
+          messageId: msg.id,
           conversationId: msg.conversationId,
           senderName: details.senderName,
           senderAvatarUrl: details.senderAvatarUrl,
@@ -511,6 +530,43 @@ export const ChatProvider: React.FC<{ children: ReactNode }> = ({
     [apiUrl, token]
   );
 
+  const handleChatNotificationResponse = useCallback(
+    async (response: Notifications.NotificationResponse | null | undefined) => {
+      try {
+        if (!response) return;
+        const { actionIdentifier, notification } = response;
+        const userText = (response as any).userText;
+        const data = notification?.request?.content?.data as
+          | Record<string, any>
+          | undefined;
+        const conversationId = data?.conversationId
+          ? String(data.conversationId)
+          : null;
+
+        if (!conversationId) return;
+        if (!claimNotificationResponse(response)) return;
+
+        if (
+          actionIdentifier === 'REPLY_ACTION' &&
+          userText &&
+          String(userText).trim()
+        ) {
+          // User typed inline quick reply from notification
+          await sendQuickReply(conversationId, String(userText).trim());
+        } else if (actionIdentifier === 'MARK_READ_ACTION') {
+          // User pressed "Mark as read" button
+          await markConversationAsRead(conversationId);
+        } else {
+          // User tapped the notification itself
+          openChat(conversationId);
+        }
+      } catch (err) {
+        console.warn('Error handling notification action response:', err);
+      }
+    },
+    [openChat, sendQuickReply, markConversationAsRead]
+  );
+
   // Interactive system notification handler: Reply, Mark as Read, or Tap-to-Open
   useEffect(() => {
     if (Platform.OS === 'web') return;
@@ -518,34 +574,8 @@ export const ChatProvider: React.FC<{ children: ReactNode }> = ({
     let subscription: any = null;
     try {
       subscription = Notifications.addNotificationResponseReceivedListener(
-        async (response) => {
-          try {
-            const { actionIdentifier, notification } = response;
-            const userText = (response as any).userText;
-            const data = notification?.request?.content?.data;
-            const conversationId = data?.conversationId
-              ? String(data.conversationId)
-              : null;
-
-            if (!conversationId) return;
-
-            if (
-              actionIdentifier === 'REPLY_ACTION' &&
-              userText &&
-              String(userText).trim()
-            ) {
-              // User typed inline quick reply from notification
-              await sendQuickReply(conversationId, String(userText).trim());
-            } else if (actionIdentifier === 'MARK_READ_ACTION') {
-              // User pressed "Mark as read" button
-              await markConversationAsRead(conversationId);
-            } else {
-              // User tapped the notification itself
-              openChat(conversationId);
-            }
-          } catch (err) {
-            console.warn('Error handling notification action response:', err);
-          }
+        (response) => {
+          handleChatNotificationResponse(response);
         }
       );
     } catch (e) {
@@ -557,7 +587,57 @@ export const ChatProvider: React.FC<{ children: ReactNode }> = ({
         subscription.remove();
       }
     };
-  }, [openChat, sendQuickReply, markConversationAsRead]);
+  }, [handleChatNotificationResponse]);
+
+  // Handle cold-start notification tap when app was killed/closed
+  useEffect(() => {
+    if (Platform.OS === 'web') return;
+    if (!isAuthenticated || isAuthLoading || !portal) return;
+
+    let isMounted = true;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+
+    (async () => {
+      try {
+        if (typeof Notifications.getLastNotificationResponseAsync !== 'function') {
+          return;
+        }
+        const lastResponse = await Notifications.getLastNotificationResponseAsync();
+        if (!lastResponse || !isMounted) return;
+        const data = lastResponse?.notification?.request?.content?.data as
+          | Record<string, any>
+          | undefined;
+        if (!data?.conversationId) return;
+
+        // Wait briefly so initial portal redirect settles before pushing to chat screen
+        timer = setTimeout(() => {
+          if (isMounted) {
+            handleChatNotificationResponse(lastResponse);
+          }
+        }, 450);
+      } catch (e) {
+        console.warn('[ChatContext] Cold-start notification check failed:', e);
+      }
+    })();
+
+    return () => {
+      isMounted = false;
+      if (timer) clearTimeout(timer);
+    };
+  }, [isAuthenticated, isAuthLoading, portal, handleChatNotificationResponse]);
+
+  // Refresh conversations cleanly whenever app comes back to foreground
+  useEffect(() => {
+    if (Platform.OS === 'web' || !isAuthenticated || !token) return;
+    const sub = AppState.addEventListener('change', (nextState) => {
+      if (nextState === 'active') {
+        fetchConversations(false);
+      }
+    });
+    return () => {
+      sub?.remove?.();
+    };
+  }, [isAuthenticated, token, fetchConversations]);
 
   const totalUnreadCount = useMemo(() => {
     return conversations.reduce((sum, c) => sum + (c.unreadCount || 0), 0);

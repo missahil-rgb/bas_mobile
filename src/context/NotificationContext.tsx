@@ -21,10 +21,13 @@ import { NotificationModal } from '../common/ui/NotificationModal';
 import {
   triggerSystemShutterNotification,
   registerForPushNotificationsAsync,
+  subscribeToPushTokenUpdates,
   setupNotificationChannels,
+  markForegroundNotificationHandled,
+  claimNotificationResponse,
 } from '../components/staff/chat/chatNotificationHelper';
 import { connectSocket } from '../utils/socketClient';
-import { Platform } from 'react-native';
+import { AppState, Platform } from 'react-native';
 import * as Notifications from 'expo-notifications';
 
 export interface NotificationContextType {
@@ -52,7 +55,7 @@ const NotificationContext = createContext<NotificationContextType | undefined>(
 export const NotificationProvider: React.FC<{ children: ReactNode }> = ({
   children,
 }) => {
-  const { token, apiUrl, isAuthenticated } = useAuth();
+  const { token, apiUrl, isAuthenticated, isLoading: isAuthLoading, portal } = useAuth();
 
   const [notifications, setNotifications] = useState<AppNotification[]>([]);
   const [unreadCount, setUnreadCount] = useState<number>(0);
@@ -182,6 +185,7 @@ export const NotificationProvider: React.FC<{ children: ReactNode }> = ({
       };
 
       // Instantly inject into active notification state (< 50ms)
+      markForegroundNotificationHandled(noteId);
       setNotifications((prev) =>
         [note, ...prev.filter((n) => n.id !== noteId)].slice(0, 50)
       );
@@ -231,7 +235,7 @@ export const NotificationProvider: React.FC<{ children: ReactNode }> = ({
     fetchNotifications,
   ]);
 
-  // Register Remote Push Notification Token upon login/app launch
+  // Register Remote Push Notification Token upon login/app launch & subscribe to token rotation
   // Enables delivery to phone lock screen and notification drawer when app is closed!
   useEffect(() => {
     if (!token || !apiUrl || !isAuthenticated) return;
@@ -249,8 +253,13 @@ export const NotificationProvider: React.FC<{ children: ReactNode }> = ({
       }
     })();
 
+    const unsubscribeTokenUpdates = subscribeToPushTokenUpdates((rotatedToken) => {
+      notificationService.registerPushToken(apiUrl, token, rotatedToken).catch(() => {});
+    });
+
     return () => {
       isMounted = false;
+      unsubscribeTokenUpdates();
     };
   }, [token, apiUrl, isAuthenticated]);
 
@@ -260,7 +269,13 @@ export const NotificationProvider: React.FC<{ children: ReactNode }> = ({
       setNotifications((prev) =>
         prev.map((n) => (n.id === id ? { ...n, isRead: true } : n))
       );
-      setUnreadCount((prev) => Math.max(0, prev - 1));
+      setUnreadCount((prev) => {
+        const nextCount = Math.max(0, prev - 1);
+        if (Platform.OS !== 'web') {
+          Notifications.setBadgeCountAsync(nextCount).catch(() => {});
+        }
+        return nextCount;
+      });
 
       if (apiUrl && token) {
         await notificationService.markAsRead(apiUrl, token, id);
@@ -273,13 +288,41 @@ export const NotificationProvider: React.FC<{ children: ReactNode }> = ({
     // Optimistic update
     setNotifications((prev) => prev.map((n) => ({ ...n, isRead: true })));
     setUnreadCount(0);
+    if (Platform.OS !== 'web') {
+      Notifications.setBadgeCountAsync(0).catch(() => {});
+    }
 
     if (apiUrl && token) {
       await notificationService.markAllAsRead(apiUrl, token);
     }
   }, [apiUrl, token]);
 
-  // Listen for native notification tap responses (from lock screen / notification tray when app was closed)
+  const handleActionNotificationResponse = useCallback(
+    (response: Notifications.NotificationResponse | null | undefined) => {
+      try {
+        const data = response?.notification?.request?.content?.data as
+          | Record<string, any>
+          | undefined;
+        // Ignore chat messages here (handled exclusively by ChatContext)
+        if (!data || data.isChat || data.conversationId) {
+          return;
+        }
+        if (!claimNotificationResponse(response)) {
+          return;
+        }
+        if (data.id) {
+          markAsRead(String(data.id));
+        }
+        fetchNotifications(false);
+        openNotificationModal();
+      } catch (err) {
+        console.warn('[NotificationContext] Error handling notification tap:', err);
+      }
+    },
+    [markAsRead, fetchNotifications, openNotificationModal]
+  );
+
+  // Listen for native notification tap responses (foreground/background tray taps)
   useEffect(() => {
     if (Platform.OS === 'web') return;
 
@@ -292,19 +335,7 @@ export const NotificationProvider: React.FC<{ children: ReactNode }> = ({
       // 1. When user taps a notification from lock screen / notification tray
       responseSub = Notifications.addNotificationResponseReceivedListener(
         (response) => {
-          try {
-            const data = response?.notification?.request?.content?.data;
-            // Ignore chat messages here (handled exclusively by ChatContext)
-            if (data?.isChat || data?.conversationId) {
-              return;
-            }
-            if (data?.id) {
-              markAsRead(String(data.id));
-            }
-            openNotificationModal();
-          } catch (err) {
-            console.warn('[NotificationContext] Error handling notification tap:', err);
-          }
+          handleActionNotificationResponse(response);
         }
       );
 
@@ -328,9 +359,46 @@ export const NotificationProvider: React.FC<{ children: ReactNode }> = ({
         receivedSub.remove();
       }
     };
-  }, [markAsRead, openNotificationModal, fetchNotifications]);
+  }, [handleActionNotificationResponse, fetchNotifications]);
 
-  // Initial fetch and auto-refresh fallback interval
+  // Handle cold-start notification tap when app was completely closed (Quit/Killed state)
+  useEffect(() => {
+    if (Platform.OS === 'web') return;
+    if (!isAuthenticated || isAuthLoading || !portal) return;
+
+    let isMounted = true;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+
+    (async () => {
+      try {
+        if (typeof Notifications.getLastNotificationResponseAsync !== 'function') {
+          return;
+        }
+        const lastResponse = await Notifications.getLastNotificationResponseAsync();
+        if (!lastResponse || !isMounted) return;
+        const data = lastResponse?.notification?.request?.content?.data as
+          | Record<string, any>
+          | undefined;
+        if (!data || data.isChat || data.conversationId) return;
+
+        // Allow initial portal redirect in index.tsx to complete before opening modal
+        timer = setTimeout(() => {
+          if (isMounted) {
+            handleActionNotificationResponse(lastResponse);
+          }
+        }, 450);
+      } catch (e) {
+        console.warn('[NotificationContext] Cold-start notification check failed:', e);
+      }
+    })();
+
+    return () => {
+      isMounted = false;
+      if (timer) clearTimeout(timer);
+    };
+  }, [isAuthenticated, isAuthLoading, portal, handleActionNotificationResponse]);
+
+  // Initial fetch, AppState foreground sync, and auto-refresh fallback interval
   useEffect(() => {
     if (isAuthenticated && token) {
       fetchNotifications(true);
@@ -340,7 +408,16 @@ export const NotificationProvider: React.FC<{ children: ReactNode }> = ({
         fetchNotifications(false);
       }, 30000);
 
-      return () => clearInterval(timer);
+      const appStateSub = AppState.addEventListener('change', (nextState) => {
+        if (nextState === 'active') {
+          fetchNotifications(false);
+        }
+      });
+
+      return () => {
+        clearInterval(timer);
+        appStateSub?.remove?.();
+      };
     } else {
       setNotifications([]);
       setUnreadCount(0);
@@ -348,6 +425,9 @@ export const NotificationProvider: React.FC<{ children: ReactNode }> = ({
       isInitialFetchRef.current = true;
       setIsShutterVisible(false);
       setIsNotificationModalOpen(false);
+      if (Platform.OS !== 'web') {
+        Notifications.setBadgeCountAsync(0).catch(() => {});
+      }
     }
   }, [isAuthenticated, token, fetchNotifications]);
 
