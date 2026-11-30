@@ -80,6 +80,7 @@ export const AdminCreateGrievanceModal: React.FC<AdminCreateGrievanceModalProps>
   const [showEmployeePicker, setShowEmployeePicker] = useState(false);
   const [empSearch, setEmpSearch] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const scrollViewRef = React.useRef<any>(null);
 
   const resetForm = () => {
     setEmployeeId('');
@@ -284,8 +285,9 @@ export const AdminCreateGrievanceModal: React.FC<AdminCreateGrievanceModalProps>
 
           {/* Form Scroll Area */}
           <ScrollView
+            ref={scrollViewRef}
             style={styles.scrollArea}
-            contentContainerStyle={styles.scrollContent}
+            contentContainerStyle={[styles.scrollContent, { paddingBottom: 240 + bottomInset }]}
             showsVerticalScrollIndicator={false}
             onScroll={handleScroll}
             onScrollEndDrag={handleScrollEndDrag}
@@ -556,6 +558,11 @@ export const AdminCreateGrievanceModal: React.FC<AdminCreateGrievanceModalProps>
               placeholderTextColor={isDark ? '#666666' : '#94a3b8'}
               value={subcategory}
               onChangeText={setSubcategory}
+              onFocus={() => {
+                setTimeout(() => {
+                  scrollViewRef.current?.scrollToEnd({ animated: true });
+                }, 120);
+              }}
             />
 
             {/* Description */}
@@ -577,6 +584,11 @@ export const AdminCreateGrievanceModal: React.FC<AdminCreateGrievanceModalProps>
               numberOfLines={4}
               value={description}
               onChangeText={setDescription}
+              onFocus={() => {
+                setTimeout(() => {
+                  scrollViewRef.current?.scrollToEnd({ animated: true });
+                }, 120);
+              }}
             />
 
             {/* Proof Attachment */}

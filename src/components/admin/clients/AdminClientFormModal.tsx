@@ -965,7 +965,7 @@ export const AdminClientFormModal: React.FC<AdminClientFormModalProps> = ({
               showsVerticalScrollIndicator={false}
               contentContainerStyle={[
                 styles.scrollContent,
-                { paddingBottom: 24 + androidPaddingBottom },
+                { paddingBottom: 240 + androidPaddingBottom },
               ]}
             >
               {activeTab === 'basic' ? (

@@ -83,6 +83,7 @@ export const AdminPayrollSettingsModal: React.FC<
   const [timePickerField, setTimePickerField] = useState<
     'standardStartTime' | 'standardEndTime' | null
   >(null);
+  const scrollViewRef = React.useRef<any>(null);
 
   const {
     translateY,
@@ -228,7 +229,9 @@ export const AdminPayrollSettingsModal: React.FC<
           ) : (
             <>
               <ScrollView
+                ref={scrollViewRef}
                 style={styles.scrollBody}
+                contentContainerStyle={{ paddingBottom: 240 }}
                 showsVerticalScrollIndicator={false}
                 keyboardShouldPersistTaps="handled"
                 onScroll={handleScroll}
@@ -827,6 +830,11 @@ export const AdminPayrollSettingsModal: React.FC<
                             maxLateAllowedPerMonth: Number(v) || 0,
                           })
                         }
+                        onFocus={() => {
+                          setTimeout(() => {
+                            scrollViewRef.current?.scrollToEnd({ animated: true });
+                          }, 120);
+                        }}
                       />
                     </View>
                     <View style={styles.colHalf}>
@@ -855,6 +863,11 @@ export const AdminPayrollSettingsModal: React.FC<
                             latePenaltyDayDeduction: Number(v) || 0,
                           })
                         }
+                        onFocus={() => {
+                          setTimeout(() => {
+                            scrollViewRef.current?.scrollToEnd({ animated: true });
+                          }, 120);
+                        }}
                       />
                     </View>
                   </View>

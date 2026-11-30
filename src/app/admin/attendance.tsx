@@ -518,26 +518,8 @@ export default function AdminAttendanceScreen() {
           </Text>
         </View>
 
-        <TouchableOpacity
-          onPress={() => {
-            if (activeTab === 'today') {
-              fetchTodayData(true);
-            } else if (activeTab === 'records') {
-              fetchRecordsData(1, filterStartDate, filterEndDate, true);
-            }
-          }}
-          style={[
-            styles.refreshBtn,
-            { backgroundColor: isDark ? '#202020' : '#f1f5f9' },
-          ]}
-          hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-        >
-          <Feather
-            name="refresh-cw"
-            size={16}
-            color={isDark ? '#e2e8f0' : '#334155'}
-          />
-        </TouchableOpacity>
+        {/* Clean right spacer to keep title centered */}
+        <View style={styles.topRightSpacer} />
       </View>
 
       {/* 3 Main Tabs: Today, Records, Config with Sliding Indicator */}
@@ -1401,6 +1383,10 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  topRightSpacer: {
+    width: 38,
+    height: 38,
   },
   textTabBarContainer: {
     flexDirection: 'row',

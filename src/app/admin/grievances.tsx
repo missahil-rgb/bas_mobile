@@ -320,23 +320,8 @@ export default function AdminGrievancesScreen() {
           </Text>
         </View>
 
-        <TouchableOpacity
-          style={[
-            styles.navRightBtn,
-            { backgroundColor: isDark ? '#1a1a1a' : '#f1f5f9' },
-          ]}
-          onPress={() => {
-            hapticFeedback.selection();
-            loadGrievances(true);
-          }}
-          hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-        >
-          <Feather
-            name="refresh-cw"
-            size={16}
-            color={isDark ? '#d4d4d4' : '#475569'}
-          />
-        </TouchableOpacity>
+        {/* Clean right spacer to keep title centered */}
+        <View style={styles.topRightSpacer} />
       </View>
 
       {/* Content Body */}
@@ -480,6 +465,10 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  topRightSpacer: {
+    width: 54,
+    height: 32,
   },
   body: {
     flex: 1,

@@ -18,6 +18,7 @@ import { Feather } from '@expo/vector-icons';
 import { useTheme } from '../../../hooks/useTheme';
 import { Brand } from '../../../constants/theme';
 import { useBottomSheetDismiss } from '../../../hooks/useBottomSheetDismiss';
+import { useKeyboardOffset } from '../../../hooks/useKeyboardOffset';
 import {
   AdminDepartment,
   DepartmentEmployee,
@@ -68,6 +69,14 @@ export const DepartmentFormModal: React.FC<DepartmentFormModalProps> = ({
   // Status
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
+
+  const {
+    androidPaddingBottom,
+    scrollViewRef,
+    handleContainerLayout,
+    registerFieldY,
+    handleFieldFocus,
+  } = useKeyboardOffset(visible);
 
   const {
     translateY,
@@ -225,6 +234,7 @@ export const DepartmentFormModal: React.FC<DepartmentFormModalProps> = ({
               transform: [{ translateY }],
             },
           ]}
+          onLayout={handleContainerLayout}
           {...panResponder.panHandlers}
         >
           {/* Top Pill Handle */}
@@ -254,8 +264,12 @@ export const DepartmentFormModal: React.FC<DepartmentFormModalProps> = ({
 
           {/* Scrollable Content */}
           <ScrollView
+            ref={scrollViewRef}
             style={styles.scrollArea}
-            contentContainerStyle={styles.scrollContent}
+            contentContainerStyle={[
+              styles.scrollContent,
+              { paddingBottom: 240 + androidPaddingBottom },
+            ]}
             onScroll={handleScroll}
             onScrollEndDrag={handleScrollEndDrag}
             scrollEventThrottle={16}
@@ -562,6 +576,11 @@ export const DepartmentFormModal: React.FC<DepartmentFormModalProps> = ({
                   placeholderTextColor={isDark ? '#6b7280' : '#94a3b8'}
                   value={description}
                   onChangeText={setDescription}
+                  onFocus={() => {
+                    setTimeout(() => {
+                      scrollViewRef.current?.scrollToEnd({ animated: true });
+                    }, 120);
+                  }}
                   multiline
                   numberOfLines={3}
                   textAlignVertical="top"

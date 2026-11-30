@@ -70,6 +70,7 @@ export const AdminRunPayrollModal: React.FC<AdminRunPayrollModalProps> = ({
 
   const [result, setResult] = useState<{ count: number } | null>(null);
   const [error, setError] = useState('');
+  const scrollViewRef = React.useRef<any>(null);
 
   const {
     translateY,
@@ -285,7 +286,9 @@ export const AdminRunPayrollModal: React.FC<AdminRunPayrollModalProps> = ({
           </View>
 
           <ScrollView
+            ref={scrollViewRef}
             style={styles.scrollBody}
+            contentContainerStyle={{ paddingBottom: 240 }}
             showsVerticalScrollIndicator={false}
             keyboardShouldPersistTaps="handled"
             onScroll={handleScroll}
@@ -727,6 +730,11 @@ export const AdminRunPayrollModal: React.FC<AdminRunPayrollModalProps> = ({
                           onChangeText={setStartDay}
                           placeholder="e.g. 1"
                           placeholderTextColor={isDark ? '#525252' : '#94a3b8'}
+                          onFocus={() => {
+                            setTimeout(() => {
+                              scrollViewRef.current?.scrollToEnd({ animated: true });
+                            }, 120);
+                          }}
                         />
                       </View>
 
@@ -753,6 +761,11 @@ export const AdminRunPayrollModal: React.FC<AdminRunPayrollModalProps> = ({
                           onChangeText={setEndDay}
                           placeholder={`e.g. ${maxDaysInSelectedMonth}`}
                           placeholderTextColor={isDark ? '#525252' : '#94a3b8'}
+                          onFocus={() => {
+                            setTimeout(() => {
+                              scrollViewRef.current?.scrollToEnd({ animated: true });
+                            }, 120);
+                          }}
                         />
                       </View>
                     </View>

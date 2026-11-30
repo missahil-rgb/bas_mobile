@@ -435,7 +435,7 @@ export const AdminGstFormModal: React.FC<AdminGstFormModalProps> = ({
               showsVerticalScrollIndicator={false}
               contentContainerStyle={[
                 styles.scrollContent,
-                { paddingBottom: 24 + androidPaddingBottom },
+                { paddingBottom: 240 + androidPaddingBottom },
               ]}
             >
               {/* Searchable Client Picker matching GstProfileModal.tsx */}

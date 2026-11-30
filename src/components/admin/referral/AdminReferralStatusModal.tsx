@@ -56,6 +56,7 @@ export const AdminReferralStatusModal: React.FC<AdminReferralStatusModalProps> =
   const [selectedStatus, setSelectedStatus] = useState<ReferralStatus>('REFERRED');
   const [adminNotes, setAdminNotes] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const scrollViewRef = React.useRef<any>(null);
 
   const {
     translateY,
@@ -189,8 +190,11 @@ export const AdminReferralStatusModal: React.FC<AdminReferralStatusModalProps> =
           </View>
 
           <ScrollView
+            ref={scrollViewRef}
             style={styles.scrollBody}
+            contentContainerStyle={{ paddingBottom: 220 }}
             showsVerticalScrollIndicator={false}
+            keyboardShouldPersistTaps="handled"
             onScroll={handleScroll}
             onScrollEndDrag={handleScrollEndDrag}
             scrollEventThrottle={16}
@@ -309,6 +313,11 @@ export const AdminReferralStatusModal: React.FC<AdminReferralStatusModalProps> =
               placeholderTextColor={isDark ? '#666666' : '#94a3b8'}
               value={adminNotes}
               onChangeText={setAdminNotes}
+              onFocus={() => {
+                setTimeout(() => {
+                  scrollViewRef.current?.scrollToEnd({ animated: true });
+                }, 120);
+              }}
             />
 
             {/* Save Button */}

@@ -77,7 +77,22 @@ export const AdminLeaveDetailModal: React.FC<AdminLeaveDetailModalProps> = ({
   const initial = (employeeName || 'S').charAt(0).toUpperCase();
 
   const isPending = (leave.status || '').toUpperCase() === 'PENDING';
+  const isApproved = (leave.status || '').toUpperCase() === 'APPROVED';
   const isRejected = (leave.status || '').toUpperCase() === 'REJECTED';
+
+  const isDateNotPassed = () => {
+    const targetDateStr = leave.endDate || leave.startDate;
+    if (!targetDateStr) return true;
+    try {
+      const end = new Date(targetDateStr);
+      end.setHours(23, 59, 59, 999);
+      return end.getTime() >= Date.now();
+    } catch {
+      return true;
+    }
+  };
+
+  const canRejectApproved = isApproved && isDateNotPassed();
 
   const matchingPolicy = leaveTypes?.find(
     (t) => t.id === leave.leaveTypeId || t.id === leave.leaveType?.id
@@ -667,7 +682,7 @@ export const AdminLeaveDetailModal: React.FC<AdminLeaveDetailModalProps> = ({
             <View style={{ height: 30 }} />
           </ScrollView>
 
-          {/* Action Footer (Only shown when claim is In Review / Pending) */}
+          {/* Action Footer (Pending: Approve & Reject; Approved before date passed: Reject) */}
           {isPending ? (
             <View
               style={[
@@ -724,6 +739,41 @@ export const AdminLeaveDetailModal: React.FC<AdminLeaveDetailModalProps> = ({
               >
                 <Feather name="check-circle" size={15} color="#10b981" />
                 <Text style={styles.approveBtnText}>Approve Request</Text>
+              </TouchableOpacity>
+            </View>
+          ) : canRejectApproved ? (
+            <View
+              style={[
+                styles.actionFooter,
+                {
+                  backgroundColor: isDark ? '#141414' : '#ffffff',
+                  borderTopColor: isDark ? '#262626' : '#e2e8f0',
+                },
+              ]}
+            >
+              <TouchableOpacity
+                style={[
+                  styles.footerBtn,
+                  styles.rejectBtn,
+                  {
+                    flex: 1,
+                    backgroundColor: isDark
+                      ? 'rgba(239, 68, 68, 0.15)'
+                      : '#fee2e2',
+                    borderColor: isDark
+                      ? 'rgba(239, 68, 68, 0.3)'
+                      : '#fecaca',
+                  },
+                ]}
+                onPress={() => {
+                  hapticFeedback.selection();
+                  closeWithAnimation();
+                  onReject(leave);
+                }}
+                activeOpacity={0.8}
+              >
+                <Feather name="x-circle" size={15} color="#ef4444" />
+                <Text style={styles.rejectBtnText}>Reject Leave Request</Text>
               </TouchableOpacity>
             </View>
           ) : null}

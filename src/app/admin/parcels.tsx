@@ -525,39 +525,8 @@ export default function AdminParcelsScreen() {
           </Text>
         </View>
 
-        <View style={styles.navActionsRow}>
-          <TouchableOpacity
-            style={[
-              styles.navRightBtn,
-              { backgroundColor: isDark ? '#1a1a1a' : '#f1f5f9' },
-            ]}
-            onPress={handleExportCsv}
-            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-            accessibilityLabel="Export CSV"
-          >
-            <Feather
-              name="download"
-              size={15}
-              color={isDark ? '#d4d4d4' : '#475569'}
-            />
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            style={[
-              styles.navRightBtn,
-              { backgroundColor: isDark ? '#1a1a1a' : '#f1f5f9' },
-            ]}
-            onPress={() => loadData({ refresh: true })}
-            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-            accessibilityLabel="Refresh"
-          >
-            <Feather
-              name="refresh-cw"
-              size={15}
-              color={isDark ? '#d4d4d4' : '#475569'}
-            />
-          </TouchableOpacity>
-        </View>
+        {/* Clean right spacer to keep title centered */}
+        <View style={styles.topRightSpacer} />
       </View>
 
       {/* Main Content */}
@@ -759,6 +728,10 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
+  },
+  topRightSpacer: {
+    width: 54,
+    height: 36,
   },
   navRightBtn: {
     width: 36,

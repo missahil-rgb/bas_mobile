@@ -18,6 +18,7 @@ import { Feather } from '@expo/vector-icons';
 import { useTheme } from '../../../hooks/useTheme';
 import { Brand } from '../../../constants/theme';
 import { useBottomSheetDismiss } from '../../../hooks/useBottomSheetDismiss';
+import { useKeyboardOffset } from '../../../hooks/useKeyboardOffset';
 import {
   AdminUser,
   CreateUserPayload,
@@ -87,6 +88,14 @@ export const UserFormModal: React.FC<UserFormModalProps> = ({
   // Submission state
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
+
+  const {
+    androidPaddingBottom,
+    scrollViewRef,
+    handleContainerLayout,
+    registerFieldY,
+    handleFieldFocus,
+  } = useKeyboardOffset(visible);
 
   const {
     translateY,
@@ -381,6 +390,7 @@ export const UserFormModal: React.FC<UserFormModalProps> = ({
               transform: [{ translateY }],
             },
           ]}
+          onLayout={handleContainerLayout}
           {...panResponder.panHandlers}
         >
           {/* Top Pill Handle */}
@@ -410,8 +420,9 @@ export const UserFormModal: React.FC<UserFormModalProps> = ({
 
           {/* Scrollable Content */}
           <ScrollView
+            ref={scrollViewRef}
             style={styles.scrollArea}
-            contentContainerStyle={styles.scrollContent}
+            contentContainerStyle={[styles.scrollContent, { paddingBottom: 240 + androidPaddingBottom }]}
             onScroll={handleScroll}
             onScrollEndDrag={handleScrollEndDrag}
             scrollEventThrottle={16}

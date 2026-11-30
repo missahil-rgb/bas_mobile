@@ -290,7 +290,7 @@ export const AdminHelpCreateModal: React.FC<AdminHelpCreateModalProps> = ({
             showsVerticalScrollIndicator={false}
             contentContainerStyle={[
               styles.body,
-              { paddingBottom: Math.max(androidPaddingBottom, 28) },
+              { paddingBottom: 240 + androidPaddingBottom },
             ]}
           >
             {/* Template Selector */}
@@ -826,7 +826,12 @@ export const AdminHelpCreateModal: React.FC<AdminHelpCreateModalProps> = ({
                 placeholderTextColor={isDark ? '#737373' : '#94a3b8'}
                 value={description}
                 onChangeText={setDescription}
-                onFocus={() => handleFieldFocus('description')}
+                onFocus={() => {
+                  handleFieldFocus('description');
+                  setTimeout(() => {
+                    scrollViewRef.current?.scrollToEnd({ animated: true });
+                  }, 120);
+                }}
                 multiline
               />
             </View>

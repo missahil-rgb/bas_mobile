@@ -29,6 +29,7 @@ export interface AdminPayrollFilterBarProps {
   onPrevMonth: () => void;
   onNextMonth: () => void;
   onOpenComponents?: () => void;
+  onOpenSettings?: () => void;
   onInteractionStart?: () => void;
   onInteractionEnd?: () => void;
 }
@@ -62,6 +63,7 @@ export const AdminPayrollFilterBar: React.FC<AdminPayrollFilterBarProps> = ({
   onPrevMonth,
   onNextMonth,
   onOpenComponents,
+  onOpenSettings,
   onInteractionStart,
   onInteractionEnd,
 }) => {
@@ -145,6 +147,30 @@ export const AdminPayrollFilterBar: React.FC<AdminPayrollFilterBarProps> = ({
               ]}
             >
               Components
+            </Text>
+          </TouchableOpacity>
+        ) : null}
+
+        {onOpenSettings ? (
+          <TouchableOpacity
+            style={[
+              styles.componentsBtn,
+              {
+                backgroundColor: isDark ? '#141414' : '#ffffff',
+                borderColor: isDark ? '#262626' : '#e2e8f0',
+              },
+            ]}
+            onPress={onOpenSettings}
+            activeOpacity={0.75}
+          >
+            <Feather name="settings" size={14} color={Brand.orange} />
+            <Text
+              style={[
+                styles.componentsBtnText,
+                { color: isDark ? '#e5e5e5' : '#0f172a' },
+              ]}
+            >
+              Config
             </Text>
           </TouchableOpacity>
         ) : null}

@@ -23,6 +23,8 @@ export interface AdminMemoFilterBarProps {
   stats: AdminMemoStats;
   activeAdvancedCount: number;
   onOpenAdvancedFilters: () => void;
+  onResetFilters?: () => void;
+  isFiltered?: boolean;
   onChipsTouchStart?: () => void;
   onChipsTouchEnd?: () => void;
 }
@@ -44,6 +46,8 @@ export const AdminMemoFilterBar: React.FC<AdminMemoFilterBarProps> = ({
   stats,
   activeAdvancedCount,
   onOpenAdvancedFilters,
+  onResetFilters,
+  isFiltered,
   onChipsTouchStart,
   onChipsTouchEnd,
 }) => {
@@ -147,6 +151,38 @@ export const AdminMemoFilterBar: React.FC<AdminMemoFilterBarProps> = ({
             </View>
           )}
         </TouchableOpacity>
+
+        {onResetFilters &&
+          Boolean(
+            isFiltered ||
+            activeAdvancedCount > 0 ||
+            Boolean(searchTerm.trim()) ||
+            selectedStatus !== 'ALL'
+          ) ? (
+          <TouchableOpacity
+            style={[
+              styles.resetBtn,
+              {
+                backgroundColor: isDark
+                  ? 'rgba(249, 115, 22, 0.16)'
+                  : '#fff7ed',
+                borderColor: Brand.orange,
+              },
+            ]}
+            onPress={() => {
+              hapticFeedback.medium();
+              onResetFilters();
+            }}
+            activeOpacity={0.75}
+            accessibilityLabel="Reset all filters"
+          >
+            <Feather
+              name="rotate-ccw"
+              size={14}
+              color={Brand.orange}
+            />
+          </TouchableOpacity>
+        ) : null}
       </View>
 
       {/* Responder-safe Horizontal Status Chips matching AdminComplaintFilterBar */}
@@ -287,6 +323,14 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     position: 'relative',
+  },
+  resetBtn: {
+    width: 42,
+    height: 42,
+    borderRadius: 14,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   filterDot: {
     position: 'absolute',
