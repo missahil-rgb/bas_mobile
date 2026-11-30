@@ -83,17 +83,17 @@ export const ViewEmployeeSheet: React.FC<ViewEmployeeSheetProps> = ({
   const fullName =
     `${activeEmp.firstName || ''} ${activeEmp.lastName || ''}`.trim() || activeEmp.name || 'Employee';
   const deptName =
-    typeof activeEmp.department === 'object'
-      ? activeEmp.department?.name
-      : activeEmp.department || 'General';
+    (activeEmp.department && typeof activeEmp.department === 'object'
+      ? activeEmp.department.name
+      : activeEmp.department) || 'General';
   const email = activeEmp.email || activeEmp.user?.email || '';
   const phone = activeEmp.phoneNumber || '';
   const isActive = activeEmp.status === 'ACTIVE';
-  const empId = activeEmp.id ? activeEmp.id.substring(0, 8).toUpperCase() : 'EMP';
+  const empId = activeEmp.id ? String(activeEmp.id).substring(0, 8).toUpperCase() : 'EMP';
 
   const initials = (
-    (activeEmp.firstName?.[0] || activeEmp.name?.[0] || 'E') +
-    (activeEmp.lastName?.[0] || '')
+    String(activeEmp.firstName?.[0] || activeEmp.name?.[0] || 'E') +
+    String(activeEmp.lastName?.[0] || '')
   ).toUpperCase();
 
   const handleCall = () => {

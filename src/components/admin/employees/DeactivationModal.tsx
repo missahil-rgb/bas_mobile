@@ -119,13 +119,13 @@ export const DeactivationModal: React.FC<DeactivationModalProps> = ({
   const fullName =
     `${activeEmp.firstName || ''} ${activeEmp.lastName || ''}`.trim() || activeEmp.name || 'Employee';
   const deptName =
-    typeof activeEmp.department === 'object'
-      ? activeEmp.department?.name
-      : activeEmp.department || 'General';
-  const empId = activeEmp.id ? activeEmp.id.substring(0, 8).toUpperCase() : 'EMP';
+    (activeEmp.department && typeof activeEmp.department === 'object'
+      ? activeEmp.department.name
+      : activeEmp.department) || 'General';
+  const empId = activeEmp.id ? String(activeEmp.id).substring(0, 8).toUpperCase() : 'EMP';
   const initials = (
-    (activeEmp.firstName?.[0] || activeEmp.name?.[0] || 'E') +
-    (activeEmp.lastName?.[0] || '')
+    String(activeEmp.firstName?.[0] || activeEmp.name?.[0] || 'E') +
+    String(activeEmp.lastName?.[0] || '')
   ).toUpperCase();
 
   const handleDeactivate = async () => {
@@ -234,284 +234,284 @@ export const DeactivationModal: React.FC<DeactivationModalProps> = ({
               />
             }
           >
-          {/* Employee Header Profile Card */}
-          <View
-            style={[
-              styles.employeeCard,
-              {
-                backgroundColor: cardBg,
-                borderColor: isDark ? 'rgba(239, 68, 68, 0.25)' : '#fecaca',
-              },
-            ]}
-          >
-            <View style={styles.cardLeft}>
-              <View
-                style={[
-                  styles.avatarCircle,
-                  {
-                    backgroundColor: isDark ? 'rgba(239, 68, 68, 0.12)' : '#fef2f2',
-                    borderColor: isDark ? 'rgba(239, 68, 68, 0.4)' : '#fca5a5',
-                  },
-                ]}
-              >
-                <Text style={[styles.avatarInitials, { color: '#ef4444' }]}>{initials}</Text>
-              </View>
-
-              <View style={styles.cardNameWrap}>
-                <Text style={[styles.cardName, { color: textColor }]} numberOfLines={1}>
-                  {fullName}
-                </Text>
-                <Text style={[styles.cardRole, { color: textMutedColor }]} numberOfLines={1}>
-                  {activeEmp.designation || 'Staff'} • {deptName}
-                </Text>
-                <Text style={[styles.cardIdText, { color: orangeIconColor }]}>ID: #{empId}</Text>
-              </View>
-            </View>
-
-            <View style={[styles.statusBadge, { backgroundColor: 'rgba(239, 68, 68, 0.12)', borderColor: '#ef4444' }]}>
-              <View style={[styles.statusDot, { backgroundColor: '#ef4444' }]} />
-              <Text style={[styles.statusText, { color: '#ef4444' }]}>SUSPEND LOGIN</Text>
-            </View>
-          </View>
-
-          {/* Warning Explainer Box */}
-          <View
-            style={[
-              styles.warningBox,
-              {
-                backgroundColor: isDark ? 'rgba(239, 68, 68, 0.10)' : '#fef2f2',
-                borderColor: isDark ? 'rgba(239, 68, 68, 0.25)' : '#fee2e2',
-              },
-            ]}
-          >
-            <Feather name="alert-triangle" size={18} color="#ef4444" style={{ marginTop: 2 }} />
-            <View style={styles.warningTextWrap}>
-              <Text style={[styles.warningTitle, { color: '#ef4444' }]}>
-                Immediate Account Deactivation
-              </Text>
-              <Text style={[styles.warningDesc, { color: isDark ? '#fca5a5' : '#991b1b' }]}>
-                Deactivating will revoke all active mobile & web sessions immediately. The employee will no longer be able to log in or submit tasks.
-              </Text>
-            </View>
-          </View>
-
-          {/* Section: Active Responsibilities & Dependencies */}
-          <View style={styles.sectionBlock}>
-            <View style={styles.sectionHeadingRow}>
-              <View style={[styles.headingAccentBar, { backgroundColor: '#ef4444' }]} />
-              <Text style={[styles.sectionHeading, { color: textMutedColor }]}>
-                ACTIVE TASKS & ASSIGNMENTS ({summary?.totalDependencies || 0})
-              </Text>
-            </View>
-
-            {loading ? (
-              <View style={styles.loadingBox}>
-                <ActivityIndicator size="small" color="#ef4444" />
-                <Text style={[styles.loadingText, { color: textMutedColor }]}>
-                  Inspecting checklists, delegations, memos and assets...
-                </Text>
-              </View>
-            ) : hasDeps ? (
-              <View style={styles.depsContainer}>
+            {/* Employee Header Profile Card */}
+            <View
+              style={[
+                styles.employeeCard,
+                {
+                  backgroundColor: cardBg,
+                  borderColor: isDark ? 'rgba(239, 68, 68, 0.25)' : '#fecaca',
+                },
+              ]}
+            >
+              <View style={styles.cardLeft}>
                 <View
                   style={[
-                    styles.dependencyAlertBox,
+                    styles.avatarCircle,
                     {
-                      backgroundColor: isDark ? 'rgba(234, 179, 8, 0.12)' : '#fefce8',
-                      borderColor: isDark ? 'rgba(234, 179, 8, 0.3)' : '#fde047',
+                      backgroundColor: isDark ? 'rgba(239, 68, 68, 0.12)' : '#fef2f2',
+                      borderColor: isDark ? 'rgba(239, 68, 68, 0.4)' : '#fca5a5',
                     },
                   ]}
                 >
-                  <Feather name="alert-circle" size={16} color="#ca8a04" />
-                  <Text
-                    style={[styles.dependencyAlertText, { color: isDark ? '#fef08a' : '#854d0e' }]}
-                  >
-                    This employee currently holds {summary?.totalDependencies} active items that will require re-allocation:
-                  </Text>
+                  <Text style={[styles.avatarInitials, { color: '#ef4444' }]}>{initials}</Text>
                 </View>
 
-                {/* Grid of Dependencies */}
-                <View style={styles.depsGrid}>
-                  {deps.checklists && deps.checklists.length > 0 && (
-                    <View style={[styles.depCard, { backgroundColor: cardBg, borderColor: dividerColor }]}>
-                      <View style={[styles.depIconWrap, { backgroundColor: 'rgba(59, 130, 246, 0.12)' }]}>
-                        <Feather name="check-square" size={16} color="#3b82f6" />
-                      </View>
-                      <View style={styles.depContent}>
-                        <Text style={[styles.depCount, { color: textColor }]}>
-                          {deps.checklists.length}
-                        </Text>
-                        <Text style={[styles.depTitle, { color: textMutedColor }]}>
-                          Pending Checklists
-                        </Text>
-                      </View>
-                    </View>
-                  )}
-
-                  {deps.memos && deps.memos.length > 0 && (
-                    <View style={[styles.depCard, { backgroundColor: cardBg, borderColor: dividerColor }]}>
-                      <View style={[styles.depIconWrap, { backgroundColor: 'rgba(139, 92, 246, 0.12)' }]}>
-                        <Feather name="file-text" size={16} color="#8b5cf6" />
-                      </View>
-                      <View style={styles.depContent}>
-                        <Text style={[styles.depCount, { color: textColor }]}>
-                          {deps.memos.length}
-                        </Text>
-                        <Text style={[styles.depTitle, { color: textMutedColor }]}>
-                          Active Work Memos
-                        </Text>
-                      </View>
-                    </View>
-                  )}
-
-                  {deps.delegations && deps.delegations.length > 0 && (
-                    <View style={[styles.depCard, { backgroundColor: cardBg, borderColor: dividerColor }]}>
-                      <View style={[styles.depIconWrap, { backgroundColor: 'rgba(16, 185, 129, 0.12)' }]}>
-                        <Feather name="share-2" size={16} color="#10b981" />
-                      </View>
-                      <View style={styles.depContent}>
-                        <Text style={[styles.depCount, { color: textColor }]}>
-                          {deps.delegations.length}
-                        </Text>
-                        <Text style={[styles.depTitle, { color: textMutedColor }]}>
-                          Delegated Tasks
-                        </Text>
-                      </View>
-                    </View>
-                  )}
-
-                  {deps.fmsTasks && deps.fmsTasks.length > 0 && (
-                    <View style={[styles.depCard, { backgroundColor: cardBg, borderColor: dividerColor }]}>
-                      <View style={[styles.depIconWrap, { backgroundColor: 'rgba(249, 115, 22, 0.12)' }]}>
-                        <Feather name="git-commit" size={16} color="#f97316" />
-                      </View>
-                      <View style={styles.depContent}>
-                        <Text style={[styles.depCount, { color: textColor }]}>
-                          {deps.fmsTasks.length}
-                        </Text>
-                        <Text style={[styles.depTitle, { color: textMutedColor }]}>
-                          FMS Process Steps
-                        </Text>
-                      </View>
-                    </View>
-                  )}
-
-                  {deps.appointments && deps.appointments.length > 0 && (
-                    <View style={[styles.depCard, { backgroundColor: cardBg, borderColor: dividerColor }]}>
-                      <View style={[styles.depIconWrap, { backgroundColor: 'rgba(236, 72, 153, 0.12)' }]}>
-                        <Feather name="clock" size={16} color="#ec4899" />
-                      </View>
-                      <View style={styles.depContent}>
-                        <Text style={[styles.depCount, { color: textColor }]}>
-                          {deps.appointments.length}
-                        </Text>
-                        <Text style={[styles.depTitle, { color: textMutedColor }]}>
-                          Appointments
-                        </Text>
-                      </View>
-                    </View>
-                  )}
-
-                  {deps.assets && deps.assets.length > 0 && (
-                    <View style={[styles.depCard, { backgroundColor: cardBg, borderColor: dividerColor }]}>
-                      <View style={[styles.depIconWrap, { backgroundColor: 'rgba(6, 182, 212, 0.12)' }]}>
-                        <Feather name="box" size={16} color="#06b6d4" />
-                      </View>
-                      <View style={styles.depContent}>
-                        <Text style={[styles.depCount, { color: textColor }]}>
-                          {deps.assets.length}
-                        </Text>
-                        <Text style={[styles.depTitle, { color: textMutedColor }]}>
-                          Company Assets
-                        </Text>
-                      </View>
-                    </View>
-                  )}
+                <View style={styles.cardNameWrap}>
+                  <Text style={[styles.cardName, { color: textColor }]} numberOfLines={1}>
+                    {fullName}
+                  </Text>
+                  <Text style={[styles.cardRole, { color: textMutedColor }]} numberOfLines={1}>
+                    {activeEmp.designation || 'Staff'} • {deptName}
+                  </Text>
+                  <Text style={[styles.cardIdText, { color: orangeIconColor }]}>ID: #{empId}</Text>
                 </View>
               </View>
-            ) : (
-              <View
-                style={[
-                  styles.cleanCard,
-                  {
-                    backgroundColor: isDark ? 'rgba(16, 185, 129, 0.10)' : '#f0fdf4',
-                    borderColor: isDark ? 'rgba(16, 185, 129, 0.25)' : '#bbf7d0',
-                  },
-                ]}
-              >
-                <Feather name="check-circle" size={22} color="#10b981" />
-                <View style={styles.cleanContent}>
-                  <Text style={[styles.cleanTitle, { color: isDark ? '#86efac' : '#166534' }]}>
-                    Safe to Deactivate
-                  </Text>
-                  <Text style={[styles.cleanSubtitle, { color: isDark ? '#bbf7d0' : '#15803d' }]}>
-                    No open checklists, work memos, or active delegations are currently assigned to this employee.
-                  </Text>
-                </View>
-              </View>
-            )}
-          </View>
 
-          {/* Section: Reason / Transition Note */}
-          <View style={styles.sectionBlock}>
-            <View style={styles.sectionHeadingRow}>
-              <View style={styles.headingAccentBar} />
-              <Text style={[styles.sectionHeading, { color: textMutedColor }]}>
-                DEACTIVATION REASON / AUDIT NOTE (OPTIONAL)
-              </Text>
+              <View style={[styles.statusBadge, { backgroundColor: 'rgba(239, 68, 68, 0.12)', borderColor: '#ef4444' }]}>
+                <View style={[styles.statusDot, { backgroundColor: '#ef4444' }]} />
+                <Text style={[styles.statusText, { color: '#ef4444' }]}>SUSPEND LOGIN</Text>
+              </View>
             </View>
 
-            <TextInput
+            {/* Warning Explainer Box */}
+            <View
               style={[
-                styles.reasonInput,
+                styles.warningBox,
                 {
-                  backgroundColor: cardBg,
-                  borderColor: dividerColor,
-                  color: textColor,
+                  backgroundColor: isDark ? 'rgba(239, 68, 68, 0.10)' : '#fef2f2',
+                  borderColor: isDark ? 'rgba(239, 68, 68, 0.25)' : '#fee2e2',
                 },
               ]}
-              placeholder="e.g. Resignation, end of contract, role change, handover complete..."
-              placeholderTextColor={textMutedColor}
-              value={forceReason}
-              onChangeText={setForceReason}
-              multiline
-              numberOfLines={3}
-              textAlignVertical="top"
-            />
+            >
+              <Feather name="alert-triangle" size={18} color="#ef4444" style={{ marginTop: 2 }} />
+              <View style={styles.warningTextWrap}>
+                <Text style={[styles.warningTitle, { color: '#ef4444' }]}>
+                  Immediate Account Deactivation
+                </Text>
+                <Text style={[styles.warningDesc, { color: isDark ? '#fca5a5' : '#991b1b' }]}>
+                  Deactivating will revoke all active mobile & web sessions immediately. The employee will no longer be able to log in or submit tasks.
+                </Text>
+              </View>
+            </View>
+
+            {/* Section: Active Responsibilities & Dependencies */}
+            <View style={styles.sectionBlock}>
+              <View style={styles.sectionHeadingRow}>
+                <View style={[styles.headingAccentBar, { backgroundColor: '#ef4444' }]} />
+                <Text style={[styles.sectionHeading, { color: textMutedColor }]}>
+                  ACTIVE TASKS & ASSIGNMENTS ({summary?.totalDependencies || 0})
+                </Text>
+              </View>
+
+              {loading ? (
+                <View style={styles.loadingBox}>
+                  <ActivityIndicator size="small" color="#ef4444" />
+                  <Text style={[styles.loadingText, { color: textMutedColor }]}>
+                    Inspecting checklists, delegations, memos and assets...
+                  </Text>
+                </View>
+              ) : hasDeps ? (
+                <View style={styles.depsContainer}>
+                  <View
+                    style={[
+                      styles.dependencyAlertBox,
+                      {
+                        backgroundColor: isDark ? 'rgba(234, 179, 8, 0.12)' : '#fefce8',
+                        borderColor: isDark ? 'rgba(234, 179, 8, 0.3)' : '#fde047',
+                      },
+                    ]}
+                  >
+                    <Feather name="alert-circle" size={16} color="#ca8a04" />
+                    <Text
+                      style={[styles.dependencyAlertText, { color: isDark ? '#fef08a' : '#854d0e' }]}
+                    >
+                      This employee currently holds {summary?.totalDependencies} active items that will require re-allocation:
+                    </Text>
+                  </View>
+
+                  {/* Grid of Dependencies */}
+                  <View style={styles.depsGrid}>
+                    {deps.checklists && deps.checklists.length > 0 && (
+                      <View style={[styles.depCard, { backgroundColor: cardBg, borderColor: dividerColor }]}>
+                        <View style={[styles.depIconWrap, { backgroundColor: 'rgba(59, 130, 246, 0.12)' }]}>
+                          <Feather name="check-square" size={16} color="#3b82f6" />
+                        </View>
+                        <View style={styles.depContent}>
+                          <Text style={[styles.depCount, { color: textColor }]}>
+                            {deps.checklists.length}
+                          </Text>
+                          <Text style={[styles.depTitle, { color: textMutedColor }]}>
+                            Pending Checklists
+                          </Text>
+                        </View>
+                      </View>
+                    )}
+
+                    {deps.memos && deps.memos.length > 0 && (
+                      <View style={[styles.depCard, { backgroundColor: cardBg, borderColor: dividerColor }]}>
+                        <View style={[styles.depIconWrap, { backgroundColor: 'rgba(139, 92, 246, 0.12)' }]}>
+                          <Feather name="file-text" size={16} color="#8b5cf6" />
+                        </View>
+                        <View style={styles.depContent}>
+                          <Text style={[styles.depCount, { color: textColor }]}>
+                            {deps.memos.length}
+                          </Text>
+                          <Text style={[styles.depTitle, { color: textMutedColor }]}>
+                            Active Work Memos
+                          </Text>
+                        </View>
+                      </View>
+                    )}
+
+                    {deps.delegations && deps.delegations.length > 0 && (
+                      <View style={[styles.depCard, { backgroundColor: cardBg, borderColor: dividerColor }]}>
+                        <View style={[styles.depIconWrap, { backgroundColor: 'rgba(16, 185, 129, 0.12)' }]}>
+                          <Feather name="share-2" size={16} color="#10b981" />
+                        </View>
+                        <View style={styles.depContent}>
+                          <Text style={[styles.depCount, { color: textColor }]}>
+                            {deps.delegations.length}
+                          </Text>
+                          <Text style={[styles.depTitle, { color: textMutedColor }]}>
+                            Delegated Tasks
+                          </Text>
+                        </View>
+                      </View>
+                    )}
+
+                    {deps.fmsTasks && deps.fmsTasks.length > 0 && (
+                      <View style={[styles.depCard, { backgroundColor: cardBg, borderColor: dividerColor }]}>
+                        <View style={[styles.depIconWrap, { backgroundColor: 'rgba(249, 115, 22, 0.12)' }]}>
+                          <Feather name="git-commit" size={16} color="#f97316" />
+                        </View>
+                        <View style={styles.depContent}>
+                          <Text style={[styles.depCount, { color: textColor }]}>
+                            {deps.fmsTasks.length}
+                          </Text>
+                          <Text style={[styles.depTitle, { color: textMutedColor }]}>
+                            FMS Process Steps
+                          </Text>
+                        </View>
+                      </View>
+                    )}
+
+                    {deps.appointments && deps.appointments.length > 0 && (
+                      <View style={[styles.depCard, { backgroundColor: cardBg, borderColor: dividerColor }]}>
+                        <View style={[styles.depIconWrap, { backgroundColor: 'rgba(236, 72, 153, 0.12)' }]}>
+                          <Feather name="clock" size={16} color="#ec4899" />
+                        </View>
+                        <View style={styles.depContent}>
+                          <Text style={[styles.depCount, { color: textColor }]}>
+                            {deps.appointments.length}
+                          </Text>
+                          <Text style={[styles.depTitle, { color: textMutedColor }]}>
+                            Appointments
+                          </Text>
+                        </View>
+                      </View>
+                    )}
+
+                    {deps.assets && deps.assets.length > 0 && (
+                      <View style={[styles.depCard, { backgroundColor: cardBg, borderColor: dividerColor }]}>
+                        <View style={[styles.depIconWrap, { backgroundColor: 'rgba(6, 182, 212, 0.12)' }]}>
+                          <Feather name="box" size={16} color="#06b6d4" />
+                        </View>
+                        <View style={styles.depContent}>
+                          <Text style={[styles.depCount, { color: textColor }]}>
+                            {deps.assets.length}
+                          </Text>
+                          <Text style={[styles.depTitle, { color: textMutedColor }]}>
+                            Company Assets
+                          </Text>
+                        </View>
+                      </View>
+                    )}
+                  </View>
+                </View>
+              ) : (
+                <View
+                  style={[
+                    styles.cleanCard,
+                    {
+                      backgroundColor: isDark ? 'rgba(16, 185, 129, 0.10)' : '#f0fdf4',
+                      borderColor: isDark ? 'rgba(16, 185, 129, 0.25)' : '#bbf7d0',
+                    },
+                  ]}
+                >
+                  <Feather name="check-circle" size={22} color="#10b981" />
+                  <View style={styles.cleanContent}>
+                    <Text style={[styles.cleanTitle, { color: isDark ? '#86efac' : '#166534' }]}>
+                      Safe to Deactivate
+                    </Text>
+                    <Text style={[styles.cleanSubtitle, { color: isDark ? '#bbf7d0' : '#15803d' }]}>
+                      No open checklists, work memos, or active delegations are currently assigned to this employee.
+                    </Text>
+                  </View>
+                </View>
+              )}
+            </View>
+
+            {/* Section: Reason / Transition Note */}
+            <View style={styles.sectionBlock}>
+              <View style={styles.sectionHeadingRow}>
+                <View style={styles.headingAccentBar} />
+                <Text style={[styles.sectionHeading, { color: textMutedColor }]}>
+                  DEACTIVATION REASON / AUDIT NOTE (OPTIONAL)
+                </Text>
+              </View>
+
+              <TextInput
+                style={[
+                  styles.reasonInput,
+                  {
+                    backgroundColor: cardBg,
+                    borderColor: dividerColor,
+                    color: textColor,
+                  },
+                ]}
+                placeholder="e.g. Resignation, end of contract, role change, handover complete..."
+                placeholderTextColor={textMutedColor}
+                value={forceReason}
+                onChangeText={setForceReason}
+                multiline
+                numberOfLines={3}
+                textAlignVertical="top"
+              />
+            </View>
+          </ScrollView>
+
+          {/* Fixed Sticky Action Bar at Bottom */}
+          <View style={[styles.bottomBar, { backgroundColor: cardBg, borderTopColor: dividerColor }]}>
+            <TouchableOpacity
+              style={[styles.cancelBtn, { borderColor: dividerColor }]}
+              onPress={closeWithAnimation}
+              disabled={submitting}
+              activeOpacity={0.7}
+            >
+              <Text style={[styles.cancelBtnText, { color: textMutedColor }]}>Cancel</Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={[styles.confirmBtn, { backgroundColor: '#ef4444' }]}
+              onPress={handleDeactivate}
+              disabled={submitting || loading}
+              activeOpacity={0.85}
+            >
+              {submitting ? (
+                <ActivityIndicator size="small" color="#ffffff" />
+              ) : (
+                <>
+                  <Feather name="user-x" size={16} color="#ffffff" style={{ marginRight: 6 }} />
+                  <Text style={styles.confirmBtnText}>Confirm Deactivation</Text>
+                </>
+              )}
+            </TouchableOpacity>
           </View>
-        </ScrollView>
-
-        {/* Fixed Sticky Action Bar at Bottom */}
-        <View style={[styles.bottomBar, { backgroundColor: cardBg, borderTopColor: dividerColor }]}>
-          <TouchableOpacity
-            style={[styles.cancelBtn, { borderColor: dividerColor }]}
-            onPress={closeWithAnimation}
-            disabled={submitting}
-            activeOpacity={0.7}
-          >
-            <Text style={[styles.cancelBtnText, { color: textMutedColor }]}>Cancel</Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            style={[styles.confirmBtn, { backgroundColor: '#ef4444' }]}
-            onPress={handleDeactivate}
-            disabled={submitting || loading}
-            activeOpacity={0.85}
-          >
-            {submitting ? (
-              <ActivityIndicator size="small" color="#ffffff" />
-            ) : (
-              <>
-                <Feather name="user-x" size={16} color="#ffffff" style={{ marginRight: 6 }} />
-                <Text style={styles.confirmBtnText}>Confirm Deactivation</Text>
-              </>
-            )}
-          </TouchableOpacity>
-        </View>
-      </Animated.View>
-    </View>
-  </Modal>
-);
+        </Animated.View>
+      </View>
+    </Modal>
+  );
 };
 
 const styles = StyleSheet.create({

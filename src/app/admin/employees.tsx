@@ -35,6 +35,15 @@ import {
   DeactivationModal,
 } from '../../components/admin/employees';
 
+const getEmpDeptName = (dept: unknown): string => {
+  if (!dept) return '';
+  if (typeof dept === 'object' && dept !== null) {
+    return String((dept as { name?: unknown }).name || '');
+  }
+  if (typeof dept === 'string') return dept;
+  return '';
+};
+
 export default function AdminEmployeesScreen() {
   const { theme, isDark } = useTheme();
   const { token, apiUrl } = useAuth();
@@ -103,7 +112,7 @@ export default function AdminEmployeesScreen() {
     const inactive = total - active;
     const deptsCount = new Set(
       employees
-        .map((e) => (typeof e.department === 'object' ? e.department?.name : e.department))
+        .map((e) => getEmpDeptName(e.department))
         .filter(Boolean)
     ).size;
     const activePercent = total > 0 ? Math.round((active / total) * 100) : 0;
@@ -122,18 +131,18 @@ export default function AdminEmployeesScreen() {
       // 2. Search query (name, id, role, department, email, phone)
       if (search.trim()) {
         const q = search.trim().toLowerCase();
-        const fullName = `${emp.firstName || ''} ${emp.lastName || ''}`.toLowerCase();
-        const empId = (emp.id || '').toLowerCase();
-        const role = (emp.designation || '').toLowerCase();
-        const dept = (
-          typeof emp.department === 'object' ? emp.department?.name : emp.department || ''
-        ).toLowerCase();
-        const email = (emp.email || emp.user?.email || '').toLowerCase();
-        const phone = (emp.phoneNumber || '').toLowerCase();
+        const fullName = `${emp.firstName || ''} ${emp.lastName || ''} ${emp.name || ''}`.toLowerCase();
+        const empId = String(emp.id || '').toLowerCase();
+        const empCode = String((emp as any).employeeCode || '').toLowerCase();
+        const role = String(emp.designation || '').toLowerCase();
+        const dept = getEmpDeptName(emp.department).toLowerCase();
+        const email = String(emp.email || emp.user?.email || '').toLowerCase();
+        const phone = String(emp.phoneNumber || '').toLowerCase();
 
         const matches =
           fullName.includes(q) ||
           empId.includes(q) ||
+          empCode.includes(q) ||
           role.includes(q) ||
           dept.includes(q) ||
           email.includes(q) ||
@@ -144,8 +153,7 @@ export default function AdminEmployeesScreen() {
 
       // 3. Department Filter
       if (activeDept !== 'ALL') {
-        const deptName =
-          typeof emp.department === 'object' ? emp.department?.name : emp.department || '';
+        const deptName = getEmpDeptName(emp.department);
         if (deptName.toLowerCase() !== activeDept.toLowerCase()) return false;
       }
 
@@ -190,7 +198,7 @@ export default function AdminEmployeesScreen() {
     try {
       const headers = ['First Name', 'Last Name', 'Email', 'Phone', 'Department', 'Designation', 'Gender', 'Joining Date', 'Status'];
       const rows = filteredEmployees.map((emp) => {
-        const deptName = typeof emp.department === 'object' ? emp.department?.name : emp.department || '';
+        const deptName = getEmpDeptName(emp.department);
         const email = emp.email || emp.user?.email || '';
         const joinDate = emp.dateOfJoining ? emp.dateOfJoining.split('T')[0] : '';
         return [
@@ -574,8 +582,8 @@ export default function AdminEmployeesScreen() {
                         ? 'rgba(249, 115, 22, 0.20)'
                         : '#fff7ed'
                       : isDark
-                      ? '#262626'
-                      : '#f1f5f9',
+                        ? '#262626'
+                        : '#f1f5f9',
                     borderColor: activeTab === 'ACTIVE'
                       ? isDark
                         ? 'rgba(249, 115, 22, 0.40)'
@@ -629,8 +637,8 @@ export default function AdminEmployeesScreen() {
                         ? 'rgba(239, 68, 68, 0.20)'
                         : '#fee2e2'
                       : isDark
-                      ? '#262626'
-                      : '#f1f5f9',
+                        ? '#262626'
+                        : '#f1f5f9',
                     borderColor: activeTab === 'INACTIVE'
                       ? isDark
                         ? 'rgba(239, 68, 68, 0.40)'
@@ -667,6 +675,9 @@ export default function AdminEmployeesScreen() {
               placeholderTextColor={theme.textMuted}
               value={search}
               onChangeText={setSearch}
+              autoCapitalize="none"
+              autoCorrect={false}
+              clearButtonMode="while-editing"
             />
             {search.length > 0 && (
               <TouchableOpacity onPress={() => setSearch('')}>
@@ -707,11 +718,12 @@ export default function AdminEmployeesScreen() {
             </TouchableOpacity>
 
             {departments.map((dept) => {
-              const isSelected = activeDept.toLowerCase() === dept.name.toLowerCase();
+              const deptName = String(dept?.name || 'Department');
+              const isSelected = activeDept.toLowerCase() === deptName.toLowerCase();
               return (
                 <TouchableOpacity
                   key={dept.id}
-                  onPress={() => setActiveDept(isSelected ? 'ALL' : dept.name)}
+                  onPress={() => setActiveDept(isSelected ? 'ALL' : deptName)}
                   style={[
                     styles.filterChip,
                     {
@@ -728,7 +740,7 @@ export default function AdminEmployeesScreen() {
                       isSelected && { fontWeight: '800' },
                     ]}
                   >
-                    {dept.name}
+                    {deptName}
                   </Text>
                 </TouchableOpacity>
               );
@@ -861,13 +873,12 @@ export default function AdminEmployeesScreen() {
               {filteredEmployees.map((emp) => {
                 const fullName =
                   `${emp.firstName || ''} ${emp.lastName || ''}`.trim() || emp.name || 'Employee';
-                const deptName =
-                  typeof emp.department === 'object' ? emp.department?.name : emp.department || 'General';
+                const deptName = getEmpDeptName(emp.department) || 'General';
                 const isActive = emp.status === 'ACTIVE';
-                const empId = emp.id ? emp.id.substring(0, 8).toUpperCase() : 'EMP';
+                const empId = emp.id ? String(emp.id).substring(0, 8).toUpperCase() : 'EMP';
                 const initials = (
-                  (emp.firstName?.[0] || emp.name?.[0] || 'E') +
-                  (emp.lastName?.[0] || '')
+                  String(emp.firstName?.[0] || emp.name?.[0] || 'E') +
+                  String(emp.lastName?.[0] || '')
                 ).toUpperCase();
 
                 return (
@@ -903,8 +914,8 @@ export default function AdminEmployeesScreen() {
                                     ? 'rgba(249, 115, 22, 0.12)'
                                     : '#fff7ed'
                                   : isDark
-                                  ? 'rgba(239, 68, 68, 0.12)'
-                                  : '#fef2f2',
+                                    ? 'rgba(239, 68, 68, 0.12)'
+                                    : '#fef2f2',
                                 borderColor: isActive
                                   ? isDark
                                     ? 'rgba(249, 115, 22, 0.35)'
@@ -990,8 +1001,8 @@ export default function AdminEmployeesScreen() {
                                 ? 'rgba(16,185,129,0.15)'
                                 : '#ecfdf5'
                               : isDark
-                              ? 'rgba(239,68,68,0.15)'
-                              : '#fef2f2',
+                                ? 'rgba(239,68,68,0.15)'
+                                : '#fef2f2',
                             borderColor: isActive ? '#10b981' : '#ef4444',
                           },
                         ]}
@@ -1038,8 +1049,8 @@ export default function AdminEmployeesScreen() {
                                   ? 'rgba(239, 68, 68, 0.12)'
                                   : '#fef2f2'
                                 : isDark
-                                ? 'rgba(16, 185, 129, 0.12)'
-                                : '#ecfdf5',
+                                  ? 'rgba(16, 185, 129, 0.12)'
+                                  : '#ecfdf5',
                             },
                           ]}
                           onPress={() => handleToggleStatus(emp)}
