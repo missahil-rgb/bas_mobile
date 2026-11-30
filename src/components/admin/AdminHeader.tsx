@@ -1,80 +1,154 @@
-import React, { useState } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
+// Breadcrumb: bas_mobile/src/components/admin/AdminHeader.tsx
+
+import React, { useMemo, useState } from 'react';
+import { View, Text, StyleSheet, TouchableOpacity, Image } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { Brand } from '../../constants/theme';
 import { COMPANY_NAME, APP_NAME } from '../../config/api';
 import { useAuth } from '../../hooks/useAuth';
 import { useTheme } from '../../hooks/useTheme';
+import { buildFileUrl, getProductionFileUrl } from '../../utils/fileHelper';
 import { useNotifications } from '../../context/NotificationContext';
-import { AdminSidebarModal } from './AdminSidebarModal';
+import { hapticFeedback } from '../../utils/haptics';
 
 interface AdminHeaderProps {
   title?: string;
   subtitle?: string;
   pendingCount?: number;
+  transparentBg?: boolean;
+  rightAction?: React.ReactNode;
+  onProfilePress?: () => void;
 }
 
 export const AdminHeader: React.FC<AdminHeaderProps> = ({
   title,
   subtitle,
-  pendingCount = 4,
+  pendingCount: _pendingCount,
+  transparentBg,
+  rightAction,
+  onProfilePress,
 }) => {
-  const { user, isAdministrator, switchPortal, portal } = useAuth();
+  const { user, apiUrl, isAdministrator, switchPortal, portal } = useAuth();
   const { unreadCount, openNotificationModal } = useNotifications();
   const { theme, isDark } = useTheme();
   const router = useRouter();
-  const [sidebarVisible, setSidebarVisible] = useState(false);
 
-  const adminName = user?.firstName ? `${user.firstName}` : user?.username || 'Administrator';
+  const [imgError, setImgError] = useState(false);
+  const [triedProd, setTriedProd] = useState(false);
+
+  const displayName = user?.firstName
+    ? `${user.firstName}`
+    : user?.username || 'Administrator';
+
+  const displayInitial = (
+    user?.firstName?.[0] ||
+    user?.username?.[0] ||
+    'A'
+  ).toUpperCase();
+
+  const avatarUrl = useMemo(() => {
+    if (!user?.profilePicture || imgError) return null;
+    if (triedProd) return getProductionFileUrl(user.profilePicture);
+    return buildFileUrl(user.profilePicture, apiUrl);
+  }, [user?.profilePicture, apiUrl, imgError, triedProd]);
+
+  const badge = {
+    bg: isDark ? 'rgba(239,68,68,0.2)' : '#fee2e2',
+    text: '#ef4444',
+    label: 'ADMIN',
+  };
+
+  const handleProfilePress = () => {
+    hapticFeedback.selection();
+    if (onProfilePress) {
+      onProfilePress();
+      return;
+    }
+    router.push('/profile' as any);
+  };
 
   return (
-    <>
-      <View
-        style={[
-          styles.container,
-          {
-            backgroundColor: theme.headerBg,
-            borderBottomColor: theme.headerBorder,
-          },
-        ]}
+    <View
+      style={[
+        styles.container,
+        {
+          backgroundColor: transparentBg ? 'transparent' : theme.headerBg,
+          borderBottomColor: transparentBg
+            ? isDark
+              ? 'rgba(255, 255, 255, 0.08)'
+              : 'rgba(249, 115, 22, 0.14)'
+            : theme.headerBorder,
+        },
+      ]}
+    >
+      {/* Left side: Circular Profile Avatar + Greeting, Badge & Subtitle */}
+      <TouchableOpacity
+        style={styles.leftRow}
+        onPress={handleProfilePress}
+        activeOpacity={0.7}
+        accessibilityLabel="Open Profile"
       >
-        <View style={styles.leftRow}>
-          {/* Hamburger Menu to open Admin Sidemenu Bar */}
-          <TouchableOpacity
-            style={[styles.menuBtn, { backgroundColor: theme.cardAlt, borderColor: theme.border }]}
-            onPress={() => setSidebarVisible(true)}
-            activeOpacity={0.7}
-          >
-            <Feather name="menu" size={20} color={Brand.orange} />
-          </TouchableOpacity>
-
-          <View>
-            <View style={styles.titleRow}>
-              <Text style={[styles.title, { color: theme.text }]}>
-                {title || `Welcome, ${adminName}`}
+        <View style={styles.avatarWrap}>
+          {avatarUrl ? (
+            <Image
+              key={avatarUrl}
+              source={{ uri: avatarUrl }}
+              style={styles.avatarImg}
+              onError={() => {
+                if (!triedProd) {
+                  setTriedProd(true);
+                } else {
+                  setImgError(true);
+                }
+              }}
+            />
+          ) : (
+            <View
+              style={[
+                styles.avatarInitial,
+                { backgroundColor: Brand.orange },
+              ]}
+            >
+              <Text style={styles.avatarInitialText}>
+                {displayInitial}
               </Text>
-              <View
-                style={[
-                  styles.badge,
-                  { backgroundColor: isDark ? 'rgba(249,115,22,0.2)' : '#fff7ed' },
-                ]}
-              >
-                <Text style={[styles.badgeText, { color: Brand.orange }]}>ADMIN</Text>
-              </View>
             </View>
-            <Text style={[styles.subtitle, { color: theme.textSecondary }]}>
-              {subtitle || `${COMPANY_NAME} ${APP_NAME} Management`}
-            </Text>
-          </View>
+          )}
+          <View style={styles.onlineDot} />
         </View>
 
+        <View style={styles.textColumn}>
+          <View style={styles.titleRow}>
+            <Text style={[styles.title, { color: theme.text }]} numberOfLines={1}>
+              {title || `Hello, ${displayName}`}
+            </Text>
+            <View style={[styles.badge, { backgroundColor: badge.bg }]}>
+              <Text style={[styles.badgeText, { color: badge.text }]}>
+                {badge.label}
+              </Text>
+            </View>
+          </View>
+          <Text
+            style={[styles.subtitle, { color: theme.textSecondary }]}
+            numberOfLines={1}
+          >
+            {subtitle ||
+              user?.designation ||
+              `${COMPANY_NAME} ${APP_NAME} Workspace`}
+          </Text>
+        </View>
+      </TouchableOpacity>
+
+      {/* Right side: Exact Staff Header controls (Portal Switcher + Bare Notification Bell) */}
+      {rightAction ? (
+        rightAction
+      ) : (
         <View style={styles.rightActionsRow}>
-          {/* Portal Switcher Button */}
           {isAdministrator && (
             <TouchableOpacity
               style={[
-                styles.actionBtn,
+                styles.iconBtn,
                 {
                   backgroundColor: isDark
                     ? 'rgba(249,115,22,0.15)'
@@ -85,83 +159,114 @@ export const AdminHeader: React.FC<AdminHeaderProps> = ({
                 },
               ]}
               onPress={async () => {
-                const targetPortal = portal === 'staff' ? 'admin' : 'staff';
+                hapticFeedback.selection();
+                const targetPortal = portal === 'admin' ? 'staff' : 'admin';
                 await switchPortal(targetPortal);
                 router.replace(`/${targetPortal}` as any);
               }}
               activeOpacity={0.7}
-              accessibilityLabel="Switch to Staff Portal"
+              accessibilityLabel="Switch Portal"
             >
               <Feather name="repeat" size={17} color={Brand.orange} />
             </TouchableOpacity>
           )}
 
           <TouchableOpacity
-            style={[
-              styles.actionBtn,
-              {
-                backgroundColor: theme.cardAlt,
-                borderColor: theme.border,
-              },
-            ]}
-            onPress={openNotificationModal}
+            style={styles.bellBtn}
+            onPress={() => {
+              hapticFeedback.selection();
+              openNotificationModal();
+            }}
             activeOpacity={0.7}
+            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
             accessibilityLabel="Notifications"
           >
-            <Feather name="bell" size={18} color={theme.text} />
+            <Feather name="bell" size={20} color={theme.text} />
             {unreadCount > 0 ? (
-              <View style={styles.alertDot}>
-                <Text style={styles.alertCount}>
+              <View
+                style={[
+                  styles.notificationBadge,
+                  { borderColor: isDark ? '#1a1a1a' : '#ffffff' },
+                ]}
+              >
+                <Text style={styles.notificationBadgeText}>
                   {unreadCount > 99 ? '99+' : unreadCount}
                 </Text>
               </View>
             ) : null}
           </TouchableOpacity>
         </View>
-      </View>
-
-      {/* Admin Full Sidebar Drawer Modal */}
-      <AdminSidebarModal
-        visible={sidebarVisible}
-        onClose={() => setSidebarVisible(false)}
-      />
-    </>
+      )}
+    </View>
   );
 };
 
 const styles = StyleSheet.create({
   container: {
-    paddingHorizontal: 20,
-    paddingTop: 12,
-    paddingBottom: 14,
     flexDirection: 'row',
-    alignItems: 'center',
     justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingHorizontal: 16,
+    paddingTop: 8,
+    paddingBottom: 8,
     borderBottomWidth: 1,
   },
   leftRow: {
+    flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
-    flex: 1,
+    marginRight: 10,
+    gap: 10,
   },
-  menuBtn: {
+  avatarWrap: {
+    position: 'relative',
+  },
+  avatarImg: {
     width: 40,
     height: 40,
-    borderRadius: 12,
-    borderWidth: 1,
+    borderRadius: 20,
+    borderWidth: 2,
+    borderColor: Brand.orange,
+  },
+  avatarInitial: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
     alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 2,
+    borderColor: Brand.orange,
+  },
+  avatarInitialText: {
+    color: '#ffffff',
+    fontSize: 16,
+    fontWeight: '900',
+  },
+  onlineDot: {
+    width: 10,
+    height: 10,
+    borderRadius: 5,
+    backgroundColor: '#10b981',
+    position: 'absolute',
+    bottom: 0,
+    right: 0,
+    borderWidth: 1.5,
+    borderColor: '#ffffff',
+  },
+  textColumn: {
+    flex: 1,
     justifyContent: 'center',
   },
   titleRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    gap: 6,
   },
   title: {
-    fontSize: 16,
-    fontWeight: '800',
+    fontSize: 15,
+    fontWeight: '900',
     letterSpacing: -0.3,
+    flexShrink: 1,
   },
   badge: {
     paddingHorizontal: 6,
@@ -169,43 +274,52 @@ const styles = StyleSheet.create({
     borderRadius: 6,
   },
   badgeText: {
-    fontSize: 9,
-    fontWeight: '800',
-    letterSpacing: 0.4,
+    fontSize: 8,
+    fontWeight: '900',
+    letterSpacing: 0.5,
   },
   subtitle: {
     fontSize: 11,
-    marginTop: 2,
     fontWeight: '500',
+    marginTop: 2,
   },
   rightActionsRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
   },
-  actionBtn: {
-    width: 40,
-    height: 40,
-    borderRadius: 12,
+  iconBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
     position: 'relative',
   },
-  alertDot: {
-    position: 'absolute',
-    top: -4,
-    right: -4,
-    backgroundColor: Brand.orange,
-    width: 18,
-    height: 18,
-    borderRadius: 9,
+  bellBtn: {
+    width: 36,
+    height: 36,
     alignItems: 'center',
     justifyContent: 'center',
+    position: 'relative',
   },
-  alertCount: {
+  notificationBadge: {
+    position: 'absolute',
+    top: 1,
+    right: 2,
+    backgroundColor: Brand.orange,
+    minWidth: 16,
+    height: 16,
+    borderRadius: 8,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 3,
+    borderWidth: 1.5,
+  },
+  notificationBadgeText: {
     color: '#ffffff',
     fontSize: 9,
-    fontWeight: '800',
+    fontWeight: '900',
   },
 });

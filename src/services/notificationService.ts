@@ -1,5 +1,7 @@
 // Breadcrumb: bas_mobile/src/services/notificationService.ts
 
+import { authFetch } from '../utils/authFetch';
+
 export interface AppNotification {
   id: string;
   userId: string;
@@ -170,9 +172,12 @@ export const notificationService = {
   ): Promise<boolean> => {
     if (!token || !apiUrl || !pushToken) return false;
     try {
-      const res = await fetch(`${apiUrl}/notifications/push-token`, {
+      const res = await authFetch(`${apiUrl}/notifications/push-token`, {
         method: 'POST',
-        headers: getHeaders(token),
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
         body: JSON.stringify({ pushToken }),
       });
       return res.ok;

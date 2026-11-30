@@ -17,6 +17,7 @@ import { useRouter } from 'expo-router';
 import { Feather } from '@expo/vector-icons';
 import { Brand } from '../../constants/theme';
 import { useAuth } from '../../context/AuthContext';
+import { useChat } from '../../context/ChatContext';
 import { useTheme, ThemeMode } from '../../hooks/useTheme';
 import { buildFileUrl, getProductionFileUrl } from '../../utils/fileHelper';
 import {
@@ -28,6 +29,7 @@ import { WorkspaceSetupModal } from '../../components/workspace/WorkspaceSetupMo
 import {
   ADMIN_MENU_STRUCTURE,
   AdminMenuItem,
+  hasAdminMenuAccess,
   isImplementedAdminRoute,
 } from '../../admin/data/adminSidebarData';
 
@@ -45,7 +47,8 @@ interface AdminSettingCategory {
 }
 
 export default function AdminSettingsScreen() {
-  const { user, portal, logout, apiUrl, refreshUser, refreshPermissions } = useAuth();
+  const { user, portal, logout, apiUrl, hasCapability, refreshUser, refreshPermissions } = useAuth();
+  const { totalUnreadCount: chatUnreadCount } = useChat();
   const { theme, isDark, themePreference, setThemePreference } = useTheme();
   const router = useRouter();
   const insets = useSafeAreaInsets();
@@ -164,16 +167,23 @@ export default function AdminSettingsScreen() {
     setActiveModule({ item, category: categoryName });
   };
 
-  // Master Categories: 7 Admin Modules + App Preferences + Account
+  // Master Categories: Capability-filtered Admin Modules + App Preferences + Account
   const sections: AdminSettingCategory[] = useMemo(() => {
     const adminSections: AdminSettingCategory[] = ADMIN_MENU_STRUCTURE.map((cat) => ({
       category: cat.category,
       icon: cat.icon,
-      items: cat.items.map((it) => ({
-        ...it,
-        onPress: () => handleItemPress(it, cat.category),
-      })),
-    }));
+      items: cat.items
+        .filter((it) => hasAdminMenuAccess(it, hasCapability))
+        .map((it) => ({
+          ...it,
+          badge:
+            it.id === 'chat' && chatUnreadCount > 0
+              ? `${chatUnreadCount > 99 ? '99+' : chatUnreadCount} New`
+              : it.badge,
+          badgeDot: it.id === 'chat' && chatUnreadCount > 0 ? true : undefined,
+          onPress: () => handleItemPress(it, cat.category),
+        })),
+    })).filter((cat) => cat.items.length > 0);
 
     const systemPreferencesSection: AdminSettingCategory = {
       category: 'App Settings & Preferences',
@@ -234,7 +244,10 @@ export default function AdminSettingsScreen() {
     cleanApiHost,
     loggingOut,
     user?.username,
+    user,
+    hasCapability,
     router,
+    chatUnreadCount,
   ]);
 
   // Search filtering across categories, items, and subtitles

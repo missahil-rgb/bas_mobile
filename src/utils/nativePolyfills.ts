@@ -59,7 +59,7 @@ const setupNativePolyfills = () => {
 
     if (moduleName === 'ExpoApplication') {
       return {
-        applicationId: 'com.finwellsahil.bas_mobile',
+        applicationId: 'com.bizzomationapp',
         applicationName: 'Bizzomation',
         nativeApplicationVersion: '1.0.0',
         nativeBuildVersion: '2',
@@ -348,6 +348,8 @@ const setupNativePolyfills = () => {
             const m = origReq(modName);
             if (m) return m;
           } catch (_) {}
+          // ExpoGo must remain null outside Expo Go so isRunningInExpoGo() stays accurate
+          if (modName === 'ExpoGo') return null;
           return getOrCreateSafeMock(modName);
         };
       }
@@ -358,6 +360,7 @@ const setupNativePolyfills = () => {
             const m = origOpt(modName);
             if (m) return m;
           } catch (_) {}
+          if (modName === 'ExpoGo') return null;
           return getOrCreateSafeMock(modName);
         };
       }
@@ -375,6 +378,7 @@ const setupNativePolyfills = () => {
             const m = origReq(modName);
             if (m) return m;
           } catch (_) {}
+          if (modName === 'ExpoGo') return null;
           return getOrCreateSafeMock(modName);
         };
       }
@@ -385,6 +389,7 @@ const setupNativePolyfills = () => {
             const m = origOpt(modName);
             if (m) return m;
           } catch (_) {}
+          if (modName === 'ExpoGo') return null;
           return getOrCreateSafeMock(modName);
         };
       }

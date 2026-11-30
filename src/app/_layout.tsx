@@ -14,6 +14,7 @@ import { ThemeProvider, useTheme } from '../context/ThemeContext';
 import { NotificationProvider } from '../context/NotificationContext';
 import { ChatProvider } from '../context/ChatContext';
 import { AnimatedSplashScreen } from '../components/common/AnimatedSplashScreen';
+import { setupNotificationChannels } from '../components/staff/chat/chatNotificationHelper';
 
 // Instruct expo-splash-screen to keep the native splash visible until React is mounted
 SplashScreen.preventAutoHideAsync().catch(() => { });
@@ -143,6 +144,9 @@ export default function RootLayout() {
   useEffect(() => {
     // Hide native splash screen once AnimatedSplashScreen is mounted and ready to paint
     SplashScreen.hideAsync().catch(() => { });
+    if (Platform.OS !== 'web') {
+      setupNotificationChannels().catch(() => { });
+    }
   }, []);
 
   const handleSplashFinish = useCallback(() => {
