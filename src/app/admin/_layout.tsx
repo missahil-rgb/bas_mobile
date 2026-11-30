@@ -113,6 +113,9 @@ export default function AdminTabLayout() {
       <Tabs.Screen name="office-docs" options={HIDDEN_TAB_OPTIONS} />
       <Tabs.Screen name="appointments" options={HIDDEN_TAB_OPTIONS} />
       <Tabs.Screen name="visitors" options={HIDDEN_TAB_OPTIONS} />
+      <Tabs.Screen name="clients" options={HIDDEN_TAB_OPTIONS} />
+      <Tabs.Screen name="gst" options={HIDDEN_TAB_OPTIONS} />
+      <Tabs.Screen name="memos" options={HIDDEN_TAB_OPTIONS} />
     </Tabs>
   );
 }
