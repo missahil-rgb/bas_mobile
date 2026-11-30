@@ -180,6 +180,9 @@ export const NotificationModal: React.FC<NotificationModalProps> = ({
       '/admin/notification-control': '/admin/notifications',
       '/admin/tally-connections': '/admin/tally',
       '/logistics/my-parcels': '/admin/parcels',
+      '/logistics/office-docs': '/admin/office-docs',
+      '/staff/office-docs': '/admin/office-docs',
+      '/admin/office-doc': '/admin/office-docs',
       '/staff/profile': '/profile',
       '/staff/help': '/admin/help',
       '/staff/penalty': '/admin/penalties',
@@ -259,6 +262,13 @@ export const NotificationModal: React.FC<NotificationModalProps> = ({
       (rawLinkLower.includes('parcel') || fullText.includes('parcel'))
     ) {
       return '/admin/parcels';
+    }
+
+    if (
+      portal === 'admin' &&
+      (rawLinkLower.includes('office-doc') || fullText.includes('office doc') || fullText.includes('officedoc'))
+    ) {
+      return '/admin/office-docs';
     }
 
     // 1. Help Desk / Tickets / Queries

@@ -110,6 +110,9 @@ export default function AdminTabLayout() {
       <Tabs.Screen name="complaints" options={HIDDEN_TAB_OPTIONS} />
       <Tabs.Screen name="payments" options={HIDDEN_TAB_OPTIONS} />
       <Tabs.Screen name="parcels" options={HIDDEN_TAB_OPTIONS} />
+      <Tabs.Screen name="office-docs" options={HIDDEN_TAB_OPTIONS} />
+      <Tabs.Screen name="appointments" options={HIDDEN_TAB_OPTIONS} />
+      <Tabs.Screen name="visitors" options={HIDDEN_TAB_OPTIONS} />
     </Tabs>
   );
 }
