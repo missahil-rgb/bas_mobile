@@ -10,11 +10,13 @@ import {
 } from '../../components/client';
 import { useTheme } from '../../hooks/useTheme';
 import { useAuth } from '../../context/AuthContext';
+import { useTabBarScroll } from '../../context/TabBarScrollContext';
 import { Brand } from '../../constants/theme';
 
 export default function ClientDashboardScreen() {
   const { theme } = useTheme();
   const { refreshUser, refreshPermissions } = useAuth();
+  const { onScroll: onTabBarScroll } = useTabBarScroll();
   const [refreshKey, setRefreshKey] = useState(0);
   const [refreshing, setRefreshing] = useState(false);
 
@@ -39,6 +41,8 @@ export default function ClientDashboardScreen() {
         style={[styles.container, { backgroundColor: theme.background }]}
         contentContainerStyle={styles.content}
         showsVerticalScrollIndicator={false}
+        onScroll={onTabBarScroll}
+        scrollEventThrottle={16}
         refreshControl={
           <RefreshControl
             refreshing={refreshing}

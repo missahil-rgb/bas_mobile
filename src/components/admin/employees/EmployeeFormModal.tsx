@@ -13,6 +13,7 @@ import {
   ActivityIndicator,
   Alert,
   Animated,
+  FlatList,
 } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { Brand } from '../../../constants/theme';
@@ -152,6 +153,7 @@ export const EmployeeFormModal: React.FC<EmployeeFormModalProps> = ({
   const [configLoading, setConfigLoading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [deptPickerOpen, setDeptPickerOpen] = useState(false);
+  const [deptSearch, setDeptSearch] = useState('');
   const [locationPickerOpen, setLocationPickerOpen] = useState(false);
 
   // Populate form on open & load attendance config
@@ -160,6 +162,7 @@ export const EmployeeFormModal: React.FC<EmployeeFormModalProps> = ({
 
     setActiveTab('PROFILE');
     setDeptPickerOpen(false);
+    setDeptSearch('');
     setLocationPickerOpen(false);
 
     // 1. Populate basic profile fields
@@ -295,6 +298,14 @@ export const EmployeeFormModal: React.FC<EmployeeFormModalProps> = ({
   const textMutedColor = isDark ? '#94a3b8' : '#64748b';
   const orangeAccent = Brand.orange;
 
+  const filteredDepartments = useMemo(() => {
+    const q = deptSearch.trim().toLowerCase();
+    if (!q) return departments;
+    return departments.filter((d) =>
+      (d.name || '').toLowerCase().includes(q)
+    );
+  }, [departments, deptSearch]);
+
   const handleSubmit = async () => {
     if (!firstName.trim()) {
       setActiveTab('PROFILE');
@@ -377,7 +388,13 @@ export const EmployeeFormModal: React.FC<EmployeeFormModalProps> = ({
       visible={visible}
       transparent
       animationType="none"
-      onRequestClose={closeWithAnimation}
+      onRequestClose={() => {
+        if (deptPickerOpen) {
+          setDeptPickerOpen(false);
+        } else {
+          closeWithAnimation();
+        }
+      }}
       statusBarTranslucent
     >
       <View style={styles.backdrop}>
@@ -708,7 +725,7 @@ export const EmployeeFormModal: React.FC<EmployeeFormModalProps> = ({
                   />
                 </View>
 
-                {/* Department Picker Dropdown */}
+                {/* Department Selector (Full-sheet Searchable Overlay matching Work Memos) */}
                 <View style={styles.inputGroup}>
                   <Text style={[styles.inputLabel, { color: textColor }]}>Department</Text>
                   <TouchableOpacity
@@ -716,7 +733,11 @@ export const EmployeeFormModal: React.FC<EmployeeFormModalProps> = ({
                       styles.pickerTrigger,
                       { backgroundColor: inputBg, borderColor: dividerColor },
                     ]}
-                    onPress={() => setDeptPickerOpen(!deptPickerOpen)}
+                    onPress={() => {
+                      hapticFeedback.selection();
+                      setDeptSearch('');
+                      setDeptPickerOpen(true);
+                    }}
                     activeOpacity={0.7}
                   >
                     <Text
@@ -724,65 +745,16 @@ export const EmployeeFormModal: React.FC<EmployeeFormModalProps> = ({
                         styles.pickerTriggerText,
                         { color: departmentId ? textColor : textMutedColor },
                       ]}
+                      numberOfLines={1}
                     >
                       {selectedDeptName}
                     </Text>
                     <Feather
-                      name={deptPickerOpen ? 'chevron-up' : 'chevron-down'}
+                      name="chevron-down"
                       size={16}
                       color={textMutedColor}
                     />
                   </TouchableOpacity>
-
-                  {deptPickerOpen && (
-                    <View
-                      style={[
-                        styles.deptOptionsContainer,
-                        {
-                          backgroundColor: isDark ? '#1a1a1a' : '#ffffff',
-                          borderColor: dividerColor,
-                        },
-                      ]}
-                    >
-                      {departments.length === 0 ? (
-                        <Text style={[styles.noDeptText, { color: textMutedColor }]}>
-                          No departments available
-                        </Text>
-                      ) : (
-                        departments.map((dept) => {
-                          const isSelected = dept.id === departmentId;
-                          return (
-                            <TouchableOpacity
-                              key={dept.id}
-                              style={[
-                                styles.deptOptionRow,
-                                isSelected && {
-                                  backgroundColor: isDark
-                                    ? 'rgba(249,115,22,0.15)'
-                                    : '#fff7ed',
-                                },
-                              ]}
-                              onPress={() => {
-                                setDepartmentId(dept.id);
-                                setDeptPickerOpen(false);
-                              }}
-                            >
-                              <Text
-                                style={[
-                                  styles.deptOptionText,
-                                  { color: isSelected ? Brand.orange : textColor },
-                                  isSelected && { fontWeight: '700' },
-                                ]}
-                              >
-                                {dept.name}
-                              </Text>
-                              {isSelected && <Feather name="check" size={14} color={Brand.orange} />}
-                            </TouchableOpacity>
-                          );
-                        })
-                      )}
-                    </View>
-                  )}
                 </View>
 
                 {/* Employment Status Toggle */}
@@ -1792,6 +1764,123 @@ export const EmployeeFormModal: React.FC<EmployeeFormModalProps> = ({
               )}
             </TouchableOpacity>
           </View>
+
+          {/* In-modal Searchable Department Selector Overlay */}
+          {deptPickerOpen ? (
+            <View
+              style={[
+                styles.deptOverlay,
+                { backgroundColor: cardBg },
+              ]}
+            >
+              <View
+                style={[
+                  styles.deptOverlayHeader,
+                  { borderBottomColor: dividerColor },
+                ]}
+              >
+                <TouchableOpacity
+                  onPress={() => setDeptPickerOpen(false)}
+                  style={[
+                    styles.deptOverlayBackBtn,
+                    { backgroundColor: isDark ? '#1a1a1a' : '#f1f5f9' },
+                  ]}
+                  hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                >
+                  <Feather
+                    name="arrow-left"
+                    size={17}
+                    color={isDark ? '#e5e5e5' : '#334155'}
+                  />
+                </TouchableOpacity>
+                <Text style={[styles.deptOverlayTitle, { color: textColor }]}>
+                  Select Department
+                </Text>
+              </View>
+
+              <View style={styles.deptSearchWrap}>
+                <View
+                  style={[
+                    styles.deptSearchBox,
+                    {
+                      backgroundColor: inputBg,
+                      borderColor: dividerColor,
+                    },
+                  ]}
+                >
+                  <Feather
+                    name="search"
+                    size={15}
+                    color={textMutedColor}
+                  />
+                  <TextInput
+                    value={deptSearch}
+                    onChangeText={setDeptSearch}
+                    placeholder="Search departments..."
+                    placeholderTextColor={textMutedColor}
+                    style={[styles.deptSearchInput, { color: textColor }]}
+                    autoCapitalize="none"
+                  />
+                  {deptSearch ? (
+                    <TouchableOpacity onPress={() => setDeptSearch('')}>
+                      <Feather name="x" size={15} color={textMutedColor} />
+                    </TouchableOpacity>
+                  ) : null}
+                </View>
+              </View>
+
+              <FlatList
+                data={filteredDepartments}
+                keyExtractor={(item) => item.id}
+                keyboardShouldPersistTaps="handled"
+                renderItem={({ item }) => {
+                  const isSelected = item.id === departmentId;
+                  return (
+                    <TouchableOpacity
+                      style={[
+                        styles.deptOverlayRow,
+                        {
+                          borderBottomColor: dividerColor,
+                          backgroundColor: isSelected
+                            ? isDark
+                              ? 'rgba(249, 115, 22, 0.12)'
+                              : '#fff7ed'
+                            : 'transparent',
+                        },
+                      ]}
+                      onPress={() => {
+                        hapticFeedback.selection();
+                        setDepartmentId(item.id);
+                        setDeptPickerOpen(false);
+                      }}
+                    >
+                      <Text
+                        style={[
+                          styles.deptOverlayRowLabel,
+                          {
+                            color: isSelected ? Brand.orange : textColor,
+                            fontWeight: isSelected ? '700' : '600',
+                          },
+                        ]}
+                      >
+                        {item.name}
+                      </Text>
+                      {isSelected ? (
+                        <Feather name="check" size={17} color={Brand.orange} />
+                      ) : null}
+                    </TouchableOpacity>
+                  );
+                }}
+                ListEmptyComponent={
+                  <View style={styles.deptOverlayEmpty}>
+                    <Text style={[styles.deptOverlayEmptyText, { color: textMutedColor }]}>
+                      No departments available
+                    </Text>
+                  </View>
+                }
+              />
+            </View>
+          ) : null}
         </Animated.View>
       </View>
     </Modal>
@@ -2299,5 +2388,73 @@ const styles = StyleSheet.create({
     color: '#ffffff',
     fontSize: 13.5,
     fontWeight: '800',
+  },
+  deptOverlay: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    zIndex: 50,
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    overflow: 'hidden',
+  },
+  deptOverlayHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingHorizontal: 16,
+    paddingTop: 18,
+    paddingBottom: 12,
+    borderBottomWidth: 1,
+  },
+  deptOverlayBackBtn: {
+    width: 34,
+    height: 34,
+    borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  deptOverlayTitle: {
+    fontSize: 16,
+    fontWeight: '800',
+  },
+  deptSearchWrap: {
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+  },
+  deptSearchBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    borderWidth: 1,
+    borderRadius: 11,
+    height: 42,
+    paddingHorizontal: 12,
+  },
+  deptSearchInput: {
+    flex: 1,
+    fontSize: 13.5,
+    fontWeight: '500',
+  },
+  deptOverlayRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 18,
+    paddingVertical: 14,
+    borderBottomWidth: 1,
+  },
+  deptOverlayRowLabel: {
+    fontSize: 14,
+  },
+  deptOverlayEmpty: {
+    padding: 30,
+    alignItems: 'center',
+  },
+  deptOverlayEmptyText: {
+    fontSize: 13,
+    fontWeight: '500',
   },
 });

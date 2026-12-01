@@ -31,6 +31,7 @@ import {
 import { uploadMultipart, FileAttachment } from '../../../utils/uploadHelper';
 import { buildFileUrl } from '../../../utils/fileHelper';
 import { useBottomSheetDismiss } from '../../../hooks/useBottomSheetDismiss';
+import { useTabBarScroll } from '../../../context/TabBarScrollContext';
 
 interface ChecklistTabProps {
   search: string;
@@ -54,6 +55,7 @@ export const ChecklistTab: React.FC<ChecklistTabProps> = ({
   onCountsChange,
 }) => {
   const { theme, isDark } = useTheme();
+  const { onScroll: onTabBarScroll } = useTabBarScroll();
 
   const [tasks, setTasks] = useState<ChecklistTask[]>([]);
   const [loading, setLoading] = useState(false);
@@ -675,6 +677,8 @@ export const ChecklistTab: React.FC<ChecklistTabProps> = ({
         style={styles.list}
         contentContainerStyle={styles.listContent}
         showsVerticalScrollIndicator={false}
+        onScroll={onTabBarScroll}
+        scrollEventThrottle={16}
         refreshControl={
           <RefreshControl
             refreshing={refreshing}

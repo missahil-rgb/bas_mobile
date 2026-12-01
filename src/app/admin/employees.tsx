@@ -20,6 +20,7 @@ import { Feather } from '@expo/vector-icons';
 import { Brand } from '../../constants/theme';
 import { useTheme } from '../../hooks/useTheme';
 import { useAuth } from '../../context/AuthContext';
+import { useTabBarScroll } from '../../context/TabBarScrollContext';
 import { SkeletonLoader } from '../../components/common';
 import { DateRangeCalendar, DateRange } from '../../components/common/DateRangeCalendar';
 import { hapticFeedback } from '../../utils/haptics';
@@ -115,6 +116,7 @@ const EmployeeDirectoryAvatar: React.FC<EmployeeDirectoryAvatarProps> = ({
 export default function AdminEmployeesScreen() {
   const { theme, isDark } = useTheme();
   const { token, apiUrl } = useAuth();
+  const { onScroll: onTabBarScroll } = useTabBarScroll();
 
   // Data States
   const [employees, setEmployees] = useState<AdminEmployee[]>([]);
@@ -458,19 +460,6 @@ export default function AdminEmployeesScreen() {
           >
             <Feather name="download" size={15} color={theme.text} />
           </TouchableOpacity>
-
-          <TouchableOpacity
-            style={styles.headerPlusBtn}
-            onPress={() => {
-              setFormModalEmp(null);
-              setFormModalOpen(true);
-            }}
-            activeOpacity={0.7}
-            hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-            accessibilityLabel="Add Employee"
-          >
-            <Feather name="plus" size={26} color={orangeAccent} />
-          </TouchableOpacity>
         </View>
       </View>
 
@@ -479,6 +468,8 @@ export default function AdminEmployeesScreen() {
         style={[styles.container, { backgroundColor: theme.background }]}
         contentContainerStyle={styles.content}
         showsVerticalScrollIndicator={false}
+        onScroll={onTabBarScroll}
+        scrollEventThrottle={16}
         refreshControl={
           <RefreshControl
             refreshing={refreshing}
@@ -1140,6 +1131,23 @@ export default function AdminEmployeesScreen() {
         </View>
       </ScrollView>
 
+      {/* Bottom-center Floating Action Button matching Departments */}
+      <View style={styles.floatingActionContainer} pointerEvents="box-none">
+        <TouchableOpacity
+          style={styles.floatingActionBtn}
+          activeOpacity={0.88}
+          onPress={() => {
+            hapticFeedback.selection();
+            setFormModalEmp(null);
+            setFormModalOpen(true);
+          }}
+          accessibilityLabel="Add Employee"
+        >
+          <Feather name="plus" size={17} color="#ffffff" />
+          <Text style={styles.floatingActionBtnText}>New Employee</Text>
+        </TouchableOpacity>
+      </View>
+
       {/* Date Range Calendar Modal */}
       <DateRangeCalendar
         visible={dateRangePickerOpen}
@@ -1748,5 +1756,34 @@ const styles = StyleSheet.create({
     color: '#ffffff',
     fontSize: 12,
     fontWeight: '800',
+  },
+  floatingActionContainer: {
+    position: 'absolute',
+    bottom: Platform.OS === 'ios' ? 24 : 18,
+    left: 0,
+    right: 0,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  floatingActionBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: Brand.orange,
+    paddingHorizontal: 22,
+    paddingVertical: 12,
+    borderRadius: 24,
+    shadowColor: Brand.orange,
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.35,
+    shadowRadius: 8,
+    elevation: 6,
+    gap: 8,
+  },
+  floatingActionBtnText: {
+    color: '#ffffff',
+    fontSize: 13,
+    fontWeight: '800',
+    letterSpacing: 0.2,
   },
 });

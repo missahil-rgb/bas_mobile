@@ -13,6 +13,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { useAuth } from '../../context/AuthContext';
+import { useTabBarScroll } from '../../context/TabBarScrollContext';
 import { useTheme } from '../../hooks/useTheme';
 import { Brand } from '../../constants/theme';
 import { getCurrentLocation } from '../../utils/locationHelper';
@@ -40,6 +41,7 @@ export default function StaffHomeScreen() {
   const { token, user, apiUrl, hasCapability } = useAuth();
   const { theme, isDark } = useTheme();
   const router = useRouter();
+  const { onScroll: onTabBarScroll } = useTabBarScroll();
 
   const [isLoading, setIsLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -1133,6 +1135,8 @@ export default function StaffHomeScreen() {
           style={styles.container}
           contentContainerStyle={styles.content}
           showsVerticalScrollIndicator={false}
+          onScroll={onTabBarScroll}
+          scrollEventThrottle={16}
           refreshControl={
             <RefreshControl
               refreshing={refreshing}

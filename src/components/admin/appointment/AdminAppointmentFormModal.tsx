@@ -14,6 +14,7 @@ import {
   Animated,
   PanResponder,
   Alert,
+  FlatList,
 } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { useTheme } from '../../../hooks/useTheme';
@@ -29,6 +30,8 @@ import {
   AppointmentClientRef,
   adminAppointmentService,
 } from './adminAppointmentService';
+
+type AppointmentPickerKind = 'staff' | 'client' | null;
 
 export interface AdminAppointmentFormModalProps {
   visible: boolean;
@@ -121,14 +124,14 @@ export const AdminAppointmentFormModal: React.FC<AdminAppointmentFormModalProps>
 
   // Field 2: ASSIGN TO (Staff Host)
   const [employeeId, setEmployeeId] = useState('');
-  const [staffDropdownOpen, setStaffDropdownOpen] = useState(false);
-  const [staffSearch, setStaffSearch] = useState('');
 
   // Field 3: ATTENDEE (Existing Client vs Guest / New)
   const [attendeeType, setAttendeeType] = useState<'CLIENT' | 'GUEST'>('CLIENT');
   const [clientId, setClientId] = useState('');
-  const [clientDropdownOpen, setClientDropdownOpen] = useState(false);
-  const [clientSearch, setClientSearch] = useState('');
+
+  // Full-sheet Overlay Picker State (Assign To / Attendee Client)
+  const [pickerKind, setPickerKind] = useState<AppointmentPickerKind>(null);
+  const [pickerSearch, setPickerSearch] = useState('');
 
   // Guest inputs
   const [guestName, setGuestName] = useState('');
@@ -187,9 +190,11 @@ export const AdminAppointmentFormModal: React.FC<AdminAppointmentFormModalProps>
   const headerPanResponder = useMemo(
     () =>
       PanResponder.create({
-        onStartShouldSetPanResponder: () => true,
+        onStartShouldSetPanResponder: () => false,
+        onStartShouldSetPanResponderCapture: () => false,
         onMoveShouldSetPanResponder: (_, gesture) =>
-          gesture.dy > 6 && Math.abs(gesture.dy) > Math.abs(gesture.dx),
+          gesture.dy > 8 && Math.abs(gesture.dy) > Math.abs(gesture.dx),
+        onMoveShouldSetPanResponderCapture: () => false,
         onPanResponderMove: (_, gesture) => {
           if (gesture.dy > 0) {
             translateY.setValue(gesture.dy);
@@ -212,10 +217,8 @@ export const AdminAppointmentFormModal: React.FC<AdminAppointmentFormModalProps>
 
   useEffect(() => {
     if (visible) {
-      setStaffDropdownOpen(false);
-      setStaffSearch('');
-      setClientDropdownOpen(false);
-      setClientSearch('');
+      setPickerKind(null);
+      setPickerSearch('');
       setDeptDropdownOpen(false);
       setTypeDropdownOpen(false);
       setAvailability({ status: 'unchecked' });
@@ -331,30 +334,41 @@ export const AdminAppointmentFormModal: React.FC<AdminAppointmentFormModalProps>
     return departments.find((d) => d.id === departmentId);
   }, [departments, departmentId]);
 
-  // Filtered employees for Host Selection
-  const filteredEmployees = useMemo(() => {
-    const q = staffSearch.trim().toLowerCase();
-    const activeEmps = employees.filter(
-      (e) => (e.status || '').toUpperCase() === 'ACTIVE' || e.id === employeeId
-    );
-    if (!q) return activeEmps;
-    return activeEmps.filter((e) => {
-      const full = `${e.firstName || ''} ${e.lastName || ''}`.toLowerCase();
-      const desig = (e.designation || '').toLowerCase();
-      return full.includes(q) || desig.includes(q);
-    });
-  }, [employees, staffSearch, employeeId]);
+  const pickerItems = useMemo(() => {
+    const q = pickerSearch.trim().toLowerCase();
+    if (pickerKind === 'staff') {
+      const activeEmps = employees.filter(
+        (e) => (e.status || '').toUpperCase() === 'ACTIVE' || e.id === employeeId
+      );
+      const list = activeEmps.map((e) => ({
+        id: e.id,
+        name: `${e.firstName || ''} ${e.lastName || ''}`.trim(),
+        subtitle: e.designation || undefined,
+      }));
+      if (!q) return list;
+      return list.filter(
+        (item) =>
+          item.name.toLowerCase().includes(q) ||
+          (item.subtitle || '').toLowerCase().includes(q)
+      );
+    }
 
-  // Filtered clients
-  const filteredClients = useMemo(() => {
-    const q = clientSearch.trim().toLowerCase();
-    if (!q) return clients;
-    return clients.filter((c) => {
-      const name = (c.companyName || '').toLowerCase();
-      const code = (c.clientCode || '').toLowerCase();
-      return name.includes(q) || code.includes(q);
-    });
-  }, [clients, clientSearch]);
+    if (pickerKind === 'client') {
+      const list = clients.map((c) => ({
+        id: c.id,
+        name: c.companyName || 'Client',
+        subtitle: c.clientCode || undefined,
+      }));
+      if (!q) return list;
+      return list.filter(
+        (item) =>
+          item.name.toLowerCase().includes(q) ||
+          (item.subtitle || '').toLowerCase().includes(q)
+      );
+    }
+
+    return [];
+  }, [pickerKind, pickerSearch, employees, employeeId, clients]);
 
   // Availability check
   const handleCheckAvailability = async () => {
@@ -518,7 +532,13 @@ export const AdminAppointmentFormModal: React.FC<AdminAppointmentFormModalProps>
       visible={visible}
       transparent
       animationType="none"
-      onRequestClose={closeWithAnimation}
+      onRequestClose={() => {
+        if (pickerKind) {
+          setPickerKind(null);
+        } else {
+          closeWithAnimation();
+        }
+      }}
       statusBarTranslucent
     >
       <View style={styles.overlay}>
@@ -550,7 +570,6 @@ export const AdminAppointmentFormModal: React.FC<AdminAppointmentFormModalProps>
 
           {/* Modal Header Bar matching AdminVisitorFormModal */}
           <View
-            {...headerPanResponder.panHandlers}
             style={[
               styles.headerBar,
               { borderBottomColor: isDark ? '#262626' : '#e2e8f0' },
@@ -646,7 +665,7 @@ export const AdminAppointmentFormModal: React.FC<AdminAppointmentFormModalProps>
               </View>
             </View>
 
-            {/* Field 2: ASSIGN TO (Staff Host) */}
+            {/* Field 2: ASSIGN TO (Full-sheet Searchable Picker) */}
             <View style={styles.fieldGroup}>
               <Text
                 style={[
@@ -661,19 +680,15 @@ export const AdminAppointmentFormModal: React.FC<AdminAppointmentFormModalProps>
                   styles.inputBox,
                   {
                     backgroundColor: isDark ? '#1a1a1a' : '#f8fafc',
-                    borderColor: staffDropdownOpen
-                      ? Brand.orange
-                      : isDark
-                        ? '#262626'
-                        : '#e2e8f0',
+                    borderColor: isDark ? '#262626' : '#e2e8f0',
                   },
                 ]}
                 onPress={() => {
                   hapticFeedback.selection();
-                  setStaffDropdownOpen((prev) => !prev);
-                  setClientDropdownOpen(false);
                   setDeptDropdownOpen(false);
                   setTypeDropdownOpen(false);
+                  setPickerSearch('');
+                  setPickerKind('staff');
                 }}
                 activeOpacity={0.8}
               >
@@ -702,126 +717,11 @@ export const AdminAppointmentFormModal: React.FC<AdminAppointmentFormModalProps>
                     : 'Select Staff...'}
                 </Text>
                 <Feather
-                  name={staffDropdownOpen ? 'chevron-up' : 'chevron-down'}
+                  name="chevron-down"
                   size={16}
                   color={isDark ? '#737373' : '#94a3b8'}
                 />
               </TouchableOpacity>
-
-              {/* Staff Searchable Dropdown */}
-              {staffDropdownOpen && (
-                <View
-                  style={[
-                    styles.dropdownCard,
-                    {
-                      backgroundColor: isDark ? '#1a1a1a' : '#ffffff',
-                      borderColor: isDark ? '#2e2e2e' : '#e2e8f0',
-                    },
-                  ]}
-                >
-                  <View
-                    style={[
-                      styles.dropdownSearchBox,
-                      {
-                        backgroundColor: isDark ? '#141414' : '#f8fafc',
-                        borderColor: isDark ? '#262626' : '#e2e8f0',
-                      },
-                    ]}
-                  >
-                    <Feather
-                      name="search"
-                      size={13}
-                      color={isDark ? '#737373' : '#94a3b8'}
-                      style={{ marginRight: 6 }}
-                    />
-                    <TextInput
-                      style={[
-                        styles.dropdownSearchInput,
-                        { color: isDark ? '#ffffff' : '#0f172a' },
-                      ]}
-                      placeholder="Search staff by name or role..."
-                      placeholderTextColor={isDark ? '#525252' : '#94a3b8'}
-                      value={staffSearch}
-                      onChangeText={setStaffSearch}
-                      autoCapitalize="none"
-                    />
-                  </View>
-
-                  <ScrollView
-                    nestedScrollEnabled
-                    style={styles.dropdownList}
-                    showsVerticalScrollIndicator
-                  >
-                    {filteredEmployees.length === 0 ? (
-                      <Text
-                        style={[
-                          styles.dropdownEmptyText,
-                          { color: isDark ? '#737373' : '#94a3b8' },
-                        ]}
-                      >
-                        No matching staff found
-                      </Text>
-                    ) : (
-                      filteredEmployees.map((emp) => {
-                        const isSelected = emp.id === employeeId;
-                        return (
-                          <TouchableOpacity
-                            key={emp.id}
-                            style={[
-                              styles.dropdownItem,
-                              isSelected && {
-                                backgroundColor: isDark
-                                  ? 'rgba(249, 115, 22, 0.12)'
-                                  : '#fff7ed',
-                              },
-                            ]}
-                            onPress={() => {
-                              hapticFeedback.selection();
-                              setEmployeeId(emp.id);
-                              setStaffDropdownOpen(false);
-                            }}
-                          >
-                            <View style={styles.dropdownItemContent}>
-                              <Text
-                                style={[
-                                  styles.dropdownItemName,
-                                  {
-                                    color: isSelected
-                                      ? Brand.orange
-                                      : isDark
-                                        ? '#ffffff'
-                                        : '#0f172a',
-                                    fontWeight: isSelected ? '700' : '500',
-                                  },
-                                ]}
-                              >
-                                {emp.firstName} {emp.lastName}
-                              </Text>
-                              {emp.designation && (
-                                <Text
-                                  style={[
-                                    styles.dropdownItemSub,
-                                    { color: isDark ? '#a3a3a3' : '#64748b' },
-                                  ]}
-                                >
-                                  {emp.designation}
-                                </Text>
-                              )}
-                            </View>
-                            {isSelected && (
-                              <Feather
-                                name="check"
-                                size={15}
-                                color={Brand.orange}
-                              />
-                            )}
-                          </TouchableOpacity>
-                        );
-                      })
-                    )}
-                  </ScrollView>
-                </View>
-              )}
             </View>
 
             {/* Field 3: ATTENDEE */}
@@ -898,7 +798,7 @@ export const AdminAppointmentFormModal: React.FC<AdminAppointmentFormModalProps>
                 </View>
               </View>
 
-              {/* Client Dropdown Mode */}
+              {/* Client Full-sheet Searchable Picker Mode */}
               {attendeeType === 'CLIENT' ? (
                 <View style={{ marginTop: 6 }}>
                   <TouchableOpacity
@@ -906,19 +806,15 @@ export const AdminAppointmentFormModal: React.FC<AdminAppointmentFormModalProps>
                       styles.inputBox,
                       {
                         backgroundColor: isDark ? '#1a1a1a' : '#f8fafc',
-                        borderColor: clientDropdownOpen
-                          ? Brand.orange
-                          : isDark
-                            ? '#262626'
-                            : '#e2e8f0',
+                        borderColor: isDark ? '#262626' : '#e2e8f0',
                       },
                     ]}
                     onPress={() => {
                       hapticFeedback.selection();
-                      setClientDropdownOpen((prev) => !prev);
-                      setStaffDropdownOpen(false);
                       setDeptDropdownOpen(false);
                       setTypeDropdownOpen(false);
+                      setPickerSearch('');
+                      setPickerKind('client');
                     }}
                     activeOpacity={0.8}
                   >
@@ -944,126 +840,11 @@ export const AdminAppointmentFormModal: React.FC<AdminAppointmentFormModalProps>
                         : 'Select Client...'}
                     </Text>
                     <Feather
-                      name={clientDropdownOpen ? 'chevron-up' : 'chevron-down'}
+                      name="chevron-down"
                       size={16}
                       color={isDark ? '#737373' : '#94a3b8'}
                     />
                   </TouchableOpacity>
-
-                  {/* Client Searchable Dropdown */}
-                  {clientDropdownOpen && (
-                    <View
-                      style={[
-                        styles.dropdownCard,
-                        {
-                          backgroundColor: isDark ? '#1a1a1a' : '#ffffff',
-                          borderColor: isDark ? '#2e2e2e' : '#e2e8f0',
-                        },
-                      ]}
-                    >
-                      <View
-                        style={[
-                          styles.dropdownSearchBox,
-                          {
-                            backgroundColor: isDark ? '#141414' : '#f8fafc',
-                            borderColor: isDark ? '#262626' : '#e2e8f0',
-                          },
-                        ]}
-                      >
-                        <Feather
-                          name="search"
-                          size={13}
-                          color={isDark ? '#737373' : '#94a3b8'}
-                          style={{ marginRight: 6 }}
-                        />
-                        <TextInput
-                          style={[
-                            styles.dropdownSearchInput,
-                            { color: isDark ? '#ffffff' : '#0f172a' },
-                          ]}
-                          placeholder="Search clients..."
-                          placeholderTextColor={isDark ? '#525252' : '#94a3b8'}
-                          value={clientSearch}
-                          onChangeText={setClientSearch}
-                          autoCapitalize="none"
-                        />
-                      </View>
-
-                      <ScrollView
-                        nestedScrollEnabled
-                        style={styles.dropdownList}
-                        showsVerticalScrollIndicator
-                      >
-                        {filteredClients.length === 0 ? (
-                          <Text
-                            style={[
-                              styles.dropdownEmptyText,
-                              { color: isDark ? '#737373' : '#94a3b8' },
-                            ]}
-                          >
-                            No matching clients found
-                          </Text>
-                        ) : (
-                          filteredClients.map((c) => {
-                            const isSelected = c.id === clientId;
-                            return (
-                              <TouchableOpacity
-                                key={c.id}
-                                style={[
-                                  styles.dropdownItem,
-                                  isSelected && {
-                                    backgroundColor: isDark
-                                      ? 'rgba(249, 115, 22, 0.12)'
-                                      : '#fff7ed',
-                                  },
-                                ]}
-                                onPress={() => {
-                                  hapticFeedback.selection();
-                                  setClientId(c.id);
-                                  setClientDropdownOpen(false);
-                                }}
-                              >
-                                <View style={styles.dropdownItemContent}>
-                                  <Text
-                                    style={[
-                                      styles.dropdownItemName,
-                                      {
-                                        color: isSelected
-                                          ? Brand.orange
-                                          : isDark
-                                            ? '#ffffff'
-                                            : '#0f172a',
-                                        fontWeight: isSelected ? '700' : '500',
-                                      },
-                                    ]}
-                                  >
-                                    {c.companyName}
-                                  </Text>
-                                  {c.clientCode && (
-                                    <Text
-                                      style={[
-                                        styles.dropdownItemSub,
-                                        { color: isDark ? '#a3a3a3' : '#64748b' },
-                                      ]}
-                                    >
-                                      {c.clientCode}
-                                    </Text>
-                                  )}
-                                </View>
-                                {isSelected && (
-                                  <Feather
-                                    name="check"
-                                    size={15}
-                                    color={Brand.orange}
-                                  />
-                                )}
-                              </TouchableOpacity>
-                            );
-                          })
-                        )}
-                      </ScrollView>
-                    </View>
-                  )}
                 </View>
               ) : (
                 /* Guest Form Inputs */
@@ -1181,8 +962,7 @@ export const AdminAppointmentFormModal: React.FC<AdminAppointmentFormModalProps>
                     hapticFeedback.selection();
                     setDeptDropdownOpen((prev) => !prev);
                     setTypeDropdownOpen(false);
-                    setStaffDropdownOpen(false);
-                    setClientDropdownOpen(false);
+                    setPickerKind(null);
                   }}
                 >
                   <Feather
@@ -1286,8 +1066,7 @@ export const AdminAppointmentFormModal: React.FC<AdminAppointmentFormModalProps>
                     hapticFeedback.selection();
                     setTypeDropdownOpen((prev) => !prev);
                     setDeptDropdownOpen(false);
-                    setStaffDropdownOpen(false);
-                    setClientDropdownOpen(false);
+                    setPickerKind(null);
                   }}
                 >
                   <Feather
@@ -1788,6 +1567,164 @@ export const AdminAppointmentFormModal: React.FC<AdminAppointmentFormModalProps>
               )}
             </TouchableOpacity>
           </View>
+
+          {/* In-modal Full-Sheet Searchable Selector Overlay (Assign To / Attendee) */}
+          {pickerKind ? (
+            <View
+              style={[
+                styles.pickerOverlay,
+                { backgroundColor: isDark ? '#141414' : '#ffffff' },
+              ]}
+            >
+              <View
+                style={[
+                  styles.pickerHeader,
+                  { borderBottomColor: isDark ? '#262626' : '#e2e8f0' },
+                ]}
+              >
+                <TouchableOpacity
+                  onPress={() => setPickerKind(null)}
+                  style={[
+                    styles.pickerBackBtn,
+                    { backgroundColor: isDark ? '#1f1f1f' : '#f1f5f9' },
+                  ]}
+                  hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                >
+                  <Feather
+                    name="arrow-left"
+                    size={17}
+                    color={isDark ? '#e5e5e5' : '#334155'}
+                  />
+                </TouchableOpacity>
+                <Text style={[styles.pickerTitle, { color: isDark ? '#ffffff' : '#0f172a' }]}>
+                  {pickerKind === 'staff' ? 'Assign To Staff' : 'Select Attendee (Client)'}
+                </Text>
+              </View>
+
+              <View style={styles.pickerSearchWrap}>
+                <View
+                  style={[
+                    styles.pickerSearchBox,
+                    {
+                      backgroundColor: isDark ? '#1a1a1a' : '#f8fafc',
+                      borderColor: isDark ? '#262626' : '#e2e8f0',
+                    },
+                  ]}
+                >
+                  <Feather
+                    name="search"
+                    size={15}
+                    color={isDark ? '#737373' : '#94a3b8'}
+                  />
+                  <TextInput
+                    value={pickerSearch}
+                    onChangeText={setPickerSearch}
+                    placeholder={
+                      pickerKind === 'staff'
+                        ? 'Search staff by name or role...'
+                        : 'Search clients by name or code...'
+                    }
+                    placeholderTextColor={isDark ? '#525252' : '#94a3b8'}
+                    style={[
+                      styles.pickerSearchInput,
+                      { color: isDark ? '#ffffff' : '#0f172a' },
+                    ]}
+                    autoCapitalize="none"
+                  />
+                  {pickerSearch ? (
+                    <TouchableOpacity onPress={() => setPickerSearch('')}>
+                      <Feather
+                        name="x"
+                        size={15}
+                        color={isDark ? '#737373' : '#64748b'}
+                      />
+                    </TouchableOpacity>
+                  ) : null}
+                </View>
+              </View>
+
+              <FlatList
+                data={pickerItems}
+                keyExtractor={(item) => `${pickerKind}-${item.id}`}
+                keyboardShouldPersistTaps="handled"
+                renderItem={({ item }) => {
+                  const isSelected =
+                    pickerKind === 'staff' ? item.id === employeeId : item.id === clientId;
+
+                  return (
+                    <TouchableOpacity
+                      style={[
+                        styles.pickerOptionRow,
+                        {
+                          borderBottomColor: isDark ? '#1f1f1f' : '#f1f5f9',
+                          backgroundColor: isSelected
+                            ? isDark
+                              ? 'rgba(249, 115, 22, 0.12)'
+                              : '#fff7ed'
+                            : 'transparent',
+                        },
+                      ]}
+                      onPress={() => {
+                        hapticFeedback.selection();
+                        if (pickerKind === 'staff') {
+                          setEmployeeId(item.id);
+                          setAvailability({ status: 'unchecked' });
+                        } else {
+                          setClientId(item.id);
+                        }
+                        setPickerKind(null);
+                      }}
+                    >
+                      <View style={styles.pickerOptionCol}>
+                        <Text
+                          style={[
+                            styles.pickerOptionLabel,
+                            {
+                              color: isSelected
+                                ? Brand.orange
+                                : isDark
+                                  ? '#f5f5f5'
+                                  : '#0f172a',
+                              fontWeight: isSelected ? '700' : '600',
+                            },
+                          ]}
+                        >
+                          {item.name}
+                        </Text>
+                        {item.subtitle ? (
+                          <Text
+                            style={[
+                              styles.pickerOptionSub,
+                              { color: isDark ? '#a3a3a3' : '#64748b' },
+                            ]}
+                          >
+                            {item.subtitle}
+                          </Text>
+                        ) : null}
+                      </View>
+                      {isSelected ? (
+                        <Feather name="check" size={17} color={Brand.orange} />
+                      ) : null}
+                    </TouchableOpacity>
+                  );
+                }}
+                ListEmptyComponent={
+                  <View style={styles.pickerEmpty}>
+                    <Text
+                      style={[
+                        styles.pickerEmptyText,
+                        { color: isDark ? '#737373' : '#64748b' },
+                      ]}
+                    >
+                      {pickerKind === 'staff'
+                        ? 'No matching staff found'
+                        : 'No matching clients found'}
+                    </Text>
+                  </View>
+                }
+              />
+            </View>
+          ) : null}
         </Animated.View>
       </View>
     </Modal>
@@ -1808,6 +1745,7 @@ const styles = StyleSheet.create({
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
     paddingBottom: Platform.OS === 'ios' ? 24 : 12,
+    overflow: 'hidden',
   },
   dragHandleBar: {
     alignItems: 'center',
@@ -2071,5 +2009,83 @@ const styles = StyleSheet.create({
     color: '#ffffff',
     fontSize: 13.5,
     fontWeight: '800',
+  },
+  pickerOverlay: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    zIndex: 50,
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    overflow: 'hidden',
+  },
+  pickerHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingHorizontal: 16,
+    paddingTop: 18,
+    paddingBottom: 12,
+    borderBottomWidth: 1,
+  },
+  pickerBackBtn: {
+    width: 34,
+    height: 34,
+    borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  pickerTitle: {
+    flex: 1,
+    fontSize: 16,
+    fontWeight: '800',
+  },
+  pickerSearchWrap: {
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+  },
+  pickerSearchBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    borderWidth: 1,
+    borderRadius: 11,
+    height: 42,
+    paddingHorizontal: 12,
+  },
+  pickerSearchInput: {
+    flex: 1,
+    fontSize: 13.5,
+    fontWeight: '500',
+  },
+  pickerOptionRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 18,
+    paddingVertical: 13,
+    borderBottomWidth: 1,
+    gap: 10,
+  },
+  pickerOptionCol: {
+    flex: 1,
+  },
+  pickerOptionLabel: {
+    fontSize: 14,
+  },
+  pickerOptionSub: {
+    fontSize: 11.5,
+    fontWeight: '500',
+    marginTop: 2,
+  },
+  pickerEmpty: {
+    padding: 30,
+    alignItems: 'center',
+  },
+  pickerEmptyText: {
+    fontSize: 13,
+    fontWeight: '500',
   },
 });

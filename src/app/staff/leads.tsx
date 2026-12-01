@@ -17,6 +17,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { Feather } from '@expo/vector-icons';
 import { useAuth } from '../../context/AuthContext';
+import { useTabBarScroll } from '../../context/TabBarScrollContext';
 import { useTheme } from '../../hooks/useTheme';
 import { Brand } from '../../constants/theme';
 import { SkeletonLoader } from '../../components/common';
@@ -40,6 +41,7 @@ export default function StaffLeadsScreen() {
   const router = useRouter();
   const { apiUrl, token, user } = useAuth();
   const { theme, isDark } = useTheme();
+  const { onScroll: onTabBarScroll } = useTabBarScroll();
 
   // Data State
   const [loading, setLoading] = useState(true);
@@ -338,6 +340,8 @@ export default function StaffLeadsScreen() {
       <FlatList
         data={filteredLeads}
         keyExtractor={(item) => item.id}
+        onScroll={onTabBarScroll}
+        scrollEventThrottle={16}
         renderItem={({ item, index }) => (
           <LeadCard
             lead={item}

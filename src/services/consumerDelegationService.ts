@@ -1,5 +1,7 @@
 // Breadcrumb: bas_mobile/src/services/consumerDelegationService.ts
 
+import { authFetch } from '../utils/authFetch';
+
 export interface DelegationField {
   name: string;
   key: string;
@@ -16,7 +18,21 @@ export interface ConsumerSheet {
   fields: DelegationField[];
   createdAt: string;
   isActive: boolean;
-  allowedConsumers?: { id: string; companyName?: string; firstName?: string; lastName?: string }[];
+  allowedConsumers?: {
+    id: string;
+    companyName?: string;
+    firstName?: string;
+    lastName?: string;
+    emailId?: string;
+    displayId?: string;
+  }[];
+}
+
+export interface UploadedFileMeta {
+  filename: string;
+  path: string;
+  mimetype?: string;
+  size?: number;
 }
 
 export interface ConsumerDelegation {
@@ -25,6 +41,7 @@ export interface ConsumerDelegation {
   description?: string;
   priority: 'CRITICAL' | 'HIGH' | 'MEDIUM' | 'LOW';
   status:
+    | 'UPCOMING'
     | 'PENDING'
     | 'IN_PROGRESS'
     | 'SUBMITTED'
@@ -39,6 +56,8 @@ export interface ConsumerDelegation {
     lastName?: string;
     companyName?: string;
     email?: string;
+    emailId?: string;
+    displayId?: string;
   };
   assigneeId?: string;
   assignor?: {
@@ -50,7 +69,7 @@ export interface ConsumerDelegation {
   assignorId?: string;
   sheetId?: string;
   sheet?: ConsumerSheet;
-  customData?: Record<string, any>;
+  customData?: Record<string, any> & { uploadedFile?: UploadedFileMeta };
   createdAt: string;
   completedAt?: string;
 }
@@ -63,6 +82,7 @@ export interface ClientItem {
   companyName?: string;
   emailId?: string;
   phoneNumber?: string;
+  clientStatus?: string;
 }
 
 export interface CreateDelegationPayload {
@@ -71,6 +91,7 @@ export interface CreateDelegationPayload {
   priority: string;
   assigneeId: string;
   dueDate: string;
+  startDate?: string;
   sheetId?: string;
   customData?: any;
 }
@@ -97,12 +118,13 @@ const getHeaders = (token: string) => ({
 export const consumerDelegationService = {
   // 1. Fetch all delegations
   getAllDelegations: async (apiUrl: string, token: string): Promise<ConsumerDelegation[]> => {
-    const res = await fetch(`${apiUrl}/consumer/delegations/all`, {
+    const res = await authFetch(`${apiUrl}/consumer/delegations/all`, {
       headers: getHeaders(token),
     });
     if (!res.ok) {
       if (res.status === 429) return [];
-      throw new Error(`Failed to fetch client delegations: ${res.status}`);
+      const errJson = await res.json().catch(() => ({}));
+      throw new Error(errJson.error || errJson.message || `Failed to fetch client delegations: ${res.status}`);
     }
     const json = await res.json();
     if (Array.isArray(json?.data)) return json.data;
@@ -112,12 +134,13 @@ export const consumerDelegationService = {
 
   // 2. Fetch all sheets / templates
   getAllSheets: async (apiUrl: string, token: string): Promise<ConsumerSheet[]> => {
-    const res = await fetch(`${apiUrl}/consumer/delegations/sheets`, {
+    const res = await authFetch(`${apiUrl}/consumer/delegations/sheets`, {
       headers: getHeaders(token),
     });
     if (!res.ok) {
       if (res.status === 429) return [];
-      throw new Error(`Failed to fetch client sheets: ${res.status}`);
+      const errJson = await res.json().catch(() => ({}));
+      throw new Error(errJson.error || errJson.message || `Failed to fetch client sheets: ${res.status}`);
     }
     const json = await res.json();
     if (Array.isArray(json?.data)) return json.data;
@@ -128,7 +151,7 @@ export const consumerDelegationService = {
   // 3. Fetch all clients
   getAllClients: async (apiUrl: string, token: string): Promise<ClientItem[]> => {
     try {
-      const res = await fetch(`${apiUrl}/clients?limit=10000`, {
+      const res = await authFetch(`${apiUrl}/clients?limit=10000`, {
         headers: getHeaders(token),
       });
       if (!res.ok) return [];
@@ -150,21 +173,41 @@ export const consumerDelegationService = {
     token: string,
     data: CreateDelegationPayload
   ): Promise<ConsumerDelegation> => {
-    const res = await fetch(`${apiUrl}/consumer/delegations`, {
+    const res = await authFetch(`${apiUrl}/consumer/delegations`, {
       method: 'POST',
       headers: getHeaders(token),
       body: JSON.stringify(data),
     });
-    const json = await res.json();
+    const json = await res.json().catch(() => ({}));
     if (!res.ok) {
       throw new Error(json.error || json.message || 'Failed to create client delegation');
     }
-    return json;
+    return json?.data || json;
+  },
+
+  // 4b. Bulk create delegations
+  createBulkDelegations: async (
+    apiUrl: string,
+    token: string,
+    delegations: CreateDelegationPayload[]
+  ): Promise<ConsumerDelegation[]> => {
+    const res = await authFetch(`${apiUrl}/consumer/delegations/bulk`, {
+      method: 'POST',
+      headers: getHeaders(token),
+      body: JSON.stringify({ delegations }),
+    });
+    const json = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      throw new Error(json.error || json.message || 'Failed to bulk create client delegations');
+    }
+    if (Array.isArray(json?.data)) return json.data;
+    if (Array.isArray(json)) return json;
+    return [];
   },
 
   // 5. Delete delegation
   deleteDelegation: async (apiUrl: string, token: string, id: string): Promise<void> => {
-    const res = await fetch(`${apiUrl}/consumer/delegations/${id}`, {
+    const res = await authFetch(`${apiUrl}/consumer/delegations/${id}`, {
       method: 'DELETE',
       headers: getHeaders(token),
     });
@@ -181,8 +224,8 @@ export const consumerDelegationService = {
     id: string,
     approved: boolean,
     feedback?: string
-  ): Promise<void> => {
-    const res = await fetch(`${apiUrl}/consumer/delegations/${id}/verify`, {
+  ): Promise<ConsumerDelegation | void> => {
+    const res = await authFetch(`${apiUrl}/consumer/delegations/${id}/verify`, {
       method: 'POST',
       headers: getHeaders(token),
       body: JSON.stringify({ approved, feedback }),
@@ -191,6 +234,7 @@ export const consumerDelegationService = {
     if (!res.ok) {
       throw new Error(json.error || json.message || 'Failed to verify delegation');
     }
+    return json?.data;
   },
 
   // 7. Create Sheet Template
@@ -199,21 +243,21 @@ export const consumerDelegationService = {
     token: string,
     data: CreateSheetPayload
   ): Promise<ConsumerSheet> => {
-    const res = await fetch(`${apiUrl}/consumer/delegations/sheets`, {
+    const res = await authFetch(`${apiUrl}/consumer/delegations/sheets`, {
       method: 'POST',
       headers: getHeaders(token),
       body: JSON.stringify(data),
     });
-    const json = await res.json();
+    const json = await res.json().catch(() => ({}));
     if (!res.ok) {
       throw new Error(json.error || json.message || 'Failed to create template sheet');
     }
-    return json;
+    return json?.data || json;
   },
 
   // 8. Delete Sheet Template
   deleteSheet: async (apiUrl: string, token: string, id: string): Promise<void> => {
-    const res = await fetch(`${apiUrl}/consumer/delegations/sheets/${id}`, {
+    const res = await authFetch(`${apiUrl}/consumer/delegations/sheets/${id}`, {
       method: 'DELETE',
       headers: getHeaders(token),
     });
@@ -226,7 +270,7 @@ export const consumerDelegationService = {
   // 9. Fetch Delegation Activity Logs
   getDelegationLogs: async (apiUrl: string, token: string, id: string): Promise<any[]> => {
     try {
-      const res = await fetch(`${apiUrl}/consumer/delegations/${id}/logs`, {
+      const res = await authFetch(`${apiUrl}/consumer/delegations/${id}/logs`, {
         headers: getHeaders(token),
       });
       if (!res.ok) return [];

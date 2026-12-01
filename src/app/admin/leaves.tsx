@@ -19,8 +19,9 @@ import {
   NativeSyntheticEvent,
   NativeScrollEvent,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { useRouter } from 'expo-router';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useRouter, useFocusEffect } from 'expo-router';
+import { useTabBarScroll } from '../../context/TabBarScrollContext';
 import { Feather } from '@expo/vector-icons';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../hooks/useTheme';
@@ -48,6 +49,16 @@ import { hapticFeedback } from '../../utils/haptics';
 
 export default function AdminLeavesScreen() {
   const router = useRouter();
+  const { onScroll: onTabBarScroll, resetTabBar } = useTabBarScroll();
+  const insets = useSafeAreaInsets();
+  const dockBottomInset =
+    Platform.OS === 'web'
+      ? insets.bottom > 0
+        ? insets.bottom + 6
+        : 14
+      : Math.max(insets.bottom, 12);
+  // Keep bottom FAB comfortably above the 66px LiquidGlassTabBar pill
+  const fabBottomOffset = dockBottomInset + 78;
   const { apiUrl, token, user } = useAuth();
   const { theme, isDark } = useTheme();
 
@@ -99,6 +110,7 @@ export default function AdminLeavesScreen() {
     (targetTab: 'requests' | 'policies') => {
       if (activeMainTab === targetTab) return;
       hapticFeedback.selection();
+      resetTabBar();
       setActiveMainTab(targetTab);
       scrollRef.current?.scrollTo({
         x: targetTab === 'requests' ? 0 : screenWidth,
@@ -270,15 +282,17 @@ export default function AdminLeavesScreen() {
     }
   }, [router]);
 
-  // Android hardware back handler
-  useEffect(() => {
-    const onBackPress = () => {
-      handleBack();
-      return true;
-    };
-    const sub = BackHandler.addEventListener('hardwareBackPress', onBackPress);
-    return () => sub.remove();
-  }, [handleBack]);
+  // Android hardware back handler (active only while Leave tab is focused)
+  useFocusEffect(
+    useCallback(() => {
+      const onBackPress = () => {
+        handleBack();
+        return true;
+      };
+      const sub = BackHandler.addEventListener('hardwareBackPress', onBackPress);
+      return () => sub.remove();
+    }, [handleBack])
+  );
 
   const handleDownloadDoc = async (item: LeaveRequest) => {
     if (!item.documentUrl || !apiUrl) return;
@@ -638,8 +652,8 @@ export default function AdminLeavesScreen() {
                         ? '#ffffff'
                         : '#0f172a'
                       : isDark
-                      ? '#737373'
-                      : '#94a3b8',
+                        ? '#737373'
+                        : '#94a3b8',
                   fontWeight: activeMainTab === 'requests' ? '800' : '600',
                 },
               ]}
@@ -656,8 +670,8 @@ export default function AdminLeavesScreen() {
                         ? 'rgba(249, 115, 22, 0.18)'
                         : '#fff7ed'
                       : isDark
-                      ? '#222222'
-                      : '#f1f5f9',
+                        ? '#222222'
+                        : '#f1f5f9',
                 },
               ]}
             >
@@ -669,8 +683,8 @@ export default function AdminLeavesScreen() {
                       activeMainTab === 'requests'
                         ? Brand.orange
                         : isDark
-                        ? '#a3a3a3'
-                        : '#64748b',
+                          ? '#a3a3a3'
+                          : '#64748b',
                   },
                 ]}
               >
@@ -703,8 +717,8 @@ export default function AdminLeavesScreen() {
                         ? '#ffffff'
                         : '#0f172a'
                       : isDark
-                      ? '#737373'
-                      : '#94a3b8',
+                        ? '#737373'
+                        : '#94a3b8',
                   fontWeight: activeMainTab === 'policies' ? '800' : '600',
                 },
               ]}
@@ -721,8 +735,8 @@ export default function AdminLeavesScreen() {
                         ? 'rgba(249, 115, 22, 0.18)'
                         : '#fff7ed'
                       : isDark
-                      ? '#222222'
-                      : '#f1f5f9',
+                        ? '#222222'
+                        : '#f1f5f9',
                 },
               ]}
             >
@@ -734,8 +748,8 @@ export default function AdminLeavesScreen() {
                       activeMainTab === 'policies'
                         ? Brand.orange
                         : isDark
-                        ? '#a3a3a3'
-                        : '#64748b',
+                          ? '#a3a3a3'
+                          : '#64748b',
                   },
                 ]}
               >
@@ -784,6 +798,8 @@ export default function AdminLeavesScreen() {
               data={filteredLeaves}
               keyExtractor={(item) => item.id}
               nestedScrollEnabled={true}
+              onScroll={onTabBarScroll}
+              scrollEventThrottle={16}
               renderItem={({ item }) => (
                 <AdminLeaveCard
                   leave={item}
@@ -817,7 +833,7 @@ export default function AdminLeavesScreen() {
                 </>
               }
               ListEmptyComponent={renderRequestsEmpty}
-              ListFooterComponent={<View style={{ height: 90 }} />}
+              ListFooterComponent={<View style={{ height: fabBottomOffset + 68 }} />}
               showsVerticalScrollIndicator={false}
               refreshControl={
                 <RefreshControl
@@ -836,6 +852,8 @@ export default function AdminLeavesScreen() {
               data={filteredPolicies}
               keyExtractor={(item) => item.id}
               nestedScrollEnabled={true}
+              onScroll={onTabBarScroll}
+              scrollEventThrottle={16}
               renderItem={({ item }) => (
                 <AdminLeavePolicyCard
                   policy={item}
@@ -912,112 +930,115 @@ export default function AdminLeavesScreen() {
                         onScrollEndDrag={() => setOuterScrollEnabled(true)}
                         onMomentumScrollEnd={() => setOuterScrollEnabled(true)}
                       >
-                      {(['ALL', 'PAID', 'UNPAID', 'ACTIVE'] as const).map((chip) => {
-                        const isSelected = policyFilter === chip;
-                        const count =
-                          chip === 'ALL'
-                            ? leaveTypes.length
-                            : chip === 'PAID'
-                            ? policyStats.paidCount
-                            : chip === 'UNPAID'
-                            ? policyStats.unpaidCount
-                            : policyStats.activeCount;
-
-                        return (
-                          <TouchableOpacity
-                            key={chip}
-                            style={[
-                              styles.policyChip,
-                              {
-                                backgroundColor: isSelected
-                                  ? '#10b981'
-                                  : isDark
-                                  ? '#141414'
-                                  : '#ffffff',
-                                borderColor: isSelected
-                                  ? '#10b981'
-                                  : isDark
-                                  ? '#262626'
-                                  : '#e2e8f0',
-                              },
-                            ]}
-                            onPress={() => {
-                              hapticFeedback.selection();
-                              setPolicyFilter(chip);
-                            }}
-                          >
-                            <Text
-                              style={[
-                                styles.policyChipText,
-                                {
-                                  color: isSelected
-                                    ? '#ffffff'
-                                    : isDark
-                                    ? '#a3a3a3'
-                                    : '#64748b',
-                                },
-                              ]}
-                            >
-                              {chip === 'ALL'
-                                ? 'All Policies'
-                                : chip === 'PAID'
-                                ? 'Paid'
+                        {(['ALL', 'PAID', 'UNPAID', 'ACTIVE'] as const).map((chip) => {
+                          const isSelected = policyFilter === chip;
+                          const count =
+                            chip === 'ALL'
+                              ? leaveTypes.length
+                              : chip === 'PAID'
+                                ? policyStats.paidCount
                                 : chip === 'UNPAID'
-                                ? 'Unpaid'
-                                : 'Active'}
-                            </Text>
-                            <View
+                                  ? policyStats.unpaidCount
+                                  : policyStats.activeCount;
+
+                          return (
+                            <TouchableOpacity
+                              key={chip}
                               style={[
-                                styles.policyChipBadge,
+                                styles.policyChip,
                                 {
                                   backgroundColor: isSelected
-                                    ? 'rgba(255, 255, 255, 0.25)'
+                                    ? '#10b981'
                                     : isDark
-                                    ? '#262626'
-                                    : '#f1f5f9',
+                                      ? '#141414'
+                                      : '#ffffff',
+                                  borderColor: isSelected
+                                    ? '#10b981'
+                                    : isDark
+                                      ? '#262626'
+                                      : '#e2e8f0',
                                 },
                               ]}
+                              onPress={() => {
+                                hapticFeedback.selection();
+                                setPolicyFilter(chip);
+                              }}
                             >
                               <Text
                                 style={[
-                                  styles.policyChipBadgeText,
+                                  styles.policyChipText,
                                   {
                                     color: isSelected
                                       ? '#ffffff'
                                       : isDark
-                                      ? '#d4d4d4'
-                                      : '#475569',
-                                },
-                              ]}
-                            >
-                              {count}
-                            </Text>
-                          </View>
-                        </TouchableOpacity>
-                      );
-                    })}
+                                        ? '#a3a3a3'
+                                        : '#64748b',
+                                  },
+                                ]}
+                              >
+                                {chip === 'ALL'
+                                  ? 'All Policies'
+                                  : chip === 'PAID'
+                                    ? 'Paid'
+                                    : chip === 'UNPAID'
+                                      ? 'Unpaid'
+                                      : 'Active'}
+                              </Text>
+                              <View
+                                style={[
+                                  styles.policyChipBadge,
+                                  {
+                                    backgroundColor: isSelected
+                                      ? 'rgba(255, 255, 255, 0.25)'
+                                      : isDark
+                                        ? '#262626'
+                                        : '#f1f5f9',
+                                  },
+                                ]}
+                              >
+                                <Text
+                                  style={[
+                                    styles.policyChipBadgeText,
+                                    {
+                                      color: isSelected
+                                        ? '#ffffff'
+                                        : isDark
+                                          ? '#d4d4d4'
+                                          : '#475569',
+                                    },
+                                  ]}
+                                >
+                                  {count}
+                                </Text>
+                              </View>
+                            </TouchableOpacity>
+                          );
+                        })}
                       </ScrollView>
                     </View>
                   </View>
                 </>
-            }
-            ListEmptyComponent={renderPoliciesEmpty}
-            ListFooterComponent={<View style={{ height: 90 }} />}
-            showsVerticalScrollIndicator={false}
-            refreshControl={
-              <RefreshControl
-                refreshing={refreshing}
-                onRefresh={() => loadLeaves(true)}
-                colors={['#10b981']}
-                tintColor="#10b981"
-              />
-            }
-          />
-        </View>
-      </ScrollView>
+              }
+              ListEmptyComponent={renderPoliciesEmpty}
+              ListFooterComponent={<View style={{ height: fabBottomOffset + 68 }} />}
+              showsVerticalScrollIndicator={false}
+              refreshControl={
+                <RefreshControl
+                  refreshing={refreshing}
+                  onRefresh={() => loadLeaves(true)}
+                  colors={['#10b981']}
+                  tintColor="#10b981"
+                />
+              }
+            />
+          </View>
+        </ScrollView>
 
         {/* Floating Action Button (FAB) */}
-        <View style={styles.floatingActionContainer} pointerEvents="box-none">
+        <View
+          style={[styles.floatingActionContainer, { bottom: fabBottomOffset }]}
+          pointerEvents="box-none"
+        >
           <TouchableOpacity
             style={[
               styles.floatingActionBtn,

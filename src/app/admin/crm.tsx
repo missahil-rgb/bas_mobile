@@ -14,6 +14,7 @@ import { Feather } from '@expo/vector-icons';
 import { Brand } from '../../constants/theme';
 import { useTheme } from '../../hooks/useTheme';
 import { useAuth } from '../../context/AuthContext';
+import { useTabBarScroll } from '../../context/TabBarScrollContext';
 import { StatusBadge } from '../../components/admin';
 import { AdminCrmLead } from '../../admin/types';
 
@@ -28,6 +29,7 @@ const INITIAL_LEADS: AdminCrmLead[] = [
 export default function AdminCrmScreen() {
   const { theme, isDark } = useTheme();
   const { token, apiUrl } = useAuth();
+  const { onScroll: onTabBarScroll } = useTabBarScroll();
   const [leads, setLeads] = useState<AdminCrmLead[]>(INITIAL_LEADS);
   const [search, setSearch] = useState('');
   const [activeStage, setActiveStage] = useState('ALL');
@@ -156,6 +158,8 @@ export default function AdminCrmScreen() {
         style={[styles.container, { backgroundColor: theme.background }]}
         contentContainerStyle={styles.content}
         showsVerticalScrollIndicator={false}
+        onScroll={onTabBarScroll}
+        scrollEventThrottle={16}
         refreshControl={
           <RefreshControl
             refreshing={refreshing}

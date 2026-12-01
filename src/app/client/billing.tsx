@@ -14,6 +14,7 @@ import { Feather } from '@expo/vector-icons';
 import { Brand } from '../../constants/theme';
 import { useTheme } from '../../hooks/useTheme';
 import { useAuth } from '../../context/AuthContext';
+import { useTabBarScroll } from '../../context/TabBarScrollContext';
 import { StatusBadge } from '../../components/client';
 import { ClientInvoiceItem } from '../../client/types';
 
@@ -50,6 +51,7 @@ const INITIAL_INVOICES: ClientInvoiceItem[] = [
 export default function ClientBillingScreen() {
   const { theme, isDark } = useTheme();
   const { token, apiUrl } = useAuth();
+  const { onScroll: onTabBarScroll } = useTabBarScroll();
   const [invoices, setInvoices] = useState<ClientInvoiceItem[]>(INITIAL_INVOICES);
   const [refreshing, setRefreshing] = useState(false);
 
@@ -126,6 +128,8 @@ export default function ClientBillingScreen() {
         style={[styles.container, { backgroundColor: theme.background }]}
         contentContainerStyle={styles.content}
         showsVerticalScrollIndicator={false}
+        onScroll={onTabBarScroll}
+        scrollEventThrottle={16}
         refreshControl={
           <RefreshControl
             refreshing={refreshing}

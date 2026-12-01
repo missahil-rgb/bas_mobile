@@ -20,6 +20,7 @@ import { useRouter } from 'expo-router';
 import { Feather } from '@expo/vector-icons';
 import { Brand } from '../../constants/theme';
 import { useAuth } from '../../context/AuthContext';
+import { useTabBarScroll } from '../../context/TabBarScrollContext';
 import { useTheme, ThemeMode } from '../../hooks/useTheme';
 import { buildFileUrl, getProductionFileUrl } from '../../utils/fileHelper';
 import {
@@ -53,6 +54,7 @@ interface SettingSection {
 export default function StaffSettingsScreen() {
   const { user, portal, logout, apiUrl, updateApiUrl, hasCapability, refreshPermissions, refreshUser } = useAuth();
   const { theme, isDark, themePreference, setThemePreference } = useTheme();
+  const { onScroll: onTabBarScroll } = useTabBarScroll();
   const router = useRouter();
   const insets = useSafeAreaInsets();
 
@@ -634,6 +636,8 @@ export default function StaffSettingsScreen() {
           { paddingBottom: Math.max(130, insets.bottom + 95) },
         ]}
         showsVerticalScrollIndicator={false}
+        onScroll={onTabBarScroll}
+        scrollEventThrottle={16}
         refreshControl={
           <RefreshControl
             refreshing={refreshing}

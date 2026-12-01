@@ -31,6 +31,7 @@ import { useTheme } from '../../hooks/useTheme';
 import { useAuth } from '../../context/AuthContext';
 import { useChat } from '../../context/ChatContext';
 import { useNotifications } from '../../context/NotificationContext';
+import { useTabBarScroll } from '../../context/TabBarScrollContext';
 import { Brand } from '../../constants/theme';
 import { hapticFeedback } from '../../utils/haptics';
 
@@ -48,6 +49,7 @@ export default function AdminDashboardScreen() {
   } = useAuth();
   const { totalUnreadCount: unreadChatCount } = useChat();
   const { notifications } = useNotifications();
+  const { onScroll: onTabBarScroll } = useTabBarScroll();
 
   const [timeframe, setTimeframe] = useState<MdTimeframe>('MONTH');
   const [snapshot, setSnapshot] = useState<MdDashboardSnapshot | null>(null);
@@ -187,6 +189,8 @@ export default function AdminDashboardScreen() {
         ]}
         contentContainerStyle={styles.content}
         showsVerticalScrollIndicator={false}
+        onScroll={onTabBarScroll}
+        scrollEventThrottle={16}
         refreshControl={
           <RefreshControl
             refreshing={refreshing}

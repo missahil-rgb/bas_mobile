@@ -13,6 +13,7 @@ import { AuthProvider } from '../context/AuthContext';
 import { ThemeProvider, useTheme } from '../context/ThemeContext';
 import { NotificationProvider } from '../context/NotificationContext';
 import { ChatProvider } from '../context/ChatContext';
+import { TabBarScrollProvider } from '../context/TabBarScrollContext';
 import { AnimatedSplashScreen } from '../components/common/AnimatedSplashScreen';
 import { setupNotificationChannels } from '../components/staff/chat/chatNotificationHelper';
 
@@ -160,10 +161,12 @@ export default function RootLayout() {
           <AuthProvider>
             <NotificationProvider>
               <ChatProvider>
-                <AppContent />
-                {!isSplashComplete && (
-                  <AnimatedSplashScreen onFinish={handleSplashFinish} />
-                )}
+                <TabBarScrollProvider>
+                  <AppContent />
+                  {!isSplashComplete && (
+                    <AnimatedSplashScreen onFinish={handleSplashFinish} />
+                  )}
+                </TabBarScrollProvider>
               </ChatProvider>
             </NotificationProvider>
           </AuthProvider>

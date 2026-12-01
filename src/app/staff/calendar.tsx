@@ -19,6 +19,7 @@ import { Brand } from '../../constants/theme';
 import { SkeletonLoader } from '../../components/common';
 import { useTheme } from '../../hooks/useTheme';
 import { useAuth } from '../../context/AuthContext';
+import { useTabBarScroll } from '../../context/TabBarScrollContext';
 import {
   CalendarEventItem,
   AttendanceDayRecord,
@@ -46,6 +47,7 @@ const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 export default function StaffCalendarScreen() {
   const { theme, isDark } = useTheme();
   const { token, apiUrl, user } = useAuth();
+  const { onScroll: onTabBarScroll } = useTabBarScroll();
 
   const employeeId =
     (user as any)?.employee?.id || (user as any)?.employeeId;
@@ -815,6 +817,8 @@ export default function StaffCalendarScreen() {
         style={[styles.container, { backgroundColor: theme.background }]}
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
+        onScroll={onTabBarScroll}
+        scrollEventThrottle={16}
         refreshControl={
           <RefreshControl
             refreshing={refreshing}

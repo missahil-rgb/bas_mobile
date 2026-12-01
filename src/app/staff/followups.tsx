@@ -17,6 +17,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { Feather } from '@expo/vector-icons';
 import { useAuth } from '../../context/AuthContext';
+import { useTabBarScroll } from '../../context/TabBarScrollContext';
 import { useTheme } from '../../hooks/useTheme';
 import { Brand } from '../../constants/theme';
 import { Calendar } from '../../components/common/Calendar';
@@ -58,6 +59,7 @@ export default function StaffFollowupsScreen() {
   const router = useRouter();
   const { apiUrl, token, user } = useAuth();
   const { isDark } = useTheme();
+  const { onScroll: onTabBarScroll } = useTabBarScroll();
 
   const currentEmployeeId = user?.employeeId || user?.id || '';
 
@@ -524,6 +526,8 @@ export default function StaffFollowupsScreen() {
       <FlatList
         data={filteredFollowups}
         keyExtractor={(item) => item.id}
+        onScroll={onTabBarScroll}
+        scrollEventThrottle={16}
         renderItem={({ item }) => (
           <FollowupCard
             followup={item}

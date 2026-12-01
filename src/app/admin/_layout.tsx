@@ -68,11 +68,11 @@ export default function AdminTabLayout() {
         }}
       />
       <Tabs.Screen
-        name="approvals"
+        name="leaves"
         options={{
-          title: 'Approvals',
+          title: 'Leaves',
           tabBarIcon: ({ color, size }) => (
-            <Feather name="check-circle" size={size || 18} color={color as string} />
+            <Feather name="calendar" size={size || 18} color={color as string} />
           ),
         }}
       />
@@ -118,7 +118,7 @@ export default function AdminTabLayout() {
       <Tabs.Screen name="penalties" options={HIDDEN_TAB_OPTIONS} />
       <Tabs.Screen name="referrals" options={HIDDEN_TAB_OPTIONS} />
       <Tabs.Screen name="reimbursements" options={HIDDEN_TAB_OPTIONS} />
-      <Tabs.Screen name="leaves" options={HIDDEN_TAB_OPTIONS} />
+      <Tabs.Screen name="approvals" options={HIDDEN_TAB_OPTIONS} />
       <Tabs.Screen name="assets" options={HIDDEN_TAB_OPTIONS} />
       <Tabs.Screen name="attendance" options={HIDDEN_TAB_OPTIONS} />
       <Tabs.Screen name="grievances" options={HIDDEN_TAB_OPTIONS} />
@@ -137,11 +137,13 @@ export default function AdminTabLayout() {
       <Tabs.Screen name="office-docs" options={HIDDEN_TAB_OPTIONS} />
       <Tabs.Screen name="appointments" options={HIDDEN_TAB_OPTIONS} />
       <Tabs.Screen name="visitors" options={HIDDEN_TAB_OPTIONS} />
+      <Tabs.Screen name="video" options={HIDDEN_TAB_OPTIONS} />
       <Tabs.Screen name="clients" options={HIDDEN_TAB_OPTIONS} />
       <Tabs.Screen name="gst" options={HIDDEN_TAB_OPTIONS} />
       <Tabs.Screen name="memos" options={HIDDEN_TAB_OPTIONS} />
       <Tabs.Screen name="checklists" options={HIDDEN_TAB_OPTIONS} />
       <Tabs.Screen name="delegation" options={HIDDEN_TAB_OPTIONS} />
+      <Tabs.Screen name="client-delegation" options={HIDDEN_TAB_OPTIONS} />
       <Tabs.Screen name="workflows" options={HIDDEN_TAB_OPTIONS} />
     </Tabs>
   );

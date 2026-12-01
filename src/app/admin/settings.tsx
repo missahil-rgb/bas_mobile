@@ -18,6 +18,7 @@ import { Feather } from '@expo/vector-icons';
 import { Brand } from '../../constants/theme';
 import { useAuth } from '../../context/AuthContext';
 import { useChat } from '../../context/ChatContext';
+import { useTabBarScroll } from '../../context/TabBarScrollContext';
 import { useTheme, ThemeMode } from '../../hooks/useTheme';
 import { buildFileUrl, getProductionFileUrl } from '../../utils/fileHelper';
 import {
@@ -50,6 +51,7 @@ export default function AdminSettingsScreen() {
   const { user, portal, logout, apiUrl, hasCapability, refreshUser, refreshPermissions } = useAuth();
   const { totalUnreadCount: chatUnreadCount } = useChat();
   const { theme, isDark, themePreference, setThemePreference } = useTheme();
+  const { onScroll: onTabBarScroll } = useTabBarScroll();
   const router = useRouter();
   const insets = useSafeAreaInsets();
 
@@ -311,6 +313,8 @@ export default function AdminSettingsScreen() {
           { paddingBottom: Math.max(130, insets.bottom + 95) },
         ]}
         showsVerticalScrollIndicator={false}
+        onScroll={onTabBarScroll}
+        scrollEventThrottle={16}
         refreshControl={
           <RefreshControl
             refreshing={refreshing}
