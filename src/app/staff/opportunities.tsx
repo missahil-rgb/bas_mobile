@@ -17,6 +17,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { Feather } from '@expo/vector-icons';
 import { useAuth } from '../../context/AuthContext';
+import { useTabBarScroll } from '../../context/TabBarScrollContext';
 import { useTheme } from '../../hooks/useTheme';
 import { Brand } from '../../constants/theme';
 import { SkeletonLoader } from '../../components/common';
@@ -40,6 +41,7 @@ export default function StaffOpportunitiesScreen() {
   const router = useRouter();
   const { apiUrl, token, user } = useAuth();
   const { isDark } = useTheme();
+  const { onScroll: onTabBarScroll } = useTabBarScroll();
 
   // Data State
   const [loading, setLoading] = useState(true);
@@ -303,6 +305,8 @@ export default function StaffOpportunitiesScreen() {
       <ScrollView
         showsVerticalScrollIndicator={false}
         contentContainerStyle={styles.scrollContent}
+        onScroll={onTabBarScroll}
+        scrollEventThrottle={16}
         refreshControl={
           <RefreshControl
             refreshing={refreshing}

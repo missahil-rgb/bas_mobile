@@ -9,6 +9,7 @@ import {
   Platform,
   ViewStyle,
   Animated,
+  Easing,
   PanResponder,
   Dimensions,
 } from 'react-native';
@@ -16,6 +17,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Feather } from '@expo/vector-icons';
 import { Brand } from '../../constants/theme';
 import { useTheme } from '../../context/ThemeContext';
+import { useTabBarScroll } from '../../context/TabBarScrollContext';
 import { GlassView, isLiquidGlassAvailable } from 'expo-glass-effect';
 import { hapticFeedback } from '../../utils/haptics';
 
@@ -69,16 +71,52 @@ export const LiquidGlassTabBar: React.FC<LiquidGlassTabBarProps> = ({
   const { isDark } = useTheme();
   const contextInsets = useSafeAreaInsets();
   const insets = propInsets || contextInsets;
+  const { subscribe, resetTabBar, getIsVisible } = useTabBarScroll();
 
   const currentRoute = state.routes[state.index];
   const isCrmMode = CRM_ROUTE_NAMES.includes(currentRoute?.name);
 
-  // If the current route explicitly requested to hide the tab bar (e.g. secondary sub-screens), don't render
-  const currentOptions = descriptors[currentRoute.key]?.options;
+  // Scroll-aware dock visibility animation (60fps native driver translateY + opacity)
+  const dockVisibleAnim = useRef(
+    new Animated.Value(getIsVisible() ? 1 : 0)
+  ).current;
+  const [isDockInteractive, setIsDockInteractive] = useState<boolean>(() =>
+    getIsVisible()
+  );
+
+  useEffect(() => {
+    const syncVisibility = (visible: boolean) => {
+      setIsDockInteractive(visible);
+      Animated.timing(dockVisibleAnim, {
+        toValue: visible ? 1 : 0,
+        duration: visible ? 220 : 250,
+        easing: Easing.out(Easing.cubic),
+        useNativeDriver: Platform.OS !== 'web',
+      }).start();
+    };
+    return subscribe(syncVisibility);
+  }, [subscribe, dockVisibleAnim]);
+
+  // Always show dock smoothly when switching tabs or routes
+  useEffect(() => {
+    resetTabBar();
+  }, [currentRoute?.key, resetTabBar]);
+
+  const bottomInset = Platform.OS === 'web'
+    ? (insets.bottom > 0 ? insets.bottom + 6 : 14)
+    : Math.max(insets.bottom, 12);
+
+  const hideTranslateDistance = 66 + bottomInset + 28;
+  const dockTranslateY = dockVisibleAnim.interpolate({
+    inputRange: [0, 1],
+    outputRange: [hideTranslateDistance, 0],
+  });
+
+  const currentOptions = currentRoute?.key
+    ? descriptors[currentRoute.key]?.options
+    : undefined;
   const tabBarStyle = currentOptions?.tabBarStyle as any;
-  if (!isCrmMode && tabBarStyle?.display === 'none') {
-    return null;
-  }
+  const shouldHideTabBar = !isCrmMode && tabBarStyle?.display === 'none';
 
   // Filter visible routes based on active module:
   // When inside CRM module -> display CRM page tabs
@@ -92,7 +130,9 @@ export const LiquidGlassTabBar: React.FC<LiquidGlassTabBarProps> = ({
 
     return state.routes.filter((route: TabRoute) => {
       if (CRM_ROUTE_NAMES.includes(route.name)) return false;
-      const { options } = descriptors[route.key];
+      const descriptor = descriptors[route.key];
+      if (!descriptor) return false;
+      const { options } = descriptor;
       if (options.tabBarButton && typeof options.tabBarButton === 'function') {
         const btnResult = options.tabBarButton({} as any);
         if (btnResult === null) return false;
@@ -112,10 +152,6 @@ export const LiquidGlassTabBar: React.FC<LiquidGlassTabBarProps> = ({
     lastValidIndexRef.current = activeVisibleIndex;
   }
   const currentIndex = activeVisibleIndex >= 0 ? activeVisibleIndex : lastValidIndexRef.current;
-
-  const bottomInset = Platform.OS === 'web'
-    ? (insets.bottom > 0 ? insets.bottom + 6 : 14)
-    : Math.max(insets.bottom, 12);
 
   // Check if native liquid glass is supported on iOS 18+
   let liquidGlassSupported = false;
@@ -362,6 +398,12 @@ export const LiquidGlassTabBar: React.FC<LiquidGlassTabBarProps> = ({
     });
   }, [visibleRoutes, currentIndex, rowWidth, navigateToRoute, translateX, measureRow]);
 
+  // If the current route explicitly requested to hide the tab bar (e.g. secondary sub-screens), don't render
+  // (Placed after all hooks so hook call counts remain identical across route transitions.)
+  if (shouldHideTabBar) {
+    return null;
+  }
+
   return (
     <View
       style={[
@@ -370,9 +412,18 @@ export const LiquidGlassTabBar: React.FC<LiquidGlassTabBarProps> = ({
           bottom: bottomInset,
         },
       ]}
-      pointerEvents="box-none"
+      pointerEvents={isDockInteractive ? 'box-none' : 'none'}
     >
-      <View style={styles.dockInnerWrapper} pointerEvents="box-none">
+      <Animated.View
+        style={[
+          styles.dockInnerWrapper,
+          {
+            opacity: dockVisibleAnim,
+            transform: [{ translateY: dockTranslateY }],
+          },
+        ]}
+        pointerEvents={isDockInteractive ? 'box-none' : 'none'}
+      >
         {/* Outer Shadow Container (Without overflow: hidden so Android elevation shadow is never clipped!) */}
         <View style={styles.dockShadowChassis}>
           {/* Inner Glass Container (With overflow: hidden for smooth rounded pill clipping) */}
@@ -568,7 +619,7 @@ export const LiquidGlassTabBar: React.FC<LiquidGlassTabBarProps> = ({
             </View>
           </View>
         </View>
-      </View>
+      </Animated.View>
     </View>
   );
 };

@@ -13,6 +13,7 @@ import { Feather } from '@expo/vector-icons';
 import { Brand } from '../../constants/theme';
 import { useTheme } from '../../hooks/useTheme';
 import { useAuth } from '../../context/AuthContext';
+import { useTabBarScroll } from '../../context/TabBarScrollContext';
 import {
   ChecklistTab,
   DelegationTab,
@@ -25,6 +26,7 @@ type MainTabType = 'checklist' | 'delegation' | 'fms';
 export default function StaffTasksScreen() {
   const { theme, isDark } = useTheme();
   const { token, apiUrl } = useAuth();
+  const { resetTabBar } = useTabBarScroll();
   const params = useLocalSearchParams<{ tab?: string; _t?: string }>();
 
   const getInitialTab = (): MainTabType => {
@@ -226,7 +228,10 @@ export default function StaffTasksScreen() {
                     { borderBottomColor: activeTabColor },
                   ],
                 ]}
-                onPress={() => setActiveTab(tab.id)}
+                onPress={() => {
+                  resetTabBar();
+                  setActiveTab(tab.id);
+                }}
                 activeOpacity={0.7}
               >
                 <View style={styles.tabContent}>

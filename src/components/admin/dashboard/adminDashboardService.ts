@@ -315,8 +315,8 @@ export async function fetchMdDashboardSnapshot(
   const analyticalSuffix = overviewQs.toString() ? `?${overviewQs.toString()}` : '';
 
   const crmQs = new URLSearchParams();
-  if (bounds.fromIso) crmQs.set('from', bounds.fromIso);
-  if (bounds.toIso) crmQs.set('to', bounds.toIso);
+  if (bounds.fromDate) crmQs.set('from', bounds.fromDate);
+  if (bounds.toDate) crmQs.set('to', bounds.toDate);
   const crmSuffix = crmQs.toString() ? `?${crmQs.toString()}` : '';
 
   const calendarQs = new URLSearchParams({

@@ -17,12 +17,14 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Feather } from '@expo/vector-icons';
 import { Brand } from '../../constants/theme';
 import { useAuth } from '../../context/AuthContext';
+import { useTabBarScroll } from '../../context/TabBarScrollContext';
 import { useTheme, ThemeMode } from '../../hooks/useTheme';
 import { SettingsRow } from '../../components/client';
 
 export default function ClientSettingsScreen() {
   const { user, logout, apiUrl, updateApiUrl, refreshUser, refreshPermissions } = useAuth();
   const { theme, isDark, themePreference, setThemePreference } = useTheme();
+  const { onScroll: onTabBarScroll } = useTabBarScroll();
   const router = useRouter();
   const insets = useSafeAreaInsets();
 
@@ -103,6 +105,8 @@ export default function ClientSettingsScreen() {
           { paddingBottom: Math.max(130, insets.bottom + 95) },
         ]}
         showsVerticalScrollIndicator={false}
+        onScroll={onTabBarScroll}
+        scrollEventThrottle={16}
         refreshControl={
           <RefreshControl
             refreshing={refreshing}

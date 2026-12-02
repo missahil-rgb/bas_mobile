@@ -14,6 +14,7 @@ import { Feather } from '@expo/vector-icons';
 import { Brand } from '../../../constants/theme';
 import { useTheme } from '../../../hooks/useTheme';
 import { useAuth } from '../../../context/AuthContext';
+import { useTabBarScroll } from '../../../context/TabBarScrollContext';
 import { SkeletonLoader, DateRangeCalendar, DateRange } from '../../common';
 import {
   DelegationTask,
@@ -41,6 +42,7 @@ export const DelegationTab: React.FC<DelegationTabProps> = ({
 }) => {
   const { theme, isDark } = useTheme();
   const { user, hasCapability } = useAuth();
+  const { onScroll: onTabBarScroll } = useTabBarScroll();
 
   const canCreateDelegation = useMemo(
     () => hasCapability('create_delegation'),
@@ -535,6 +537,8 @@ export const DelegationTab: React.FC<DelegationTabProps> = ({
         style={styles.list}
         contentContainerStyle={styles.listContent}
         showsVerticalScrollIndicator={false}
+        onScroll={onTabBarScroll}
+        scrollEventThrottle={16}
         refreshControl={
           <RefreshControl
             refreshing={refreshing}

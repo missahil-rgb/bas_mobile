@@ -20,6 +20,7 @@ import { Brand } from '../../constants/theme';
 import { useTheme } from '../../hooks/useTheme';
 import { useAuth } from '../../context/AuthContext';
 import { useChat } from '../../context/ChatContext';
+import { useTabBarScroll } from '../../context/TabBarScrollContext';
 import { SkeletonLoader } from '../../components/common';
 import { chatStorageService } from '../../services/chatStorageService';
 import { hapticFeedback } from '../../utils/haptics';
@@ -37,6 +38,7 @@ type ChatFilterTab = 'CHATS' | 'GROUPS' | 'UNREAD';
 export default function AdminChatScreen() {
   const { theme, isDark } = useTheme();
   const { token, user, apiUrl } = useAuth();
+  const { onScroll: onTabBarScroll } = useTabBarScroll();
   const router = useRouter();
   const params = useLocalSearchParams<{ userId?: string; chatId?: string }>();
   const insets = useSafeAreaInsets();
@@ -485,6 +487,8 @@ export default function AdminChatScreen() {
               <FlatList
                 data={filteredConversations}
                 keyExtractor={(item) => item.id}
+                onScroll={onTabBarScroll}
+                scrollEventThrottle={16}
                 contentContainerStyle={{
                   paddingBottom: Math.max(insets.bottom, 16) + 84,
                 }}

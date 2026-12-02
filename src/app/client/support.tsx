@@ -16,6 +16,7 @@ import { Feather } from '@expo/vector-icons';
 import { Brand } from '../../constants/theme';
 import { useTheme } from '../../hooks/useTheme';
 import { useAuth } from '../../context/AuthContext';
+import { useTabBarScroll } from '../../context/TabBarScrollContext';
 import { StatusBadge } from '../../components/client';
 import { ClientSupportTicket } from '../../client/types';
 
@@ -41,6 +42,7 @@ const INITIAL_TICKETS: ClientSupportTicket[] = [
 export default function ClientSupportScreen() {
   const { theme, isDark } = useTheme();
   const { token, apiUrl } = useAuth();
+  const { onScroll: onTabBarScroll } = useTabBarScroll();
   const [tickets, setTickets] = useState<ClientSupportTicket[]>(INITIAL_TICKETS);
   const [refreshing, setRefreshing] = useState(false);
   const [showNewTicketModal, setShowNewTicketModal] = useState(false);
@@ -132,6 +134,8 @@ export default function ClientSupportScreen() {
         style={[styles.container, { backgroundColor: theme.background }]}
         contentContainerStyle={styles.content}
         showsVerticalScrollIndicator={false}
+        onScroll={onTabBarScroll}
+        scrollEventThrottle={16}
         refreshControl={
           <RefreshControl
             refreshing={refreshing}

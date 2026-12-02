@@ -17,6 +17,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { Feather } from '@expo/vector-icons';
 import { useAuth } from '../../context/AuthContext';
+import { useTabBarScroll } from '../../context/TabBarScrollContext';
 import { useTheme } from '../../hooks/useTheme';
 import { Brand } from '../../constants/theme';
 import { SkeletonLoader } from '../../components/common';
@@ -38,6 +39,7 @@ export default function StaffContactsScreen() {
   const router = useRouter();
   const { apiUrl, token } = useAuth();
   const { isDark } = useTheme();
+  const { onScroll: onTabBarScroll } = useTabBarScroll();
 
   // Data State
   const [loading, setLoading] = useState(true);
@@ -284,6 +286,8 @@ export default function StaffContactsScreen() {
         data={filteredContacts}
         keyExtractor={(item) => item.id}
         showsVerticalScrollIndicator={false}
+        onScroll={onTabBarScroll}
+        scrollEventThrottle={16}
         contentContainerStyle={styles.listContent}
         refreshControl={
           <RefreshControl

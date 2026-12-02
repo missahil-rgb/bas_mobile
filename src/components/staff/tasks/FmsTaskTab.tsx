@@ -14,6 +14,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Feather } from '@expo/vector-icons';
 import { Brand } from '../../../constants/theme';
 import { useTheme } from '../../../hooks/useTheme';
+import { useTabBarScroll } from '../../../context/TabBarScrollContext';
 import { SkeletonLoader } from '../../common';
 import { DateRangeCalendar, DateRange } from '../../common/DateRangeCalendar';
 import {
@@ -49,6 +50,7 @@ export const FmsTaskTab: React.FC<FmsTaskTabProps> = ({
 }) => {
   const { theme, isDark } = useTheme();
   const insets = useSafeAreaInsets();
+  const { onScroll: onTabBarScroll } = useTabBarScroll();
   const bottomPadding = Math.max(insets.bottom + 104, 130);
 
   const flatListRef = useRef<FlatList<TableRow>>(null);
@@ -582,6 +584,8 @@ export const FmsTaskTab: React.FC<FmsTaskTabProps> = ({
           data={displayedTasks}
           renderItem={renderTaskItem}
           keyExtractor={keyExtractor}
+          onScroll={onTabBarScroll}
+          scrollEventThrottle={16}
           contentContainerStyle={[
             styles.listContent,
             { paddingBottom: bottomPadding },

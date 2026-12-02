@@ -13,6 +13,7 @@ import {
   Platform,
   Animated,
   KeyboardAvoidingView,
+  FlatList,
 } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { useTheme } from '../../../hooks/useTheme';
@@ -27,6 +28,8 @@ import {
   adminDepartmentService,
 } from './adminDepartmentService';
 import { hapticFeedback } from '../../../utils/haptics';
+
+type DepartmentPickerKind = 'parent' | 'head' | 'members' | null;
 
 export interface DepartmentFormModalProps {
   visible: boolean;
@@ -59,12 +62,9 @@ export const DepartmentFormModal: React.FC<DepartmentFormModalProps> = ({
   const [parentDepartmentId, setParentDepartmentId] = useState('');
   const [selectedMemberIds, setSelectedMemberIds] = useState<string[]>([]);
 
-  // Dropdown States
-  const [headDropdownOpen, setHeadDropdownOpen] = useState(false);
-  const [headSearch, setHeadSearch] = useState('');
-  const [parentDropdownOpen, setParentDropdownOpen] = useState(false);
-  const [memberPickerOpen, setMemberPickerOpen] = useState(false);
-  const [memberSearch, setMemberSearch] = useState('');
+  // Full-sheet Overlay Picker State
+  const [pickerKind, setPickerKind] = useState<DepartmentPickerKind>(null);
+  const [pickerSearch, setPickerSearch] = useState('');
 
   // Status
   const [submitting, setSubmitting] = useState(false);
@@ -95,11 +95,8 @@ export const DepartmentFormModal: React.FC<DepartmentFormModalProps> = ({
     if (!visible) return;
 
     setErrorMsg('');
-    setHeadDropdownOpen(false);
-    setHeadSearch('');
-    setParentDropdownOpen(false);
-    setMemberPickerOpen(false);
-    setMemberSearch('');
+    setPickerKind(null);
+    setPickerSearch('');
 
     if (department) {
       setName(department.name || '');
@@ -127,32 +124,49 @@ export const DepartmentFormModal: React.FC<DepartmentFormModalProps> = ({
     return allDepartments.find((d) => d.id === parentDepartmentId) || null;
   }, [allDepartments, parentDepartmentId]);
 
-  // Filtered Head choices
-  const filteredHeadOptions = useMemo(() => {
-    if (!headSearch.trim()) return employees;
-    const q = headSearch.toLowerCase().trim();
-    return employees.filter(
-      (e) =>
-        `${e.firstName} ${e.lastName}`.toLowerCase().includes(q) ||
-        (e.designation || '').toLowerCase().includes(q)
-    );
-  }, [employees, headSearch]);
-
-  // Filtered Member choices
-  const filteredMemberOptions = useMemo(() => {
-    if (!memberSearch.trim()) return employees;
-    const q = memberSearch.toLowerCase().trim();
-    return employees.filter(
-      (e) =>
-        `${e.firstName} ${e.lastName}`.toLowerCase().includes(q) ||
-        (e.designation || '').toLowerCase().includes(q)
-    );
-  }, [employees, memberSearch]);
-
   // Parent choices (exclude current department to avoid self-hierarchy loop)
   const availableParentDepartments = useMemo(() => {
     return allDepartments.filter((d) => d.id !== department?.id);
   }, [allDepartments, department]);
+
+  const pickerOptions = useMemo(() => {
+    const q = pickerSearch.trim().toLowerCase();
+    if (pickerKind === 'parent') {
+      const topLevelOption = {
+        id: '',
+        name: 'None (Top-level Department)',
+        subtitle: 'No parent unit',
+      };
+      const deptRows = availableParentDepartments.map((d) => ({
+        id: d.id,
+        name: d.name,
+        subtitle: (d as any).description || undefined,
+      }));
+      const combined = [topLevelOption, ...deptRows];
+      if (!q) return combined;
+      return combined.filter(
+        (item) =>
+          item.name.toLowerCase().includes(q) ||
+          (item.subtitle || '').toLowerCase().includes(q)
+      );
+    }
+
+    if (pickerKind === 'head' || pickerKind === 'members') {
+      const list = employees.map((e) => ({
+        id: e.id,
+        name: `${e.firstName} ${e.lastName}`.trim(),
+        subtitle: `${e.designation || 'Staff'} • ${e.email || 'Internal'}`,
+      }));
+      if (!q) return list;
+      return list.filter(
+        (item) =>
+          item.name.toLowerCase().includes(q) ||
+          (item.subtitle || '').toLowerCase().includes(q)
+      );
+    }
+
+    return [];
+  }, [pickerKind, pickerSearch, availableParentDepartments, employees]);
 
   // Toggle member selection
   const handleToggleMember = (empId: string) => {
@@ -219,7 +233,19 @@ export const DepartmentFormModal: React.FC<DepartmentFormModalProps> = ({
   if (!visible) return null;
 
   return (
-    <Modal visible={visible} transparent animationType="none" onRequestClose={closeWithAnimation}>
+    <Modal
+      visible={visible}
+      transparent
+      animationType="none"
+      onRequestClose={() => {
+        if (pickerKind) {
+          setPickerKind(null);
+        } else {
+          closeWithAnimation();
+        }
+      }}
+      statusBarTranslucent
+    >
       <KeyboardAvoidingView
         style={styles.modalOverlay}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
@@ -327,14 +353,14 @@ export const DepartmentFormModal: React.FC<DepartmentFormModalProps> = ({
                   styles.customSelectBox,
                   {
                     backgroundColor: isDark ? '#1a1a1a' : '#ffffff',
-                    borderColor: parentDropdownOpen ? Brand.orange : (isDark ? '#333333' : '#e2e8f0'),
+                    borderColor: isDark ? '#333333' : '#e2e8f0',
                   },
                 ]}
                 activeOpacity={0.8}
                 onPress={() => {
-                  setParentDropdownOpen(!parentDropdownOpen);
-                  setHeadDropdownOpen(false);
-                  setMemberPickerOpen(false);
+                  hapticFeedback.selection();
+                  setPickerSearch('');
+                  setPickerKind('parent');
                 }}
               >
                 <Feather name="layers" size={16} color={isDark ? '#6b7280' : '#94a3b8'} style={{ marginRight: 8 }} />
@@ -353,77 +379,11 @@ export const DepartmentFormModal: React.FC<DepartmentFormModalProps> = ({
                   {selectedParent ? selectedParent.name : 'None (Top-level Department)'}
                 </Text>
                 <Feather
-                  name={parentDropdownOpen ? 'chevron-up' : 'chevron-down'}
+                  name="chevron-down"
                   size={18}
-                  color={parentDropdownOpen ? Brand.orange : (isDark ? '#9ca3af' : '#64748b')}
+                  color={isDark ? '#9ca3af' : '#64748b'}
                 />
               </TouchableOpacity>
-
-              {/* Parent Dropdown Menu */}
-              {parentDropdownOpen && (
-                <View
-                  style={[
-                    styles.dropdownMenu,
-                    {
-                      backgroundColor: isDark ? '#1f1f1f' : '#ffffff',
-                      borderColor: isDark ? '#333333' : '#e2e8f0',
-                    },
-                  ]}
-                >
-                  <ScrollView style={styles.dropdownScroll} nestedScrollEnabled>
-                    <TouchableOpacity
-                      style={[
-                        styles.dropdownItem,
-                        !parentDepartmentId && {
-                          backgroundColor: isDark ? '#262626' : '#f8fafc',
-                        },
-                      ]}
-                      onPress={() => {
-                        hapticFeedback.selection();
-                        setParentDepartmentId('');
-                        setParentDropdownOpen(false);
-                      }}
-                    >
-                      <Text style={{ color: isDark ? '#9ca3af' : '#64748b', fontSize: 13, fontStyle: 'italic' }}>
-                        None (Top-level Department)
-                      </Text>
-                      {!parentDepartmentId && <Feather name="check" size={15} color={Brand.orange} />}
-                    </TouchableOpacity>
-
-                    {availableParentDepartments.map((dept) => {
-                      const isSelected = dept.id === parentDepartmentId;
-                      return (
-                        <TouchableOpacity
-                          key={dept.id}
-                          style={[
-                            styles.dropdownItem,
-                            isSelected && {
-                              backgroundColor: isDark
-                                ? 'rgba(249, 115, 22, 0.15)'
-                                : '#fff7ed',
-                            },
-                          ]}
-                          onPress={() => {
-                            hapticFeedback.selection();
-                            setParentDepartmentId(dept.id);
-                            setParentDropdownOpen(false);
-                          }}
-                        >
-                          <Text
-                            style={[
-                              styles.dropdownItemTitle,
-                              { color: isSelected ? Brand.orange : (isDark ? '#ffffff' : '#0f172a') },
-                            ]}
-                          >
-                            {dept.name}
-                          </Text>
-                          {isSelected && <Feather name="check" size={15} color={Brand.orange} />}
-                        </TouchableOpacity>
-                      );
-                    })}
-                  </ScrollView>
-                </View>
-              )}
             </View>
 
             {/* Head of Department (Required) */}
@@ -436,14 +396,14 @@ export const DepartmentFormModal: React.FC<DepartmentFormModalProps> = ({
                   styles.customSelectBox,
                   {
                     backgroundColor: isDark ? '#1a1a1a' : '#ffffff',
-                    borderColor: headDropdownOpen ? Brand.orange : (isDark ? '#333333' : '#e2e8f0'),
+                    borderColor: isDark ? '#333333' : '#e2e8f0',
                   },
                 ]}
                 activeOpacity={0.8}
                 onPress={() => {
-                  setHeadDropdownOpen(!headDropdownOpen);
-                  setParentDropdownOpen(false);
-                  setMemberPickerOpen(false);
+                  hapticFeedback.selection();
+                  setPickerSearch('');
+                  setPickerKind('head');
                 }}
               >
                 <Feather name="user-check" size={16} color={isDark ? '#6b7280' : '#94a3b8'} style={{ marginRight: 8 }} />
@@ -464,96 +424,11 @@ export const DepartmentFormModal: React.FC<DepartmentFormModalProps> = ({
                     : 'Select Head of Department...'}
                 </Text>
                 <Feather
-                  name={headDropdownOpen ? 'chevron-up' : 'chevron-down'}
+                  name="chevron-down"
                   size={18}
-                  color={headDropdownOpen ? Brand.orange : (isDark ? '#9ca3af' : '#64748b')}
+                  color={isDark ? '#9ca3af' : '#64748b'}
                 />
               </TouchableOpacity>
-
-              {/* Head Search & Select Menu */}
-              {headDropdownOpen && (
-                <View
-                  style={[
-                    styles.dropdownMenu,
-                    {
-                      backgroundColor: isDark ? '#1f1f1f' : '#ffffff',
-                      borderColor: isDark ? '#333333' : '#e2e8f0',
-                    },
-                  ]}
-                >
-                  <View
-                    style={[
-                      styles.dropdownSearchWrapper,
-                      {
-                        backgroundColor: isDark ? '#141414' : '#f8fafc',
-                        borderColor: isDark ? '#262626' : '#e2e8f0',
-                      },
-                    ]}
-                  >
-                    <Feather name="search" size={14} color={isDark ? '#9ca3af' : '#64748b'} />
-                    <TextInput
-                      style={[styles.dropdownSearchInput, { color: isDark ? '#ffffff' : '#0f172a' }]}
-                      placeholder="Search employees by name..."
-                      placeholderTextColor={isDark ? '#6b7280' : '#94a3b8'}
-                      value={headSearch}
-                      onChangeText={setHeadSearch}
-                      autoFocus
-                    />
-                  </View>
-
-                  <ScrollView style={styles.dropdownScroll} nestedScrollEnabled>
-                    {filteredHeadOptions.length > 0 ? (
-                      filteredHeadOptions.map((emp) => {
-                        const isSelected = emp.id === headEmployeeId;
-                        return (
-                          <TouchableOpacity
-                            key={emp.id}
-                            style={[
-                              styles.dropdownItem,
-                              isSelected && {
-                                backgroundColor: isDark
-                                  ? 'rgba(99, 102, 241, 0.15)'
-                                  : '#eff6ff',
-                              },
-                            ]}
-                            onPress={() => {
-                              hapticFeedback.selection();
-                              setHeadEmployeeId(emp.id);
-                              setHeadDropdownOpen(false);
-                              setHeadSearch('');
-                              // Auto-include head in members list if not already
-                              if (!selectedMemberIds.includes(emp.id)) {
-                                setSelectedMemberIds((prev) => [...prev, emp.id]);
-                              }
-                            }}
-                          >
-                            <View style={{ flex: 1 }}>
-                              <Text
-                                style={[
-                                  styles.dropdownItemTitle,
-                                  { color: isSelected ? '#6366f1' : (isDark ? '#ffffff' : '#0f172a') },
-                                ]}
-                              >
-                                {emp.firstName} {emp.lastName}
-                              </Text>
-                              <Text style={[styles.dropdownItemSub, { color: isDark ? '#9ca3af' : '#64748b' }]}>
-                                {emp.designation || 'Staff'} • {emp.email || 'Internal'}
-                              </Text>
-                            </View>
-                            {isSelected && <Feather name="check" size={16} color="#6366f1" />}
-                          </TouchableOpacity>
-                        );
-                      })
-                    ) : (
-                      <View style={styles.dropdownEmpty}>
-                        <Text style={{ color: isDark ? '#9ca3af' : '#64748b', fontSize: 12 }}>
-                          No employees found
-                        </Text>
-                      </View>
-                    )}
-                  </ScrollView>
-                </View>
-              )}
             </View>
 
             {/* Description */}
@@ -588,7 +463,7 @@ export const DepartmentFormModal: React.FC<DepartmentFormModalProps> = ({
               </View>
             </View>
 
-            {/* Assign Members (Multi-Select) */}
+            {/* Assign Members (Multi-Select Full-Sheet Searchable Selector) */}
             <View style={styles.inputGroup}>
               <Text style={[styles.inputLabel, { color: isDark ? '#9ca3af' : '#475569' }]}>
                 ASSIGN TEAM MEMBERS ({selectedMemberIds.length} SELECTED)
@@ -598,14 +473,14 @@ export const DepartmentFormModal: React.FC<DepartmentFormModalProps> = ({
                   styles.customSelectBox,
                   {
                     backgroundColor: isDark ? '#1a1a1a' : '#ffffff',
-                    borderColor: memberPickerOpen ? Brand.orange : (isDark ? '#333333' : '#e2e8f0'),
+                    borderColor: isDark ? '#333333' : '#e2e8f0',
                   },
                 ]}
                 activeOpacity={0.8}
                 onPress={() => {
-                  setMemberPickerOpen(!memberPickerOpen);
-                  setHeadDropdownOpen(false);
-                  setParentDropdownOpen(false);
+                  hapticFeedback.selection();
+                  setPickerSearch('');
+                  setPickerKind('members');
                 }}
               >
                 <Feather name="users" size={16} color={isDark ? '#6b7280' : '#94a3b8'} style={{ marginRight: 8 }} />
@@ -626,93 +501,11 @@ export const DepartmentFormModal: React.FC<DepartmentFormModalProps> = ({
                     : 'Select employees to join this department...'}
                 </Text>
                 <Feather
-                  name={memberPickerOpen ? 'chevron-up' : 'chevron-down'}
+                  name="chevron-down"
                   size={18}
-                  color={memberPickerOpen ? Brand.orange : (isDark ? '#9ca3af' : '#64748b')}
+                  color={isDark ? '#9ca3af' : '#64748b'}
                 />
               </TouchableOpacity>
-
-              {/* Members Picker Multi-Select List */}
-              {memberPickerOpen && (
-                <View
-                  style={[
-                    styles.dropdownMenu,
-                    {
-                      backgroundColor: isDark ? '#1f1f1f' : '#ffffff',
-                      borderColor: isDark ? '#333333' : '#e2e8f0',
-                    },
-                  ]}
-                >
-                  <View
-                    style={[
-                      styles.dropdownSearchWrapper,
-                      {
-                        backgroundColor: isDark ? '#141414' : '#f8fafc',
-                        borderColor: isDark ? '#262626' : '#e2e8f0',
-                      },
-                    ]}
-                  >
-                    <Feather name="search" size={14} color={isDark ? '#9ca3af' : '#64748b'} />
-                    <TextInput
-                      style={[styles.dropdownSearchInput, { color: isDark ? '#ffffff' : '#0f172a' }]}
-                      placeholder="Search to add/remove members..."
-                      placeholderTextColor={isDark ? '#6b7280' : '#94a3b8'}
-                      value={memberSearch}
-                      onChangeText={setMemberSearch}
-                    />
-                  </View>
-
-                  <ScrollView style={styles.dropdownScroll} nestedScrollEnabled>
-                    {filteredMemberOptions.map((emp) => {
-                      const isSelected = selectedMemberIds.includes(emp.id);
-                      return (
-                        <TouchableOpacity
-                          key={emp.id}
-                          style={[
-                            styles.dropdownItem,
-                            isSelected && {
-                              backgroundColor: isDark
-                                ? 'rgba(249, 115, 22, 0.12)'
-                                : '#fff7ed',
-                            },
-                          ]}
-                          onPress={() => handleToggleMember(emp.id)}
-                        >
-                          <View
-                            style={[
-                              styles.checkboxCircle,
-                              {
-                                backgroundColor: isSelected
-                                  ? Brand.orange
-                                  : (isDark ? '#262626' : '#f1f5f9'),
-                                borderColor: isSelected
-                                  ? Brand.orange
-                                  : (isDark ? '#404040' : '#d1d5db'),
-                              },
-                            ]}
-                          >
-                            {isSelected && <Feather name="check" size={11} color="#ffffff" />}
-                          </View>
-
-                          <View style={{ flex: 1, marginLeft: 10 }}>
-                            <Text
-                              style={[
-                                styles.dropdownItemTitle,
-                                { color: isSelected ? Brand.orange : (isDark ? '#ffffff' : '#0f172a') },
-                              ]}
-                            >
-                              {emp.firstName} {emp.lastName}
-                            </Text>
-                            <Text style={[styles.dropdownItemSub, { color: isDark ? '#9ca3af' : '#64748b' }]}>
-                              {emp.designation || 'Staff'}
-                            </Text>
-                          </View>
-                        </TouchableOpacity>
-                      );
-                    })}
-                  </ScrollView>
-                </View>
-              )}
             </View>
           </ScrollView>
 
@@ -756,6 +549,196 @@ export const DepartmentFormModal: React.FC<DepartmentFormModalProps> = ({
               )}
             </TouchableOpacity>
           </View>
+
+          {/* In-modal Full-Sheet Searchable Selector Overlay */}
+          {pickerKind ? (
+            <View
+              style={[
+                styles.pickerOverlay,
+                { backgroundColor: isDark ? '#141414' : '#ffffff' },
+              ]}
+            >
+              <View
+                style={[
+                  styles.pickerHeader,
+                  { borderBottomColor: isDark ? '#262626' : '#e2e8f0' },
+                ]}
+              >
+                <TouchableOpacity
+                  onPress={() => setPickerKind(null)}
+                  style={[
+                    styles.pickerBackBtn,
+                    { backgroundColor: isDark ? '#1f1f1f' : '#f1f5f9' },
+                  ]}
+                  hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                >
+                  <Feather
+                    name="arrow-left"
+                    size={17}
+                    color={isDark ? '#e5e5e5' : '#334155'}
+                  />
+                </TouchableOpacity>
+                <Text
+                  style={[
+                    styles.pickerTitle,
+                    { color: isDark ? '#ffffff' : '#0f172a' },
+                  ]}
+                  numberOfLines={1}
+                >
+                  {pickerKind === 'parent'
+                    ? 'Select Parent Department'
+                    : pickerKind === 'head'
+                      ? 'Select Head of Department'
+                      : 'Assign Team Members'}
+                </Text>
+                {pickerKind === 'members' ? (
+                  <TouchableOpacity
+                    onPress={() => {
+                      hapticFeedback.selection();
+                      setPickerKind(null);
+                    }}
+                    style={styles.pickerDoneBtn}
+                  >
+                    <Text style={styles.pickerDoneBtnText}>
+                      {selectedMemberIds.length > 0
+                        ? `Done (${selectedMemberIds.length})`
+                        : 'Done'}
+                    </Text>
+                  </TouchableOpacity>
+                ) : null}
+              </View>
+
+              <View style={styles.pickerSearchWrap}>
+                <View
+                  style={[
+                    styles.pickerSearchBox,
+                    {
+                      backgroundColor: isDark ? '#1a1a1a' : '#f8fafc',
+                      borderColor: isDark ? '#262626' : '#e2e8f0',
+                    },
+                  ]}
+                >
+                  <Feather
+                    name="search"
+                    size={15}
+                    color={isDark ? '#737373' : '#94a3b8'}
+                  />
+                  <TextInput
+                    value={pickerSearch}
+                    onChangeText={setPickerSearch}
+                    placeholder={
+                      pickerKind === 'parent'
+                        ? 'Search departments...'
+                        : 'Search employees by name or role...'
+                    }
+                    placeholderTextColor={isDark ? '#525252' : '#94a3b8'}
+                    style={[
+                      styles.pickerSearchInput,
+                      { color: isDark ? '#ffffff' : '#0f172a' },
+                    ]}
+                    autoCapitalize="none"
+                  />
+                  {pickerSearch ? (
+                    <TouchableOpacity onPress={() => setPickerSearch('')}>
+                      <Feather
+                        name="x"
+                        size={15}
+                        color={isDark ? '#737373' : '#64748b'}
+                      />
+                    </TouchableOpacity>
+                  ) : null}
+                </View>
+              </View>
+
+              <FlatList
+                data={pickerOptions}
+                keyExtractor={(item, idx) => `${pickerKind}-${item.id || 'none'}-${idx}`}
+                keyboardShouldPersistTaps="handled"
+                renderItem={({ item }) => {
+                  const isSelected =
+                    pickerKind === 'parent'
+                      ? item.id === parentDepartmentId
+                      : pickerKind === 'head'
+                        ? item.id === headEmployeeId
+                        : selectedMemberIds.includes(item.id);
+
+                  return (
+                    <TouchableOpacity
+                      style={[
+                        styles.pickerOptionRow,
+                        {
+                          borderBottomColor: isDark ? '#1f1f1f' : '#f1f5f9',
+                          backgroundColor: isSelected
+                            ? isDark
+                              ? 'rgba(249, 115, 22, 0.12)'
+                              : '#fff7ed'
+                            : 'transparent',
+                        },
+                      ]}
+                      onPress={() => {
+                        hapticFeedback.selection();
+                        if (pickerKind === 'parent') {
+                          setParentDepartmentId(item.id);
+                          setPickerKind(null);
+                        } else if (pickerKind === 'head') {
+                          setHeadEmployeeId(item.id);
+                          if (!selectedMemberIds.includes(item.id)) {
+                            setSelectedMemberIds((prev) => [...prev, item.id]);
+                          }
+                          setPickerKind(null);
+                        } else {
+                          handleToggleMember(item.id);
+                        }
+                      }}
+                    >
+                      <View style={styles.pickerOptionCol}>
+                        <Text
+                          style={[
+                            styles.pickerOptionLabel,
+                            {
+                              color: isSelected
+                                ? Brand.orange
+                                : isDark
+                                  ? '#f5f5f5'
+                                  : '#0f172a',
+                              fontWeight: isSelected ? '700' : '600',
+                            },
+                          ]}
+                        >
+                          {item.name}
+                        </Text>
+                        {item.subtitle ? (
+                          <Text
+                            style={[
+                              styles.pickerOptionSub,
+                              { color: isDark ? '#9ca3af' : '#64748b' },
+                            ]}
+                          >
+                            {item.subtitle}
+                          </Text>
+                        ) : null}
+                      </View>
+                      {isSelected ? (
+                        <Feather name="check" size={17} color={Brand.orange} />
+                      ) : null}
+                    </TouchableOpacity>
+                  );
+                }}
+                ListEmptyComponent={
+                  <View style={styles.pickerEmpty}>
+                    <Text
+                      style={[
+                        styles.pickerEmptyText,
+                        { color: isDark ? '#737373' : '#64748b' },
+                      ]}
+                    >
+                      No options available.
+                    </Text>
+                  </View>
+                }
+              />
+            </View>
+          ) : null}
         </Animated.View>
       </KeyboardAvoidingView>
     </Modal>
@@ -772,6 +755,7 @@ const styles = StyleSheet.create({
     borderTopLeftRadius: 20,
     borderTopRightRadius: 20,
     maxHeight: '92%',
+    overflow: 'hidden',
     shadowColor: '#000',
     shadowOffset: { width: 0, height: -3 },
     shadowOpacity: 0.15,
@@ -975,5 +959,94 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: '700',
     letterSpacing: 0.3,
+  },
+  pickerOverlay: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    zIndex: 50,
+    borderTopLeftRadius: 20,
+    borderTopRightRadius: 20,
+    overflow: 'hidden',
+  },
+  pickerHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingHorizontal: 16,
+    paddingTop: 18,
+    paddingBottom: 12,
+    borderBottomWidth: 1,
+  },
+  pickerBackBtn: {
+    width: 34,
+    height: 34,
+    borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  pickerTitle: {
+    flex: 1,
+    fontSize: 16,
+    fontWeight: '800',
+  },
+  pickerDoneBtn: {
+    backgroundColor: Brand.orange,
+    paddingHorizontal: 12,
+    paddingVertical: 6.5,
+    borderRadius: 9,
+  },
+  pickerDoneBtnText: {
+    color: '#ffffff',
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  pickerSearchWrap: {
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+  },
+  pickerSearchBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    borderWidth: 1,
+    borderRadius: 11,
+    height: 42,
+    paddingHorizontal: 12,
+  },
+  pickerSearchInput: {
+    flex: 1,
+    fontSize: 13.5,
+    fontWeight: '500',
+  },
+  pickerOptionRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 18,
+    paddingVertical: 13,
+    borderBottomWidth: 1,
+    gap: 10,
+  },
+  pickerOptionCol: {
+    flex: 1,
+  },
+  pickerOptionLabel: {
+    fontSize: 14,
+  },
+  pickerOptionSub: {
+    fontSize: 11.5,
+    fontWeight: '500',
+    marginTop: 2,
+  },
+  pickerEmpty: {
+    padding: 30,
+    alignItems: 'center',
+  },
+  pickerEmptyText: {
+    fontSize: 13,
+    fontWeight: '500',
   },
 });
