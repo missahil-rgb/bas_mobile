@@ -145,6 +145,7 @@ export default function AdminTabLayout() {
       <Tabs.Screen name="delegation" options={HIDDEN_TAB_OPTIONS} />
       <Tabs.Screen name="client-delegation" options={HIDDEN_TAB_OPTIONS} />
       <Tabs.Screen name="workflows" options={HIDDEN_TAB_OPTIONS} />
+      <Tabs.Screen name="calendar" options={HIDDEN_TAB_OPTIONS} />
     </Tabs>
   );
 }

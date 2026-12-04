@@ -19,6 +19,7 @@ import { chatService, Conversation } from '../services/chatService';
 import { chatStorageService } from '../services/chatStorageService';
 import { connectSocket } from '../utils/socketClient';
 import { buildFileUrl } from '../utils/fileHelper';
+import { classifyChatAttachment } from '../components/staff/chat/ChatMediaModals';
 import {
   ChatShutterBanner,
   ChatNotificationData,
@@ -178,9 +179,16 @@ export const ChatProvider: React.FC<{ children: ReactNode }> = ({
 
       let messageText = msg.content || '';
       if (!messageText && (msg.filePath || msg.fileName)) {
-        messageText = msg.fileType?.startsWith('image/')
-          ? '📷 Sent an image'
-          : `📎 ${msg.fileName || 'Attachment'}`;
+        const kind = classifyChatAttachment(msg.filePath, msg.fileType, msg.fileName);
+        if (kind === 'audio') {
+          messageText = '🎤 Voice message';
+        } else if (kind === 'image') {
+          messageText = '📷 Sent an image';
+        } else if (kind === 'video') {
+          messageText = '🎬 Sent a video';
+        } else {
+          messageText = `📎 ${msg.fileName || 'Attachment'}`;
+        }
       }
 
       const isGroup = targetConv?.type === 'GROUP';

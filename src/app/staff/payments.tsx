@@ -13,8 +13,8 @@ import {
   Platform,
   BackHandler,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { useRouter } from 'expo-router';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useRouter, useFocusEffect } from 'expo-router';
 import { Feather } from '@expo/vector-icons';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../hooks/useTheme';
@@ -33,6 +33,7 @@ import { RecordPaymentModal } from '../../components/staff/payment/RecordPayment
 import { downloadPaymentReceipt } from '../../components/staff/payment/paymentReceiptPdfHelper';
 
 export default function PaymentsScreen() {
+  const insets = useSafeAreaInsets();
   const router = useRouter();
   const { apiUrl, token, user, hasCapability } = useAuth();
   const { theme, isDark } = useTheme();
@@ -85,7 +86,8 @@ export default function PaymentsScreen() {
   }, [router]);
 
   // Hardware Back Button Handler (Android)
-  useEffect(() => {
+  useFocusEffect(
+    useCallback(() => {
     const backAction = () => {
       handleBack();
       return true;
@@ -95,7 +97,8 @@ export default function PaymentsScreen() {
       backAction
     );
     return () => backHandler.remove();
-  }, [handleBack]);
+  }, [handleBack])
+  );
 
   // Fetch payments & statistics
   const loadPayments = useCallback(
@@ -521,7 +524,7 @@ export default function PaymentsScreen() {
 
           {/* Floating Action Button: + Record Payment (Centered) */}
           {canCreatePayment && (
-            <View style={styles.fabWrap} pointerEvents="box-none">
+            <View style={[styles.fabWrap, { bottom: Math.max(insets.bottom + 14, 22) }]} pointerEvents="box-none">
               <TouchableOpacity
                 style={[styles.fabBtn, { backgroundColor: Brand.orange }]}
                 onPress={() => setShowRecordModal(true)}

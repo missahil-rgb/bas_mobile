@@ -11,9 +11,9 @@ import {
   Alert,
   Platform,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Feather } from '@expo/vector-icons';
-import { useRouter } from 'expo-router';
+import { useRouter, useFocusEffect } from 'expo-router';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../hooks/useTheme';
 import { Brand } from '../../constants/theme';
@@ -29,6 +29,7 @@ import {
 } from '../../components/staff/appointment';
 
 export default function AppointmentPage() {
+  const insets = useSafeAreaInsets();
   const router = useRouter();
   const { token, apiUrl, user, hasCapability } = useAuth();
   const { theme, isDark } = useTheme();
@@ -38,7 +39,8 @@ export default function AppointmentPage() {
   const canEdit = hasCapability('edit_appointment');
 
   // Hardware back handler
-  useEffect(() => {
+  useFocusEffect(
+    useCallback(() => {
     const onBackPress = () => {
       if (router.canGoBack()) {
         router.back();
@@ -49,7 +51,8 @@ export default function AppointmentPage() {
     };
     const sub = BackHandler.addEventListener('hardwareBackPress', onBackPress);
     return () => sub.remove();
-  }, [router]);
+  }, [router])
+  );
 
   // State
   const [appointments, setAppointments] = useState<Appointment[]>([]);
@@ -288,7 +291,7 @@ export default function AppointmentPage() {
 
         {/* Floating Action Button (FAB) for fast one-hand tap */}
         {canCreate && (
-          <View style={styles.fabWrap} pointerEvents="box-none">
+          <View style={[styles.fabWrap, { bottom: Math.max(insets.bottom + 14, 22) }]} pointerEvents="box-none">
             <TouchableOpacity
               style={styles.fabBtn}
               activeOpacity={0.88}

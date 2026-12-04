@@ -13,12 +13,25 @@ import {
   Platform,
   Animated,
   KeyboardAvoidingView,
+  FlatList,
+  Keyboard,
 } from 'react-native';
 import { Feather } from '@expo/vector-icons';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Country, State, City } from 'country-state-city';
 import { useTheme } from '../../../hooks/useTheme';
 import { Brand } from '../../../constants/theme';
 import { useBottomSheetDismiss } from '../../../hooks/useBottomSheetDismiss';
 import { useKeyboardOffset } from '../../../hooks/useKeyboardOffset';
+import {
+  adminEmployeeService,
+  AdminDepartment,
+} from '../../../services/adminEmployeeService';
+import {
+  adminClientService,
+  CLIENT_TYPE_OPTIONS,
+  formatClientTypeLabel,
+} from '../clients/adminClientService';
 import {
   AdminUser,
   CreateUserPayload,
@@ -29,6 +42,29 @@ import {
   adminUserService,
 } from './adminUserService';
 import { hapticFeedback } from '../../../utils/haptics';
+
+type NewProfilePickerKind =
+  | 'department'
+  | 'clientType'
+  | 'country'
+  | 'state'
+  | 'city'
+  | null;
+
+interface PickerOption {
+  label: string;
+  value: string;
+  subtitle?: string;
+}
+
+const ALL_COUNTRIES = Country.getAllCountries();
+
+const getProfileRoleType = (roleName: string = ''): 'employee' | 'client' | 'other' => {
+  const lower = roleName.toLowerCase();
+  if (lower.includes('staff') || lower.includes('employee')) return 'employee';
+  if (lower.includes('client') || lower.includes('consumer')) return 'client';
+  return 'other';
+};
 
 export interface UserFormModalProps {
   visible: boolean;
@@ -50,6 +86,7 @@ export const UserFormModal: React.FC<UserFormModalProps> = ({
   onSuccess,
 }) => {
   const { isDark } = useTheme();
+  const insets = useSafeAreaInsets();
   const isEdit = !!user;
 
   // Segmented Tab: Link Existing Profile vs Create New Profile
@@ -67,10 +104,21 @@ export const UserFormModal: React.FC<UserFormModalProps> = ({
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const [dropdownSearch, setDropdownSearch] = useState('');
 
-  // New Profile Extra Fields (when creating brand new profile)
+  // New Profile Extra Fields (when creating brand new profile — matching Portal)
   const [companyName, setCompanyName] = useState('');
+  const [phoneNumber, setPhoneNumber] = useState('');
+  const [phoneError, setPhoneError] = useState('');
   const [designation, setDesignation] = useState('');
-  const [department, setDepartment] = useState('');
+  const [departmentId, setDepartmentId] = useState('');
+  const [departments, setDepartments] = useState<AdminDepartment[]>([]);
+  const [clientType, setClientType] = useState('INDIVIDUAL');
+  const [countryName, setCountryName] = useState('');
+  const [countryCode, setCountryCode] = useState('');
+  const [stateName, setStateName] = useState('');
+  const [stateCode, setStateCode] = useState('');
+  const [cityName, setCityName] = useState('');
+  const [activePicker, setActivePicker] = useState<NewProfilePickerKind>(null);
+  const [pickerSearch, setPickerSearch] = useState('');
 
   // Identity Details
   const [firstName, setFirstName] = useState('');
@@ -78,6 +126,7 @@ export const UserFormModal: React.FC<UserFormModalProps> = ({
 
   // Access Credentials
   const [username, setUsername] = useState('');
+  const [usernameEditedManually, setUsernameEditedManually] = useState(false);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -119,11 +168,13 @@ export const UserFormModal: React.FC<UserFormModalProps> = ({
     Promise.all([
       adminUserService.fetchLinkableEmployees(apiUrl, token),
       adminUserService.fetchLinkableClients(apiUrl, token),
+      adminEmployeeService.getDepartments(apiUrl, token),
     ])
-      .then(([empList, clientList]) => {
+      .then(([empList, clientList, deptList]) => {
         if (mounted) {
           setEmployees(empList);
           setClients(clientList);
+          setDepartments(deptList);
         }
       })
       .catch((err) => {
@@ -145,7 +196,11 @@ export const UserFormModal: React.FC<UserFormModalProps> = ({
     setErrorMsg('');
     setDropdownOpen(false);
     setDropdownSearch('');
+    setActivePicker(null);
+    setPickerSearch('');
+    setPhoneError('');
     setShowPassword(false);
+    setUsernameEditedManually(false);
 
     if (user) {
       // Edit mode
@@ -183,20 +238,99 @@ export const UserFormModal: React.FC<UserFormModalProps> = ({
       setFirstName('');
       setLastName('');
       setCompanyName('');
+      setPhoneNumber('');
       setDesignation('');
-      setDepartment('');
+      setDepartmentId('');
+      setClientType('INDIVIDUAL');
+      setCountryName('');
+      setCountryCode('');
+      setStateName('');
+      setStateCode('');
+      setCityName('');
       setSelectedEmployeeId('');
       setSelectedClientId('');
       setIsCreatingNewProfile(false);
       setLinkType('employee');
 
-      // Default role to Employee if available
+      // Default role matching profile type (Employee)
       const empRole = availableRoles.find(
-        (r) => r.name.toLowerCase() === 'employee' || r.name.toLowerCase() === 'staff'
+        (r) => getProfileRoleType(r.name) === 'employee'
       );
       setSelectedRoles(empRole ? [empRole.name] : []);
     }
   }, [visible, user, availableRoles]);
+
+  // Auto-sync username when typing New Profile fields (matching Portal)
+  useEffect(() => {
+    if (isEdit || !isCreatingNewProfile || usernameEditedManually) return;
+    if (linkType === 'employee') {
+      const base = firstName.toLowerCase().replace(/\s/g, '');
+      const suff = lastName.trim()
+        ? `.${lastName.toLowerCase().replace(/\s/g, '')}`
+        : '';
+      setUsername(`${base}${suff}`);
+    } else {
+      const base = companyName.trim()
+        ? companyName.trim().replace(/\s+/g, '.').toLowerCase()
+        : firstName.trim().toLowerCase().replace(/\s+/g, '.');
+      setUsername(base);
+    }
+  }, [
+    isEdit,
+    isCreatingNewProfile,
+    usernameEditedManually,
+    linkType,
+    firstName,
+    lastName,
+    companyName,
+  ]);
+
+  // Auto-locked role matching current profile type in Create mode
+  const lockedRoleName = useMemo(() => {
+    if (isEdit) return '';
+    const match = availableRoles.find((r) => getProfileRoleType(r.name) === linkType);
+    return match ? match.name : '';
+  }, [isEdit, availableRoles, linkType]);
+
+  // Switch profile type ('employee' | 'client') cleanly
+  const handleSelectProfileType = (nextType: 'employee' | 'client') => {
+    hapticFeedback.selection();
+    setLinkType(nextType);
+    setDropdownOpen(false);
+    setActivePicker(null);
+    if (!isEdit) {
+      setSelectedEmployeeId('');
+      setSelectedClientId('');
+      setUsernameEditedManually(false);
+      const prevOppositeType = nextType === 'employee' ? 'client' : 'employee';
+      const targetRole = availableRoles.find(
+        (r) => getProfileRoleType(r.name) === nextType
+      );
+      setSelectedRoles((prev) => {
+        const filtered = prev.filter(
+          (r) => getProfileRoleType(r) !== prevOppositeType
+        );
+        if (
+          targetRole &&
+          !filtered.some((r) => r.toLowerCase() === targetRole.name.toLowerCase())
+        ) {
+          return [...filtered, targetRole.name];
+        }
+        return filtered;
+      });
+    }
+  };
+
+  // Phone validation handler (10 digits, matching Portal)
+  const handlePhoneChange = (val: string) => {
+    const numericVal = val.replace(/\D/g, '').slice(0, 10);
+    setPhoneNumber(numericVal);
+    if (numericVal.length > 0 && numericVal.length !== 10) {
+      setPhoneError('Must be exactly 10 digits');
+    } else {
+      setPhoneError('');
+    }
+  };
 
   // Selected Employee object
   const selectedEmployee = useMemo(() => {
@@ -207,6 +341,119 @@ export const UserFormModal: React.FC<UserFormModalProps> = ({
   const selectedClient = useMemo(() => {
     return clients.find((c) => c.id === selectedClientId) || null;
   }, [clients, selectedClientId]);
+
+  // Selected Department & Location lists for New Profile
+  const selectedDepartment = useMemo(() => {
+    return departments.find((d) => d.id === departmentId) || null;
+  }, [departments, departmentId]);
+
+  const statesList = useMemo(
+    () => (countryCode ? State.getStatesOfCountry(countryCode) : []),
+    [countryCode]
+  );
+
+  const citiesList = useMemo(
+    () =>
+      countryCode && stateCode
+        ? City.getCitiesOfState(countryCode, stateCode)
+        : [],
+    [countryCode, stateCode]
+  );
+
+  const pickerTitle =
+    activePicker === 'department'
+      ? 'Select Department'
+      : activePicker === 'clientType'
+        ? 'Select Client Type'
+        : activePicker === 'country'
+          ? 'Select Country'
+          : activePicker === 'state'
+            ? 'Select State / Province'
+            : activePicker === 'city'
+              ? 'Select City'
+              : '';
+
+  const pickerOptions = useMemo<PickerOption[]>(() => {
+    const q = pickerSearch.trim().toLowerCase();
+    let items: PickerOption[] = [];
+
+    if (activePicker === 'department') {
+      items = departments.map((d) => ({
+        label: d.name,
+        value: d.id,
+      }));
+    } else if (activePicker === 'clientType') {
+      items = CLIENT_TYPE_OPTIONS.map((t) => ({
+        label: formatClientTypeLabel(t),
+        value: t,
+      }));
+    } else if (activePicker === 'country') {
+      items = ALL_COUNTRIES.map((c) => ({
+        label: c.name,
+        value: c.isoCode,
+        subtitle: c.phonecode ? `+${c.phonecode}` : undefined,
+      }));
+    } else if (activePicker === 'state') {
+      items = statesList.map((s) => ({
+        label: s.name,
+        value: s.isoCode,
+      }));
+    } else if (activePicker === 'city') {
+      items = citiesList.map((c) => ({
+        label: c.name,
+        value: c.name,
+      }));
+    }
+
+    if (!q) return items;
+    return items.filter(
+      (it) =>
+        it.label.toLowerCase().includes(q) ||
+        it.value.toLowerCase().includes(q) ||
+        (it.subtitle || '').toLowerCase().includes(q)
+    );
+  }, [activePicker, pickerSearch, departments, statesList, citiesList]);
+
+  const openFullPicker = (kind: Exclude<NewProfilePickerKind, null>) => {
+    if (kind === 'state' && !countryCode) {
+      setErrorMsg('Please select a Country first.');
+      hapticFeedback.error();
+      return;
+    }
+    if (kind === 'city' && (!countryCode || !stateCode)) {
+      setErrorMsg('Please select a State first.');
+      hapticFeedback.error();
+      return;
+    }
+    hapticFeedback.selection();
+    Keyboard.dismiss();
+    setErrorMsg('');
+    setPickerSearch('');
+    setActivePicker(kind);
+  };
+
+  const handleSelectPickerOption = (item: PickerOption) => {
+    hapticFeedback.selection();
+    if (activePicker === 'department') {
+      setDepartmentId(item.value);
+    } else if (activePicker === 'clientType') {
+      setClientType(item.value);
+    } else if (activePicker === 'country') {
+      setCountryName(item.label);
+      setCountryCode(item.value);
+      setStateName('');
+      setStateCode('');
+      setCityName('');
+    } else if (activePicker === 'state') {
+      setStateName(item.label);
+      setStateCode(item.value);
+      setCityName('');
+    } else if (activePicker === 'city') {
+      setCityName(item.label);
+    }
+    setActivePicker(null);
+    setPickerSearch('');
+  };
 
   // Filtered dropdown list
   const filteredEmployees = useMemo(() => {
@@ -290,6 +537,13 @@ export const UserFormModal: React.FC<UserFormModalProps> = ({
 
   // Toggle role selection
   const handleToggleRole = (roleName: string) => {
+    if (
+      !isEdit &&
+      lockedRoleName &&
+      roleName.toLowerCase() === lockedRoleName.toLowerCase()
+    ) {
+      return;
+    }
     hapticFeedback.selection();
     setSelectedRoles((prev) => {
       const exists = prev.some((r) => r.toLowerCase() === roleName.toLowerCase());
@@ -307,7 +561,47 @@ export const UserFormModal: React.FC<UserFormModalProps> = ({
 
     setErrorMsg('');
 
-    // Validation
+    // Profile validation first when creating user
+    if (!isEdit) {
+      if (isCreatingNewProfile) {
+        if (!firstName.trim()) {
+          setErrorMsg('First Name is required to create a new profile.');
+          hapticFeedback.error();
+          return;
+        }
+        if (!lastName.trim()) {
+          setErrorMsg('Last Name is required to create a new profile.');
+          hapticFeedback.error();
+          return;
+        }
+        if (!/^\d{10}$/.test(phoneNumber)) {
+          setPhoneError('Must be exactly 10 digits');
+          setErrorMsg('Invalid 10-digit Phone Number.');
+          hapticFeedback.error();
+          return;
+        }
+        if (linkType === 'client') {
+          if (!countryName.trim() || !stateName.trim() || !cityName.trim()) {
+            setErrorMsg('Country, State, and City are required to create a new Client.');
+            hapticFeedback.error();
+            return;
+          }
+        }
+      } else {
+        if (linkType === 'employee' && !selectedEmployeeId) {
+          setErrorMsg('Please select an employee profile.');
+          hapticFeedback.error();
+          return;
+        }
+        if (linkType === 'client' && !selectedClientId) {
+          setErrorMsg('Please select a client profile.');
+          hapticFeedback.error();
+          return;
+        }
+      }
+    }
+
+    // Credentials & Role Validation
     if (!username.trim()) {
       setErrorMsg('System username is required.');
       hapticFeedback.error();
@@ -347,6 +641,37 @@ export const UserFormModal: React.FC<UserFormModalProps> = ({
 
         await adminUserService.updateUser(apiUrl, token, user.id, updatePayload);
       } else {
+        let finalEmployeeId =
+          !isCreatingNewProfile && linkType === 'employee' ? selectedEmployeeId : undefined;
+        let finalClientId =
+          !isCreatingNewProfile && linkType === 'client' ? selectedClientId : undefined;
+
+        if (isCreatingNewProfile && linkType === 'employee') {
+          const createdEmployee = await adminEmployeeService.createEmployee(apiUrl, token, {
+            firstName: firstName.trim(),
+            lastName: lastName.trim(),
+            phoneNumber,
+            dateOfJoining: new Date().toISOString(),
+            designation: designation.trim() || undefined,
+            departmentId: departmentId || undefined,
+          });
+          finalEmployeeId = createdEmployee.id;
+        } else if (isCreatingNewProfile && linkType === 'client') {
+          const createdClient = await adminClientService.createClient(apiUrl, token, {
+            firstName: firstName.trim(),
+            lastName: lastName.trim(),
+            companyName: companyName.trim() || undefined,
+            clientType: clientType || 'INDIVIDUAL',
+            emailId: email.trim(),
+            phoneNumber,
+            city: cityName.trim(),
+            state: stateName.trim(),
+            country: countryName.trim(),
+            clientStatus: 'ACTIVE',
+          });
+          finalClientId = createdClient.id;
+        }
+
         const createPayload: CreateUserPayload = {
           username: username.trim(),
           email: email.trim(),
@@ -354,8 +679,8 @@ export const UserFormModal: React.FC<UserFormModalProps> = ({
           firstName: firstName.trim() || undefined,
           lastName: lastName.trim() || undefined,
           roles: selectedRoles,
-          employeeId: !isCreatingNewProfile && linkType === 'employee' ? selectedEmployeeId : undefined,
-          clientId: !isCreatingNewProfile && linkType === 'client' ? selectedClientId : undefined,
+          employeeId: finalEmployeeId,
+          clientId: finalClientId,
         };
 
         await adminUserService.createUser(apiUrl, token, createPayload);
@@ -374,98 +699,121 @@ export const UserFormModal: React.FC<UserFormModalProps> = ({
 
   if (!visible) return null;
 
+  const linkedEntityText = user?.employee
+    ? `Staff • ${user.employee.firstName} ${user.employee.lastName}`
+    : user?.client
+      ? `Client • ${user.client.companyName || user.client.name}`
+      : 'Standalone System Account';
+
   return (
-    <Modal visible={visible} transparent animationType="none" onRequestClose={closeWithAnimation}>
-      <KeyboardAvoidingView
-        style={styles.modalOverlay}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      >
-        <TouchableOpacity style={StyleSheet.absoluteFill} activeOpacity={1} onPress={handleBackdropPress} />
+    <Modal
+      visible={visible}
+      transparent
+      animationType="none"
+      onRequestClose={() => {
+        if (activePicker) {
+          setActivePicker(null);
+        } else if (dropdownOpen) {
+          setDropdownOpen(false);
+        } else {
+          closeWithAnimation();
+        }
+      }}
+      statusBarTranslucent
+    >
+      <View style={styles.overlay}>
+        <TouchableOpacity
+          style={styles.backdrop}
+          activeOpacity={1}
+          onPress={handleBackdropPress}
+        />
 
         <Animated.View
           style={[
-            styles.sheetContainer,
+            styles.sheet,
             {
-              backgroundColor: isDark ? '#141414' : '#ffffff',
+              backgroundColor: isDark ? '#0f0f0f' : '#ffffff',
               transform: [{ translateY }],
             },
           ]}
-          onLayout={handleContainerLayout}
-          {...panResponder.panHandlers}
         >
-          {/* Top Pill Handle */}
-          <View style={styles.handleContainer}>
-            <View style={[styles.handleBar, { backgroundColor: isDark ? '#333333' : '#d1d5db' }]} />
-          </View>
-
-          {/* Modal Header matching Screenshot 1 */}
-          <View style={[styles.headerRow, { borderBottomColor: isDark ? '#262626' : '#f3f4f6' }]}>
-            <View style={styles.headerLeft}>
-              <Text style={[styles.modalTitle, { color: isDark ? '#ffffff' : '#0f172a' }]}>
-                {isEdit ? 'Edit System User' : 'Create System User'}
-              </Text>
-              <Text style={[styles.modalSubtitle, { color: isDark ? '#9ca3af' : '#64748b' }]}>
-                STEP 1: LINK PROFILE • STEP 2: SET CREDENTIALS
-              </Text>
-            </View>
-
-            <TouchableOpacity
-              onPress={closeWithAnimation}
-              hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-              style={[styles.closeBtn, { backgroundColor: isDark ? '#1f1f1f' : '#f1f5f9' }]}
-            >
-              <Feather name="x" size={18} color={isDark ? '#9ca3af' : '#64748b'} />
-            </TouchableOpacity>
-          </View>
-
-          {/* Scrollable Content */}
-          <ScrollView
-            ref={scrollViewRef}
-            style={styles.scrollArea}
-            contentContainerStyle={[styles.scrollContent, { paddingBottom: 240 + androidPaddingBottom }]}
-            onScroll={handleScroll}
-            onScrollEndDrag={handleScrollEndDrag}
-            scrollEventThrottle={16}
-            showsVerticalScrollIndicator={false}
-            keyboardShouldPersistTaps="handled"
+          <KeyboardAvoidingView
+            behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+            style={styles.flexSheet}
           >
-            {/* Error Banner */}
-            {errorMsg ? (
+            {/* Drag Handle */}
+            <View {...panResponder.panHandlers} style={styles.handleZone}>
               <View
                 style={[
-                  styles.alertBanner,
-                  {
-                    backgroundColor: isDark ? 'rgba(239, 68, 68, 0.12)' : '#fef2f2',
-                    borderColor: '#ef4444',
-                  },
+                  styles.handleBar,
+                  { backgroundColor: isDark ? '#333333' : '#cbd5e1' },
+                ]}
+              />
+            </View>
+
+            {/* Standard Admin Modal Header */}
+            <View
+              style={[
+                styles.header,
+                { borderBottomColor: isDark ? '#262626' : '#f1f5f9' },
+              ]}
+            >
+              <View style={styles.headerTitleCol}>
+                <Text
+                  style={[
+                    styles.headerTitle,
+                    { color: isDark ? '#ffffff' : '#0f172a' },
+                  ]}
+                >
+                  {isEdit ? 'Edit User Account' : 'Add New User'}
+                </Text>
+                <Text
+                  style={[
+                    styles.headerSubtitle,
+                    { color: isDark ? '#a3a3a3' : '#64748b' },
+                  ]}
+                  numberOfLines={1}
+                >
+                  {isEdit
+                    ? `@${user?.username || 'user'} • Update identity, credentials & roles`
+                    : 'Register a system login & assign role permissions'}
+                </Text>
+              </View>
+
+              <TouchableOpacity
+                onPress={closeWithAnimation}
+                hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+                style={[
+                  styles.closeBtn,
+                  { backgroundColor: isDark ? '#1a1a1a' : '#f1f5f9' },
                 ]}
               >
-                <Feather name="alert-circle" size={16} color="#ef4444" />
-                <Text style={[styles.alertText, { color: '#ef4444' }]}>{errorMsg}</Text>
-              </View>
-            ) : null}
+                <Feather
+                  name="x"
+                  size={18}
+                  color={isDark ? '#d4d4d4' : '#475569'}
+                />
+              </TouchableOpacity>
+            </View>
 
-            {/* STEP 1: LINK PROFILE - Segmented Tabs (Create Mode) */}
+            {/* Underline Tab Bar (Create Mode) matching AdminClientFormModal */}
             {!isEdit && (
               <View
                 style={[
-                  styles.segmentedWrapper,
+                  styles.tabBar,
                   {
-                    backgroundColor: isDark ? '#1f1f1f' : '#f1f5f9',
-                    borderColor: isDark ? '#333333' : '#e2e8f0',
+                    backgroundColor: isDark ? '#141414' : '#f8fafc',
+                    borderBottomColor: isDark ? '#262626' : '#e2e8f0',
                   },
                 ]}
               >
                 <TouchableOpacity
                   style={[
-                    styles.segmentedTab,
-                    !isCreatingNewProfile && [
-                      styles.segmentedTabActive,
-                      {
-                        backgroundColor: isDark ? '#262626' : '#ffffff',
-                        shadowColor: '#000',
-                      },
-                    ],
+                    styles.tabBtn,
+                    !isCreatingNewProfile && styles.tabBtnActive,
+                    !isCreatingNewProfile && {
+                      borderBottomColor: Brand.orange,
+                    },
                   ]}
                   activeOpacity={0.8}
                   onPress={() => {
@@ -473,31 +821,40 @@ export const UserFormModal: React.FC<UserFormModalProps> = ({
                     setIsCreatingNewProfile(false);
                   }}
                 >
+                  <Feather
+                    name="link"
+                    size={13}
+                    color={
+                      !isCreatingNewProfile
+                        ? Brand.orange
+                        : isDark
+                          ? '#a3a3a3'
+                          : '#64748b'
+                    }
+                  />
                   <Text
                     style={[
-                      styles.segmentedTabText,
+                      styles.tabBtnText,
                       {
                         color: !isCreatingNewProfile
-                          ? (isDark ? '#ffffff' : '#0f172a')
-                          : (isDark ? '#9ca3af' : '#64748b'),
-                        fontWeight: !isCreatingNewProfile ? '700' : '600',
+                          ? Brand.orange
+                          : isDark
+                            ? '#a3a3a3'
+                            : '#64748b',
                       },
                     ]}
                   >
-                    LINK EXISTING PROFILE
+                    Link Existing
                   </Text>
                 </TouchableOpacity>
 
                 <TouchableOpacity
                   style={[
-                    styles.segmentedTab,
-                    isCreatingNewProfile && [
-                      styles.segmentedTabActive,
-                      {
-                        backgroundColor: isDark ? '#262626' : '#ffffff',
-                        shadowColor: '#000',
-                      },
-                    ],
+                    styles.tabBtn,
+                    isCreatingNewProfile && styles.tabBtnActive,
+                    isCreatingNewProfile && {
+                      borderBottomColor: Brand.orange,
+                    },
                   ]}
                   activeOpacity={0.8}
                   onPress={() => {
@@ -505,25 +862,107 @@ export const UserFormModal: React.FC<UserFormModalProps> = ({
                     setIsCreatingNewProfile(true);
                   }}
                 >
+                  <Feather
+                    name="user-plus"
+                    size={13}
+                    color={
+                      isCreatingNewProfile
+                        ? Brand.orange
+                        : isDark
+                          ? '#a3a3a3'
+                          : '#64748b'
+                    }
+                  />
                   <Text
                     style={[
-                      styles.segmentedTabText,
+                      styles.tabBtnText,
                       {
                         color: isCreatingNewProfile
-                          ? (isDark ? '#ffffff' : '#0f172a')
-                          : (isDark ? '#9ca3af' : '#64748b'),
-                        fontWeight: isCreatingNewProfile ? '700' : '600',
+                          ? Brand.orange
+                          : isDark
+                            ? '#a3a3a3'
+                            : '#64748b',
                       },
                     ]}
                   >
-                    CREATE NEW PROFILE
+                    New Profile
                   </Text>
                 </TouchableOpacity>
               </View>
             )}
 
-            {/* Profile Type Big Cards (EMPLOYEE vs CLIENT) matching Screenshot 1 */}
-            <View style={styles.cardsRow}>
+            {/* Error Banner */}
+            {errorMsg ? (
+              <View
+                style={[
+                  styles.alertBanner,
+                  {
+                    backgroundColor: isDark
+                      ? 'rgba(239, 68, 68, 0.14)'
+                      : '#fef2f2',
+                    borderColor: isDark
+                      ? 'rgba(239, 68, 68, 0.35)'
+                      : '#fecaca',
+                  },
+                ]}
+              >
+                <Feather name="alert-circle" size={14} color="#ef4444" />
+                <Text style={styles.alertText}>{errorMsg}</Text>
+              </View>
+            ) : null}
+
+            {/* Scrollable Form Content */}
+            <ScrollView
+              ref={scrollViewRef}
+              onLayout={handleContainerLayout}
+              style={styles.flexSheet}
+              contentContainerStyle={[
+                styles.scrollContent,
+                { paddingBottom: 180 + androidPaddingBottom },
+              ]}
+              onScroll={handleScroll}
+              onScrollEndDrag={handleScrollEndDrag}
+              scrollEventThrottle={16}
+              showsVerticalScrollIndicator={false}
+              keyboardShouldPersistTaps="handled"
+            >
+              {/* Edit Mode: Compact Linked Profile Summary Strip */}
+              {isEdit && (
+                <View
+                  style={[
+                    styles.linkedSummaryPill,
+                    {
+                      backgroundColor: isDark ? '#141414' : '#f8fafc',
+                      borderColor: isDark ? '#262626' : '#e2e8f0',
+                    },
+                  ]}
+                >
+                  <Feather
+                    name={
+                      user?.employee
+                        ? 'users'
+                        : user?.client
+                          ? 'briefcase'
+                          : 'shield'
+                    }
+                    size={14}
+                    color={Brand.orange}
+                  />
+                  <Text
+                    style={[
+                      styles.linkedSummaryText,
+                      { color: isDark ? '#e5e5e5' : '#334155' },
+                    ]}
+                    numberOfLines={1}
+                  >
+                    {linkedEntityText}
+                  </Text>
+                </View>
+              )}
+
+              {/* Create Mode: Profile Type Cards (Employee vs Client) */}
+              {!isEdit && (
+                <View style={styles.cardsRow}>
               {/* EMPLOYEE CARD */}
               <TouchableOpacity
                 style={[
@@ -538,11 +977,7 @@ export const UserFormModal: React.FC<UserFormModalProps> = ({
                   },
                 ]}
                 activeOpacity={0.75}
-                onPress={() => {
-                  hapticFeedback.selection();
-                  setLinkType('employee');
-                  setDropdownOpen(false);
-                }}
+                onPress={() => handleSelectProfileType('employee')}
                 disabled={isEdit}
               >
                 <View
@@ -599,11 +1034,7 @@ export const UserFormModal: React.FC<UserFormModalProps> = ({
                   },
                 ]}
                 activeOpacity={0.75}
-                onPress={() => {
-                  hapticFeedback.selection();
-                  setLinkType('client');
-                  setDropdownOpen(false);
-                }}
+                onPress={() => handleSelectProfileType('client')}
                 disabled={isEdit}
               >
                 <View
@@ -645,9 +1076,10 @@ export const UserFormModal: React.FC<UserFormModalProps> = ({
                   <Feather name="check" size={16} color="#10b981" />
                 )}
               </TouchableOpacity>
-            </View>
+              </View>
+              )}
 
-            {/* SCENARIO A: LINK EXISTING PROFILE DROPDOWN */}
+              {/* SCENARIO A: LINK EXISTING PROFILE DROPDOWN */}
             {!isCreatingNewProfile && !isEdit && (
               <View style={styles.dropdownSection}>
                 <Text style={[styles.inputLabel, { color: isDark ? '#9ca3af' : '#475569' }]}>
@@ -862,7 +1294,7 @@ export const UserFormModal: React.FC<UserFormModalProps> = ({
               </View>
             )}
 
-            {/* SCENARIO B: CREATE NEW PROFILE FIELDS */}
+            {/* SCENARIO B: CREATE NEW PROFILE FIELDS (Matching Portal) */}
             {isCreatingNewProfile && !isEdit && (
               <View style={styles.newProfileBox}>
                 {linkType === 'client' && (
@@ -891,8 +1323,329 @@ export const UserFormModal: React.FC<UserFormModalProps> = ({
                   </View>
                 )}
 
+                {/* First Name & Last Name */}
+                <View style={styles.formRow}>
+                  <View style={[styles.inputGroup, { flex: 1 }]}>
+                    <Text style={[styles.inputLabel, { color: isDark ? '#9ca3af' : '#475569' }]}>
+                      FIRST NAME <Text style={{ color: '#ef4444' }}>*</Text>
+                    </Text>
+                    <View
+                      style={[
+                        styles.inputWithIcon,
+                        {
+                          backgroundColor: isDark ? '#1a1a1a' : '#ffffff',
+                          borderColor: isDark ? '#333333' : '#e2e8f0',
+                        },
+                      ]}
+                    >
+                      <Feather name="user" size={15} color={isDark ? '#9ca3af' : '#64748b'} />
+                      <TextInput
+                        style={[styles.inputField, { color: isDark ? '#ffffff' : '#0f172a' }]}
+                        placeholder="First name"
+                        placeholderTextColor={isDark ? '#6b7280' : '#94a3b8'}
+                        value={firstName}
+                        onChangeText={setFirstName}
+                      />
+                    </View>
+                  </View>
+
+                  <View style={[styles.inputGroup, { flex: 1 }]}>
+                    <Text style={[styles.inputLabel, { color: isDark ? '#9ca3af' : '#475569' }]}>
+                      LAST NAME <Text style={{ color: '#ef4444' }}>*</Text>
+                    </Text>
+                    <View
+                      style={[
+                        styles.inputWithIcon,
+                        {
+                          backgroundColor: isDark ? '#1a1a1a' : '#ffffff',
+                          borderColor: isDark ? '#333333' : '#e2e8f0',
+                        },
+                      ]}
+                    >
+                      <Feather name="user" size={15} color={isDark ? '#9ca3af' : '#64748b'} />
+                      <TextInput
+                        style={[styles.inputField, { color: isDark ? '#ffffff' : '#0f172a' }]}
+                        placeholder="Last name"
+                        placeholderTextColor={isDark ? '#6b7280' : '#94a3b8'}
+                        value={lastName}
+                        onChangeText={setLastName}
+                      />
+                    </View>
+                  </View>
+                </View>
+
+                {/* Phone Number */}
+                <View style={styles.inputGroup}>
+                  <Text style={[styles.inputLabel, { color: isDark ? '#9ca3af' : '#475569' }]}>
+                    PHONE NUMBER <Text style={{ color: '#ef4444' }}>*</Text>
+                  </Text>
+                  <View
+                    style={[
+                      styles.inputWithIcon,
+                      {
+                        backgroundColor: isDark ? '#1a1a1a' : '#ffffff',
+                        borderColor: phoneError
+                          ? '#ef4444'
+                          : isDark
+                            ? '#333333'
+                            : '#e2e8f0',
+                      },
+                    ]}
+                  >
+                    <Feather name="phone" size={15} color={isDark ? '#9ca3af' : '#64748b'} />
+                    <TextInput
+                      style={[styles.inputField, { color: isDark ? '#ffffff' : '#0f172a' }]}
+                      placeholder="10-digit mobile number"
+                      placeholderTextColor={isDark ? '#6b7280' : '#94a3b8'}
+                      value={phoneNumber}
+                      onChangeText={handlePhoneChange}
+                      keyboardType="phone-pad"
+                      maxLength={10}
+                    />
+                  </View>
+                  {phoneError ? (
+                    <Text style={styles.inlineErrorText}>{phoneError}</Text>
+                  ) : null}
+                </View>
+
+                {linkType === 'client' && (
+                  <>
+                    <View style={styles.formRow}>
+                      <View style={[styles.inputGroup, { flex: 1 }]}>
+                        <Text style={[styles.inputLabel, { color: isDark ? '#9ca3af' : '#475569' }]}>
+                          CLIENT TYPE
+                        </Text>
+                        <TouchableOpacity
+                          style={[
+                            styles.inputWithIcon,
+                            {
+                              backgroundColor: isDark ? '#1a1a1a' : '#ffffff',
+                              borderColor:
+                                activePicker === 'clientType'
+                                  ? Brand.orange
+                                  : isDark
+                                    ? '#333333'
+                                    : '#e2e8f0',
+                            },
+                          ]}
+                          activeOpacity={0.75}
+                          onPress={() => openFullPicker('clientType')}
+                        >
+                          <Text
+                            style={[
+                              styles.selectTriggerText,
+                              {
+                                color: isDark ? '#ffffff' : '#0f172a',
+                                fontWeight: '600',
+                              },
+                            ]}
+                            numberOfLines={1}
+                          >
+                            {formatClientTypeLabel(clientType)}
+                          </Text>
+                          <Feather
+                            name="chevron-down"
+                            size={15}
+                            color={isDark ? '#9ca3af' : '#64748b'}
+                          />
+                        </TouchableOpacity>
+                      </View>
+
+                      <View style={[styles.inputGroup, { flex: 1 }]}>
+                        <Text style={[styles.inputLabel, { color: isDark ? '#9ca3af' : '#475569' }]}>
+                          COUNTRY <Text style={{ color: '#ef4444' }}>*</Text>
+                        </Text>
+                        <TouchableOpacity
+                          style={[
+                            styles.inputWithIcon,
+                            {
+                              backgroundColor: isDark ? '#1a1a1a' : '#ffffff',
+                              borderColor:
+                                activePicker === 'country'
+                                  ? Brand.orange
+                                  : isDark
+                                    ? '#333333'
+                                    : '#e2e8f0',
+                            },
+                          ]}
+                          activeOpacity={0.75}
+                          onPress={() => openFullPicker('country')}
+                        >
+                          <Feather name="map-pin" size={15} color={isDark ? '#9ca3af' : '#64748b'} />
+                          <Text
+                            style={[
+                              styles.selectTriggerText,
+                              {
+                                color: countryName
+                                  ? isDark
+                                    ? '#ffffff'
+                                    : '#0f172a'
+                                  : isDark
+                                    ? '#6b7280'
+                                    : '#94a3b8',
+                                fontWeight: countryName ? '600' : '400',
+                              },
+                            ]}
+                            numberOfLines={1}
+                          >
+                            {countryName || 'Select Country'}
+                          </Text>
+                          <Feather
+                            name="chevron-down"
+                            size={15}
+                            color={isDark ? '#9ca3af' : '#64748b'}
+                          />
+                        </TouchableOpacity>
+                      </View>
+                    </View>
+
+                    <View style={styles.formRow}>
+                      <View style={[styles.inputGroup, { flex: 1 }]}>
+                        <Text style={[styles.inputLabel, { color: isDark ? '#9ca3af' : '#475569' }]}>
+                          STATE <Text style={{ color: '#ef4444' }}>*</Text>
+                        </Text>
+                        <TouchableOpacity
+                          style={[
+                            styles.inputWithIcon,
+                            {
+                              backgroundColor: isDark ? '#1a1a1a' : '#ffffff',
+                              borderColor:
+                                activePicker === 'state'
+                                  ? Brand.orange
+                                  : isDark
+                                    ? '#333333'
+                                    : '#e2e8f0',
+                            },
+                          ]}
+                          activeOpacity={0.75}
+                          onPress={() => openFullPicker('state')}
+                        >
+                          <Feather name="map-pin" size={15} color={isDark ? '#9ca3af' : '#64748b'} />
+                          <Text
+                            style={[
+                              styles.selectTriggerText,
+                              {
+                                color: stateName
+                                  ? isDark
+                                    ? '#ffffff'
+                                    : '#0f172a'
+                                  : isDark
+                                    ? '#6b7280'
+                                    : '#94a3b8',
+                                fontWeight: stateName ? '600' : '400',
+                              },
+                            ]}
+                            numberOfLines={1}
+                          >
+                            {stateName || 'Select State'}
+                          </Text>
+                          <Feather
+                            name="chevron-down"
+                            size={15}
+                            color={isDark ? '#9ca3af' : '#64748b'}
+                          />
+                        </TouchableOpacity>
+                      </View>
+
+                      <View style={[styles.inputGroup, { flex: 1 }]}>
+                        <Text style={[styles.inputLabel, { color: isDark ? '#9ca3af' : '#475569' }]}>
+                          CITY <Text style={{ color: '#ef4444' }}>*</Text>
+                        </Text>
+                        <TouchableOpacity
+                          style={[
+                            styles.inputWithIcon,
+                            {
+                              backgroundColor: isDark ? '#1a1a1a' : '#ffffff',
+                              borderColor:
+                                activePicker === 'city'
+                                  ? Brand.orange
+                                  : isDark
+                                    ? '#333333'
+                                    : '#e2e8f0',
+                            },
+                          ]}
+                          activeOpacity={0.75}
+                          onPress={() => openFullPicker('city')}
+                        >
+                          <Feather name="map-pin" size={15} color={isDark ? '#9ca3af' : '#64748b'} />
+                          <Text
+                            style={[
+                              styles.selectTriggerText,
+                              {
+                                color: cityName
+                                  ? isDark
+                                    ? '#ffffff'
+                                    : '#0f172a'
+                                  : isDark
+                                    ? '#6b7280'
+                                    : '#94a3b8',
+                                fontWeight: cityName ? '600' : '400',
+                              },
+                            ]}
+                            numberOfLines={1}
+                          >
+                            {cityName || 'Select City'}
+                          </Text>
+                          <Feather
+                            name="chevron-down"
+                            size={15}
+                            color={isDark ? '#9ca3af' : '#64748b'}
+                          />
+                        </TouchableOpacity>
+                      </View>
+                    </View>
+                  </>
+                )}
+
                 {linkType === 'employee' && (
                   <View style={styles.formRow}>
+                    <View style={[styles.inputGroup, { flex: 1 }]}>
+                      <Text style={[styles.inputLabel, { color: isDark ? '#9ca3af' : '#475569' }]}>
+                        DEPARTMENT
+                      </Text>
+                      <TouchableOpacity
+                        style={[
+                          styles.inputWithIcon,
+                          {
+                            backgroundColor: isDark ? '#1a1a1a' : '#ffffff',
+                            borderColor:
+                              activePicker === 'department'
+                                ? Brand.orange
+                                : isDark
+                                  ? '#333333'
+                                  : '#e2e8f0',
+                          },
+                        ]}
+                        activeOpacity={0.75}
+                        onPress={() => openFullPicker('department')}
+                      >
+                        <Feather name="layers" size={16} color={isDark ? '#9ca3af' : '#64748b'} />
+                        <Text
+                          style={[
+                            styles.selectTriggerText,
+                            {
+                              color: selectedDepartment
+                                ? isDark
+                                  ? '#ffffff'
+                                  : '#0f172a'
+                                : isDark
+                                  ? '#6b7280'
+                                  : '#94a3b8',
+                              fontWeight: selectedDepartment ? '600' : '400',
+                            },
+                          ]}
+                          numberOfLines={1}
+                        >
+                          {selectedDepartment ? selectedDepartment.name : 'Select Dept'}
+                        </Text>
+                        <Feather
+                          name="chevron-down"
+                          size={15}
+                          color={isDark ? '#9ca3af' : '#64748b'}
+                        />
+                      </TouchableOpacity>
+                    </View>
+
                     <View style={[styles.inputGroup, { flex: 1 }]}>
                       <Text style={[styles.inputLabel, { color: isDark ? '#9ca3af' : '#475569' }]}>
                         DESIGNATION
@@ -909,34 +1662,10 @@ export const UserFormModal: React.FC<UserFormModalProps> = ({
                         <Feather name="award" size={16} color={isDark ? '#9ca3af' : '#64748b'} />
                         <TextInput
                           style={[styles.inputField, { color: isDark ? '#ffffff' : '#0f172a' }]}
-                          placeholder="e.g. Senior Associate"
+                          placeholder="e.g. Senior Dev"
                           placeholderTextColor={isDark ? '#6b7280' : '#94a3b8'}
                           value={designation}
                           onChangeText={setDesignation}
-                        />
-                      </View>
-                    </View>
-
-                    <View style={[styles.inputGroup, { flex: 1 }]}>
-                      <Text style={[styles.inputLabel, { color: isDark ? '#9ca3af' : '#475569' }]}>
-                        DEPARTMENT
-                      </Text>
-                      <View
-                        style={[
-                          styles.inputWithIcon,
-                          {
-                            backgroundColor: isDark ? '#1a1a1a' : '#ffffff',
-                            borderColor: isDark ? '#333333' : '#e2e8f0',
-                          },
-                        ]}
-                      >
-                        <Feather name="layers" size={16} color={isDark ? '#9ca3af' : '#64748b'} />
-                        <TextInput
-                          style={[styles.inputField, { color: isDark ? '#ffffff' : '#0f172a' }]}
-                          placeholder="e.g. Audit & Tax"
-                          placeholderTextColor={isDark ? '#6b7280' : '#94a3b8'}
-                          value={department}
-                          onChangeText={setDepartment}
                         />
                       </View>
                     </View>
@@ -1047,16 +1776,19 @@ export const UserFormModal: React.FC<UserFormModalProps> = ({
                     },
                   ]}
                 >
-                  <Feather name="briefcase" size={16} color={isDark ? '#6b7280' : '#94a3b8'} />
-                  <TextInput
-                    style={[styles.inputField, { color: isDark ? '#ffffff' : '#0f172a' }]}
-                    placeholder="Auto-generated or custom"
-                    placeholderTextColor={isDark ? '#6b7280' : '#94a3b8'}
-                    value={username}
-                    onChangeText={setUsername}
-                    autoCapitalize="none"
-                  />
-                </View>
+                    <Feather name="briefcase" size={16} color={isDark ? '#6b7280' : '#94a3b8'} />
+                    <TextInput
+                      style={[styles.inputField, { color: isDark ? '#ffffff' : '#0f172a' }]}
+                      placeholder="Auto-generated or custom"
+                      placeholderTextColor={isDark ? '#6b7280' : '#94a3b8'}
+                      value={username}
+                      onChangeText={(val) => {
+                        setUsernameEditedManually(true);
+                        setUsername(val);
+                      }}
+                      autoCapitalize="none"
+                    />
+                  </View>
               </View>
 
               {/* Login Email */}
@@ -1150,6 +1882,11 @@ export const UserFormModal: React.FC<UserFormModalProps> = ({
                   const isSelected = selectedRoles.some(
                     (r) => r.toLowerCase() === role.name.toLowerCase()
                   );
+                  const isLocked = Boolean(
+                    !isEdit &&
+                      lockedRoleName &&
+                      role.name.toLowerCase() === lockedRoleName.toLowerCase()
+                  );
                   return (
                     <TouchableOpacity
                       key={role.id || role.name}
@@ -1162,9 +1899,10 @@ export const UserFormModal: React.FC<UserFormModalProps> = ({
                           borderColor: isSelected
                             ? Brand.orange
                             : (isDark ? '#333333' : '#e2e8f0'),
+                          opacity: isLocked ? 0.88 : 1,
                         },
                       ]}
-                      activeOpacity={0.8}
+                      activeOpacity={isLocked ? 1 : 0.8}
                       onPress={() => handleToggleRole(role.name)}
                     >
                       <View
@@ -1196,6 +1934,11 @@ export const UserFormModal: React.FC<UserFormModalProps> = ({
                       >
                         {role.name}
                       </Text>
+                      {isLocked ? (
+                        <View style={styles.fixedBadge}>
+                          <Text style={styles.fixedBadgeText}>FIXED</Text>
+                        </View>
+                      ) : null}
                     </TouchableOpacity>
                   );
                 })}
@@ -1206,152 +1949,396 @@ export const UserFormModal: React.FC<UserFormModalProps> = ({
             </View>
           </ScrollView>
 
-          {/* Bottom Action Bar matching Screenshot 1 */}
-          <View
-            style={[
-              styles.footerBar,
-              {
-                borderTopColor: isDark ? '#262626' : '#f3f4f6',
-                backgroundColor: isDark ? '#141414' : '#ffffff',
-              },
-            ]}
-          >
-            <TouchableOpacity
-              style={[styles.cancelBtn, { borderColor: isDark ? '#333333' : '#d1d5db' }]}
-              onPress={closeWithAnimation}
-              disabled={submitting}
-            >
-              <Text style={[styles.cancelBtnText, { color: isDark ? '#9ca3af' : '#4b5563' }]}>
-                CANCEL
-              </Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity
+            {/* Footer matching standard Admin Modals */}
+            <View
               style={[
-                styles.submitBtn,
-                { backgroundColor: Brand.orange, opacity: submitting ? 0.7 : 1 },
+                styles.footer,
+                {
+                  backgroundColor: isDark ? '#0f0f0f' : '#ffffff',
+                  borderTopColor: isDark ? '#262626' : '#e2e8f0',
+                  paddingBottom: Math.max(insets.bottom, 14),
+                },
               ]}
-              onPress={handleSubmit}
-              disabled={submitting}
             >
-              {submitting ? (
-                <ActivityIndicator size="small" color="#ffffff" />
-              ) : (
-                <>
-                  <Feather name="check" size={16} color="#ffffff" style={{ marginRight: 6 }} />
-                  <Text style={styles.submitBtnText}>
-                    {isEdit ? 'SAVE CHANGES' : 'CREATE USER'}
-                  </Text>
-                </>
-              )}
-            </TouchableOpacity>
-          </View>
+              <TouchableOpacity
+                style={[
+                  styles.cancelBtn,
+                  {
+                    backgroundColor: isDark ? '#1a1a1a' : '#f1f5f9',
+                    borderColor: isDark ? '#262626' : '#e2e8f0',
+                  },
+                ]}
+                onPress={closeWithAnimation}
+                disabled={submitting}
+              >
+                <Text
+                  style={[
+                    styles.cancelBtnText,
+                    { color: isDark ? '#e5e5e5' : '#475569' },
+                  ]}
+                >
+                  Cancel
+                </Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={[
+                  styles.saveBtn,
+                  submitting && styles.saveBtnDisabled,
+                ]}
+                onPress={handleSubmit}
+                disabled={submitting}
+                activeOpacity={0.85}
+              >
+                {submitting ? (
+                  <ActivityIndicator size="small" color="#ffffff" />
+                ) : (
+                  <Feather name="check" size={16} color="#ffffff" />
+                )}
+                <Text style={styles.saveBtnText}>
+                  {submitting
+                    ? 'Saving...'
+                    : isEdit
+                      ? 'Save Changes'
+                      : isCreatingNewProfile
+                        ? 'Create All'
+                        : 'Create User'}
+                </Text>
+              </TouchableOpacity>
+            </View>
+
+            {/* Unified Full-Sheet Searchable Selector Overlay (Department, Client Type, Country, State, City) */}
+            {activePicker ? (
+              <View
+                style={[
+                  styles.deptOverlay,
+                  { backgroundColor: isDark ? '#0f0f0f' : '#ffffff' },
+                ]}
+              >
+                <View
+                  style={[
+                    styles.deptOverlayHeader,
+                    { borderBottomColor: isDark ? '#262626' : '#f1f5f9' },
+                  ]}
+                >
+                  <TouchableOpacity
+                    onPress={() => setActivePicker(null)}
+                    style={[
+                      styles.deptOverlayBackBtn,
+                      { backgroundColor: isDark ? '#1a1a1a' : '#f1f5f9' },
+                    ]}
+                    hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                  >
+                    <Feather
+                      name="arrow-left"
+                      size={17}
+                      color={isDark ? '#e5e5e5' : '#334155'}
+                    />
+                  </TouchableOpacity>
+                  <View style={{ flex: 1 }}>
+                    <Text
+                      style={[
+                        styles.deptOverlayTitle,
+                        { color: isDark ? '#ffffff' : '#0f172a' },
+                      ]}
+                    >
+                      {pickerTitle}
+                    </Text>
+                  </View>
+                  {activePicker === 'department' && departmentId ? (
+                    <TouchableOpacity
+                      onPress={() => {
+                        hapticFeedback.selection();
+                        setDepartmentId('');
+                        setActivePicker(null);
+                      }}
+                      style={[
+                        styles.deptClearBtn,
+                        { backgroundColor: isDark ? '#1a1a1a' : '#f1f5f9' },
+                      ]}
+                      activeOpacity={0.75}
+                    >
+                      <Text
+                        style={[
+                          styles.deptClearBtnText,
+                          { color: isDark ? '#d1d5db' : '#475569' },
+                        ]}
+                      >
+                        Clear
+                      </Text>
+                    </TouchableOpacity>
+                  ) : null}
+                </View>
+
+                <View style={styles.deptSearchWrap}>
+                  <View
+                    style={[
+                      styles.deptSearchBox,
+                      {
+                        backgroundColor: isDark ? '#1a1a1a' : '#f8fafc',
+                        borderColor: isDark ? '#262626' : '#e2e8f0',
+                      },
+                    ]}
+                  >
+                    <Feather
+                      name="search"
+                      size={15}
+                      color={isDark ? '#9ca3af' : '#64748b'}
+                    />
+                    <TextInput
+                      value={pickerSearch}
+                      onChangeText={setPickerSearch}
+                      placeholder="Type to search..."
+                      placeholderTextColor={isDark ? '#6b7280' : '#94a3b8'}
+                      style={[
+                        styles.deptSearchInput,
+                        { color: isDark ? '#ffffff' : '#0f172a' },
+                      ]}
+                      autoCapitalize="none"
+                    />
+                    {pickerSearch ? (
+                      <TouchableOpacity onPress={() => setPickerSearch('')}>
+                        <Feather
+                          name="x"
+                          size={15}
+                          color={isDark ? '#9ca3af' : '#64748b'}
+                        />
+                      </TouchableOpacity>
+                    ) : null}
+                  </View>
+                </View>
+
+                <FlatList
+                  data={pickerOptions}
+                  keyExtractor={(item, idx) => `${item.value}-${idx}`}
+                  keyboardShouldPersistTaps="handled"
+                  contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 20) }}
+                  renderItem={({ item }) => {
+                    const isSelected =
+                      activePicker === 'department'
+                        ? item.value === departmentId
+                        : activePicker === 'clientType'
+                          ? item.value === clientType
+                          : activePicker === 'country'
+                            ? item.value === countryCode
+                            : activePicker === 'state'
+                              ? item.value === stateCode
+                              : activePicker === 'city'
+                                ? item.label === cityName
+                                : false;
+                    return (
+                      <TouchableOpacity
+                        style={[
+                          styles.deptOverlayRow,
+                          {
+                            borderBottomColor: isDark ? '#1f1f1f' : '#f1f5f9',
+                            backgroundColor: isSelected
+                              ? isDark
+                                ? 'rgba(249, 115, 22, 0.12)'
+                                : '#fff7ed'
+                              : 'transparent',
+                          },
+                        ]}
+                        onPress={() => handleSelectPickerOption(item)}
+                      >
+                        <View style={{ flex: 1 }}>
+                          <Text
+                            style={[
+                              styles.deptOverlayRowLabel,
+                              {
+                                color: isSelected
+                                  ? Brand.orange
+                                  : isDark
+                                    ? '#ffffff'
+                                    : '#0f172a',
+                                fontWeight: isSelected ? '700' : '600',
+                              },
+                            ]}
+                          >
+                            {item.label}
+                          </Text>
+                          {item.subtitle ? (
+                            <Text
+                              style={[
+                                styles.deptOverlayRowSub,
+                                { color: isDark ? '#9ca3af' : '#64748b' },
+                              ]}
+                            >
+                              {item.subtitle}
+                            </Text>
+                          ) : null}
+                        </View>
+                        {isSelected ? (
+                          <Feather name="check" size={17} color={Brand.orange} />
+                        ) : null}
+                      </TouchableOpacity>
+                    );
+                  }}
+                  ListEmptyComponent={
+                    <View style={styles.deptOverlayEmpty}>
+                      {activePicker === 'department' && loadingEntities ? (
+                        <ActivityIndicator size="small" color={Brand.orange} />
+                      ) : activePicker === 'city' && pickerSearch.trim() ? (
+                        <TouchableOpacity
+                          style={[
+                            styles.customCityBtn,
+                            { borderColor: Brand.orange },
+                          ]}
+                          onPress={() => {
+                            hapticFeedback.selection();
+                            setCityName(pickerSearch.trim());
+                            setActivePicker(null);
+                            setPickerSearch('');
+                          }}
+                        >
+                          <Text
+                            style={[
+                              styles.customCityBtnText,
+                              { color: Brand.orange },
+                            ]}
+                          >
+                            Use "{pickerSearch.trim()}"
+                          </Text>
+                        </TouchableOpacity>
+                      ) : (
+                        <Text
+                          style={[
+                            styles.deptOverlayEmptyText,
+                            { color: isDark ? '#9ca3af' : '#64748b' },
+                          ]}
+                        >
+                          No options found
+                        </Text>
+                      )}
+                    </View>
+                  }
+                />
+              </View>
+            ) : null}
+          </KeyboardAvoidingView>
         </Animated.View>
-      </KeyboardAvoidingView>
+      </View>
     </Modal>
   );
 };
 
 const styles = StyleSheet.create({
-  modalOverlay: {
+  overlay: {
     flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.55)',
+    backgroundColor: 'rgba(0,0,0,0.52)',
     justifyContent: 'flex-end',
   },
-  sheetContainer: {
-    borderTopLeftRadius: 20,
-    borderTopRightRadius: 20,
-    maxHeight: '92%',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: -3 },
-    shadowOpacity: 0.15,
-    shadowRadius: 10,
-    elevation: 20,
+  backdrop: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
   },
-  handleContainer: {
+  sheet: {
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    maxHeight: '92%',
+    height: '90%',
+    overflow: 'hidden',
+  },
+  flexSheet: {
+    flex: 1,
+  },
+  handleZone: {
     alignItems: 'center',
     paddingVertical: 10,
   },
   handleBar: {
-    width: 44,
-    height: 5,
-    borderRadius: 2.5,
+    width: 38,
+    height: 4,
+    borderRadius: 2,
   },
-  headerRow: {
+  header: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 20,
-    paddingBottom: 14,
+    paddingHorizontal: 18,
+    paddingBottom: 12,
     borderBottomWidth: 1,
+    gap: 10,
   },
-  headerLeft: {
+  headerTitleCol: {
     flex: 1,
   },
-  modalTitle: {
-    fontSize: 18,
+  headerTitle: {
+    fontSize: 17,
     fontWeight: '800',
-    letterSpacing: -0.2,
   },
-  modalSubtitle: {
-    fontSize: 10.5,
-    fontWeight: '700',
-    letterSpacing: 0.6,
+  headerSubtitle: {
+    fontSize: 12,
+    fontWeight: '500',
     marginTop: 2,
   },
   closeBtn: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
+    width: 34,
+    height: 34,
+    borderRadius: 10,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  scrollArea: {
-    maxHeight: 560,
+  tabBar: {
+    flexDirection: 'row',
+    borderBottomWidth: 1,
+    paddingHorizontal: 16,
+  },
+  tabBtn: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingVertical: 12,
+    borderBottomWidth: 2,
+    borderBottomColor: 'transparent',
+  },
+  tabBtnActive: {
+    borderBottomWidth: 2,
+  },
+  tabBtnText: {
+    fontSize: 13,
+    fontWeight: '700',
   },
   scrollContent: {
-    paddingHorizontal: 20,
-    paddingTop: 16,
-    paddingBottom: 24,
+    paddingHorizontal: 18,
+    paddingTop: 14,
   },
-  alertBanner: {
+  linkedSummaryPill: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
     paddingHorizontal: 12,
     paddingVertical: 10,
-    borderRadius: 8,
+    borderRadius: 12,
     borderWidth: 1,
     marginBottom: 14,
   },
-  alertText: {
+  linkedSummaryText: {
     fontSize: 13,
-    fontWeight: '500',
+    fontWeight: '700',
     flex: 1,
   },
-  segmentedWrapper: {
+  alertBanner: {
     flexDirection: 'row',
-    borderRadius: 12,
-    borderWidth: 1,
-    padding: 4,
-    marginBottom: 16,
-  },
-  segmentedTab: {
-    flex: 1,
-    paddingVertical: 8,
     alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: 8,
+    gap: 8,
+    marginHorizontal: 18,
+    marginTop: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    borderRadius: 10,
+    borderWidth: 1,
   },
-  segmentedTabActive: {
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.1,
-    shadowRadius: 2,
-    elevation: 2,
-  },
-  segmentedTabText: {
-    fontSize: 11,
-    letterSpacing: 0.4,
+  alertText: {
+    fontSize: 12.5,
+    fontWeight: '600',
+    color: '#ef4444',
+    flex: 1,
   },
   cardsRow: {
     flexDirection: 'row',
@@ -1571,37 +2558,156 @@ const styles = StyleSheet.create({
   roleChipText: {
     fontSize: 12,
   },
-  footerBar: {
+  footer: {
     flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'flex-end',
     gap: 10,
-    paddingHorizontal: 20,
-    paddingVertical: 14,
+    paddingHorizontal: 18,
+    paddingTop: 12,
     borderTopWidth: 1,
   },
   cancelBtn: {
-    paddingVertical: 10,
-    paddingHorizontal: 18,
-    borderRadius: 8,
+    flex: 1,
+    height: 46,
+    borderRadius: 12,
     borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   cancelBtnText: {
-    fontSize: 13,
+    fontSize: 14,
     fontWeight: '700',
-    letterSpacing: 0.3,
   },
-  submitBtn: {
+  saveBtn: {
+    flex: 2,
+    height: 46,
+    borderRadius: 12,
+    backgroundColor: Brand.orange,
     flexDirection: 'row',
     alignItems: 'center',
-    paddingVertical: 10,
-    paddingHorizontal: 22,
+    justifyContent: 'center',
+    gap: 8,
+  },
+  saveBtnDisabled: {
+    opacity: 0.65,
+  },
+  saveBtnText: {
+    color: '#ffffff',
+    fontSize: 14,
+    fontWeight: '800',
+  },
+  selectTriggerText: {
+    flex: 1,
+    fontSize: 13.5,
+  },
+  deptOverlay: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    zIndex: 50,
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    overflow: 'hidden',
+  },
+  deptOverlayHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingHorizontal: 16,
+    paddingTop: 18,
+    paddingBottom: 12,
+    borderBottomWidth: 1,
+  },
+  deptOverlayBackBtn: {
+    width: 34,
+    height: 34,
+    borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  deptOverlayTitle: {
+    fontSize: 16,
+    fontWeight: '800',
+  },
+  deptClearBtn: {
+    paddingHorizontal: 10,
+    paddingVertical: 6,
     borderRadius: 8,
   },
-  submitBtnText: {
+  deptClearBtnText: {
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  deptSearchWrap: {
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+  },
+  deptSearchBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    borderWidth: 1,
+    borderRadius: 11,
+    height: 42,
+    paddingHorizontal: 12,
+  },
+  deptSearchInput: {
+    flex: 1,
+    fontSize: 13.5,
+    fontWeight: '500',
+  },
+  deptOverlayRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 18,
+    paddingVertical: 14,
+    borderBottomWidth: 1,
+  },
+  deptOverlayRowLabel: {
+    fontSize: 14,
+  },
+  deptOverlayRowSub: {
+    fontSize: 11.5,
+    marginTop: 2,
+  },
+  deptOverlayEmpty: {
+    padding: 30,
+    alignItems: 'center',
+  },
+  deptOverlayEmptyText: {
+    fontSize: 13,
+    fontWeight: '500',
+  },
+  inlineErrorText: {
+    color: '#ef4444',
+    fontSize: 11,
+    fontWeight: '700',
+    marginTop: 4,
+    marginLeft: 2,
+  },
+  fixedBadge: {
+    backgroundColor: 'rgba(255, 255, 255, 0.22)',
+    paddingHorizontal: 5,
+    paddingVertical: 1.5,
+    borderRadius: 4,
+    marginLeft: 2,
+  },
+  fixedBadgeText: {
     color: '#ffffff',
+    fontSize: 9,
+    fontWeight: '800',
+    letterSpacing: 0.4,
+  },
+  customCityBtn: {
+    borderWidth: 1,
+    borderRadius: 10,
+    paddingHorizontal: 14,
+    paddingVertical: 9,
+  },
+  customCityBtnText: {
     fontSize: 13,
     fontWeight: '700',
-    letterSpacing: 0.3,
   },
 });

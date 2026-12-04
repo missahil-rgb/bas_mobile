@@ -15,8 +15,8 @@ import {
   ScrollView,
   TextInput,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { useRouter } from 'expo-router';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useRouter, useFocusEffect } from 'expo-router';
 import { Feather } from '@expo/vector-icons';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../hooks/useTheme';
@@ -36,6 +36,7 @@ import {
 type StatusFilter = 'all' | 'active' | 'inactive';
 
 export default function AdminTallyScreen() {
+  const insets = useSafeAreaInsets();
   const router = useRouter();
   const { apiUrl, token, user } = useAuth();
   const { theme, isDark } = useTheme();
@@ -91,13 +92,15 @@ export default function AdminTallyScreen() {
     }
   }, [router]);
 
-  useEffect(() => {
+  useFocusEffect(
+    useCallback(() => {
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
       handleBack();
       return true;
     });
     return () => sub.remove();
-  }, [handleBack]);
+  }, [handleBack])
+  );
 
   const clientsById = useMemo(() => {
     const map = new Map<string, TallyClient>();
@@ -579,7 +582,7 @@ export default function AdminTallyScreen() {
         />
 
         {/* Floating Action Button matching AdminReferralsScreen */}
-        <View style={styles.floatingActionContainer} pointerEvents="box-none">
+        <View style={[styles.floatingActionContainer, { bottom: Math.max(insets.bottom + 14, 22) }]} pointerEvents="box-none">
           <TouchableOpacity
             style={styles.floatingActionBtn}
             activeOpacity={0.88}

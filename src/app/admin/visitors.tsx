@@ -13,8 +13,8 @@ import {
   BackHandler,
   Alert,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { useRouter } from 'expo-router';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useRouter, useFocusEffect } from 'expo-router';
 import { Feather } from '@expo/vector-icons';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../hooks/useTheme';
@@ -54,6 +54,7 @@ const SORT_CYCLE: {
 ];
 
 export default function AdminVisitorLogScreen() {
+  const insets = useSafeAreaInsets();
   const router = useRouter();
   const { apiUrl, token, user, hasCapability } = useAuth();
   const { theme, isDark } = useTheme();
@@ -103,7 +104,8 @@ export default function AdminVisitorLogScreen() {
   }, [router]);
 
   // Hardware Back Button Handler
-  useEffect(() => {
+  useFocusEffect(
+    useCallback(() => {
     const onBackPress = () => {
       if (detailModalVisible) {
         setDetailModalVisible(false);
@@ -120,7 +122,8 @@ export default function AdminVisitorLogScreen() {
     };
     const sub = BackHandler.addEventListener('hardwareBackPress', onBackPress);
     return () => sub.remove();
-  }, [detailModalVisible, formModalVisible, handleBack]);
+  }, [detailModalVisible, formModalVisible, handleBack])
+  );
 
   const currentSortIndex = Math.max(
     0,
@@ -617,7 +620,7 @@ export default function AdminVisitorLogScreen() {
 
       {/* Floating Action Button (FAB) + Log Visitor */}
       {canCreate && !loading && (
-        <View style={styles.fabContainer} pointerEvents="box-none">
+        <View style={[styles.fabContainer, { bottom: Math.max(insets.bottom + 14, 22) }]} pointerEvents="box-none">
           <TouchableOpacity
             style={[styles.fabBtn, { backgroundColor: Brand.orange }]}
             onPress={handleCreateNew}

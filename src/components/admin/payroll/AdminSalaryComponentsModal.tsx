@@ -13,7 +13,6 @@ import {
   Alert,
   Platform,
   Animated,
-  KeyboardAvoidingView,
 } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { useTheme } from '../../../hooks/useTheme';
@@ -25,6 +24,7 @@ import {
   CalculationType,
   adminPayrollService,
 } from './adminPayrollService';
+import { AdaptiveKeyboardAvoidingView } from '../../common';
 
 export interface AdminSalaryComponentsModalProps {
   visible: boolean;
@@ -259,8 +259,7 @@ export const AdminSalaryComponentsModal: React.FC<AdminSalaryComponentsModalProp
       animationType="fade"
       onRequestClose={closeWithAnimation}
     >
-      <KeyboardAvoidingView
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      <AdaptiveKeyboardAvoidingView
         style={styles.backdrop}
       >
         <TouchableOpacity
@@ -1047,7 +1046,7 @@ export const AdminSalaryComponentsModal: React.FC<AdminSalaryComponentsModalProp
             </>
           )}
         </Animated.View>
-      </KeyboardAvoidingView>
+      </AdaptiveKeyboardAvoidingView>
     </Modal>
   );
 };

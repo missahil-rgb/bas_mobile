@@ -13,7 +13,6 @@ import {
   Linking,
   Platform,
   Alert,
-  KeyboardAvoidingView,
   Animated,
 } from 'react-native';
 import { Feather } from '@expo/vector-icons';
@@ -27,6 +26,7 @@ import {
 import { buildFileUrl } from '../../../utils/fileHelper';
 import { downloadFileToDevice } from '../../../utils/fileDownloadHelper';
 import { useBottomSheetDismiss } from '../../../hooks/useBottomSheetDismiss';
+import { AdaptiveKeyboardAvoidingView } from '../../common';
 
 export interface GrievanceDetailModalProps {
   visible: boolean;
@@ -170,9 +170,8 @@ export const GrievanceDetailModal: React.FC<GrievanceDetailModalProps> = ({
       statusBarTranslucent
       onRequestClose={closeWithAnimation}
     >
-      <KeyboardAvoidingView
+      <AdaptiveKeyboardAvoidingView
         style={styles.backdrop}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
         <TouchableOpacity
           style={styles.backdropOverlay}
@@ -828,7 +827,7 @@ export const GrievanceDetailModal: React.FC<GrievanceDetailModalProps> = ({
             )}
           </View>
         </Animated.View>
-      </KeyboardAvoidingView>
+      </AdaptiveKeyboardAvoidingView>
     </Modal>
   );
 };

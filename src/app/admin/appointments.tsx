@@ -14,8 +14,8 @@ import {
   Alert,
   TextInput,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { useRouter } from 'expo-router';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useRouter, useFocusEffect } from 'expo-router';
 import { Feather } from '@expo/vector-icons';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../hooks/useTheme';
@@ -60,6 +60,7 @@ const SORT_CYCLE: {
 ];
 
 export default function AdminAppointmentsScreen() {
+  const insets = useSafeAreaInsets();
   const router = useRouter();
   const { apiUrl, token, user, hasCapability } = useAuth();
   const { theme, isDark } = useTheme();
@@ -114,7 +115,8 @@ export default function AdminAppointmentsScreen() {
   }, [router]);
 
   // Hardware Back Button Handler
-  useEffect(() => {
+  useFocusEffect(
+    useCallback(() => {
     const onBackPress = () => {
       if (requestModalVisible) {
         setRequestModalVisible(false);
@@ -136,7 +138,8 @@ export default function AdminAppointmentsScreen() {
     };
     const sub = BackHandler.addEventListener('hardwareBackPress', onBackPress);
     return () => sub.remove();
-  }, [requestModalVisible, detailModalVisible, formModalVisible, handleBack]);
+  }, [requestModalVisible, detailModalVisible, formModalVisible, handleBack])
+  );
 
   const currentSortIndex = Math.max(
     0,
@@ -784,7 +787,7 @@ export default function AdminAppointmentsScreen() {
 
       {/* Floating Action Button (FAB) + New Appointment for Confirmed Appointments tab */}
       {canCreate && !loading && activeTab === 'SCHEDULED' && (
-        <View style={styles.fabContainer} pointerEvents="box-none">
+        <View style={[styles.fabContainer, { bottom: Math.max(insets.bottom + 14, 22) }]} pointerEvents="box-none">
           <TouchableOpacity
             style={[styles.fabBtn, { backgroundColor: Brand.orange }]}
             onPress={handleCreateNew}

@@ -242,13 +242,13 @@ export const ViewEmployeeSheet: React.FC<ViewEmployeeSheetProps> = ({
                       styles.statusPill,
                       isActive
                         ? {
-                            backgroundColor: isDark ? 'rgba(16, 185, 129, 0.15)' : '#ecfdf5',
-                            borderColor: isDark ? 'rgba(16, 185, 129, 0.3)' : '#a7f3d0',
-                          }
+                          backgroundColor: isDark ? 'rgba(16, 185, 129, 0.15)' : '#ecfdf5',
+                          borderColor: isDark ? 'rgba(16, 185, 129, 0.3)' : '#a7f3d0',
+                        }
                         : {
-                            backgroundColor: isDark ? 'rgba(239, 68, 68, 0.15)' : '#fef2f2',
-                            borderColor: isDark ? 'rgba(239, 68, 68, 0.3)' : '#fecaca',
-                          },
+                          backgroundColor: isDark ? 'rgba(239, 68, 68, 0.15)' : '#fef2f2',
+                          borderColor: isDark ? 'rgba(239, 68, 68, 0.3)' : '#fecaca',
+                        },
                     ]}
                   >
                     <View

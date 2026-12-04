@@ -21,8 +21,8 @@ import {
   Share,
   ActivityIndicator,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { useRouter } from 'expo-router';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useRouter, useFocusEffect } from 'expo-router';
 import { Feather } from '@expo/vector-icons';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../hooks/useTheme';
@@ -75,6 +75,7 @@ const csvEscape = (val: unknown): string => {
 };
 
 export default function AdminMemosScreen() {
+  const insets = useSafeAreaInsets();
   const router = useRouter();
   const { apiUrl, token, user, hasCapability } = useAuth();
   const { theme, isDark } = useTheme();
@@ -282,7 +283,8 @@ export default function AdminMemosScreen() {
     }
   }, [router]);
 
-  useEffect(() => {
+  useFocusEffect(
+    useCallback(() => {
     if (Platform.OS === 'web') return;
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
       if (showTransferModal) {
@@ -319,7 +321,8 @@ export default function AdminMemosScreen() {
     showFormModal,
     showDetailModal,
     handleBack,
-  ]);
+  ])
+  );
 
   const hasMore = memos.length < totalRecords;
 
@@ -703,7 +706,7 @@ export default function AdminMemosScreen() {
         />
 
         {canCreate ? (
-          <View style={styles.floatingActionContainer} pointerEvents="box-none">
+          <View style={[styles.floatingActionContainer, { bottom: Math.max(insets.bottom + 14, 22) }]} pointerEvents="box-none">
             <TouchableOpacity
               style={styles.floatingActionBtn}
               activeOpacity={0.88}

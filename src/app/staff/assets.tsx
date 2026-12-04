@@ -14,8 +14,8 @@ import {
   BackHandler,
   PanResponder,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { useRouter } from 'expo-router';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useRouter, useFocusEffect } from 'expo-router';
 import { Feather } from '@expo/vector-icons';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../hooks/useTheme';
@@ -35,6 +35,7 @@ import { RequestAssetModal } from '../../components/staff/asset/RequestAssetModa
 import { ReportIssueModal } from '../../components/staff/asset/ReportIssueModal';
 
 export default function AssetsScreen() {
+  const insets = useSafeAreaInsets();
   const router = useRouter();
   const { apiUrl, token, user, hasCapability } = useAuth();
   const { theme, isDark } = useTheme();
@@ -116,7 +117,8 @@ export default function AssetsScreen() {
   }, [router]);
 
   // Hardware Back Button Handler (Android)
-  useEffect(() => {
+  useFocusEffect(
+    useCallback(() => {
     const backAction = () => {
       handleBack();
       return true;
@@ -126,7 +128,8 @@ export default function AssetsScreen() {
       backAction
     );
     return () => backHandler.remove();
-  }, [handleBack]);
+  }, [handleBack])
+  );
 
   // Fetch assets & requests
   const loadData = useCallback(
@@ -582,7 +585,7 @@ export default function AssetsScreen() {
 
           {/* Floating Action Button: + Request Asset (Centered) */}
           {canRequestAsset && (
-            <View style={styles.fabWrap} pointerEvents="box-none">
+            <View style={[styles.fabWrap, { bottom: Math.max(insets.bottom + 14, 22) }]} pointerEvents="box-none">
               <TouchableOpacity
                 style={[styles.fabBtn, { backgroundColor: Brand.orange }]}
                 onPress={() => setShowRequestModal(true)}

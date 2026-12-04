@@ -12,7 +12,6 @@ import {
   ActivityIndicator,
   Alert,
   Platform,
-  KeyboardAvoidingView,
   Animated,
 } from 'react-native';
 import { Feather } from '@expo/vector-icons';
@@ -27,6 +26,7 @@ import {
   CreateHelpPayload,
   helpService,
 } from './helpService';
+import { AdaptiveKeyboardAvoidingView } from '../../common';
 
 export interface CreateTicketModalProps {
   visible: boolean;
@@ -207,9 +207,8 @@ export const CreateTicketModal: React.FC<CreateTicketModalProps> = ({
       transparent
       onRequestClose={closeWithAnimation}
     >
-      <KeyboardAvoidingView
+      <AdaptiveKeyboardAvoidingView
         style={styles.backdrop}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
         <TouchableOpacity
           style={styles.backdropOverlay}
@@ -750,7 +749,7 @@ export const CreateTicketModal: React.FC<CreateTicketModalProps> = ({
             </TouchableOpacity>
           </View>
         </Animated.View>
-      </KeyboardAvoidingView>
+      </AdaptiveKeyboardAvoidingView>
     </Modal>
   );
 };

@@ -5,6 +5,7 @@ import { Brand } from '../../../constants/theme';
 import { useTheme } from '../../../hooks/useTheme';
 import { Conversation } from '../../../services/chatService';
 import { buildFileUrl, getProductionFileUrl } from '../../../utils/fileHelper';
+import { classifyChatAttachment } from './ChatMediaModals';
 import { ProfilePhotoPreviewData } from './ProfilePhotoPreviewModal';
 
 interface ChatConversationRowProps {
@@ -101,7 +102,11 @@ export const ChatConversationRow: React.FC<ChatConversationRowProps> = ({
     const prefix = isMe ? 'You: ' : isGroup && msg.sender?.employee?.firstName ? `${msg.sender.employee.firstName}: ` : '';
 
     if (msg.deletedAt) return `${prefix}Message deleted`;
-    if (msg.filePath) {
+    if (msg.filePath && !msg.content) {
+      const kind = classifyChatAttachment(msg.filePath, msg.fileType, msg.fileName);
+      if (kind === 'audio') return `${prefix}🎤 Voice message`;
+      if (kind === 'image') return `${prefix}📷 Photo`;
+      if (kind === 'video') return `${prefix}🎬 Video`;
       return `${prefix}📎 ${msg.fileName || 'Attachment'}`;
     }
     return `${prefix}${msg.content || 'Attachment'}`;
@@ -121,8 +126,8 @@ export const ChatConversationRow: React.FC<ChatConversationRowProps> = ({
         statusText: isGroup
           ? `${conversation.participants?.length || 0} members`
           : isOnline
-          ? 'Online'
-          : undefined,
+            ? 'Online'
+            : undefined,
       });
     } else {
       onPress();

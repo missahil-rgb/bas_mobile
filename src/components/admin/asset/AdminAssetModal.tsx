@@ -10,7 +10,6 @@ import {
   ScrollView,
   TextInput,
   ActivityIndicator,
-  KeyboardAvoidingView,
   Platform,
 } from 'react-native';
 import { Feather, FontAwesome5 } from '@expo/vector-icons';
@@ -22,6 +21,7 @@ import {
   ASSET_CATEGORIES,
 } from './adminAssetService';
 import { hapticFeedback } from '../../../utils/haptics';
+import { AdaptiveKeyboardAvoidingView } from '../../common';
 
 export interface AdminAssetModalProps {
   visible: boolean;
@@ -198,8 +198,7 @@ export const AdminAssetModal: React.FC<AdminAssetModalProps> = ({
       transparent
       onRequestClose={onClose}
     >
-      <KeyboardAvoidingView
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      <AdaptiveKeyboardAvoidingView
         style={styles.modalOverlay}
       >
         <View
@@ -775,7 +774,7 @@ export const AdminAssetModal: React.FC<AdminAssetModalProps> = ({
             </TouchableOpacity>
           </View>
         </View>
-      </KeyboardAvoidingView>
+      </AdaptiveKeyboardAvoidingView>
     </Modal>
   );
 };

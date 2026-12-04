@@ -10,7 +10,6 @@ import {
   ScrollView,
   TextInput,
   ActivityIndicator,
-  KeyboardAvoidingView,
   Platform,
 } from 'react-native';
 import { Feather } from '@expo/vector-icons';
@@ -24,6 +23,7 @@ import {
 } from './adminAttendanceService';
 import { useAuth } from '../../../context/AuthContext';
 import { hapticFeedback } from '../../../utils/haptics';
+import { AdaptiveKeyboardAvoidingView } from '../../common';
 
 export interface AdminEditAttendanceModalProps {
   isOpen: boolean;
@@ -171,9 +171,8 @@ export const AdminEditAttendanceModal: React.FC<AdminEditAttendanceModalProps> =
       animationType="slide"
       onRequestClose={onClose}
     >
-      <KeyboardAvoidingView
+      <AdaptiveKeyboardAvoidingView
         style={styles.backdrop}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
         <View
           style={[
@@ -663,7 +662,7 @@ export const AdminEditAttendanceModal: React.FC<AdminEditAttendanceModalProps> =
             </TouchableOpacity>
           </View>
         </View>
-      </KeyboardAvoidingView>
+      </AdaptiveKeyboardAvoidingView>
     </Modal>
   );
 };

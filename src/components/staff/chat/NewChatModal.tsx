@@ -10,8 +10,11 @@ import {
   Image,
   ActivityIndicator,
   Alert,
+  Platform,
+  StatusBar,
+  KeyboardAvoidingView,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Feather } from '@expo/vector-icons';
 import { Brand } from '../../../constants/theme';
 import { useTheme } from '../../../hooks/useTheme';
@@ -41,6 +44,11 @@ export const NewChatModal: React.FC<NewChatModalProps> = ({
   currentUserId,
 }) => {
   const { theme, isDark } = useTheme();
+  const insets = useSafeAreaInsets();
+  const containerTopPadding =
+    Platform.OS === 'ios'
+      ? 6
+      : Math.max(insets.top, StatusBar.currentHeight || 24, 12);
 
   const [mode, setMode] = useState<TabMode>('DM');
   const [roleFilter, setRoleFilter] = useState<RoleFilter>('ALL');
@@ -200,12 +208,12 @@ export const NewChatModal: React.FC<NewChatModalProps> = ({
                     ? 'rgba(239,68,68,0.2)'
                     : '#fee2e2'
                   : role.includes('CLIENT')
-                  ? isDark
-                    ? 'rgba(79,70,229,0.2)'
-                    : '#e0e7ff'
-                  : isDark
-                  ? 'rgba(249,115,22,0.2)'
-                  : '#ffedd5',
+                    ? isDark
+                      ? 'rgba(79,70,229,0.2)'
+                      : '#e0e7ff'
+                    : isDark
+                      ? 'rgba(249,115,22,0.2)'
+                      : '#ffedd5',
               },
             ]}
           >
@@ -216,8 +224,8 @@ export const NewChatModal: React.FC<NewChatModalProps> = ({
                   color: role.includes('ADMIN')
                     ? '#ef4444'
                     : role.includes('CLIENT')
-                    ? '#6366f1'
-                    : Brand.orange,
+                      ? '#6366f1'
+                      : Brand.orange,
                 },
               ]}
             >
@@ -242,9 +250,24 @@ export const NewChatModal: React.FC<NewChatModalProps> = ({
   };
 
   return (
-    <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
-      <SafeAreaView
-        style={[styles.safeArea, { backgroundColor: theme.background }]}
+    <Modal
+      visible={visible}
+      animationType="slide"
+      presentationStyle={Platform.OS === 'ios' ? 'pageSheet' : 'fullScreen'}
+      onRequestClose={onClose}
+    >
+      <KeyboardAvoidingView
+        style={[
+          styles.safeArea,
+          {
+            backgroundColor: theme.background,
+            paddingTop: containerTopPadding,
+            paddingBottom: Math.max(insets.bottom, 10),
+            paddingLeft: insets.left,
+            paddingRight: insets.right,
+          },
+        ]}
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
         {/* Modal Top Header */}
         <View
@@ -256,15 +279,23 @@ export const NewChatModal: React.FC<NewChatModalProps> = ({
             },
           ]}
         >
-          <Text style={[styles.modalTitle, { color: theme.text }]}>
+          <Text
+            style={[styles.modalTitle, { color: theme.text }]}
+            numberOfLines={1}
+          >
             {mode === 'DM' ? 'New Message' : 'Create New Group'}
           </Text>
           <TouchableOpacity
-            style={styles.closeBtn}
+            style={[
+              styles.closeBtn,
+              { backgroundColor: isDark ? '#1e1e1e' : '#f1f5f9' },
+            ]}
             onPress={onClose}
             activeOpacity={0.7}
+            hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+            accessibilityLabel="Close"
           >
-            <Feather name="x" size={22} color={theme.text} />
+            <Feather name="x" size={20} color={theme.text} />
           </TouchableOpacity>
         </View>
 
@@ -413,9 +444,9 @@ export const NewChatModal: React.FC<NewChatModalProps> = ({
                 roleFilter === rf
                   ? { backgroundColor: Brand.orange, borderColor: Brand.orange }
                   : {
-                      backgroundColor: isDark ? '#1a1a1a' : '#f8fafc',
-                      borderColor: theme.border,
-                    },
+                    backgroundColor: isDark ? '#1a1a1a' : '#f8fafc',
+                    borderColor: theme.border,
+                  },
               ]}
               onPress={() => setRoleFilter(rf)}
               activeOpacity={0.7}
@@ -455,6 +486,7 @@ export const NewChatModal: React.FC<NewChatModalProps> = ({
             data={filteredUsers}
             keyExtractor={(item) => item.id}
             renderItem={renderUserItem}
+            keyboardShouldPersistTaps="handled"
             contentContainerStyle={styles.listContent}
           />
         )}
@@ -478,8 +510,8 @@ export const NewChatModal: React.FC<NewChatModalProps> = ({
                     groupName.trim() && selectedUserIds.length > 0
                       ? Brand.orange
                       : isDark
-                      ? '#262626'
-                      : '#cbd5e1',
+                        ? '#262626'
+                        : '#cbd5e1',
                 },
               ]}
               disabled={!groupName.trim() || selectedUserIds.length === 0 || creating}
@@ -496,7 +528,7 @@ export const NewChatModal: React.FC<NewChatModalProps> = ({
             </TouchableOpacity>
           </View>
         )}
-      </SafeAreaView>
+      </KeyboardAvoidingView>
     </Modal>
   );
 };
@@ -514,11 +546,17 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
   },
   modalTitle: {
+    flex: 1,
     fontSize: 17,
     fontWeight: '800',
+    marginRight: 12,
   },
   closeBtn: {
-    padding: 4,
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   tabsRow: {
     flexDirection: 'row',
@@ -579,6 +617,7 @@ const styles = StyleSheet.create({
   },
   pillsRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     paddingHorizontal: 16,
     paddingVertical: 10,
     gap: 8,
@@ -644,6 +683,8 @@ const styles = StyleSheet.create({
   },
   userInfoWrap: {
     flex: 1,
+    minWidth: 0,
+    marginRight: 10,
   },
   userName: {
     fontSize: 14,

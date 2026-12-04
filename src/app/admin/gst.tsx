@@ -14,8 +14,8 @@ import {
   Alert,
   Share,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { useRouter } from 'expo-router';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useRouter, useFocusEffect } from 'expo-router';
 import { Feather } from '@expo/vector-icons';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../hooks/useTheme';
@@ -65,6 +65,7 @@ const csvEscape = (val: unknown): string => {
 };
 
 export default function AdminGstScreen() {
+  const insets = useSafeAreaInsets();
   const router = useRouter();
   const { apiUrl, token } = useAuth();
   const { theme, isDark } = useTheme();
@@ -187,7 +188,8 @@ export default function AdminGstScreen() {
     }
   }, [router]);
 
-  useEffect(() => {
+  useFocusEffect(
+    useCallback(() => {
     if (Platform.OS === 'web') return;
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
       if (showApiLogsModal) {
@@ -218,7 +220,8 @@ export default function AdminGstScreen() {
     showFormModal,
     showDetailModal,
     handleBack,
-  ]);
+  ])
+  );
 
   const availableStates = useMemo(() => {
     const set = new Set<string>();
@@ -692,7 +695,7 @@ export default function AdminGstScreen() {
         />
 
         {/* Floating Action Button matching Admin Management standard */}
-        <View style={styles.floatingActionContainer} pointerEvents="box-none">
+        <View style={[styles.floatingActionContainer, { bottom: Math.max(insets.bottom + 14, 22) }]} pointerEvents="box-none">
           <TouchableOpacity
             style={styles.floatingActionBtn}
             activeOpacity={0.88}

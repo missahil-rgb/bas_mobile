@@ -1,6 +1,6 @@
-// Breadcrumb: bas_mobile/src/staff/chat/MessageOptionsMenuModal.tsx
+// Breadcrumb: bas_mobile/src/components/staff/chat/MessageOptionsMenuModal.tsx
 
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   View,
   Text,
@@ -10,6 +10,7 @@ import {
   TouchableWithoutFeedback,
   Platform,
   ActivityIndicator,
+  Animated,
 } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { Brand } from '../../../constants/theme';
@@ -42,6 +43,31 @@ export const MessageOptionsMenuModal: React.FC<
   const { theme, isDark } = useTheme();
   const [isConfirmingDelete, setIsConfirmingDelete] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
+
+  const scaleAnim = useRef(new Animated.Value(0.92)).current;
+  const opacityAnim = useRef(new Animated.Value(0)).current;
+
+  useEffect(() => {
+    if (visible && message) {
+      setIsConfirmingDelete(false);
+      setIsDeleting(false);
+      scaleAnim.setValue(0.92);
+      opacityAnim.setValue(0);
+      Animated.parallel([
+        Animated.spring(scaleAnim, {
+          toValue: 1,
+          friction: 7,
+          tension: 110,
+          useNativeDriver: true,
+        }),
+        Animated.timing(opacityAnim, {
+          toValue: 1,
+          duration: 140,
+          useNativeDriver: true,
+        }),
+      ]).start();
+    }
+  }, [visible, message, scaleAnim, opacityAnim]);
 
   if (!visible || !message) return null;
 
@@ -93,6 +119,44 @@ export const MessageOptionsMenuModal: React.FC<
     }
   };
 
+  const actions = [
+    {
+      key: 'reply',
+      label: 'Reply',
+      icon: 'corner-up-left' as const,
+      color: theme.text,
+      onPress: handleReplyPress,
+      visible: true,
+    },
+    {
+      key: 'copy',
+      label: 'Copy Text',
+      icon: 'copy' as const,
+      color: theme.text,
+      onPress: handleCopyPress,
+      visible: canCopy,
+    },
+    {
+      key: 'edit',
+      label: 'Edit Message',
+      icon: 'edit-2' as const,
+      color: theme.text,
+      onPress: handleEditPress,
+      visible: canEdit,
+    },
+    {
+      key: 'delete',
+      label: 'Delete Message',
+      icon: 'trash-2' as const,
+      color: '#ef4444',
+      onPress: () => setIsConfirmingDelete(true),
+      visible: canDelete,
+    },
+  ].filter((a) => a.visible);
+
+  const dividerColor = isDark ? 'rgba(255,255,255,0.08)' : '#e2e8f0';
+  const menuBg = isDark ? '#1c1c1e' : '#ffffff';
+
   return (
     <Modal
       visible={visible}
@@ -103,22 +167,32 @@ export const MessageOptionsMenuModal: React.FC<
       <TouchableWithoutFeedback onPress={handleClose}>
         <View style={styles.backdrop}>
           <TouchableWithoutFeedback>
-            <View
+            <Animated.View
               style={[
-                styles.modalCard,
+                styles.floatingWrapper,
                 {
-                  backgroundColor: isDark ? '#141416' : '#ffffff',
-                  borderColor: isDark ? 'rgba(255,255,255,0.1)' : '#e2e8f0',
+                  opacity: opacityAnim,
+                  transform: [{ scale: scaleAnim }],
                 },
               ]}
             >
               {isConfirmingDelete ? (
-                /* Custom Delete Confirmation View (Non-default UI) */
-                <View style={styles.deleteConfirmContainer}>
+                /* Custom Delete Confirmation View */
+                <View
+                  style={[
+                    styles.confirmCard,
+                    {
+                      backgroundColor: menuBg,
+                      borderColor: dividerColor,
+                    },
+                  ]}
+                >
                   <View style={styles.deleteWarningIconCircle}>
-                    <Feather name="trash-2" size={26} color="#ef4444" />
+                    <Feather name="trash-2" size={24} color="#ef4444" />
                   </View>
-                  <Text style={[styles.deleteConfirmTitle, { color: theme.text }]}>
+                  <Text
+                    style={[styles.deleteConfirmTitle, { color: theme.text }]}
+                  >
                     Delete Message?
                   </Text>
                   <Text
@@ -157,9 +231,7 @@ export const MessageOptionsMenuModal: React.FC<
                           backgroundColor: isDark
                             ? 'rgba(255,255,255,0.06)'
                             : '#f1f5f9',
-                          borderColor: isDark
-                            ? 'rgba(255,255,255,0.08)'
-                            : '#e2e8f0',
+                          borderColor: dividerColor,
                         },
                       ]}
                       onPress={() => setIsConfirmingDelete(false)}
@@ -177,248 +249,115 @@ export const MessageOptionsMenuModal: React.FC<
                   </View>
                 </View>
               ) : (
-                /* Custom Options Menu View */
-                <>
-                  {/* Selected Message Preview Header */}
+                /* Highlighted Message Bubble + Floating WhatsApp Context Menu */
+                <View
+                  style={[
+                    styles.contextContainer,
+                    isMe ? styles.alignRight : styles.alignLeft,
+                  ]}
+                >
+                  {/* Highlighted Message Bubble Preview */}
                   <View
                     style={[
-                      styles.messagePreviewBox,
-                      {
-                        backgroundColor: isDark
-                          ? 'rgba(255,255,255,0.04)'
-                          : '#f8fafc',
-                        borderLeftColor: isMe ? Brand.orange : '#94a3b8',
-                      },
+                      styles.highlightedBubble,
+                      isMe
+                        ? {
+                            backgroundColor: Brand.orange,
+                            borderBottomRightRadius: 4,
+                          }
+                        : {
+                            backgroundColor: isDark ? '#262629' : '#ffffff',
+                            borderBottomLeftRadius: 4,
+                          },
                     ]}
                   >
-                    <View style={styles.previewHeaderRow}>
+                    {!isMe && (
                       <Text
                         style={[
-                          styles.previewSenderName,
-                          { color: isMe ? Brand.orange : theme.text },
+                          styles.bubbleSender,
+                          { color: Brand.orange },
                         ]}
                       >
                         {senderName}
                       </Text>
-                      <Text style={[styles.previewTime, { color: theme.textMuted }]}>
-                        {new Date(message.createdAt).toLocaleTimeString([], {
-                          hour: '2-digit',
-                          minute: '2-digit',
-                        })}
-                      </Text>
-                    </View>
+                    )}
+
                     <Text
                       style={[
-                        styles.previewContent,
-                        { color: isDark ? '#cbd5e1' : '#334155' },
+                        styles.bubbleText,
+                        {
+                          color: isMe ? '#ffffff' : theme.text,
+                        },
                       ]}
-                      numberOfLines={2}
+                      numberOfLines={4}
                     >
                       {isDeleted
                         ? 'This message was deleted'
                         : message.content ||
-                          (message.fileName ? `📎 ${message.fileName}` : 'Attachment')}
+                          (message.fileName
+                            ? `📎 ${message.fileName}`
+                            : 'Attachment')}
                     </Text>
-                  </View>
 
-                  {/* Actions List */}
-                  <View style={styles.actionsList}>
-                    {/* 1. Reply Option */}
-                    <TouchableOpacity
-                      style={[
-                        styles.actionRow,
-                        {
-                          borderBottomColor: isDark
-                            ? 'rgba(255,255,255,0.06)'
-                            : '#f1f5f9',
-                        },
-                      ]}
-                      onPress={handleReplyPress}
-                      activeOpacity={0.7}
-                    >
-                      <View
-                        style={[
-                          styles.actionIconBox,
-                          { backgroundColor: 'rgba(249,115,22,0.15)' },
-                        ]}
-                      >
-                        <Feather
-                          name="corner-up-left"
-                          size={18}
-                          color={Brand.orange}
-                        />
-                      </View>
-                      <View style={styles.actionTextBox}>
-                        <Text style={[styles.actionTitle, { color: theme.text }]}>
-                          Reply
-                        </Text>
-                        <Text
-                          style={[
-                            styles.actionSubtitle,
-                            { color: theme.textMuted },
-                          ]}
-                        >
-                          Quote and respond to this message
-                        </Text>
-                      </View>
-                      <Feather
-                        name="chevron-right"
-                        size={16}
-                        color={theme.textMuted}
-                      />
-                    </TouchableOpacity>
-
-                    {/* 2. Copy Option */}
-                    {canCopy && (
-                      <TouchableOpacity
-                        style={[
-                          styles.actionRow,
-                          {
-                            borderBottomColor: isDark
-                              ? 'rgba(255,255,255,0.06)'
-                              : '#f1f5f9',
-                          },
-                        ]}
-                        onPress={handleCopyPress}
-                        activeOpacity={0.7}
-                      >
-                        <View
-                          style={[
-                            styles.actionIconBox,
-                            { backgroundColor: 'rgba(2,132,199,0.15)' },
-                          ]}
-                        >
-                          <Feather name="copy" size={17} color="#0284c7" />
-                        </View>
-                        <View style={styles.actionTextBox}>
-                          <Text style={[styles.actionTitle, { color: theme.text }]}>
-                            Copy Text
-                          </Text>
-                          <Text
-                            style={[
-                              styles.actionSubtitle,
-                              { color: theme.textMuted },
-                            ]}
-                          >
-                            Copy text to device clipboard
-                          </Text>
-                        </View>
-                        <Feather
-                          name="chevron-right"
-                          size={16}
-                          color={theme.textMuted}
-                        />
-                      </TouchableOpacity>
-                    )}
-
-                    {/* 3. Edit Option (Own messages only) */}
-                    {canEdit && (
-                      <TouchableOpacity
-                        style={[
-                          styles.actionRow,
-                          {
-                            borderBottomColor: isDark
-                              ? 'rgba(255,255,255,0.06)'
-                              : '#f1f5f9',
-                          },
-                        ]}
-                        onPress={handleEditPress}
-                        activeOpacity={0.7}
-                      >
-                        <View
-                          style={[
-                            styles.actionIconBox,
-                            { backgroundColor: 'rgba(245,158,11,0.15)' },
-                          ]}
-                        >
-                          <Feather name="edit-2" size={17} color="#f59e0b" />
-                        </View>
-                        <View style={styles.actionTextBox}>
-                          <Text style={[styles.actionTitle, { color: theme.text }]}>
-                            Edit Message
-                          </Text>
-                          <Text
-                            style={[
-                              styles.actionSubtitle,
-                              { color: theme.textMuted },
-                            ]}
-                          >
-                            Modify your sent message text
-                          </Text>
-                        </View>
-                        <Feather
-                          name="chevron-right"
-                          size={16}
-                          color={theme.textMuted}
-                        />
-                      </TouchableOpacity>
-                    )}
-
-                    {/* 4. Delete Option (Own messages only) */}
-                    {canDelete && (
-                      <TouchableOpacity
-                        style={styles.actionRow}
-                        onPress={() => setIsConfirmingDelete(true)}
-                        activeOpacity={0.7}
-                      >
-                        <View
-                          style={[
-                            styles.actionIconBox,
-                            { backgroundColor: 'rgba(239,68,68,0.15)' },
-                          ]}
-                        >
-                          <Feather name="trash-2" size={17} color="#ef4444" />
-                        </View>
-                        <View style={styles.actionTextBox}>
-                          <Text style={[styles.actionTitle, { color: '#ef4444' }]}>
-                            Delete Message
-                          </Text>
-                          <Text
-                            style={[
-                              styles.actionSubtitle,
-                              { color: theme.textMuted },
-                            ]}
-                          >
-                            Remove this message for everyone
-                          </Text>
-                        </View>
-                        <Feather
-                          name="chevron-right"
-                          size={16}
-                          color={theme.textMuted}
-                        />
-                      </TouchableOpacity>
-                    )}
-                  </View>
-
-                  {/* Cancel Button */}
-                  <TouchableOpacity
-                    style={[
-                      styles.closeModalBtn,
-                      {
-                        backgroundColor: isDark
-                          ? 'rgba(255,255,255,0.05)'
-                          : '#f1f5f9',
-                        borderColor: isDark
-                          ? 'rgba(255,255,255,0.08)'
-                          : '#e2e8f0',
-                      },
-                    ]}
-                    onPress={handleClose}
-                    activeOpacity={0.7}
-                  >
                     <Text
                       style={[
-                        styles.closeModalBtnText,
-                        { color: theme.textSecondary },
+                        styles.bubbleTime,
+                        {
+                          color: isMe
+                            ? 'rgba(255,255,255,0.78)'
+                            : theme.textMuted,
+                        },
                       ]}
                     >
-                      Cancel
+                      {new Date(message.createdAt).toLocaleTimeString([], {
+                        hour: '2-digit',
+                        minute: '2-digit',
+                      })}
                     </Text>
-                  </TouchableOpacity>
-                </>
+                  </View>
+
+                  {/* Floating WhatsApp-Style Context Menu */}
+                  <View
+                    style={[
+                      styles.contextMenuCard,
+                      {
+                        backgroundColor: menuBg,
+                        borderColor: dividerColor,
+                      },
+                    ]}
+                  >
+                    {actions.map((action, idx) => (
+                      <TouchableOpacity
+                        key={action.key}
+                        style={[
+                          styles.menuRow,
+                          idx < actions.length - 1 && {
+                            borderBottomWidth: StyleSheet.hairlineWidth,
+                            borderBottomColor: dividerColor,
+                          },
+                        ]}
+                        onPress={action.onPress}
+                        activeOpacity={0.65}
+                      >
+                        <Text
+                          style={[
+                            styles.menuRowLabel,
+                            { color: action.color },
+                          ]}
+                        >
+                          {action.label}
+                        </Text>
+                        <Feather
+                          name={action.icon}
+                          size={17}
+                          color={action.color}
+                        />
+                      </TouchableOpacity>
+                    ))}
+                  </View>
+                </View>
               )}
-            </View>
+            </Animated.View>
           </TouchableWithoutFeedback>
         </View>
       </TouchableWithoutFeedback>
@@ -429,15 +368,86 @@ export const MessageOptionsMenuModal: React.FC<
 const styles = StyleSheet.create({
   backdrop: {
     flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.65)',
-    justifyContent: 'flex-end',
-    paddingHorizontal: 16,
-    paddingBottom: Platform.OS === 'ios' ? 36 : 20,
+    backgroundColor: 'rgba(0,0,0,0.68)',
+    justifyContent: 'center',
+    paddingHorizontal: 18,
   },
-  modalCard: {
-    borderRadius: 24,
+  floatingWrapper: {
+    width: '100%',
+  },
+  contextContainer: {
+    gap: 10,
+    maxWidth: '100%',
+  },
+  alignRight: {
+    alignItems: 'flex-end',
+  },
+  alignLeft: {
+    alignItems: 'flex-start',
+  },
+  highlightedBubble: {
+    maxWidth: '82%',
+    borderRadius: 16,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    ...Platform.select({
+      ios: {
+        shadowColor: '#000',
+        shadowOffset: { width: 0, height: 6 },
+        shadowOpacity: 0.28,
+        shadowRadius: 12,
+      },
+      android: { elevation: 8 },
+      web: { boxShadow: '0 8px 24px rgba(0,0,0,0.28)' },
+    }),
+  },
+  bubbleSender: {
+    fontSize: 11,
+    fontWeight: '800',
+    marginBottom: 3,
+  },
+  bubbleText: {
+    fontSize: 14,
+    lineHeight: 19,
+  },
+  bubbleTime: {
+    fontSize: 10,
+    fontWeight: '600',
+    alignSelf: 'flex-end',
+    marginTop: 4,
+  },
+  contextMenuCard: {
+    width: 230,
+    borderRadius: 16,
+    borderWidth: StyleSheet.hairlineWidth,
+    overflow: 'hidden',
+    ...Platform.select({
+      ios: {
+        shadowColor: '#000',
+        shadowOffset: { width: 0, height: 10 },
+        shadowOpacity: 0.32,
+        shadowRadius: 18,
+      },
+      android: { elevation: 12 },
+      web: { boxShadow: '0 12px 32px rgba(0,0,0,0.32)' },
+    }),
+  },
+  menuRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 16,
+    paddingVertical: 13,
+  },
+  menuRowLabel: {
+    fontSize: 15,
+    fontWeight: '500',
+  },
+  confirmCard: {
+    borderRadius: 22,
     borderWidth: 1,
-    padding: 18,
+    padding: 20,
+    alignItems: 'center',
     ...Platform.select({
       ios: {
         shadowColor: '#000',
@@ -445,88 +455,14 @@ const styles = StyleSheet.create({
         shadowOpacity: 0.35,
         shadowRadius: 20,
       },
-      android: {
-        elevation: 12,
-      },
-      web: {
-        boxShadow: '0 12px 36px rgba(0,0,0,0.3)',
-      },
+      android: { elevation: 12 },
+      web: { boxShadow: '0 12px 36px rgba(0,0,0,0.3)' },
     }),
   },
-  messagePreviewBox: {
-    padding: 12,
-    borderRadius: 14,
-    borderLeftWidth: 3.5,
-    marginBottom: 14,
-  },
-  previewHeaderRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 4,
-  },
-  previewSenderName: {
-    fontSize: 12,
-    fontWeight: '800',
-  },
-  previewTime: {
-    fontSize: 10,
-    fontWeight: '500',
-  },
-  previewContent: {
-    fontSize: 12,
-    lineHeight: 16,
-  },
-  actionsList: {
-    marginBottom: 10,
-  },
-  actionRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingVertical: 12,
-    borderBottomWidth: 1,
-    borderBottomColor: 'transparent',
-    gap: 12,
-  },
-  actionIconBox: {
-    width: 38,
-    height: 38,
-    borderRadius: 12,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  actionTextBox: {
-    flex: 1,
-  },
-  actionTitle: {
-    fontSize: 14,
-    fontWeight: '700',
-    marginBottom: 2,
-  },
-  actionSubtitle: {
-    fontSize: 11,
-  },
-  closeModalBtn: {
-    width: '100%',
-    paddingVertical: 12,
-    borderRadius: 16,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginTop: 4,
-  },
-  closeModalBtnText: {
-    fontSize: 13,
-    fontWeight: '700',
-  },
-  deleteConfirmContainer: {
-    alignItems: 'center',
-    paddingVertical: 8,
-  },
   deleteWarningIconCircle: {
-    width: 60,
-    height: 60,
-    borderRadius: 30,
+    width: 58,
+    height: 58,
+    borderRadius: 29,
     backgroundColor: 'rgba(239,68,68,0.12)',
     alignItems: 'center',
     justifyContent: 'center',
@@ -538,11 +474,11 @@ const styles = StyleSheet.create({
     marginBottom: 6,
   },
   deleteConfirmSubtitle: {
-    fontSize: 12,
+    fontSize: 12.5,
     textAlign: 'center',
     lineHeight: 18,
-    paddingHorizontal: 12,
-    marginBottom: 20,
+    paddingHorizontal: 10,
+    marginBottom: 18,
   },
   deleteActionsCol: {
     width: '100%',
@@ -555,25 +491,24 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     backgroundColor: '#ef4444',
     paddingVertical: 13,
-    borderRadius: 16,
+    borderRadius: 14,
     gap: 8,
   },
   deleteConfirmBtnText: {
     color: '#ffffff',
-    fontSize: 13,
+    fontSize: 13.5,
     fontWeight: '800',
   },
   deleteCancelBtn: {
     width: '100%',
     paddingVertical: 12,
-    borderRadius: 16,
+    borderRadius: 14,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
   },
   deleteCancelBtnText: {
-    fontSize: 13,
+    fontSize: 13.5,
     fontWeight: '700',
   },
 });
-

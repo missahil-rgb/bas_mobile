@@ -14,8 +14,8 @@ import {
   Alert,
   Share,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { useRouter } from 'expo-router';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useRouter, useFocusEffect } from 'expo-router';
 import { Feather } from '@expo/vector-icons';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../hooks/useTheme';
@@ -58,6 +58,7 @@ const SORT_CYCLE: {
 ];
 
 export default function AdminParcelsScreen() {
+  const insets = useSafeAreaInsets();
   const router = useRouter();
   const { apiUrl, token, user, hasCapability } = useAuth();
   const { theme, isDark } = useTheme();
@@ -286,7 +287,8 @@ export default function AdminParcelsScreen() {
   }, [router]);
 
   // Android hardware back handler
-  useEffect(() => {
+  useFocusEffect(
+    useCallback(() => {
     const onBackPress = () => {
       if (showFiltersModal) {
         setShowFiltersModal(false);
@@ -305,7 +307,8 @@ export default function AdminParcelsScreen() {
     };
     const sub = BackHandler.addEventListener('hardwareBackPress', onBackPress);
     return () => sub.remove();
-  }, [showFiltersModal, showDetailModal, showFormModal, handleBack]);
+  }, [showFiltersModal, showDetailModal, showFormModal, handleBack])
+  );
 
   const handleDeleteInline = (item: Parcel) => {
     if (!apiUrl || !token) return;
@@ -614,7 +617,7 @@ export default function AdminParcelsScreen() {
         />
 
         {canCreate ? (
-          <View style={styles.floatingActionContainer} pointerEvents="box-none">
+          <View style={[styles.floatingActionContainer, { bottom: Math.max(insets.bottom + 14, 22) }]} pointerEvents="box-none">
             <TouchableOpacity
               style={styles.floatingActionBtn}
               activeOpacity={0.88}

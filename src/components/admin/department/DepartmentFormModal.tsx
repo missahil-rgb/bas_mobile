@@ -16,6 +16,7 @@ import {
   FlatList,
 } from 'react-native';
 import { Feather } from '@expo/vector-icons';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../../../hooks/useTheme';
 import { Brand } from '../../../constants/theme';
 import { useBottomSheetDismiss } from '../../../hooks/useBottomSheetDismiss';
@@ -53,6 +54,7 @@ export const DepartmentFormModal: React.FC<DepartmentFormModalProps> = ({
   onSuccess,
 }) => {
   const { isDark } = useTheme();
+  const insets = useSafeAreaInsets();
   const isEdit = !!department;
 
   // Form Fields
@@ -246,77 +248,116 @@ export const DepartmentFormModal: React.FC<DepartmentFormModalProps> = ({
       }}
       statusBarTranslucent
     >
-      <KeyboardAvoidingView
-        style={styles.modalOverlay}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      >
-        <TouchableOpacity style={StyleSheet.absoluteFill} activeOpacity={1} onPress={handleBackdropPress} />
+      <View style={styles.overlay}>
+        <TouchableOpacity
+          style={styles.backdrop}
+          activeOpacity={1}
+          onPress={handleBackdropPress}
+        />
 
         <Animated.View
           style={[
-            styles.sheetContainer,
+            styles.sheet,
             {
-              backgroundColor: isDark ? '#141414' : '#ffffff',
+              backgroundColor: isDark ? '#0f0f0f' : '#ffffff',
               transform: [{ translateY }],
             },
           ]}
-          onLayout={handleContainerLayout}
-          {...panResponder.panHandlers}
         >
-          {/* Top Pill Handle */}
-          <View style={styles.handleContainer}>
-            <View style={[styles.handleBar, { backgroundColor: isDark ? '#333333' : '#d1d5db' }]} />
-          </View>
-
-          {/* Modal Header */}
-          <View style={[styles.headerRow, { borderBottomColor: isDark ? '#262626' : '#f3f4f6' }]}>
-            <View style={styles.headerLeft}>
-              <Text style={[styles.modalTitle, { color: isDark ? '#ffffff' : '#0f172a' }]}>
-                {isEdit ? 'Edit Department' : 'Create Department'}
-              </Text>
-              <Text style={[styles.modalSubtitle, { color: isDark ? '#9ca3af' : '#64748b' }]}>
-                ORGANIZATIONAL UNIT • HIERARCHY & TEAM MEMBERS
-              </Text>
+          <KeyboardAvoidingView
+            behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+            style={styles.flexSheet}
+          >
+            {/* Drag Handle */}
+            <View {...panResponder.panHandlers} style={styles.handleZone}>
+              <View
+                style={[
+                  styles.handleBar,
+                  { backgroundColor: isDark ? '#333333' : '#cbd5e1' },
+                ]}
+              />
             </View>
 
-            <TouchableOpacity
-              onPress={closeWithAnimation}
-              hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-              style={[styles.closeBtn, { backgroundColor: isDark ? '#1f1f1f' : '#f1f5f9' }]}
+            {/* Standard Management Modal Header */}
+            <View
+              style={[
+                styles.header,
+                { borderBottomColor: isDark ? '#262626' : '#f1f5f9' },
+              ]}
             >
-              <Feather name="x" size={18} color={isDark ? '#9ca3af' : '#64748b'} />
-            </TouchableOpacity>
-          </View>
+              <View style={styles.headerTitleCol}>
+                <Text
+                  style={[
+                    styles.headerTitle,
+                    { color: isDark ? '#ffffff' : '#0f172a' },
+                  ]}
+                >
+                  {isEdit ? 'Edit Department' : 'Create Department'}
+                </Text>
+                <Text
+                  style={[
+                    styles.headerSubtitle,
+                    { color: isDark ? '#a3a3a3' : '#64748b' },
+                  ]}
+                  numberOfLines={1}
+                >
+                  {isEdit
+                    ? `${department?.name || 'Department'} • Update hierarchy, head & members`
+                    : 'Set organizational unit, head & team members'}
+                </Text>
+              </View>
 
-          {/* Scrollable Content */}
-          <ScrollView
-            ref={scrollViewRef}
-            style={styles.scrollArea}
-            contentContainerStyle={[
-              styles.scrollContent,
-              { paddingBottom: 240 + androidPaddingBottom },
-            ]}
-            onScroll={handleScroll}
-            onScrollEndDrag={handleScrollEndDrag}
-            scrollEventThrottle={16}
-            showsVerticalScrollIndicator={false}
-            keyboardShouldPersistTaps="handled"
-          >
-            {/* Error Message */}
+              <TouchableOpacity
+                onPress={closeWithAnimation}
+                hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+                style={[
+                  styles.closeBtn,
+                  { backgroundColor: isDark ? '#1a1a1a' : '#f1f5f9' },
+                ]}
+              >
+                <Feather
+                  name="x"
+                  size={18}
+                  color={isDark ? '#d4d4d4' : '#475569'}
+                />
+              </TouchableOpacity>
+            </View>
+
+            {/* Error Banner */}
             {errorMsg ? (
               <View
                 style={[
                   styles.alertBanner,
                   {
-                    backgroundColor: isDark ? 'rgba(239, 68, 68, 0.12)' : '#fef2f2',
-                    borderColor: '#ef4444',
+                    backgroundColor: isDark
+                      ? 'rgba(239, 68, 68, 0.14)'
+                      : '#fef2f2',
+                    borderColor: isDark
+                      ? 'rgba(239, 68, 68, 0.35)'
+                      : '#fecaca',
                   },
                 ]}
               >
-                <Feather name="alert-circle" size={16} color="#ef4444" />
-                <Text style={[styles.alertText, { color: '#ef4444' }]}>{errorMsg}</Text>
+                <Feather name="alert-circle" size={14} color="#ef4444" />
+                <Text style={styles.alertText}>{errorMsg}</Text>
               </View>
             ) : null}
+
+            {/* Scrollable Content */}
+            <ScrollView
+              ref={scrollViewRef}
+              onLayout={handleContainerLayout}
+              style={styles.flexSheet}
+              contentContainerStyle={[
+                styles.scrollContent,
+                { paddingBottom: 180 + androidPaddingBottom },
+              ]}
+              onScroll={handleScroll}
+              onScrollEndDrag={handleScrollEndDrag}
+              scrollEventThrottle={16}
+              showsVerticalScrollIndicator={false}
+              keyboardShouldPersistTaps="handled"
+            >
 
             {/* Department Name */}
             <View style={styles.inputGroup}>
@@ -327,8 +368,8 @@ export const DepartmentFormModal: React.FC<DepartmentFormModalProps> = ({
                 style={[
                   styles.inputWithIcon,
                   {
-                    backgroundColor: isDark ? '#1a1a1a' : '#ffffff',
-                    borderColor: isDark ? '#333333' : '#e2e8f0',
+                    backgroundColor: isDark ? '#141414' : '#f8fafc',
+                    borderColor: isDark ? '#262626' : '#e2e8f0',
                   },
                 ]}
               >
@@ -352,8 +393,8 @@ export const DepartmentFormModal: React.FC<DepartmentFormModalProps> = ({
                 style={[
                   styles.customSelectBox,
                   {
-                    backgroundColor: isDark ? '#1a1a1a' : '#ffffff',
-                    borderColor: isDark ? '#333333' : '#e2e8f0',
+                    backgroundColor: isDark ? '#141414' : '#f8fafc',
+                    borderColor: isDark ? '#262626' : '#e2e8f0',
                   },
                 ]}
                 activeOpacity={0.8}
@@ -395,8 +436,8 @@ export const DepartmentFormModal: React.FC<DepartmentFormModalProps> = ({
                 style={[
                   styles.customSelectBox,
                   {
-                    backgroundColor: isDark ? '#1a1a1a' : '#ffffff',
-                    borderColor: isDark ? '#333333' : '#e2e8f0',
+                    backgroundColor: isDark ? '#141414' : '#f8fafc',
+                    borderColor: isDark ? '#262626' : '#e2e8f0',
                   },
                 ]}
                 activeOpacity={0.8}
@@ -440,8 +481,8 @@ export const DepartmentFormModal: React.FC<DepartmentFormModalProps> = ({
                 style={[
                   styles.textAreaWrapper,
                   {
-                    backgroundColor: isDark ? '#1a1a1a' : '#ffffff',
-                    borderColor: isDark ? '#333333' : '#e2e8f0',
+                    backgroundColor: isDark ? '#141414' : '#f8fafc',
+                    borderColor: isDark ? '#262626' : '#e2e8f0',
                   },
                 ]}
               >
@@ -472,8 +513,8 @@ export const DepartmentFormModal: React.FC<DepartmentFormModalProps> = ({
                 style={[
                   styles.customSelectBox,
                   {
-                    backgroundColor: isDark ? '#1a1a1a' : '#ffffff',
-                    borderColor: isDark ? '#333333' : '#e2e8f0',
+                    backgroundColor: isDark ? '#141414' : '#f8fafc',
+                    borderColor: isDark ? '#262626' : '#e2e8f0',
                   },
                 ]}
                 activeOpacity={0.8}
@@ -509,53 +550,64 @@ export const DepartmentFormModal: React.FC<DepartmentFormModalProps> = ({
             </View>
           </ScrollView>
 
-          {/* Bottom Action Bar */}
-          <View
-            style={[
-              styles.footerBar,
-              {
-                borderTopColor: isDark ? '#262626' : '#f3f4f6',
-                backgroundColor: isDark ? '#141414' : '#ffffff',
-              },
-            ]}
-          >
-            <TouchableOpacity
-              style={[styles.cancelBtn, { borderColor: isDark ? '#333333' : '#d1d5db' }]}
-              onPress={closeWithAnimation}
-              disabled={submitting}
-            >
-              <Text style={[styles.cancelBtnText, { color: isDark ? '#9ca3af' : '#4b5563' }]}>
-                CANCEL
-              </Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity
+            {/* Footer matching standard Management Modals */}
+            <View
               style={[
-                styles.submitBtn,
-                { backgroundColor: Brand.orange, opacity: submitting ? 0.7 : 1 },
+                styles.footer,
+                {
+                  borderTopColor: isDark ? '#262626' : '#e2e8f0',
+                  backgroundColor: isDark ? '#0f0f0f' : '#ffffff',
+                  paddingBottom: Math.max(insets.bottom, 14),
+                },
               ]}
-              onPress={handleSubmit}
-              disabled={submitting}
             >
-              {submitting ? (
-                <ActivityIndicator size="small" color="#ffffff" />
-              ) : (
-                <>
-                  <Feather name="check" size={16} color="#ffffff" style={{ marginRight: 6 }} />
-                  <Text style={styles.submitBtnText}>
-                    {isEdit ? 'SAVE CHANGES' : 'CREATE DEPARTMENT'}
-                  </Text>
-                </>
-              )}
-            </TouchableOpacity>
-          </View>
+              <TouchableOpacity
+                style={[
+                  styles.cancelBtn,
+                  {
+                    backgroundColor: isDark ? '#1a1a1a' : '#f1f5f9',
+                    borderColor: isDark ? '#262626' : '#e2e8f0',
+                  },
+                ]}
+                onPress={closeWithAnimation}
+                disabled={submitting}
+              >
+                <Text style={[styles.cancelBtnText, { color: isDark ? '#e5e5e5' : '#475569' }]}>
+                  Cancel
+                </Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={[
+                  styles.saveBtn,
+                  submitting && styles.saveBtnDisabled,
+                ]}
+                onPress={handleSubmit}
+                disabled={submitting}
+                activeOpacity={0.85}
+              >
+                {submitting ? (
+                  <ActivityIndicator size="small" color="#ffffff" />
+                ) : (
+                  <Feather name="check" size={16} color="#ffffff" />
+                )}
+                <Text style={styles.saveBtnText}>
+                  {submitting
+                    ? 'Saving...'
+                    : isEdit
+                      ? 'Save Changes'
+                      : 'Create Department'}
+                </Text>
+              </TouchableOpacity>
+            </View>
+          </KeyboardAvoidingView>
 
           {/* In-modal Full-Sheet Searchable Selector Overlay */}
           {pickerKind ? (
             <View
               style={[
                 styles.pickerOverlay,
-                { backgroundColor: isDark ? '#141414' : '#ffffff' },
+                { backgroundColor: isDark ? '#0f0f0f' : '#ffffff' },
               ]}
             >
               <View
@@ -740,87 +792,90 @@ export const DepartmentFormModal: React.FC<DepartmentFormModalProps> = ({
             </View>
           ) : null}
         </Animated.View>
-      </KeyboardAvoidingView>
+      </View>
     </Modal>
   );
 };
 
 const styles = StyleSheet.create({
-  modalOverlay: {
+  overlay: {
     flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.55)',
+    backgroundColor: 'rgba(0,0,0,0.52)',
     justifyContent: 'flex-end',
   },
-  sheetContainer: {
-    borderTopLeftRadius: 20,
-    borderTopRightRadius: 20,
-    maxHeight: '92%',
-    overflow: 'hidden',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: -3 },
-    shadowOpacity: 0.15,
-    shadowRadius: 10,
-    elevation: 20,
+  backdrop: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
   },
-  handleContainer: {
+  sheet: {
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    maxHeight: '92%',
+    height: '90%',
+    overflow: 'hidden',
+  },
+  flexSheet: {
+    flex: 1,
+  },
+  handleZone: {
     alignItems: 'center',
     paddingVertical: 10,
   },
   handleBar: {
-    width: 44,
-    height: 5,
-    borderRadius: 2.5,
+    width: 38,
+    height: 4,
+    borderRadius: 2,
   },
-  headerRow: {
+  header: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 20,
-    paddingBottom: 14,
+    paddingHorizontal: 18,
+    paddingBottom: 12,
     borderBottomWidth: 1,
+    gap: 10,
   },
-  headerLeft: {
+  headerTitleCol: {
     flex: 1,
   },
-  modalTitle: {
-    fontSize: 18,
+  headerTitle: {
+    fontSize: 17,
     fontWeight: '800',
-    letterSpacing: -0.2,
   },
-  modalSubtitle: {
-    fontSize: 10.5,
-    fontWeight: '700',
-    letterSpacing: 0.6,
+  headerSubtitle: {
+    fontSize: 12,
+    fontWeight: '500',
     marginTop: 2,
   },
   closeBtn: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
+    width: 34,
+    height: 34,
+    borderRadius: 10,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  scrollArea: {
-    maxHeight: 560,
-  },
   scrollContent: {
-    paddingHorizontal: 20,
-    paddingTop: 16,
-    paddingBottom: 24,
+    paddingHorizontal: 18,
+    paddingTop: 14,
   },
   alertBanner: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
+    marginHorizontal: 18,
+    marginTop: 10,
     paddingHorizontal: 12,
     paddingVertical: 10,
-    borderRadius: 8,
+    borderRadius: 10,
     borderWidth: 1,
-    marginBottom: 14,
   },
   alertText: {
-    fontSize: 13,
-    fontWeight: '500',
+    fontSize: 12.5,
+    fontWeight: '600',
+    color: '#ef4444',
     flex: 1,
   },
   inputGroup: {
@@ -927,38 +982,42 @@ const styles = StyleSheet.create({
     flex: 1,
     fontSize: 13.5,
   },
-  footerBar: {
+  footer: {
     flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'flex-end',
     gap: 10,
-    paddingHorizontal: 20,
-    paddingVertical: 14,
+    paddingHorizontal: 18,
+    paddingTop: 12,
     borderTopWidth: 1,
   },
   cancelBtn: {
-    paddingVertical: 10,
-    paddingHorizontal: 18,
-    borderRadius: 8,
+    flex: 1,
+    height: 46,
+    borderRadius: 12,
     borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   cancelBtnText: {
-    fontSize: 13,
+    fontSize: 14,
     fontWeight: '700',
-    letterSpacing: 0.3,
   },
-  submitBtn: {
+  saveBtn: {
+    flex: 2,
+    height: 46,
+    borderRadius: 12,
+    backgroundColor: Brand.orange,
     flexDirection: 'row',
     alignItems: 'center',
-    paddingVertical: 10,
-    paddingHorizontal: 22,
-    borderRadius: 8,
+    justifyContent: 'center',
+    gap: 8,
   },
-  submitBtnText: {
+  saveBtnDisabled: {
+    opacity: 0.65,
+  },
+  saveBtnText: {
     color: '#ffffff',
-    fontSize: 13,
-    fontWeight: '700',
-    letterSpacing: 0.3,
+    fontSize: 14,
+    fontWeight: '800',
   },
   pickerOverlay: {
     position: 'absolute',
@@ -967,8 +1026,8 @@ const styles = StyleSheet.create({
     right: 0,
     bottom: 0,
     zIndex: 50,
-    borderTopLeftRadius: 20,
-    borderTopRightRadius: 20,
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
     overflow: 'hidden',
   },
   pickerHeader: {

@@ -16,8 +16,8 @@ import {
   TextInput,
   Share,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { useRouter } from 'expo-router';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useRouter, useFocusEffect } from 'expo-router';
 import { Feather } from '@expo/vector-icons';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../hooks/useTheme';
@@ -82,6 +82,7 @@ const HorizontalChipStrip: React.FC<{
 );
 
 export default function AdminHelpScreen() {
+  const insets = useSafeAreaInsets();
   const router = useRouter();
   const { apiUrl, token, user, hasCapability } = useAuth();
   const { theme, isDark } = useTheme();
@@ -129,7 +130,8 @@ export default function AdminHelpScreen() {
     }
   }, [router]);
 
-  useEffect(() => {
+  useFocusEffect(
+    useCallback(() => {
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
       if (selectedTicketId) {
         setSelectedTicketId(null);
@@ -157,7 +159,8 @@ export default function AdminHelpScreen() {
     createVisible,
     templatesVisible,
     filtersVisible,
-  ]);
+  ])
+  );
 
   const loadData = useCallback(
     async (options: { isRefresh?: boolean; silent?: boolean } = {}) => {
@@ -943,7 +946,7 @@ export default function AdminHelpScreen() {
 
         {/* Floating Action Button matching AdminReferralsScreen */}
         {canCreateRequest && (
-          <View style={styles.floatingActionContainer} pointerEvents="box-none">
+          <View style={[styles.floatingActionContainer, { bottom: Math.max(insets.bottom + 14, 22) }]} pointerEvents="box-none">
             <TouchableOpacity
               style={styles.floatingActionBtn}
               activeOpacity={0.88}

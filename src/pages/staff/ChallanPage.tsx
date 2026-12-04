@@ -13,9 +13,9 @@ import {
   Alert,
   Platform,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Feather } from '@expo/vector-icons';
-import { useRouter } from 'expo-router';
+import { useRouter, useFocusEffect } from 'expo-router';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../hooks/useTheme';
 import { Brand } from '../../constants/theme';
@@ -32,12 +32,14 @@ import {
 } from '../../components/staff/challan';
 
 export default function ChallanPage() {
+  const insets = useSafeAreaInsets();
   const router = useRouter();
   const { token, apiUrl, user, hasCapability } = useAuth();
   const { theme, isDark } = useTheme();
 
   // Hardware back button handler
-  useEffect(() => {
+  useFocusEffect(
+    useCallback(() => {
     const onBackPress = () => {
       if (router.canGoBack()) {
         router.back();
@@ -48,7 +50,8 @@ export default function ChallanPage() {
     };
     const sub = BackHandler.addEventListener('hardwareBackPress', onBackPress);
     return () => sub.remove();
-  }, [router]);
+  }, [router])
+  );
 
   // Capabilities & Permissions
   const canList =
@@ -450,7 +453,7 @@ export default function ChallanPage() {
 
         {/* Floating Action Button (FAB) for fast one-hand tap */}
         {canCreate && (
-          <View style={styles.fabWrap} pointerEvents="box-none">
+          <View style={[styles.fabWrap, { bottom: Math.max(insets.bottom + 14, 22) }]} pointerEvents="box-none">
             <TouchableOpacity
               style={styles.fabBtn}
               activeOpacity={0.88}

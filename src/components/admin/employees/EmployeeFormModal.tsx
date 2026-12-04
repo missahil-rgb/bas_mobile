@@ -14,12 +14,14 @@ import {
   Alert,
   Animated,
   FlatList,
+  Keyboard,
 } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { Brand } from '../../../constants/theme';
 import { useTheme } from '../../../hooks/useTheme';
 import { useBottomSheetDismiss } from '../../../hooks/useBottomSheetDismiss';
 import { useKeyboardOffset } from '../../../hooks/useKeyboardOffset';
+import { Calendar } from '../../common/Calendar';
 import { hapticFeedback } from '../../../utils/haptics';
 import {
   AdminEmployee,
@@ -130,6 +132,7 @@ export const EmployeeFormModal: React.FC<EmployeeFormModalProps> = ({
   const [dateOfBirth, setDateOfBirth] = useState('');
   const [address, setAddress] = useState('');
   const [status, setStatus] = useState<'ACTIVE' | 'INACTIVE'>('ACTIVE');
+  const [isScorable, setIsScorable] = useState(true);
 
   // Schedule Settings Fields
   const [useEmployeeShift, setUseEmployeeShift] = useState(false);
@@ -155,6 +158,15 @@ export const EmployeeFormModal: React.FC<EmployeeFormModalProps> = ({
   const [deptPickerOpen, setDeptPickerOpen] = useState(false);
   const [deptSearch, setDeptSearch] = useState('');
   const [locationPickerOpen, setLocationPickerOpen] = useState(false);
+  const [activeDatePicker, setActiveDatePicker] = useState<'doj' | 'dob' | null>(null);
+
+  const todayDateStr = useMemo(() => {
+    const now = new Date();
+    const y = now.getFullYear();
+    const m = String(now.getMonth() + 1).padStart(2, '0');
+    const d = String(now.getDate()).padStart(2, '0');
+    return `${y}-${m}-${d}`;
+  }, []);
 
   // Populate form on open & load attendance config
   useEffect(() => {
@@ -164,6 +176,7 @@ export const EmployeeFormModal: React.FC<EmployeeFormModalProps> = ({
     setDeptPickerOpen(false);
     setDeptSearch('');
     setLocationPickerOpen(false);
+    setActiveDatePicker(null);
 
     // 1. Populate basic profile fields
     if (employee) {
@@ -181,6 +194,7 @@ export const EmployeeFormModal: React.FC<EmployeeFormModalProps> = ({
       setDateOfBirth(employee.dateOfBirth ? employee.dateOfBirth.split('T')[0] : '');
       setAddress(employee.address || '');
       setStatus(employee.status || 'ACTIVE');
+      setIsScorable(employee.isScorable ?? true);
     } else {
       setFirstName('');
       setLastName('');
@@ -193,6 +207,7 @@ export const EmployeeFormModal: React.FC<EmployeeFormModalProps> = ({
       setDateOfBirth('');
       setAddress('');
       setStatus('ACTIVE');
+      setIsScorable(true);
     }
 
     // 2. Fetch office locations and employee attendance configuration
@@ -331,6 +346,7 @@ export const EmployeeFormModal: React.FC<EmployeeFormModalProps> = ({
         designation: designation.trim(),
         gender,
         status,
+        isScorable,
       };
 
       if (email.trim()) payload.email = email.trim();
@@ -389,7 +405,9 @@ export const EmployeeFormModal: React.FC<EmployeeFormModalProps> = ({
       transparent
       animationType="none"
       onRequestClose={() => {
-        if (deptPickerOpen) {
+        if (activeDatePicker) {
+          setActiveDatePicker(null);
+        } else if (deptPickerOpen) {
           setDeptPickerOpen(false);
         } else {
           closeWithAnimation();
@@ -860,14 +878,21 @@ export const EmployeeFormModal: React.FC<EmployeeFormModalProps> = ({
                     >
                       Date of Joining
                     </Text>
-                    <View
+                    <TouchableOpacity
                       style={[
                         styles.dateInputBox,
                         {
                           backgroundColor: inputBg,
-                          borderColor: dividerColor,
+                          borderColor:
+                            activeDatePicker === 'doj' ? Brand.orange : dividerColor,
                         },
                       ]}
+                      activeOpacity={0.75}
+                      onPress={() => {
+                        hapticFeedback.selection();
+                        Keyboard.dismiss();
+                        setActiveDatePicker('doj');
+                      }}
                     >
                       <Feather
                         name="calendar"
@@ -875,29 +900,31 @@ export const EmployeeFormModal: React.FC<EmployeeFormModalProps> = ({
                         color={Brand.orange}
                         style={{ marginRight: 8 }}
                       />
-                      <TextInput
+                      <Text
                         style={[
                           styles.dateTextInput,
                           {
-                            color: textColor,
+                            color: dateOfJoining ? textColor : textMutedColor,
                           },
                         ]}
-                        placeholder="YYYY-MM-DD"
-                        placeholderTextColor={textMutedColor}
-                        value={dateOfJoining}
-                        onChangeText={setDateOfJoining}
-                        onFocus={() => {
-                          handleFieldFocus('dates');
-                          setTimeout(() => {
-                            scrollViewRef.current?.scrollTo({
-                              y: Math.max(0, 360),
-                              animated: true,
-                            });
-                          }, 100);
-                        }}
-                        maxLength={10}
-                      />
-                    </View>
+                        numberOfLines={1}
+                      >
+                        {dateOfJoining || 'Select date'}
+                      </Text>
+                      {dateOfJoining ? (
+                        <TouchableOpacity
+                          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                          onPress={(e) => {
+                            e.stopPropagation();
+                            setDateOfJoining('');
+                          }}
+                        >
+                          <Feather name="x" size={14} color={textMutedColor} />
+                        </TouchableOpacity>
+                      ) : (
+                        <Feather name="chevron-down" size={14} color={textMutedColor} />
+                      )}
+                    </TouchableOpacity>
                   </View>
 
                   <View style={[styles.dateCol, { flex: 1 }]}>
@@ -907,14 +934,21 @@ export const EmployeeFormModal: React.FC<EmployeeFormModalProps> = ({
                     >
                       Date of Birth
                     </Text>
-                    <View
+                    <TouchableOpacity
                       style={[
                         styles.dateInputBox,
                         {
                           backgroundColor: inputBg,
-                          borderColor: dividerColor,
+                          borderColor:
+                            activeDatePicker === 'dob' ? Brand.orange : dividerColor,
                         },
                       ]}
+                      activeOpacity={0.75}
+                      onPress={() => {
+                        hapticFeedback.selection();
+                        Keyboard.dismiss();
+                        setActiveDatePicker('dob');
+                      }}
                     >
                       <Feather
                         name="calendar"
@@ -922,29 +956,31 @@ export const EmployeeFormModal: React.FC<EmployeeFormModalProps> = ({
                         color={Brand.orange}
                         style={{ marginRight: 8 }}
                       />
-                      <TextInput
+                      <Text
                         style={[
                           styles.dateTextInput,
                           {
-                            color: textColor,
+                            color: dateOfBirth ? textColor : textMutedColor,
                           },
                         ]}
-                        placeholder="YYYY-MM-DD"
-                        placeholderTextColor={textMutedColor}
-                        value={dateOfBirth}
-                        onChangeText={setDateOfBirth}
-                        onFocus={() => {
-                          handleFieldFocus('dates');
-                          setTimeout(() => {
-                            scrollViewRef.current?.scrollTo({
-                              y: Math.max(0, 360),
-                              animated: true,
-                            });
-                          }, 100);
-                        }}
-                        maxLength={10}
-                      />
-                    </View>
+                        numberOfLines={1}
+                      >
+                        {dateOfBirth || 'Select date'}
+                      </Text>
+                      {dateOfBirth ? (
+                        <TouchableOpacity
+                          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                          onPress={(e) => {
+                            e.stopPropagation();
+                            setDateOfBirth('');
+                          }}
+                        >
+                          <Feather name="x" size={14} color={textMutedColor} />
+                        </TouchableOpacity>
+                      ) : (
+                        <Feather name="chevron-down" size={14} color={textMutedColor} />
+                      )}
+                    </TouchableOpacity>
                   </View>
                 </View>
 
@@ -976,6 +1012,48 @@ export const EmployeeFormModal: React.FC<EmployeeFormModalProps> = ({
                       }, 120);
                     }}
                   />
+                </View>
+
+                {/* Leaderboard / Scorable Toggle (matching Portal) */}
+                <View
+                  style={[
+                    styles.statusToggleCard,
+                    { backgroundColor: inputBg, borderColor: dividerColor, marginTop: 4 },
+                  ]}
+                >
+                  <View style={{ flex: 1, marginRight: 12 }}>
+                    <Text style={[styles.toggleTitle, { color: textColor }]}>
+                      Include in Leaderboard (Scorable)
+                    </Text>
+                    <Text style={[styles.toggleDesc, { color: textMutedColor }]}>
+                      Turn this off to hide the employee from the score leaderboard and disable scoring penalties.
+                    </Text>
+                  </View>
+
+                  <TouchableOpacity
+                    style={[
+                      styles.toggleBtn,
+                      {
+                        backgroundColor: isScorable
+                          ? '#10b981'
+                          : isDark
+                          ? '#333333'
+                          : '#cbd5e1',
+                      },
+                    ]}
+                    onPress={() => {
+                      hapticFeedback.medium();
+                      setIsScorable((prev) => !prev);
+                    }}
+                    activeOpacity={0.8}
+                  >
+                    <View
+                      style={[
+                        styles.toggleThumb,
+                        isScorable ? styles.toggleThumbRight : styles.toggleThumbLeft,
+                      ]}
+                    />
+                  </TouchableOpacity>
                 </View>
               </View>
             )}
@@ -1881,6 +1959,62 @@ export const EmployeeFormModal: React.FC<EmployeeFormModalProps> = ({
               />
             </View>
           ) : null}
+
+          {/* In-modal Calendar Date Picker Overlay (Date of Joining & Date of Birth) */}
+          {activeDatePicker ? (
+            <View
+              style={[
+                styles.deptOverlay,
+                { backgroundColor: cardBg },
+              ]}
+            >
+              <View
+                style={[
+                  styles.deptOverlayHeader,
+                  { borderBottomColor: dividerColor },
+                ]}
+              >
+                <TouchableOpacity
+                  onPress={() => setActiveDatePicker(null)}
+                  style={[
+                    styles.deptOverlayBackBtn,
+                    { backgroundColor: isDark ? '#1a1a1a' : '#f1f5f9' },
+                  ]}
+                  hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                >
+                  <Feather
+                    name="arrow-left"
+                    size={17}
+                    color={isDark ? '#e5e5e5' : '#334155'}
+                  />
+                </TouchableOpacity>
+                <Text style={[styles.deptOverlayTitle, { color: textColor }]}>
+                  {activeDatePicker === 'doj'
+                    ? 'Select Date of Joining'
+                    : 'Select Date of Birth'}
+                </Text>
+              </View>
+
+              <ScrollView
+                contentContainerStyle={{ padding: 16, paddingBottom: 32 }}
+                showsVerticalScrollIndicator={false}
+              >
+                <Calendar
+                  selectedDate={activeDatePicker === 'doj' ? dateOfJoining : dateOfBirth}
+                  maxDate={activeDatePicker === 'dob' ? todayDateStr : undefined}
+                  onSelectDate={(selected) => {
+                    hapticFeedback.selection();
+                    if (activeDatePicker === 'doj') {
+                      setDateOfJoining(selected);
+                    } else {
+                      setDateOfBirth(selected);
+                    }
+                    setActiveDatePicker(null);
+                  }}
+                />
+              </ScrollView>
+            </View>
+          ) : null}
         </Animated.View>
       </View>
     </Modal>
@@ -2329,9 +2463,9 @@ const styles = StyleSheet.create({
   },
   dateTextInput: {
     flex: 1,
-    height: '100%',
     fontSize: 13,
-    padding: 0,
+    fontWeight: '500',
+    marginRight: 4,
   },
   attendanceOptionsContainer: {
     marginTop: 12,

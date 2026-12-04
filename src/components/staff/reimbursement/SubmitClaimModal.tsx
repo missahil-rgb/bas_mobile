@@ -11,7 +11,6 @@ import {
   TextInput,
   ActivityIndicator,
   Alert,
-  KeyboardAvoidingView,
   Platform,
   Animated,
 } from 'react-native';
@@ -26,6 +25,7 @@ import {
   CreateReimbursementPayload,
   reimbursementService,
 } from './reimbursementService';
+import { AdaptiveKeyboardAvoidingView } from '../../common';
 
 export interface SubmitClaimModalProps {
   visible: boolean;
@@ -163,9 +163,8 @@ export const SubmitClaimModal: React.FC<SubmitClaimModalProps> = ({
       animationType="none"
       onRequestClose={closeWithAnimation}
     >
-      <KeyboardAvoidingView
+      <AdaptiveKeyboardAvoidingView
         style={styles.backdrop}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
         <TouchableOpacity
           style={StyleSheet.absoluteFill}
@@ -562,7 +561,7 @@ export const SubmitClaimModal: React.FC<SubmitClaimModalProps> = ({
             </TouchableOpacity>
           </View>
         </Animated.View>
-      </KeyboardAvoidingView>
+      </AdaptiveKeyboardAvoidingView>
     </Modal>
   );
 };

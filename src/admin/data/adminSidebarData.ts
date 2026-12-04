@@ -156,6 +156,7 @@ export function hasAdminMenuAccess(
  */
 export const IMPLEMENTED_ADMIN_ROUTES = new Set<string>([
   '/admin',
+  '/admin/calendar',
   '/admin/chat',
   '/admin/employees',
   '/admin/approvals',

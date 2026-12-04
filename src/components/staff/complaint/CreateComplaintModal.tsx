@@ -12,7 +12,6 @@ import {
   ActivityIndicator,
   Alert,
   Platform,
-  KeyboardAvoidingView,
   FlatList,
   Animated,
 } from 'react-native';
@@ -28,6 +27,7 @@ import {
   CreateComplaintPayload,
   complaintService,
 } from './complaintService';
+import { AdaptiveKeyboardAvoidingView } from '../../common';
 
 export interface CreateComplaintModalProps {
   visible: boolean;
@@ -428,9 +428,8 @@ export const CreateComplaintModal: React.FC<CreateComplaintModalProps> = ({
       animationType="none"
       onRequestClose={closeWithAnimation}
     >
-      <KeyboardAvoidingView
+      <AdaptiveKeyboardAvoidingView
         style={styles.keyboardWrap}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
         <View style={styles.overlay}>
           <TouchableOpacity
@@ -1272,7 +1271,7 @@ export const CreateComplaintModal: React.FC<CreateComplaintModalProps> = ({
             )}
           </Animated.View>
         </View>
-      </KeyboardAvoidingView>
+      </AdaptiveKeyboardAvoidingView>
     </Modal>
   );
 };

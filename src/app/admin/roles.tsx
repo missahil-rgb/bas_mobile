@@ -24,8 +24,8 @@ import {
   NativeSyntheticEvent,
   NativeScrollEvent,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { useRouter } from 'expo-router';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useRouter, useFocusEffect } from 'expo-router';
 import { Feather } from '@expo/vector-icons';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../hooks/useTheme';
@@ -52,6 +52,7 @@ import {
 type ActiveMainTab = 'roles' | 'users';
 
 export default function AdminRolesScreen() {
+  const insets = useSafeAreaInsets();
   const router = useRouter();
   const { apiUrl, token, hasCapability, refreshPermissions } = useAuth();
   const { theme, isDark } = useTheme();
@@ -286,14 +287,16 @@ export default function AdminRolesScreen() {
     }
   }, [router]);
 
-  useEffect(() => {
+  useFocusEffect(
+    useCallback(() => {
     const onBackPress = () => {
       handleBack();
       return true;
     };
     const sub = BackHandler.addEventListener('hardwareBackPress', onBackPress);
     return () => sub.remove();
-  }, [handleBack]);
+  }, [handleBack])
+  );
 
   // Stats Calculations
   const roleStats = useMemo(
@@ -918,8 +921,7 @@ export default function AdminRolesScreen() {
 
         {/* Bottom-Center Pill FAB on Roles Tab matching AdminReferralsScreen */}
         {activeMainTab === 'roles' && !rolesPermissionDenied ? (
-          <View
-            style={styles.floatingActionContainer}
+          <View style={[styles.floatingActionContainer, { bottom: Math.max(insets.bottom + 14, 22) }]}
             pointerEvents="box-none"
           >
             <TouchableOpacity

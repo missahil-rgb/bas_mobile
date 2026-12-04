@@ -23,6 +23,8 @@ export interface AdminClientFilterBarProps {
   meta: ClientListMeta;
   activeAdvancedCount: number;
   onOpenAdvancedFilters: () => void;
+  hasActiveFilters?: boolean;
+  onResetFilters?: () => void;
   sortLabel?: string;
   sortDir?: 'asc' | 'desc';
   onCycleSort?: () => void;
@@ -44,6 +46,8 @@ export const AdminClientFilterBar: React.FC<AdminClientFilterBarProps> = ({
   meta,
   activeAdvancedCount,
   onOpenAdvancedFilters,
+  hasActiveFilters = false,
+  onResetFilters,
   sortLabel,
   sortDir,
   onCycleSort,
@@ -145,6 +149,26 @@ export const AdminClientFilterBar: React.FC<AdminClientFilterBarProps> = ({
             </View>
           )}
         </TouchableOpacity>
+
+        {hasActiveFilters && onResetFilters ? (
+          <TouchableOpacity
+            style={[
+              styles.resetFilterBtn,
+              {
+                backgroundColor: isDark ? 'rgba(239, 68, 68, 0.14)' : '#fef2f2',
+                borderColor: isDark ? 'rgba(239, 68, 68, 0.35)' : '#fecaca',
+              },
+            ]}
+            onPress={() => {
+              hapticFeedback.selection();
+              onResetFilters();
+            }}
+            activeOpacity={0.78}
+            accessibilityLabel="Reset Filters"
+          >
+            <Feather name="rotate-ccw" size={14} color="#ef4444" />
+          </TouchableOpacity>
+        ) : null}
       </View>
 
       {/* Horizontal Status & Sort Chips */}
@@ -336,6 +360,14 @@ const styles = StyleSheet.create({
     fontSize: 9,
     fontWeight: '800',
     color: '#ffffff',
+  },
+  resetFilterBtn: {
+    width: 42,
+    height: 42,
+    borderRadius: 14,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   chipsScroll: {
     flexDirection: 'row',

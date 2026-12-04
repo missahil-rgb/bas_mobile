@@ -13,8 +13,8 @@ import {
   Platform,
   BackHandler,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { useRouter } from 'expo-router';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useRouter, useFocusEffect } from 'expo-router';
 import { Feather } from '@expo/vector-icons';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../hooks/useTheme';
@@ -32,6 +32,7 @@ import { GrievanceDetailModal } from '../../components/staff/grievance/Grievance
 import { CreateGrievanceModal } from '../../components/staff/grievance/CreateGrievanceModal';
 
 export default function GrievanceScreen() {
+  const insets = useSafeAreaInsets();
   const router = useRouter();
   const { apiUrl, token, user } = useAuth();
   const { theme, isDark } = useTheme();
@@ -149,14 +150,16 @@ export default function GrievanceScreen() {
   }, [router]);
 
   // Android hardware back button handler: returns to settings page
-  useEffect(() => {
+  useFocusEffect(
+    useCallback(() => {
     const onBackPress = () => {
       handleBack();
       return true;
     };
     const sub = BackHandler.addEventListener('hardwareBackPress', onBackPress);
     return () => sub.remove();
-  }, [handleBack]);
+  }, [handleBack])
+  );
 
   // Render Empty State
   const renderEmpty = () => {
@@ -335,7 +338,7 @@ export default function GrievanceScreen() {
         />
 
         {/* Floating Action Button (FAB) matching Leave/Referral module */}
-        <View style={styles.floatingActionContainer} pointerEvents="box-none">
+        <View style={[styles.floatingActionContainer, { bottom: Math.max(insets.bottom + 14, 22) }]} pointerEvents="box-none">
           <TouchableOpacity
             style={styles.floatingActionBtn}
             activeOpacity={0.88}

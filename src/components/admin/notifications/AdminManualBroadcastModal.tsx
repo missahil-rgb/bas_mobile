@@ -435,8 +435,8 @@ export const AdminManualBroadcastModal: React.FC<
             templateHeaderFormat === 'VIDEO'
               ? 'video'
               : templateHeaderFormat === 'DOCUMENT'
-              ? 'document'
-              : 'image',
+                ? 'document'
+                : 'image',
         };
 
         try {
@@ -482,8 +482,7 @@ export const AdminManualBroadcastModal: React.FC<
       '#,Recipient,Channel,Status,Reason',
       ...reportDetails.map(
         (d, idx) =>
-          `${idx + 1},"${String(d.recipient || '').replace(/"/g, '""')}","${
-            d.channel || ''
+          `${idx + 1},"${String(d.recipient || '').replace(/"/g, '""')}","${d.channel || ''
           }","${d.status || ''}","${String(d.reason || '').replace(
             /"/g,
             '""'
@@ -493,7 +492,7 @@ export const AdminManualBroadcastModal: React.FC<
     await Share.share({
       title: 'Broadcast Dispatch Report',
       message: csvLines.join('\n'),
-    }).catch(() => {});
+    }).catch(() => { });
   };
 
   const audienceLabel =
@@ -702,8 +701,8 @@ export const AdminManualBroadcastModal: React.FC<
                             item.status === 'SUCCESS'
                               ? '#10b981'
                               : item.status === 'SKIPPED'
-                              ? '#f59e0b'
-                              : '#ef4444',
+                                ? '#f59e0b'
+                                : '#ef4444',
                         },
                       ]}
                     >
@@ -794,8 +793,8 @@ export const AdminManualBroadcastModal: React.FC<
                             opt.value === targetType
                               ? Brand.orange
                               : isDark
-                              ? '#e5e5e5'
-                              : '#1e293b',
+                                ? '#e5e5e5'
+                                : '#1e293b',
                         },
                       ]}
                     >
@@ -918,8 +917,8 @@ export const AdminManualBroadcastModal: React.FC<
                       borderColor: extractedContacts.length
                         ? '#10b981'
                         : isDark
-                        ? '#333333'
-                        : '#cbd5e1',
+                          ? '#333333'
+                          : '#cbd5e1',
                     },
                   ]}
                   onPress={handleBulkFilePick}
@@ -936,8 +935,8 @@ export const AdminManualBroadcastModal: React.FC<
                         color: extractedContacts.length
                           ? '#10b981'
                           : isDark
-                          ? '#d4d4d4'
-                          : '#475569',
+                            ? '#d4d4d4'
+                            : '#475569',
                       },
                     ]}
                   >
@@ -1071,13 +1070,13 @@ export const AdminManualBroadcastModal: React.FC<
                       backgroundColor: ch.val
                         ? `${ch.color}18`
                         : isDark
-                        ? '#1a1a1a'
-                        : '#f8fafc',
+                          ? '#1a1a1a'
+                          : '#f8fafc',
                       borderColor: ch.val
                         ? ch.color
                         : isDark
-                        ? '#262626'
-                        : '#e2e8f0',
+                          ? '#262626'
+                          : '#e2e8f0',
                     },
                   ]}
                   onPress={() => {
@@ -1097,8 +1096,8 @@ export const AdminManualBroadcastModal: React.FC<
                         color: ch.val
                           ? ch.color
                           : isDark
-                          ? '#a3a3a3'
-                          : '#64748b',
+                            ? '#a3a3a3'
+                            : '#64748b',
                       },
                     ]}
                   >
@@ -1148,8 +1147,8 @@ export const AdminManualBroadcastModal: React.FC<
                             ? '#ffffff'
                             : '#0f172a'
                           : isDark
-                          ? '#737373'
-                          : '#94a3b8',
+                            ? '#737373'
+                            : '#94a3b8',
                       },
                     ]}
                     numberOfLines={1}
@@ -1193,8 +1192,8 @@ export const AdminManualBroadcastModal: React.FC<
                                     waTemplateName === codeKey
                                       ? '#10b981'
                                       : isDark
-                                      ? '#e5e5e5'
-                                      : '#1e293b',
+                                        ? '#e5e5e5'
+                                        : '#1e293b',
                                 },
                               ]}
                             >
@@ -1416,8 +1415,8 @@ export const AdminManualBroadcastModal: React.FC<
                   keyboardHeight > 0
                     ? 12
                     : Platform.OS === 'ios'
-                    ? 28
-                    : 16,
+                      ? 28
+                      : 16,
               },
             ]}
           >

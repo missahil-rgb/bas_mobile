@@ -13,9 +13,9 @@ import {
   PanResponder,
   BackHandler,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Feather } from '@expo/vector-icons';
-import { useRouter } from 'expo-router';
+import { useRouter, useFocusEffect } from 'expo-router';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../hooks/useTheme';
 import { Brand } from '../../constants/theme';
@@ -33,6 +33,7 @@ import {
 } from '../../components/staff/penalty';
 
 export default function StaffPenaltyScreen() {
+  const insets = useSafeAreaInsets();
   const router = useRouter();
   const { token, apiUrl, user, hasCapability, portal } = useAuth();
   const { theme, isDark } = useTheme();
@@ -208,14 +209,16 @@ export default function StaffPenaltyScreen() {
   };
 
   // Android hardware back handler
-  useEffect(() => {
+  useFocusEffect(
+    useCallback(() => {
     const onBackPress = () => {
       router.replace('/staff/settings' as any);
       return true;
     };
     const sub = BackHandler.addEventListener('hardwareBackPress', onBackPress);
     return () => sub.remove();
-  }, [router]);
+  }, [router])
+  );
 
   return (
     <SafeAreaView
@@ -389,7 +392,7 @@ export default function StaffPenaltyScreen() {
 
       {/* Floating Action Button (FAB) for Issue Penalty: Centered matching AppointmentPage */}
       {canIssue && (
-        <View style={styles.fabWrap} pointerEvents="box-none">
+        <View style={[styles.fabWrap, { bottom: Math.max(insets.bottom + 14, 22) }]} pointerEvents="box-none">
           <TouchableOpacity
             style={styles.fabButton}
             onPress={() => setShowIssueModal(true)}

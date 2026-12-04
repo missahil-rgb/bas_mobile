@@ -13,7 +13,6 @@ import {
   ActivityIndicator,
   Platform,
   Animated,
-  KeyboardAvoidingView,
 } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { useTheme } from '../../../hooks/useTheme';
@@ -24,6 +23,7 @@ import {
   MONTH_NAMES,
   MONTH_SHORT,
 } from './adminPayrollService';
+import { AdaptiveKeyboardAvoidingView } from '../../common';
 
 interface EmployeeMin {
   id: string;
@@ -217,8 +217,7 @@ export const AdminRunPayrollModal: React.FC<AdminRunPayrollModalProps> = ({
       animationType="fade"
       onRequestClose={closeWithAnimation}
     >
-      <KeyboardAvoidingView
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      <AdaptiveKeyboardAvoidingView
         style={styles.backdrop}
       >
         <TouchableOpacity
@@ -836,7 +835,7 @@ export const AdminRunPayrollModal: React.FC<AdminRunPayrollModalProps> = ({
             <View style={{ height: 34 }} />
           </ScrollView>
         </Animated.View>
-      </KeyboardAvoidingView>
+      </AdaptiveKeyboardAvoidingView>
     </Modal>
   );
 };

@@ -13,8 +13,8 @@ import {
   BackHandler,
   Alert,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { useRouter } from 'expo-router';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useRouter, useFocusEffect } from 'expo-router';
 import { Feather } from '@expo/vector-icons';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../hooks/useTheme';
@@ -37,6 +37,7 @@ import {
 } from '../../components/admin/users';
 
 export default function AdminUsersScreen() {
+  const insets = useSafeAreaInsets();
   const router = useRouter();
   const { apiUrl, token } = useAuth();
   const { theme, isDark } = useTheme();
@@ -114,7 +115,8 @@ export default function AdminUsersScreen() {
     }
   }, [router]);
 
-  useEffect(() => {
+  useFocusEffect(
+    useCallback(() => {
     const onBackPress = () => {
       if (viewUserSheetVisible) {
         setViewUserSheetVisible(false);
@@ -136,7 +138,8 @@ export default function AdminUsersScreen() {
     };
     const sub = BackHandler.addEventListener('hardwareBackPress', onBackPress);
     return () => sub.remove();
-  }, [viewUserSheetVisible, resetPasswordModalVisible, userModalVisible, handleBack]);
+  }, [viewUserSheetVisible, resetPasswordModalVisible, userModalVisible, handleBack])
+  );
 
   // Statistics calculation
   const stats: UserStats = useMemo(() => {
@@ -409,7 +412,7 @@ export default function AdminUsersScreen() {
       )}
 
       {/* Floating Action Button (FAB) matching Admin Penalties */}
-      <View style={styles.floatingActionContainer} pointerEvents="box-none">
+      <View style={[styles.floatingActionContainer, { bottom: Math.max(insets.bottom + 14, 22) }]} pointerEvents="box-none">
         <TouchableOpacity
           style={styles.floatingActionBtn}
           activeOpacity={0.88}

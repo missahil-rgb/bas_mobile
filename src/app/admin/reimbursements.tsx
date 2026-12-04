@@ -13,8 +13,8 @@ import {
   BackHandler,
   Alert,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { useRouter } from 'expo-router';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useRouter, useFocusEffect } from 'expo-router';
 import { Feather } from '@expo/vector-icons';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../hooks/useTheme';
@@ -36,6 +36,7 @@ import { downloadFileToDevice } from '../../utils/fileDownloadHelper';
 import { hapticFeedback } from '../../utils/haptics';
 
 export default function AdminReimbursementsScreen() {
+  const insets = useSafeAreaInsets();
   const router = useRouter();
   const { apiUrl, token } = useAuth();
   const { theme, isDark } = useTheme();
@@ -154,14 +155,16 @@ export default function AdminReimbursementsScreen() {
   }, [router]);
 
   // Android hardware back handler
-  useEffect(() => {
+  useFocusEffect(
+    useCallback(() => {
     const onBackPress = () => {
       handleBack();
       return true;
     };
     const sub = BackHandler.addEventListener('hardwareBackPress', onBackPress);
     return () => sub.remove();
-  }, [handleBack]);
+  }, [handleBack])
+  );
 
   const handleDownloadReceipts = async (claim: ReimbursementClaim) => {
     if (!claim.receiptUrls || claim.receiptUrls.length === 0 || !apiUrl) return;
@@ -400,7 +403,7 @@ export default function AdminReimbursementsScreen() {
         />
 
         {/* Floating Action Button (FAB) matching Referral Screen */}
-        <View style={styles.floatingActionContainer} pointerEvents="box-none">
+        <View style={[styles.floatingActionContainer, { bottom: Math.max(insets.bottom + 14, 22) }]} pointerEvents="box-none">
           <TouchableOpacity
             style={styles.floatingActionBtn}
             activeOpacity={0.88}

@@ -10,7 +10,6 @@ import {
   ScrollView,
   TextInput,
   ActivityIndicator,
-  KeyboardAvoidingView,
   Platform,
   Animated,
 } from 'react-native';
@@ -19,6 +18,7 @@ import { useTheme } from '../../../hooks/useTheme';
 import { Brand } from '../../../constants/theme';
 import { useBottomSheetDismiss } from '../../../hooks/useBottomSheetDismiss';
 import { ASSET_CATEGORIES, ASSET_CATEGORY_LABELS, assetService } from './assetService';
+import { AdaptiveKeyboardAvoidingView } from '../../common';
 
 export interface RequestAssetModalProps {
   visible: boolean;
@@ -124,9 +124,8 @@ export const RequestAssetModal: React.FC<RequestAssetModalProps> = ({
       onRequestClose={closeWithAnimation}
       statusBarTranslucent
     >
-      <KeyboardAvoidingView
+      <AdaptiveKeyboardAvoidingView
         style={styles.backdrop}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
         <TouchableOpacity
           style={StyleSheet.absoluteFill}
@@ -502,7 +501,7 @@ export const RequestAssetModal: React.FC<RequestAssetModalProps> = ({
             </TouchableOpacity>
           </View>
         </Animated.View>
-      </KeyboardAvoidingView>
+      </AdaptiveKeyboardAvoidingView>
     </Modal>
   );
 };

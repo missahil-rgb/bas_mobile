@@ -10,7 +10,6 @@ import {
   TextInput,
   ActivityIndicator,
   Alert,
-  KeyboardAvoidingView,
   Platform,
   ScrollView,
   Animated,
@@ -20,6 +19,7 @@ import { useTheme } from '../../../hooks/useTheme';
 import { Brand } from '../../../constants/theme';
 import { useBottomSheetDismiss } from '../../../hooks/useBottomSheetDismiss';
 import { Asset, assetService } from './assetService';
+import { AdaptiveKeyboardAvoidingView } from '../../common';
 
 export interface ReportIssueModalProps {
   visible: boolean;
@@ -115,9 +115,8 @@ export const ReportIssueModal: React.FC<ReportIssueModalProps> = ({
       animationType="none"
       onRequestClose={closeWithAnimation}
     >
-      <KeyboardAvoidingView
+      <AdaptiveKeyboardAvoidingView
         style={styles.backdrop}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
         <TouchableOpacity
           style={StyleSheet.absoluteFill}
@@ -380,7 +379,7 @@ export const ReportIssueModal: React.FC<ReportIssueModalProps> = ({
             </TouchableOpacity>
           </View>
         </Animated.View>
-      </KeyboardAvoidingView>
+      </AdaptiveKeyboardAvoidingView>
     </Modal>
   );
 };

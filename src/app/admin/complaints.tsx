@@ -14,8 +14,8 @@ import {
   Alert,
   ActivityIndicator,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { useRouter } from 'expo-router';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useRouter, useFocusEffect } from 'expo-router';
 import { Feather } from '@expo/vector-icons';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../hooks/useTheme';
@@ -41,6 +41,7 @@ import { CreateComplaintModal } from '../../components/staff/complaint/CreateCom
 const PAGE_SIZE = 20;
 
 export default function AdminComplaintsScreen() {
+  const insets = useSafeAreaInsets();
   const router = useRouter();
   const { apiUrl, token, hasCapability } = useAuth();
   const { theme, isDark } = useTheme();
@@ -219,7 +220,8 @@ export default function AdminComplaintsScreen() {
     }
   }, [router]);
 
-  useEffect(() => {
+  useFocusEffect(
+    useCallback(() => {
     const onBackPress = () => {
       if (showDetailModal) {
         setShowDetailModal(false);
@@ -248,7 +250,8 @@ export default function AdminComplaintsScreen() {
     showStatusModal,
     showFiltersModal,
     showCreateModal,
-  ]);
+  ])
+  );
 
   const handleDownloadAttachment = async (item: AdminComplaint) => {
     if (!item.fileUrl || !apiUrl || !token) return;
@@ -530,7 +533,7 @@ export default function AdminComplaintsScreen() {
 
         {/* Floating Action Button matching AdminReferralsScreen */}
         {canCreate && (
-          <View style={styles.floatingActionContainer} pointerEvents="box-none">
+          <View style={[styles.floatingActionContainer, { bottom: Math.max(insets.bottom + 14, 22) }]} pointerEvents="box-none">
             <TouchableOpacity
               style={styles.floatingActionBtn}
               activeOpacity={0.88}

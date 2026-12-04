@@ -13,7 +13,7 @@ import {
   BackHandler,
   Platform,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { Feather } from '@expo/vector-icons';
 import { useAuth } from '../../context/AuthContext';
@@ -45,6 +45,7 @@ import {
 const PAGE_SIZE = 20;
 
 export default function AdminClientDelegationScreen() {
+  const insets = useSafeAreaInsets();
   const router = useRouter();
   const { apiUrl, token, user, hasCapability } = useAuth();
   const { theme, isDark } = useTheme();
@@ -714,27 +715,27 @@ export default function AdminClientDelegationScreen() {
         {/* Bottom-center FAB matching portal action button per tab */}
         {((activeTab === 'TASKS' && canCreateTask) ||
           (activeTab === 'TEMPLATES' && canCreateSheet)) && (
-          <View style={styles.floatingActionContainer} pointerEvents="box-none">
-            <TouchableOpacity
-              style={styles.floatingActionBtn}
-              activeOpacity={0.88}
-              onPress={() => {
-                hapticFeedback.selection();
-                if (activeTab === 'TASKS') {
-                  setPreselectedSheet(null);
-                  setTaskModalOpen(true);
-                } else {
-                  setSheetModalOpen(true);
-                }
-              }}
-            >
-              <Feather name="plus" size={17} color="#ffffff" />
-              <Text style={styles.floatingActionBtnText}>
-                {activeTab === 'TASKS' ? 'New Allocation' : 'New Template'}
-              </Text>
-            </TouchableOpacity>
-          </View>
-        )}
+            <View style={[styles.floatingActionContainer, { bottom: Math.max(insets.bottom + 14, 22) }]} pointerEvents="box-none">
+              <TouchableOpacity
+                style={styles.floatingActionBtn}
+                activeOpacity={0.88}
+                onPress={() => {
+                  hapticFeedback.selection();
+                  if (activeTab === 'TASKS') {
+                    setPreselectedSheet(null);
+                    setTaskModalOpen(true);
+                  } else {
+                    setSheetModalOpen(true);
+                  }
+                }}
+              >
+                <Feather name="plus" size={17} color="#ffffff" />
+                <Text style={styles.floatingActionBtnText}>
+                  {activeTab === 'TASKS' ? 'New Allocation' : 'New Template'}
+                </Text>
+              </TouchableOpacity>
+            </View>
+          )}
       </View>
 
       {/* Verify / View Task Modal */}

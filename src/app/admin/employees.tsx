@@ -11,11 +11,12 @@ import {
   TouchableOpacity,
   RefreshControl,
   Alert,
-  Share,
-  Linking,
   Image,
+  Modal,
+  FlatList,
+  ActivityIndicator,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Feather } from '@expo/vector-icons';
 import { Brand } from '../../constants/theme';
 import { useTheme } from '../../hooks/useTheme';
@@ -37,7 +38,19 @@ import {
   EmployeeFormModal,
   DeactivationModal,
 } from '../../components/admin/employees';
+import {
+  exportEmployeeDirectoryExcel,
+  exportEmployeeDirectoryPdf,
+} from '../../components/admin/employees/employeeDirectoryExportHelper';
 import { buildFileUrl } from '../../utils/fileHelper';
+
+const GENDER_FILTER_OPTIONS: { value: string; label: string }[] = [
+  { value: 'ALL', label: 'All Genders' },
+  { value: 'MALE', label: 'Male' },
+  { value: 'FEMALE', label: 'Female' },
+  { value: 'OTHER', label: 'Other' },
+  { value: 'UNDISCLOSED', label: 'Undisclosed' },
+];
 
 const getEmpDeptName = (dept: unknown): string => {
   if (!dept) return '';
@@ -116,6 +129,7 @@ const EmployeeDirectoryAvatar: React.FC<EmployeeDirectoryAvatarProps> = ({
 export default function AdminEmployeesScreen() {
   const { theme, isDark } = useTheme();
   const { token, apiUrl } = useAuth();
+  const insets = useSafeAreaInsets();
   const { onScroll: onTabBarScroll } = useTabBarScroll();
 
   // Data States
@@ -131,6 +145,11 @@ export default function AdminEmployeesScreen() {
   const [activeGender, setActiveGender] = useState('ALL');
   const [dateRange, setDateRange] = useState<DateRange>({ startDate: '', endDate: '' });
   const [dateRangePickerOpen, setDateRangePickerOpen] = useState(false);
+  const [deptSheetOpen, setDeptSheetOpen] = useState(false);
+  const [deptSearch, setDeptSearch] = useState('');
+  const [genderSheetOpen, setGenderSheetOpen] = useState(false);
+  const [exportModalOpen, setExportModalOpen] = useState(false);
+  const [exportingFormat, setExportingFormat] = useState<'pdf' | 'excel' | null>(null);
 
   // Modals
   const [selectedViewEmp, setSelectedViewEmp] = useState<AdminEmployee | null>(null);
@@ -234,20 +253,37 @@ export default function AdminEmployeesScreen() {
       }
 
       // 5. Date of Joining Range
-      if (dateRange.startDate && emp.dateOfJoining) {
-        const joinDate = new Date(emp.dateOfJoining).getTime();
-        const start = new Date(dateRange.startDate).getTime();
-        if (joinDate < start) return false;
-      }
-      if (dateRange.endDate && emp.dateOfJoining) {
-        const joinDate = new Date(emp.dateOfJoining).getTime();
-        const end = new Date(dateRange.endDate).getTime();
-        if (joinDate > end) return false;
+      if (dateRange.startDate || dateRange.endDate) {
+        if (!emp.dateOfJoining) return false;
+        const joinDate = new Date(String(emp.dateOfJoining).split('T')[0]).getTime();
+        if (dateRange.startDate) {
+          const start = new Date(`${dateRange.startDate}T00:00:00`).getTime();
+          if (joinDate < start) return false;
+        }
+        if (dateRange.endDate) {
+          const end = new Date(`${dateRange.endDate}T23:59:59.999`).getTime();
+          if (joinDate > end) return false;
+        }
       }
 
       return true;
     });
   }, [employees, activeTab, search, activeDept, activeGender, dateRange]);
+
+  const filteredDepartmentOptions = useMemo(() => {
+    const q = deptSearch.trim().toLowerCase();
+    const list = departments.map((d) => ({
+      id: d.id,
+      name: String(d?.name || 'Department'),
+    }));
+    if (!q) return list;
+    return list.filter((d) => d.name.toLowerCase().includes(q));
+  }, [departments, deptSearch]);
+
+  const activeGenderLabel = useMemo(() => {
+    const found = GENDER_FILTER_OPTIONS.find((g) => g.value === activeGender);
+    return found && found.value !== 'ALL' ? found.label : 'Gender';
+  }, [activeGender]);
 
   const hasActiveFilters =
     search.trim() !== '' ||
@@ -263,36 +299,37 @@ export default function AdminEmployeesScreen() {
     setDateRange({ startDate: '', endDate: '' });
   };
 
-  // CSV Export
-  const handleExportCSV = async () => {
-    try {
-      const headers = ['First Name', 'Last Name', 'Email', 'Phone', 'Department', 'Designation', 'Gender', 'Joining Date', 'Status'];
-      const rows = filteredEmployees.map((emp) => {
-        const deptName = getEmpDeptName(emp.department);
-        const email = emp.email || emp.user?.email || '';
-        const joinDate = emp.dateOfJoining ? emp.dateOfJoining.split('T')[0] : '';
-        return [
-          emp.firstName || '',
-          emp.lastName || '',
-          email,
-          emp.phoneNumber || '',
-          deptName,
-          emp.designation || '',
-          emp.gender || '',
-          joinDate,
-          emp.status || 'ACTIVE',
-        ]
-          .map((cell) => `"${String(cell).replace(/"/g, '""')}"`)
-          .join(',');
-      });
+  // Directory Export (PDF or Excel)
+  const handleRunExport = async (format: 'pdf' | 'excel') => {
+    if (exportingFormat) return;
+    setExportingFormat(format);
+    setExportModalOpen(false);
 
-      const csvContent = [headers.join(','), ...rows].join('\n');
-      await Share.share({
-        title: `Employees_Directory_${activeTab.toLowerCase()}`,
-        message: csvContent,
-      });
+    if (Platform.OS === 'ios') {
+      await new Promise((resolve) => setTimeout(resolve, 320));
+    }
+
+    try {
+      const meta = {
+        tabLabel: activeTab === 'ACTIVE' ? 'Active Staff' : 'Inactive Staff',
+        departmentLabel: activeDept === 'ALL' ? 'All Departments' : activeDept,
+        genderLabel: activeGender === 'ALL' ? 'All Genders' : activeGenderLabel,
+        dateLabel: dateRange.startDate
+          ? `${dateRange.startDate} to ${dateRange.endDate || dateRange.startDate}`
+          : 'All Join Dates',
+        activeCount: stats.active,
+        inactiveCount: stats.inactive,
+      };
+
+      if (format === 'pdf') {
+        await exportEmployeeDirectoryPdf(filteredEmployees, meta);
+      } else {
+        await exportEmployeeDirectoryExcel(filteredEmployees, meta);
+      }
     } catch (e: any) {
-      Alert.alert('Export Notice', e.message || 'Unable to share CSV data.');
+      Alert.alert('Export Failed', e.message || 'Unable to export employee directory.');
+    } finally {
+      setExportingFormat(null);
     }
   };
 
@@ -444,21 +481,25 @@ export default function AdminEmployeesScreen() {
                 <Text style={[styles.adminBadgeText, { color: orangeAccent }]}>ADMIN</Text>
               </View>
             </View>
-            <Text style={[styles.pageSubtitle, { color: theme.textSecondary }]} numberOfLines={1}>
-              {stats.active} Active • {stats.total} Total Registered Staff
-            </Text>
           </View>
         </View>
 
         <View style={styles.topHeaderActions}>
           <TouchableOpacity
             style={[styles.exportBtn, { backgroundColor: isDark ? '#1e1e1e' : '#f1f5f9', borderColor: theme.border }]}
-            onPress={handleExportCSV}
+            onPress={() => {
+              hapticFeedback.selection();
+              setExportModalOpen(true);
+            }}
             activeOpacity={0.7}
             hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-            accessibilityLabel="Export CSV"
+            accessibilityLabel="Download Employee Directory"
           >
-            <Feather name="download" size={15} color={theme.text} />
+            {exportingFormat ? (
+              <ActivityIndicator size="small" color={orangeAccent} />
+            ) : (
+              <Feather name="download" size={15} color={theme.text} />
+            )}
           </TouchableOpacity>
         </View>
       </View>
@@ -757,109 +798,102 @@ export default function AdminEmployeesScreen() {
           </View>
         </View>
 
-        {/* Filter Strips Section */}
+        {/* Filter Strips Section: All Departments Sheet Trigger + Gender Dropdown + Join Date */}
         <View style={styles.filterStripSection}>
-          {/* Department Filter Chips with Count Badges */}
           <ScrollView
             horizontal
             showsHorizontalScrollIndicator={false}
             contentContainerStyle={styles.filterChipsScroll}
           >
+            {/* 1. Department Full-Sheet Trigger */}
             <TouchableOpacity
-              onPress={() => setActiveDept('ALL')}
+              onPress={() => {
+                hapticFeedback.selection();
+                setDeptSearch('');
+                setDeptSheetOpen(true);
+              }}
               style={[
-                styles.filterChip,
+                styles.filterDropdownBtn,
                 {
-                  backgroundColor: activeDept === 'ALL' ? pillBg : isDark ? '#141414' : '#ffffff',
-                  borderColor: activeDept === 'ALL' ? orangeAccent : theme.border,
+                  backgroundColor: activeDept !== 'ALL' ? pillBg : isDark ? '#141414' : '#ffffff',
+                  borderColor: activeDept !== 'ALL' ? orangeAccent : theme.border,
                 },
               ]}
-              activeOpacity={0.7}
+              activeOpacity={0.75}
             >
+              <Feather
+                name="layers"
+                size={12}
+                color={activeDept !== 'ALL' ? orangeAccent : theme.textMuted}
+              />
               <Text
                 style={[
-                  styles.filterChipText,
-                  { color: activeDept === 'ALL' ? orangeAccent : theme.textSecondary },
-                  activeDept === 'ALL' && { fontWeight: '800' },
+                  styles.filterDropdownText,
+                  { color: activeDept !== 'ALL' ? orangeAccent : theme.textSecondary },
+                  activeDept !== 'ALL' && { fontWeight: '800' },
                 ]}
+                numberOfLines={1}
               >
-                All Departments
+                {activeDept === 'ALL' ? 'All Departments' : activeDept}
               </Text>
+              <Feather
+                name="chevron-down"
+                size={13}
+                color={activeDept !== 'ALL' ? orangeAccent : theme.textMuted}
+              />
             </TouchableOpacity>
 
-            {departments.map((dept) => {
-              const deptName = String(dept?.name || 'Department');
-              const isSelected = activeDept.toLowerCase() === deptName.toLowerCase();
-              return (
-                <TouchableOpacity
-                  key={dept.id}
-                  onPress={() => setActiveDept(isSelected ? 'ALL' : deptName)}
-                  style={[
-                    styles.filterChip,
-                    {
-                      backgroundColor: isSelected ? pillBg : isDark ? '#141414' : '#ffffff',
-                      borderColor: isSelected ? orangeAccent : theme.border,
-                    },
-                  ]}
-                  activeOpacity={0.7}
-                >
-                  <Text
-                    style={[
-                      styles.filterChipText,
-                      { color: isSelected ? orangeAccent : theme.textSecondary },
-                      isSelected && { fontWeight: '800' },
-                    ]}
-                  >
-                    {deptName}
-                  </Text>
-                </TouchableOpacity>
-              );
-            })}
-          </ScrollView>
+            {/* 2. Gender Dropdown Trigger */}
+            <TouchableOpacity
+              onPress={() => {
+                hapticFeedback.selection();
+                setGenderSheetOpen(true);
+              }}
+              style={[
+                styles.filterDropdownBtn,
+                {
+                  backgroundColor: activeGender !== 'ALL' ? pillBg : isDark ? '#141414' : '#ffffff',
+                  borderColor: activeGender !== 'ALL' ? orangeAccent : theme.border,
+                },
+              ]}
+              activeOpacity={0.75}
+            >
+              <Feather
+                name="users"
+                size={12}
+                color={activeGender !== 'ALL' ? orangeAccent : theme.textMuted}
+              />
+              <Text
+                style={[
+                  styles.filterDropdownText,
+                  { color: activeGender !== 'ALL' ? orangeAccent : theme.textSecondary },
+                  activeGender !== 'ALL' && { fontWeight: '800' },
+                ]}
+                numberOfLines={1}
+              >
+                {activeGenderLabel}
+              </Text>
+              <Feather
+                name="chevron-down"
+                size={13}
+                color={activeGender !== 'ALL' ? orangeAccent : theme.textMuted}
+              />
+            </TouchableOpacity>
 
-          {/* Secondary Filter Row: Gender, Date Range, Reset */}
-          <View style={styles.secondaryFiltersRow}>
-            <View style={styles.genderFilters}>
-              {['ALL', 'MALE', 'FEMALE'].map((g) => {
-                const isSelected = activeGender === g;
-                return (
-                  <TouchableOpacity
-                    key={g}
-                    onPress={() => setActiveGender(g)}
-                    style={[
-                      styles.miniChip,
-                      {
-                        backgroundColor: isSelected ? pillBg : isDark ? '#141414' : '#ffffff',
-                        borderColor: isSelected ? pillBorder : theme.border,
-                      },
-                    ]}
-                    activeOpacity={0.7}
-                  >
-                    <Text
-                      style={[
-                        styles.miniChipText,
-                        { color: isSelected ? pillText : theme.textMuted },
-                        isSelected && { fontWeight: '800' },
-                      ]}
-                    >
-                      {g === 'ALL' ? 'All Genders' : g === 'MALE' ? 'Male' : 'Female'}
-                    </Text>
-                  </TouchableOpacity>
-                );
-              })}
-            </View>
-
-            {/* Date Range Button */}
+            {/* 3. Join Date Picker Trigger */}
             <TouchableOpacity
               style={[
-                styles.dateFilterBtn,
+                styles.filterDropdownBtn,
                 {
                   backgroundColor: dateRange.startDate ? pillBg : isDark ? '#141414' : '#ffffff',
                   borderColor: dateRange.startDate ? orangeAccent : theme.border,
                 },
               ]}
-              onPress={() => setDateRangePickerOpen(true)}
-              activeOpacity={0.7}
+              onPress={() => {
+                hapticFeedback.selection();
+                setDateRangePickerOpen(true);
+              }}
+              activeOpacity={0.75}
             >
               <Feather
                 name="calendar"
@@ -868,26 +902,31 @@ export default function AdminEmployeesScreen() {
               />
               <Text
                 style={[
-                  styles.dateFilterText,
+                  styles.filterDropdownText,
                   { color: dateRange.startDate ? orangeAccent : theme.textSecondary },
+                  dateRange.startDate && { fontWeight: '800' },
                 ]}
               >
-                {dateRange.startDate ? `${dateRange.startDate.substring(5)}` : 'Join Date'}
+                {dateRange.startDate
+                  ? dateRange.endDate && dateRange.endDate !== dateRange.startDate
+                    ? `${dateRange.startDate.substring(5)} - ${dateRange.endDate.substring(5)}`
+                    : dateRange.startDate.substring(5)
+                  : 'Join Date'}
               </Text>
             </TouchableOpacity>
 
-            {/* Reset Filters Button */}
+            {/* 4. Reset Filters Button */}
             {hasActiveFilters && (
               <TouchableOpacity
                 style={[styles.resetBtn, { backgroundColor: isDark ? '#262626' : '#fee2e2' }]}
                 onPress={handleResetFilters}
-                activeOpacity={0.7}
+                activeOpacity={0.75}
               >
                 <Feather name="refresh-cw" size={11} color="#ef4444" />
                 <Text style={styles.resetBtnText}>Clear</Text>
               </TouchableOpacity>
             )}
-          </View>
+          </ScrollView>
         </View>
 
         {/* Employee Cards List (Matching Staff cardGroup and itemRow pattern) */}
@@ -1040,55 +1079,30 @@ export default function AdminEmployeesScreen() {
                       </View>
                     </TouchableOpacity>
 
-                    {/* Card Actions Footer: Status Pill & Action Buttons (Edit + Deactivate) */}
+                    {/* Card Actions Footer: Edit Button (replaces ACTIVE badge) & Deactivate/Activate */}
                     <View style={[styles.cardFooter, { borderTopColor: isDark ? '#1f1f1f' : '#f1f5f9' }]}>
-                      <View
+                      <TouchableOpacity
                         style={[
-                          styles.cardStatusPill,
+                          styles.cardEditPillBtn,
                           {
-                            backgroundColor: isActive
-                              ? isDark
-                                ? 'rgba(16,185,129,0.15)'
-                                : '#ecfdf5'
-                              : isDark
-                                ? 'rgba(239,68,68,0.15)'
-                                : '#fef2f2',
-                            borderColor: isActive ? '#10b981' : '#ef4444',
+                            backgroundColor: pillBg,
+                            borderColor: pillBorder,
                           },
                         ]}
+                        onPress={() => {
+                          hapticFeedback.selection();
+                          setFormModalEmp(emp);
+                          setFormModalOpen(true);
+                        }}
+                        activeOpacity={0.7}
+                        hitSlop={{ top: 8, bottom: 8, left: 6, right: 6 }}
                       >
-                        <View
-                          style={[
-                            styles.statusDot,
-                            { backgroundColor: isActive ? '#10b981' : '#ef4444' },
-                          ]}
-                        />
-                        <Text
-                          style={[
-                            styles.cardStatusText,
-                            { color: isActive ? '#10b981' : '#ef4444' },
-                          ]}
-                        >
-                          {isActive ? 'ACTIVE' : 'INACTIVE'}
-                        </Text>
-                      </View>
+                        <Feather name="edit-2" size={12} color={orangeAccent} />
+                        <Text style={[styles.cardEditCleanText, { color: orangeAccent }]}>Edit</Text>
+                      </TouchableOpacity>
 
-                      {/* Right side actions: Clean Edit Button (NO background card) & Deactivate Button */}
+                      {/* Deactivate / Status Action Button */}
                       <View style={styles.cardFooterRight}>
-                        <TouchableOpacity
-                          style={styles.cardEditBtnClean}
-                          onPress={() => {
-                            setFormModalEmp(emp);
-                            setFormModalOpen(true);
-                          }}
-                          activeOpacity={0.6}
-                          hitSlop={{ top: 8, bottom: 8, left: 6, right: 6 }}
-                        >
-                          <Feather name="edit-2" size={12} color={orangeAccent} style={{ marginRight: 4 }} />
-                          <Text style={[styles.cardEditCleanText, { color: orangeAccent }]}>Edit</Text>
-                        </TouchableOpacity>
-
-                        {/* Deactivate / Status Action Button */}
                         <TouchableOpacity
                           style={[
                             styles.cardDeactivateBtn,
@@ -1160,6 +1174,346 @@ export default function AdminEmployeesScreen() {
         }}
         title="Filter by Joining Date"
       />
+
+      {/* Full Department Selector Sheet */}
+      <Modal
+        visible={deptSheetOpen}
+        transparent
+        animationType="slide"
+        statusBarTranslucent
+        onRequestClose={() => setDeptSheetOpen(false)}
+      >
+        <View style={styles.sheetOverlay}>
+          <TouchableOpacity
+            style={styles.sheetBackdrop}
+            activeOpacity={1}
+            onPress={() => setDeptSheetOpen(false)}
+          />
+          <View
+            style={[
+              styles.fullSheetContainer,
+              {
+                backgroundColor: isDark ? '#0f0f0f' : '#ffffff',
+                paddingBottom: Math.max(insets.bottom, 16),
+              },
+            ]}
+          >
+            <View style={styles.sheetHandleZone}>
+              <View
+                style={[
+                  styles.sheetHandleBar,
+                  { backgroundColor: isDark ? '#333333' : '#cbd5e1' },
+                ]}
+              />
+            </View>
+
+            <View
+              style={[
+                styles.sheetHeader,
+                { borderBottomColor: isDark ? '#262626' : '#e2e8f0' },
+              ]}
+            >
+              <View style={{ flex: 1 }}>
+                <Text style={[styles.sheetTitle, { color: theme.text }]}>
+                  Select Department
+                </Text>
+                <Text style={[styles.sheetSubtitle, { color: theme.textMuted }]}>
+                  Filter staff directory by organizational unit
+                </Text>
+              </View>
+              <TouchableOpacity
+                onPress={() => setDeptSheetOpen(false)}
+                style={[
+                  styles.sheetCloseBtn,
+                  { backgroundColor: isDark ? '#1a1a1a' : '#f1f5f9' },
+                ]}
+              >
+                <Feather name="x" size={18} color={theme.text} />
+              </TouchableOpacity>
+            </View>
+
+            <View style={styles.sheetSearchWrap}>
+              <View
+                style={[
+                  styles.sheetSearchBox,
+                  {
+                    backgroundColor: isDark ? '#1a1a1a' : '#f8fafc',
+                    borderColor: isDark ? '#262626' : '#e2e8f0',
+                  },
+                ]}
+              >
+                <Feather name="search" size={15} color={theme.textMuted} />
+                <TextInput
+                  style={[styles.sheetSearchInput, { color: theme.text }]}
+                  placeholder="Search departments..."
+                  placeholderTextColor={theme.textMuted}
+                  value={deptSearch}
+                  onChangeText={setDeptSearch}
+                  autoCapitalize="none"
+                />
+                {deptSearch ? (
+                  <TouchableOpacity onPress={() => setDeptSearch('')}>
+                    <Feather name="x" size={15} color={theme.textMuted} />
+                  </TouchableOpacity>
+                ) : null}
+              </View>
+            </View>
+
+            <FlatList
+              data={[{ id: 'ALL', name: 'All Departments' }, ...filteredDepartmentOptions]}
+              keyExtractor={(item) => item.id}
+              keyboardShouldPersistTaps="handled"
+              renderItem={({ item }) => {
+                const isSelected =
+                  item.id === 'ALL'
+                    ? activeDept === 'ALL'
+                    : activeDept.toLowerCase() === item.name.toLowerCase();
+                return (
+                  <TouchableOpacity
+                    style={[
+                      styles.sheetRow,
+                      {
+                        borderBottomColor: isDark ? '#1f1f1f' : '#f1f5f9',
+                        backgroundColor: isSelected ? pillBg : 'transparent',
+                      },
+                    ]}
+                    onPress={() => {
+                      hapticFeedback.selection();
+                      setActiveDept(item.id === 'ALL' ? 'ALL' : item.name);
+                      setDeptSheetOpen(false);
+                    }}
+                  >
+                    <Text
+                      style={[
+                        styles.sheetRowText,
+                        {
+                          color: isSelected ? orangeAccent : theme.text,
+                          fontWeight: isSelected ? '700' : '500',
+                        },
+                      ]}
+                    >
+                      {item.name}
+                    </Text>
+                    {isSelected && (
+                      <Feather name="check" size={16} color={orangeAccent} />
+                    )}
+                  </TouchableOpacity>
+                );
+              }}
+              ListEmptyComponent={
+                <View style={styles.sheetEmptyBox}>
+                  <Text style={{ color: theme.textMuted, fontSize: 13 }}>
+                    No departments match "{deptSearch}"
+                  </Text>
+                </View>
+              }
+            />
+          </View>
+        </View>
+      </Modal>
+
+      {/* Gender Dropdown Sheet */}
+      <Modal
+        visible={genderSheetOpen}
+        transparent
+        animationType="fade"
+        statusBarTranslucent
+        onRequestClose={() => setGenderSheetOpen(false)}
+      >
+        <View style={styles.sheetOverlay}>
+          <TouchableOpacity
+            style={styles.sheetBackdrop}
+            activeOpacity={1}
+            onPress={() => setGenderSheetOpen(false)}
+          />
+          <View
+            style={[
+              styles.compactSheetContainer,
+              {
+                backgroundColor: isDark ? '#0f0f0f' : '#ffffff',
+                paddingBottom: Math.max(insets.bottom, 16),
+              },
+            ]}
+          >
+            <View style={styles.sheetHandleZone}>
+              <View
+                style={[
+                  styles.sheetHandleBar,
+                  { backgroundColor: isDark ? '#333333' : '#cbd5e1' },
+                ]}
+              />
+            </View>
+
+            <View
+              style={[
+                styles.sheetHeader,
+                { borderBottomColor: isDark ? '#262626' : '#e2e8f0' },
+              ]}
+            >
+              <Text style={[styles.sheetTitle, { color: theme.text }]}>
+                Filter by Gender
+              </Text>
+              <TouchableOpacity
+                onPress={() => setGenderSheetOpen(false)}
+                style={[
+                  styles.sheetCloseBtn,
+                  { backgroundColor: isDark ? '#1a1a1a' : '#f1f5f9' },
+                ]}
+              >
+                <Feather name="x" size={18} color={theme.text} />
+              </TouchableOpacity>
+            </View>
+
+            {GENDER_FILTER_OPTIONS.map((opt) => {
+              const isSelected = activeGender === opt.value;
+              return (
+                <TouchableOpacity
+                  key={opt.value}
+                  style={[
+                    styles.sheetRow,
+                    {
+                      borderBottomColor: isDark ? '#1f1f1f' : '#f1f5f9',
+                      backgroundColor: isSelected ? pillBg : 'transparent',
+                    },
+                  ]}
+                  onPress={() => {
+                    hapticFeedback.selection();
+                    setActiveGender(opt.value);
+                    setGenderSheetOpen(false);
+                  }}
+                >
+                  <Text
+                    style={[
+                      styles.sheetRowText,
+                      {
+                        color: isSelected ? orangeAccent : theme.text,
+                        fontWeight: isSelected ? '700' : '500',
+                      },
+                    ]}
+                  >
+                    {opt.label}
+                  </Text>
+                  {isSelected && (
+                    <Feather name="check" size={16} color={orangeAccent} />
+                  )}
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+        </View>
+      </Modal>
+
+      {/* Download Format Sheet (PDF or Excel) */}
+      <Modal
+        visible={exportModalOpen}
+        transparent
+        animationType="fade"
+        statusBarTranslucent
+        onRequestClose={() => setExportModalOpen(false)}
+      >
+        <View style={styles.sheetOverlay}>
+          <TouchableOpacity
+            style={styles.sheetBackdrop}
+            activeOpacity={1}
+            onPress={() => setExportModalOpen(false)}
+          />
+          <View
+            style={[
+              styles.compactSheetContainer,
+              {
+                backgroundColor: isDark ? '#0f0f0f' : '#ffffff',
+                paddingBottom: Math.max(insets.bottom, 18),
+              },
+            ]}
+          >
+            <View style={styles.sheetHandleZone}>
+              <View
+                style={[
+                  styles.sheetHandleBar,
+                  { backgroundColor: isDark ? '#333333' : '#cbd5e1' },
+                ]}
+              />
+            </View>
+
+            <View
+              style={[
+                styles.sheetHeader,
+                { borderBottomColor: isDark ? '#262626' : '#e2e8f0' },
+              ]}
+            >
+              <View style={{ flex: 1 }}>
+                <Text style={[styles.sheetTitle, { color: theme.text }]}>
+                  Download Directory
+                </Text>
+                <Text style={[styles.sheetSubtitle, { color: theme.textMuted }]}>
+                  {filteredEmployees.length} staff record{filteredEmployees.length === 1 ? '' : 's'} matching current filters
+                </Text>
+              </View>
+              <TouchableOpacity
+                onPress={() => setExportModalOpen(false)}
+                style={[
+                  styles.sheetCloseBtn,
+                  { backgroundColor: isDark ? '#1a1a1a' : '#f1f5f9' },
+                ]}
+              >
+                <Feather name="x" size={18} color={theme.text} />
+              </TouchableOpacity>
+            </View>
+
+            <View style={styles.exportOptionsWrap}>
+              <TouchableOpacity
+                style={[
+                  styles.exportOptionRow,
+                  {
+                    backgroundColor: isDark ? '#141414' : '#f8fafc',
+                    borderColor: isDark ? '#262626' : '#e2e8f0',
+                  },
+                ]}
+                activeOpacity={0.75}
+                onPress={() => handleRunExport('pdf')}
+              >
+                <View style={[styles.exportIconCircle, { backgroundColor: '#ef4444' }]}>
+                  <Feather name="file-text" size={18} color="#ffffff" />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={[styles.exportOptionTitle, { color: theme.text }]}>
+                    Download as PDF
+                  </Text>
+                  <Text style={[styles.exportOptionSub, { color: theme.textMuted }]}>
+                    Formatted A4 directory report (.pdf)
+                  </Text>
+                </View>
+                <Feather name="chevron-right" size={18} color={theme.textMuted} />
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={[
+                  styles.exportOptionRow,
+                  {
+                    backgroundColor: isDark ? '#141414' : '#f8fafc',
+                    borderColor: isDark ? '#262626' : '#e2e8f0',
+                  },
+                ]}
+                activeOpacity={0.75}
+                onPress={() => handleRunExport('excel')}
+              >
+                <View style={[styles.exportIconCircle, { backgroundColor: '#10b981' }]}>
+                  <Feather name="grid" size={18} color="#ffffff" />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={[styles.exportOptionTitle, { color: theme.text }]}>
+                    Download as Excel
+                  </Text>
+                  <Text style={[styles.exportOptionSub, { color: theme.textMuted }]}>
+                    Spreadsheet compatible workbook (.csv)
+                  </Text>
+                </View>
+                <Feather name="chevron-right" size={18} color={theme.textMuted} />
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
 
       {/* Comprehensive View / Details Sheet Modal */}
       <ViewEmployeeSheet
@@ -1484,59 +1838,30 @@ const styles = StyleSheet.create({
   filterChipsScroll: {
     paddingHorizontal: 16,
     gap: 8,
+    alignItems: 'center',
   },
-  filterChip: {
+  filterDropdownBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
     paddingHorizontal: 12,
-    paddingVertical: 6,
+    paddingVertical: 7,
     borderRadius: 16,
     borderWidth: 1,
+    maxWidth: 185,
   },
-  filterChipText: {
+  filterDropdownText: {
     fontSize: 12,
     fontWeight: '600',
-  },
-  secondaryFiltersRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    marginTop: 8,
-    gap: 8,
-  },
-  genderFilters: {
-    flexDirection: 'row',
-    gap: 6,
-  },
-  miniChip: {
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 12,
-    borderWidth: 1,
-  },
-  miniChipText: {
-    fontSize: 10,
-    fontWeight: '600',
-  },
-  dateFilterBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    paddingHorizontal: 9,
-    paddingVertical: 4,
-    borderRadius: 12,
-    borderWidth: 1,
-  },
-  dateFilterText: {
-    fontSize: 10,
-    fontWeight: '700',
+    flexShrink: 1,
   },
   resetBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 12,
+    paddingHorizontal: 10,
+    paddingVertical: 7,
+    borderRadius: 16,
   },
   resetBtnText: {
     fontSize: 10,
@@ -1679,12 +2004,14 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 8,
   },
-  cardEditBtnClean: {
+  cardEditPillBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 6,
-    paddingVertical: 4,
-    backgroundColor: 'transparent',
+    gap: 5,
+    paddingHorizontal: 11,
+    paddingVertical: 5,
+    borderRadius: 14,
+    borderWidth: 1,
   },
   cardEditCleanText: {
     fontSize: 11,
@@ -1785,5 +2112,121 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: '800',
     letterSpacing: 0.2,
+  },
+  sheetOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.52)',
+    justifyContent: 'flex-end',
+  },
+  sheetBackdrop: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+  },
+  fullSheetContainer: {
+    height: '78%',
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    overflow: 'hidden',
+  },
+  compactSheetContainer: {
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    overflow: 'hidden',
+  },
+  sheetHandleZone: {
+    alignItems: 'center',
+    paddingVertical: 10,
+  },
+  sheetHandleBar: {
+    width: 38,
+    height: 4,
+    borderRadius: 2,
+  },
+  sheetHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 18,
+    paddingBottom: 12,
+    borderBottomWidth: 1,
+    gap: 10,
+  },
+  sheetTitle: {
+    fontSize: 16.5,
+    fontWeight: '800',
+  },
+  sheetSubtitle: {
+    fontSize: 12,
+    marginTop: 2,
+  },
+  sheetCloseBtn: {
+    width: 34,
+    height: 34,
+    borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  sheetSearchWrap: {
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+  },
+  sheetSearchBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    borderWidth: 1,
+    borderRadius: 11,
+    height: 42,
+    paddingHorizontal: 12,
+  },
+  sheetSearchInput: {
+    flex: 1,
+    fontSize: 13.5,
+    fontWeight: '500',
+  },
+  sheetRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 18,
+    paddingVertical: 14,
+    borderBottomWidth: 1,
+  },
+  sheetRowText: {
+    fontSize: 14,
+  },
+  sheetEmptyBox: {
+    padding: 28,
+    alignItems: 'center',
+  },
+  exportOptionsWrap: {
+    padding: 16,
+    gap: 12,
+  },
+  exportOptionRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 14,
+    padding: 14,
+    borderRadius: 14,
+    borderWidth: 1,
+  },
+  exportIconCircle: {
+    width: 42,
+    height: 42,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  exportOptionTitle: {
+    fontSize: 15,
+    fontWeight: '700',
+  },
+  exportOptionSub: {
+    fontSize: 12,
+    marginTop: 2,
   },
 });

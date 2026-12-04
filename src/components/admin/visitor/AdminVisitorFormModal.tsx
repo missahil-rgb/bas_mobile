@@ -315,134 +315,134 @@ export const AdminVisitorFormModal: React.FC<AdminVisitorFormModalProps> = ({
             keyboardShouldPersistTaps="handled"
             showsVerticalScrollIndicator={false}
           >
-              {/* Field 1: Visitor Full Name */}
-              <View
-                style={styles.fieldGroup}
-                onLayout={(e) => registerFieldY('name', e.nativeEvent.layout.y)}
+            {/* Field 1: Visitor Full Name */}
+            <View
+              style={styles.fieldGroup}
+              onLayout={(e) => registerFieldY('name', e.nativeEvent.layout.y)}
+            >
+              <Text
+                style={[
+                  styles.fieldLabel,
+                  { color: isDark ? '#a3a3a3' : '#475569' },
+                ]}
               >
-                <Text
+                VISITOR NAME <Text style={{ color: '#ef4444' }}>*</Text>
+              </Text>
+              <View
+                style={[
+                  styles.inputBox,
+                  {
+                    backgroundColor: isDark ? '#1a1a1a' : '#f8fafc',
+                    borderColor: isDark ? '#262626' : '#e2e8f0',
+                  },
+                ]}
+              >
+                <Feather
+                  name="user"
+                  size={15}
+                  color={isDark ? '#737373' : '#94a3b8'}
+                  style={styles.inputIcon}
+                />
+                <TextInput
                   style={[
-                    styles.fieldLabel,
-                    { color: isDark ? '#a3a3a3' : '#475569' },
+                    styles.textInput,
+                    { color: isDark ? '#ffffff' : '#0f172a' },
                   ]}
-                >
-                  VISITOR NAME <Text style={{ color: '#ef4444' }}>*</Text>
-                </Text>
-                <View
-                  style={[
-                    styles.inputBox,
-                    {
-                      backgroundColor: isDark ? '#1a1a1a' : '#f8fafc',
-                      borderColor: isDark ? '#262626' : '#e2e8f0',
-                    },
-                  ]}
-                >
-                  <Feather
-                    name="user"
-                    size={15}
-                    color={isDark ? '#737373' : '#94a3b8'}
-                    style={styles.inputIcon}
-                  />
-                  <TextInput
-                    style={[
-                      styles.textInput,
-                      { color: isDark ? '#ffffff' : '#0f172a' },
-                    ]}
-                    placeholder="e.g. Rahul Sharma"
-                    placeholderTextColor={isDark ? '#525252' : '#94a3b8'}
-                    value={name}
-                    onChangeText={setName}
-                    autoCapitalize="words"
-                    onFocus={() => handleFieldFocus('name')}
-                  />
-                </View>
+                  placeholder="e.g. Rahul Sharma"
+                  placeholderTextColor={isDark ? '#525252' : '#94a3b8'}
+                  value={name}
+                  onChangeText={setName}
+                  autoCapitalize="words"
+                  onFocus={() => handleFieldFocus('name')}
+                />
               </View>
+            </View>
 
-              {/* Field 2: Mobile Number */}
-              <View
-                style={styles.fieldGroup}
-                onLayout={(e) => registerFieldY('mobile', e.nativeEvent.layout.y)}
+            {/* Field 2: Mobile Number */}
+            <View
+              style={styles.fieldGroup}
+              onLayout={(e) => registerFieldY('mobile', e.nativeEvent.layout.y)}
+            >
+              <Text
+                style={[
+                  styles.fieldLabel,
+                  { color: isDark ? '#a3a3a3' : '#475569' },
+                ]}
               >
-                <Text
+                MOBILE NUMBER <Text style={{ color: '#ef4444' }}>*</Text>
+              </Text>
+              <View
+                style={[
+                  styles.inputBox,
+                  {
+                    backgroundColor: isDark ? '#1a1a1a' : '#f8fafc',
+                    borderColor: isDark ? '#262626' : '#e2e8f0',
+                  },
+                ]}
+              >
+                <Feather
+                  name="phone"
+                  size={15}
+                  color={isDark ? '#737373' : '#94a3b8'}
+                  style={styles.inputIcon}
+                />
+                <TextInput
                   style={[
-                    styles.fieldLabel,
-                    { color: isDark ? '#a3a3a3' : '#475569' },
+                    styles.textInput,
+                    { color: isDark ? '#ffffff' : '#0f172a' },
                   ]}
-                >
-                  MOBILE NUMBER <Text style={{ color: '#ef4444' }}>*</Text>
-                </Text>
-                <View
-                  style={[
-                    styles.inputBox,
-                    {
-                      backgroundColor: isDark ? '#1a1a1a' : '#f8fafc',
-                      borderColor: isDark ? '#262626' : '#e2e8f0',
-                    },
-                  ]}
-                >
-                  <Feather
-                    name="phone"
-                    size={15}
-                    color={isDark ? '#737373' : '#94a3b8'}
-                    style={styles.inputIcon}
-                  />
-                  <TextInput
-                    style={[
-                      styles.textInput,
-                      { color: isDark ? '#ffffff' : '#0f172a' },
-                    ]}
-                    placeholder="10-digit mobile number"
-                    placeholderTextColor={isDark ? '#525252' : '#94a3b8'}
-                    value={mobile}
-                    onChangeText={handleMobileChange}
-                    keyboardType="number-pad"
-                    maxLength={10}
-                    onFocus={() => handleFieldFocus('mobile')}
-                  />
-                </View>
+                  placeholder="10-digit mobile number"
+                  placeholderTextColor={isDark ? '#525252' : '#94a3b8'}
+                  value={mobile}
+                  onChangeText={handleMobileChange}
+                  keyboardType="number-pad"
+                  maxLength={10}
+                  onFocus={() => handleFieldFocus('mobile')}
+                />
               </View>
+            </View>
 
-              {/* Field 3: Company / Organization */}
-              <View
-                style={styles.fieldGroup}
-                onLayout={(e) => registerFieldY('company', e.nativeEvent.layout.y)}
+            {/* Field 3: Company / Organization */}
+            <View
+              style={styles.fieldGroup}
+              onLayout={(e) => registerFieldY('company', e.nativeEvent.layout.y)}
+            >
+              <Text
+                style={[
+                  styles.fieldLabel,
+                  { color: isDark ? '#a3a3a3' : '#475569' },
+                ]}
               >
-                <Text
+                COMPANY / ORGANIZATION (OPTIONAL)
+              </Text>
+              <View
+                style={[
+                  styles.inputBox,
+                  {
+                    backgroundColor: isDark ? '#1a1a1a' : '#f8fafc',
+                    borderColor: isDark ? '#262626' : '#e2e8f0',
+                  },
+                ]}
+              >
+                <Feather
+                  name="briefcase"
+                  size={15}
+                  color={isDark ? '#737373' : '#94a3b8'}
+                  style={styles.inputIcon}
+                />
+                <TextInput
                   style={[
-                    styles.fieldLabel,
-                    { color: isDark ? '#a3a3a3' : '#475569' },
+                    styles.textInput,
+                    { color: isDark ? '#ffffff' : '#0f172a' },
                   ]}
-                >
-                  COMPANY / ORGANIZATION (OPTIONAL)
-                </Text>
-                <View
-                  style={[
-                    styles.inputBox,
-                    {
-                      backgroundColor: isDark ? '#1a1a1a' : '#f8fafc',
-                      borderColor: isDark ? '#262626' : '#e2e8f0',
-                    },
-                  ]}
-                >
-                  <Feather
-                    name="briefcase"
-                    size={15}
-                    color={isDark ? '#737373' : '#94a3b8'}
-                    style={styles.inputIcon}
-                  />
-                  <TextInput
-                    style={[
-                      styles.textInput,
-                      { color: isDark ? '#ffffff' : '#0f172a' },
-                    ]}
-                    placeholder="e.g. Acme Innovations Pvt Ltd"
-                    placeholderTextColor={isDark ? '#525252' : '#94a3b8'}
-                    value={company}
-                    onChangeText={setCompany}
-                    onFocus={() => handleFieldFocus('company')}
-                  />
-                </View>
+                  placeholder="e.g. Acme Innovations Pvt Ltd"
+                  placeholderTextColor={isDark ? '#525252' : '#94a3b8'}
+                  value={company}
+                  onChangeText={setCompany}
+                  onFocus={() => handleFieldFocus('company')}
+                />
               </View>
+            </View>
 
             {/* Field 4: Meeting Host */}
             <View style={styles.fieldGroup}>
@@ -462,8 +462,8 @@ export const AdminVisitorFormModal: React.FC<AdminVisitorFormModalProps> = ({
                     borderColor: hostDropdownOpen
                       ? Brand.orange
                       : isDark
-                      ? '#262626'
-                      : '#e2e8f0',
+                        ? '#262626'
+                        : '#e2e8f0',
                   },
                 ]}
                 onPress={() => {
@@ -490,9 +490,8 @@ export const AdminVisitorFormModal: React.FC<AdminVisitorFormModalProps> = ({
                   numberOfLines={1}
                 >
                   {selectedHost
-                    ? `${selectedHost.firstName} ${selectedHost.lastName}${
-                        selectedHost.designation ? ` (${selectedHost.designation})` : ''
-                      }`
+                    ? `${selectedHost.firstName} ${selectedHost.lastName}${selectedHost.designation ? ` (${selectedHost.designation})` : ''
+                    }`
                     : 'Select staff member...'}
                 </Text>
                 <Feather
@@ -583,8 +582,8 @@ export const AdminVisitorFormModal: React.FC<AdminVisitorFormModalProps> = ({
                                     color: isSelected
                                       ? Brand.orange
                                       : isDark
-                                      ? '#ffffff'
-                                      : '#0f172a',
+                                        ? '#ffffff'
+                                        : '#0f172a',
                                     fontWeight: isSelected ? '700' : '500',
                                   },
                                 ]}
