@@ -13,8 +13,8 @@ import {
   BackHandler,
   Alert,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { useRouter } from 'expo-router';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useRouter, useFocusEffect } from 'expo-router';
 import { Feather } from '@expo/vector-icons';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../hooks/useTheme';
@@ -37,6 +37,7 @@ import {
 } from '../../components/admin/department';
 
 export default function AdminDepartmentsScreen() {
+  const insets = useSafeAreaInsets();
   const router = useRouter();
   const { apiUrl, token } = useAuth();
   const { theme, isDark } = useTheme();
@@ -114,7 +115,8 @@ export default function AdminDepartmentsScreen() {
   }, [router]);
 
   // Hardware Back Handler for Android
-  useEffect(() => {
+  useFocusEffect(
+    useCallback(() => {
     const onBackPress = () => {
       if (addMemberModalVisible) {
         setAddMemberModalVisible(false);
@@ -142,7 +144,8 @@ export default function AdminDepartmentsScreen() {
 
     const sub = BackHandler.addEventListener('hardwareBackPress', onBackPress);
     return () => sub.remove();
-  }, [addMemberModalVisible, deleteModalVisible, viewSheetVisible, formModalVisible, handleBack]);
+  }, [addMemberModalVisible, deleteModalVisible, viewSheetVisible, formModalVisible, handleBack])
+  );
 
   // Compute live department stats for the Penalties-style grid header
   const stats: DepartmentStats = useMemo(() => {
@@ -389,7 +392,7 @@ export default function AdminDepartmentsScreen() {
       )}
 
       {/* Floating Action Button (FAB) at down center matching Admin Penalties/Users */}
-      <View style={styles.floatingActionContainer} pointerEvents="box-none">
+      <View style={[styles.floatingActionContainer, { bottom: Math.max(insets.bottom + 14, 22) }]} pointerEvents="box-none">
         <TouchableOpacity
           style={styles.floatingActionBtn}
           activeOpacity={0.88}

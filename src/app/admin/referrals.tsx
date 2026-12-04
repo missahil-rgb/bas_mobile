@@ -13,8 +13,8 @@ import {
   BackHandler,
   Alert,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { useRouter } from 'expo-router';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useRouter, useFocusEffect } from 'expo-router';
 import { Feather } from '@expo/vector-icons';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../hooks/useTheme';
@@ -34,6 +34,7 @@ import { CreateReferralModal } from '../../components/staff/referral/CreateRefer
 import { downloadFileToDevice } from '../../utils/fileDownloadHelper';
 
 export default function AdminReferralsScreen() {
+  const insets = useSafeAreaInsets();
   const router = useRouter();
   const { apiUrl, token } = useAuth();
   const { theme, isDark } = useTheme();
@@ -145,14 +146,16 @@ export default function AdminReferralsScreen() {
   }, [router]);
 
   // Android hardware back handler: return to settings page
-  useEffect(() => {
+  useFocusEffect(
+    useCallback(() => {
     const onBackPress = () => {
       handleBack();
       return true;
     };
     const sub = BackHandler.addEventListener('hardwareBackPress', onBackPress);
     return () => sub.remove();
-  }, [handleBack]);
+  }, [handleBack])
+  );
 
   const handleDownloadResume = async (item: ReferralCandidate) => {
     if (!item.resumeUrl || !apiUrl || !token) return;
@@ -372,7 +375,7 @@ export default function AdminReferralsScreen() {
         />
 
         {/* Floating Action Button (FAB) matching Leave/Help module */}
-        <View style={styles.floatingActionContainer} pointerEvents="box-none">
+        <View style={[styles.floatingActionContainer, { bottom: Math.max(insets.bottom + 14, 22) }]} pointerEvents="box-none">
           <TouchableOpacity
             style={styles.floatingActionBtn}
             activeOpacity={0.88}

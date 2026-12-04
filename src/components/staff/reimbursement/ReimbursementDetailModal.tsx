@@ -179,10 +179,10 @@ export const ReimbursementDetailModal: React.FC<ReimbursementDetailModalProps> =
                       status === 'APPROVED'
                         ? '#10b981'
                         : status === 'REJECTED'
-                        ? '#ef4444'
-                        : isDark
-                        ? '#ffffff'
-                        : '#0f172a',
+                          ? '#ef4444'
+                          : isDark
+                            ? '#ffffff'
+                            : '#0f172a',
                   },
                 ]}
               >
@@ -200,12 +200,12 @@ export const ReimbursementDetailModal: React.FC<ReimbursementDetailModalProps> =
                             ? 'rgba(16, 185, 129, 0.2)'
                             : '#dcfce7'
                           : status === 'REJECTED'
-                          ? isDark
-                            ? 'rgba(239, 68, 68, 0.2)'
-                            : '#fee2e2'
-                          : isDark
-                          ? 'rgba(249, 115, 22, 0.2)'
-                          : '#ffedd5',
+                            ? isDark
+                              ? 'rgba(239, 68, 68, 0.2)'
+                              : '#fee2e2'
+                            : isDark
+                              ? 'rgba(249, 115, 22, 0.2)'
+                              : '#ffedd5',
                     },
                   ]}
                 >
@@ -217,8 +217,8 @@ export const ReimbursementDetailModal: React.FC<ReimbursementDetailModalProps> =
                           status === 'APPROVED'
                             ? '#10b981'
                             : status === 'REJECTED'
-                            ? '#ef4444'
-                            : Brand.orange,
+                              ? '#ef4444'
+                              : Brand.orange,
                       },
                     ]}
                   >
@@ -237,8 +237,8 @@ export const ReimbursementDetailModal: React.FC<ReimbursementDetailModalProps> =
                               ? 'rgba(16, 185, 129, 0.15)'
                               : '#ecfdf5'
                             : isDark
-                            ? '#262626'
-                            : '#f1f5f9',
+                              ? '#262626'
+                              : '#f1f5f9',
                       },
                     ]}
                   >
@@ -250,8 +250,8 @@ export const ReimbursementDetailModal: React.FC<ReimbursementDetailModalProps> =
                             claim.payoutStatus === 'PAID'
                               ? '#10b981'
                               : isDark
-                              ? '#a3a3a3'
-                              : '#64748b',
+                                ? '#a3a3a3'
+                                : '#64748b',
                         },
                       ]}
                     >

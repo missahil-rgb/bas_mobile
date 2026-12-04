@@ -162,10 +162,10 @@ export default function AdminDashboardScreen() {
 
   const lastSyncedLabel = snapshot?.fetchedAt
     ? new Date(snapshot.fetchedAt).toLocaleTimeString('en-IN', {
-        hour: '2-digit',
-        minute: '2-digit',
-        hour12: true,
-      })
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: true,
+    })
     : undefined;
 
   return (

@@ -13,7 +13,6 @@ import {
   Linking,
   Platform,
   Alert,
-  KeyboardAvoidingView,
   Animated,
 } from 'react-native';
 import { Feather } from '@expo/vector-icons';
@@ -23,6 +22,7 @@ import { HelpTicket, HelpChatMessage, helpService } from './helpService';
 import { buildFileUrl } from '../../../utils/fileHelper';
 import { downloadFileToDevice } from '../../../utils/fileDownloadHelper';
 import { useBottomSheetDismiss } from '../../../hooks/useBottomSheetDismiss';
+import { AdaptiveKeyboardAvoidingView } from '../../common';
 
 export interface HelpTicketDetailModalProps {
   visible: boolean;
@@ -263,9 +263,8 @@ export const HelpTicketDetailModal: React.FC<HelpTicketDetailModalProps> = ({
       statusBarTranslucent
       onRequestClose={closeWithAnimation}
     >
-      <KeyboardAvoidingView
+      <AdaptiveKeyboardAvoidingView
         style={styles.backdrop}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
         <TouchableOpacity
           style={styles.backdropOverlay}
@@ -1177,7 +1176,7 @@ export const HelpTicketDetailModal: React.FC<HelpTicketDetailModalProps> = ({
               )}
           </View>
         </Animated.View>
-      </KeyboardAvoidingView>
+      </AdaptiveKeyboardAvoidingView>
     </Modal>
   );
 };

@@ -17,7 +17,7 @@ import {
   Animated,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useRouter } from 'expo-router';
+import { useRouter, useFocusEffect } from 'expo-router';
 import { Feather } from '@expo/vector-icons';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../hooks/useTheme';
@@ -179,14 +179,16 @@ export default function PayrollScreen() {
   }, [router]);
 
   // Android hardware back handler
-  useEffect(() => {
+  useFocusEffect(
+    useCallback(() => {
     const onBackPress = () => {
       handleBack();
       return true;
     };
     const sub = BackHandler.addEventListener('hardwareBackPress', onBackPress);
     return () => sub.remove();
-  }, [handleBack]);
+  }, [handleBack])
+  );
 
   // Download payslip directly
   const handleDownloadSlip = (slip: PayslipSummary) => {

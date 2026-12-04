@@ -9,7 +9,6 @@ import {
   TouchableOpacity,
   TextInput,
   ScrollView,
-  KeyboardAvoidingView,
   Platform,
   ActivityIndicator,
   Alert,
@@ -23,6 +22,7 @@ import { useTheme } from '../../../hooks/useTheme';
 import { useBottomSheetDismiss } from '../../../hooks/useBottomSheetDismiss';
 import { OfficeDoc, EmployeeLite, officeDocService } from './officeDocService';
 import { DocFlow } from './officeDocConstants';
+import { AdaptiveKeyboardAvoidingView } from '../../common';
 
 interface OfficeDocFormModalProps {
   visible: boolean;
@@ -171,8 +171,7 @@ export const OfficeDocFormModal: React.FC<OfficeDocFormModalProps> = ({
       onRequestClose={closeWithAnimation}
       statusBarTranslucent
     >
-      <KeyboardAvoidingView
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      <AdaptiveKeyboardAvoidingView
         style={styles.backdrop}
       >
         <TouchableOpacity
@@ -566,7 +565,7 @@ export const OfficeDocFormModal: React.FC<OfficeDocFormModalProps> = ({
               </TouchableOpacity>
             </View>
           </Animated.View>
-        </KeyboardAvoidingView>
+        </AdaptiveKeyboardAvoidingView>
 
         {/* Staff Selection Sub-Modal */}
         {showStaffPicker && (

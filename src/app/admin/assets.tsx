@@ -19,8 +19,8 @@ import {
   NativeSyntheticEvent,
   NativeScrollEvent,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { useRouter } from 'expo-router';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useRouter, useFocusEffect } from 'expo-router';
 import { Feather } from '@expo/vector-icons';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../hooks/useTheme';
@@ -43,6 +43,7 @@ import {
 import { hapticFeedback } from '../../utils/haptics';
 
 export default function AdminAssetScreen() {
+  const insets = useSafeAreaInsets();
   const router = useRouter();
   const { apiUrl, token } = useAuth();
   const { theme, isDark } = useTheme();
@@ -101,7 +102,8 @@ export default function AdminAssetScreen() {
     }
   }, [router]);
 
-  useEffect(() => {
+  useFocusEffect(
+    useCallback(() => {
     const backAction = () => {
       handleBack();
       return true;
@@ -111,7 +113,8 @@ export default function AdminAssetScreen() {
       backAction
     );
     return () => backHandler.remove();
-  }, [handleBack]);
+  }, [handleBack])
+  );
 
   // Tab press handler
   const handleTabPress = useCallback(
@@ -846,7 +849,7 @@ export default function AdminAssetScreen() {
 
             {/* Floating Action Button (FAB): + New Asset (Single Asset Only, NO bulk upload) */}
             <TouchableOpacity
-              style={styles.fab}
+              style={[styles.fab, { bottom: Math.max(insets.bottom + 14, 22) }]}
               onPress={() => {
                 hapticFeedback.selection();
                 setEditingAsset(null);

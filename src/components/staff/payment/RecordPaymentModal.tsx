@@ -11,7 +11,6 @@ import {
   TextInput,
   ActivityIndicator,
   Alert,
-  KeyboardAvoidingView,
   Platform,
   FlatList,
   Animated,
@@ -27,6 +26,7 @@ import {
   CreatePaymentPayload,
   paymentService,
 } from './paymentService';
+import { AdaptiveKeyboardAvoidingView } from '../../common';
 
 export interface RecordPaymentModalProps {
   visible: boolean;
@@ -331,9 +331,8 @@ export const RecordPaymentModal: React.FC<RecordPaymentModalProps> = ({
       animationType="none"
       onRequestClose={closeWithAnimation}
     >
-      <KeyboardAvoidingView
+      <AdaptiveKeyboardAvoidingView
         style={styles.backdrop}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
         <TouchableOpacity
           style={StyleSheet.absoluteFill}
@@ -1112,7 +1111,7 @@ export const RecordPaymentModal: React.FC<RecordPaymentModalProps> = ({
             </>
           )}
         </Animated.View>
-      </KeyboardAvoidingView>
+      </AdaptiveKeyboardAvoidingView>
     </Modal>
   );
 };

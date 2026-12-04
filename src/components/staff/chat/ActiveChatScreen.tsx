@@ -11,13 +11,12 @@ import {
   KeyboardAvoidingView,
   Platform,
   Alert,
-  Modal,
   StatusBar,
   Keyboard,
   BackHandler,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Feather } from '@expo/vector-icons';
+import { Feather, Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
 import * as DocumentPicker from 'expo-document-picker';
 import { Brand } from '../../../constants/theme';
@@ -38,7 +37,28 @@ import { MessageOptionsMenuModal } from './MessageOptionsMenuModal';
 import { EditMessageModal } from './EditMessageModal';
 import { ProfilePhotoPreviewModal } from './ProfilePhotoPreviewModal';
 import { copyTextToClipboard } from '../../../utils/clipboardHelper';
-import { triggerVibration } from './chatNotificationHelper';
+import { hapticFeedback } from '../../../utils/haptics';
+import {
+  classifyChatAttachment,
+  resolveAttachmentDisplayName,
+  formatChatFileSize,
+  getDocumentBadgeMeta,
+  ChatImagePreviewModal,
+  ChatImagePreviewData,
+  ChatVideoPlayerModal,
+  ChatVideoPlayerData,
+  ChatVideoThumbnail,
+  ChatAttachmentSheetModal,
+} from './ChatMediaModals';
+import { TypingIndicatorBubble } from './TypingIndicatorBubble';
+import { VoiceMessagePlayer } from './VoiceMessagePlayer';
+import {
+  getExpoAudioModule,
+  buildVoiceRecordingOptions,
+  getVoiceUploadMeta,
+  formatAudioDuration,
+} from './voiceAudioHelper';
+import type { AudioRecorder } from 'expo-audio';
 
 interface ActiveChatScreenProps {
   conversation: Conversation;
@@ -75,14 +95,14 @@ export const ActiveChatScreen: React.FC<ActiveChatScreenProps> = ({
   const [selectedFile, setSelectedFile] = useState<SelectedFile | null>(null);
   const [replyingTo, setReplyingTo] = useState<Message | null>(null);
 
-  // Dynamic header height to calibrate KeyboardAvoidingView offset precisely
-  const [headerHeight, setHeaderHeight] = useState(
-    (topInset > 0 ? topInset + 6 : 14) + 48
-  );
   const [isKeyboardVisible, setIsKeyboardVisible] = useState(false);
 
-  // Fullscreen Image preview
-  const [previewImageUrl, setPreviewImageUrl] = useState<string | null>(null);
+  // Media preview & attachment sheet state
+  const [previewImageData, setPreviewImageData] =
+    useState<ChatImagePreviewData | null>(null);
+  const [previewVideoData, setPreviewVideoData] =
+    useState<ChatVideoPlayerData | null>(null);
+  const [isAttachmentSheetOpen, setIsAttachmentSheetOpen] = useState(false);
   const [isProfilePreviewOpen, setIsProfilePreviewOpen] = useState(false);
   const [headerAvatarError, setHeaderAvatarError] = useState(false);
   const [headerTriedProd, setHeaderTriedProd] = useState(false);
@@ -98,6 +118,33 @@ export const ActiveChatScreen: React.FC<ActiveChatScreenProps> = ({
 
   // Track expanded message IDs for long messages (View more / View less)
   const [expandedMessages, setExpandedMessages] = useState<Record<string, boolean>>({});
+
+  // Delivery / read receipt sequence for ticks
+  const [otherReadSequence, setOtherReadSequence] = useState<number>(() => {
+    const others = (conversation.participants || []).filter(
+      (p) => String(p.userId) !== String(currentUserId)
+    );
+    return others.reduce(
+      (maxSeq, p) => Math.max(maxSeq, p.lastReadSequence || 0),
+      0
+    );
+  });
+
+  // Real-time typing indicator state & emitter refs
+  const [typingUsersMap, setTypingUsersMap] = useState<
+    Record<string, { name: string; expiresAt: number }>
+  >({});
+  const isTypingEmittedRef = useRef(false);
+  const typingStopTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  // Voice recording & playback coordination state
+  const [activeAudioId, setActiveAudioId] = useState<string | null>(null);
+  const [isRecordingVoice, setIsRecordingVoice] = useState(false);
+  const [recordingSeconds, setRecordingSeconds] = useState(0);
+  const [recordingMeter, setRecordingMeter] = useState(0);
+  const recorderRef = useRef<AudioRecorder | null>(null);
+  const recordingPollRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const recordingStartMsRef = useRef<number>(0);
 
   const toggleExpandMessage = useCallback((messageId: string) => {
     setExpandedMessages((prev) => ({
@@ -116,8 +163,18 @@ export const ActiveChatScreen: React.FC<ActiveChatScreenProps> = ({
 
   const flatListRef = useRef<FlatList>(null);
   const isUserScrolling = useRef(false);
+  const isNearBottomRef = useRef(true);
+  const prevListHeightRef = useRef(0);
 
   const scrollToBottom = useCallback((animated = false) => {
+    try {
+      if (typeof flatListRef.current?.scrollToEnd === 'function') {
+        flatListRef.current.scrollToEnd({ animated });
+        return;
+      }
+    } catch {
+      // ignore
+    }
     try {
       const responder = flatListRef.current?.getScrollResponder?.();
       if (responder && typeof responder.scrollToEnd === 'function') {
@@ -130,31 +187,45 @@ export const ActiveChatScreen: React.FC<ActiveChatScreenProps> = ({
     try {
       flatListRef.current?.scrollToOffset({ offset: 999999, animated });
     } catch {
-      flatListRef.current?.scrollToEnd({ animated });
+      // ignore
     }
   }, []);
 
   const isGroup = conversation.type === 'GROUP';
 
-  // Listen for keyboard show/hide events to control padding and scroll
+  // Listen for keyboard show/hide events to control padding and keep latest message visible
   useEffect(() => {
-    const showEvent = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
-    const hideEvent = Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide';
+    const syncBottomOnKeyboardShow = (animated: boolean) => {
+      if (!isUserScrolling.current || isNearBottomRef.current) {
+        isUserScrolling.current = false;
+        requestAnimationFrame(() => scrollToBottom(animated));
+        setTimeout(() => scrollToBottom(false), 80);
+      }
+    };
 
-    const showSub = Keyboard.addListener(showEvent, () => {
-      setIsKeyboardVisible(true);
-      setTimeout(() => {
-        scrollToBottom(true);
-      }, 50);
-    });
-
-    const hideSub = Keyboard.addListener(hideEvent, () => {
-      setIsKeyboardVisible(false);
-    });
+    const listeners = [
+      ...(Platform.OS === 'ios'
+        ? [
+            Keyboard.addListener('keyboardWillShow', () => {
+              setIsKeyboardVisible(true);
+              syncBottomOnKeyboardShow(false);
+            }),
+            Keyboard.addListener('keyboardWillHide', () => {
+              setIsKeyboardVisible(false);
+            }),
+          ]
+        : []),
+      Keyboard.addListener('keyboardDidShow', () => {
+        setIsKeyboardVisible(true);
+        syncBottomOnKeyboardShow(true);
+      }),
+      Keyboard.addListener('keyboardDidHide', () => {
+        setIsKeyboardVisible(false);
+      }),
+    ];
 
     return () => {
-      showSub.remove();
-      hideSub.remove();
+      listeners.forEach((sub) => sub.remove());
     };
   }, [scrollToBottom]);
 
@@ -167,23 +238,6 @@ export const ActiveChatScreen: React.FC<ActiveChatScreenProps> = ({
     const sub = BackHandler.addEventListener('hardwareBackPress', onBackPress);
     return () => sub.remove();
   }, [onBack]);
-
-  // Manual sync for the header button
-  const handleManualSync = useCallback(async () => {
-    try {
-      const synced = await chatStorageService.syncConversation(
-        apiUrl,
-        token,
-        conversation.id
-      );
-      if (synced && synced.length > 0) {
-        setMessages(synced);
-      }
-      showToast('Synced with server ✓');
-    } catch {
-      // quiet ignore
-    }
-  }, [apiUrl, token, conversation.id, showToast]);
 
   // Load history from local single-file storage instantly, then incrementally sync delta from server
   useEffect(() => {
@@ -263,13 +317,41 @@ export const ActiveChatScreen: React.FC<ActiveChatScreenProps> = ({
     }
   }, [loadingHistory, messages.length, scrollToBottom]);
 
-  // Listen for real-time messages for this active conversation
+  // Sync initial read sequence when conversation changes
   useEffect(() => {
+    const others = (conversation.participants || []).filter(
+      (p) => String(p.userId) !== String(currentUserId)
+    );
+    const maxSeq = others.reduce(
+      (acc, p) => Math.max(acc, p.lastReadSequence || 0),
+      0
+    );
+    setOtherReadSequence(maxSeq);
+  }, [conversation.id, conversation.participants, currentUserId]);
+
+  // Listen for real-time messages, typing indicators, and read receipts
+  useEffect(() => {
+    setTypingUsersMap({});
+    isTypingEmittedRef.current = false;
+    if (typingStopTimerRef.current) {
+      clearTimeout(typingStopTimerRef.current);
+      typingStopTimerRef.current = null;
+    }
+
     const socket = getSocket();
     if (!socket) return;
 
     const handleIncomingMessage = async (msg: Message) => {
       if (msg && msg.conversationId === conversation.id) {
+        if (msg.senderId) {
+          setTypingUsersMap((prev) => {
+            if (!prev[msg.senderId]) return prev;
+            const next = { ...prev };
+            delete next[msg.senderId];
+            return next;
+          });
+        }
+
         // Store incoming received message in local single-file storage
         await chatStorageService.appendMessage(conversation.id, msg);
 
@@ -284,12 +366,100 @@ export const ActiveChatScreen: React.FC<ActiveChatScreenProps> = ({
       }
     };
 
+    const handleUserTyping = (data: {
+      userId: string;
+      conversationId?: string;
+      isTyping: boolean;
+      name?: string;
+    }) => {
+      if (!data) return;
+      if (String(data.userId) === String(currentUserId)) return;
+      if (data.conversationId && data.conversationId !== conversation.id) return;
+
+      const uid = String(data.userId);
+      setTypingUsersMap((prev) => {
+        if (data.isTyping) {
+          return {
+            ...prev,
+            [uid]: {
+              name: data.name || 'Typing',
+              expiresAt: Date.now() + 5000,
+            },
+          };
+        }
+        if (!prev[uid]) return prev;
+        const next = { ...prev };
+        delete next[uid];
+        return next;
+      });
+    };
+
+    const handleMessageRead = (data: {
+      conversationId: string;
+      userId: string;
+      lastReadSequence: number;
+    }) => {
+      if (
+        data &&
+        data.conversationId === conversation.id &&
+        String(data.userId) !== String(currentUserId)
+      ) {
+        setOtherReadSequence((prev) =>
+          Math.max(prev, data.lastReadSequence || 0)
+        );
+      }
+    };
+
     socket.on('new_message', handleIncomingMessage);
+    socket.on('user_typing', handleUserTyping);
+    socket.on('message_read', handleMessageRead);
+
+    // Safety sweep for stale typing events if remote user disconnected mid-typing
+    const expiryTimer = setInterval(() => {
+      const now = Date.now();
+      setTypingUsersMap((prev) => {
+        const keys = Object.keys(prev);
+        if (keys.length === 0) return prev;
+        let changed = false;
+        const next: Record<string, { name: string; expiresAt: number }> = {};
+        for (const k of keys) {
+          if (prev[k].expiresAt > now) {
+            next[k] = prev[k];
+          } else {
+            changed = true;
+          }
+        }
+        return changed ? next : prev;
+      });
+    }, 1500);
 
     return () => {
+      clearInterval(expiryTimer);
       socket.off('new_message', handleIncomingMessage);
+      socket.off('user_typing', handleUserTyping);
+      socket.off('message_read', handleMessageRead);
+      if (typingStopTimerRef.current) {
+        clearTimeout(typingStopTimerRef.current);
+        typingStopTimerRef.current = null;
+      }
+      if (isTypingEmittedRef.current) {
+        socket.emit('typing:stop', { conversationId: conversation.id });
+        isTypingEmittedRef.current = false;
+      }
     };
-  }, [conversation.id, apiUrl, token, scrollToBottom]);
+  }, [conversation.id, currentUserId, apiUrl, token, scrollToBottom]);
+
+  const activeTypingNames = useMemo(
+    () => Object.values(typingUsersMap).map((entry) => entry.name),
+    [typingUsersMap]
+  );
+
+  // Scroll smoothly when typing bubble appears near bottom
+  useEffect(() => {
+    if (activeTypingNames.length > 0 && (!isUserScrolling.current || isNearBottomRef.current)) {
+      setTimeout(() => scrollToBottom(true), 60);
+    }
+  }, [activeTypingNames.length, scrollToBottom]);
 
   // Determine chat display info
   const chatInfo = useMemo(() => {
@@ -314,7 +484,7 @@ export const ActiveChatScreen: React.FC<ActiveChatScreenProps> = ({
 
       return {
         name,
-        subtitle: isOnline ? 'Active now' : 'Offline',
+        subtitle: isOnline ? 'Online' : 'Offline',
         avatarUrl,
         initial,
       };
@@ -338,28 +508,76 @@ export const ActiveChatScreen: React.FC<ActiveChatScreenProps> = ({
   }, [chatInfo.avatarUrl, headerAvatarError, headerTriedProd, otherParticipant?.profilePicture]);
 
   // File pickers
-  const handlePickImage = async () => {
+  const applyPickedMediaAsset = (asset: ImagePicker.ImagePickerAsset) => {
+    const isVideo =
+      asset.type === 'video' ||
+      String(asset.mimeType || '').toLowerCase().startsWith('video/');
+    const uriName = asset.uri.split('?')[0].split('/').pop();
+    const fallbackName = isVideo
+      ? `video_${Date.now()}.mp4`
+      : `photo_${Date.now()}.jpg`;
+    const filename = asset.fileName || uriName || fallbackName;
+    setSelectedFile({
+      uri: asset.uri,
+      name: filename,
+      type: asset.mimeType || (isVideo ? 'video/mp4' : 'image/jpeg'),
+      size: asset.fileSize,
+    });
+  };
+
+  const handleTakeCameraMedia = async () => {
     try {
-      const result = await ImagePicker.launchImageLibraryAsync({
-        mediaTypes: ImagePicker.MediaTypeOptions.Images,
+      const currentPerm = await ImagePicker.getCameraPermissionsAsync();
+      let granted = currentPerm.granted;
+      if (!granted) {
+        const requested = await ImagePicker.requestCameraPermissionsAsync();
+        granted = requested.granted;
+      }
+      if (!granted) {
+        Alert.alert(
+          'Permission Required',
+          'Camera permission is required to capture photos or videos.'
+        );
+        return;
+      }
+
+      const result = await ImagePicker.launchCameraAsync({
+        mediaTypes: ['images', 'videos'],
         allowsEditing: false,
-        quality: 0.8,
+        quality: 0.85,
       });
 
       if (!result.canceled && result.assets && result.assets[0]) {
-        const asset = result.assets[0];
-        const filename = asset.fileName || asset.uri.split('/').pop() || 'photo.jpg';
-        setSelectedFile({
-          uri: asset.uri,
-          name: filename,
-          type: asset.mimeType || 'image/jpeg',
-          size: asset.fileSize,
-        });
+        applyPickedMediaAsset(result.assets[0]);
       }
-    } catch (e: any) {
-      Alert.alert('Error', 'Unable to pick image.');
+    } catch {
+      Alert.alert('Error', 'Unable to open camera.');
     }
   };
+
+  const handlePickGalleryMedia = async (mediaKind: 'images' | 'videos') => {
+    try {
+      const result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: [mediaKind],
+        allowsEditing: false,
+        quality: 0.85,
+      });
+
+      if (!result.canceled && result.assets && result.assets[0]) {
+        applyPickedMediaAsset(result.assets[0]);
+      }
+    } catch {
+      Alert.alert(
+        'Error',
+        mediaKind === 'videos'
+          ? 'Unable to pick video.'
+          : 'Unable to pick photo.'
+      );
+    }
+  };
+
+  const handlePickPhoto = () => handlePickGalleryMedia('images');
+  const handlePickVideo = () => handlePickGalleryMedia('videos');
 
   const handlePickDocument = async () => {
     try {
@@ -377,17 +595,244 @@ export const ActiveChatScreen: React.FC<ActiveChatScreenProps> = ({
           size: asset.size,
         });
       }
-    } catch (e: any) {
+    } catch {
       Alert.alert('Error', 'Unable to pick document.');
     }
   };
 
   const showAttachmentOptions = () => {
-    Alert.alert('Send Attachment', 'Choose the attachment type to upload:', [
-      { text: 'Photo / Gallery', onPress: handlePickImage },
-      { text: 'Document / File', onPress: handlePickDocument },
-      { text: 'Cancel', style: 'cancel' },
-    ]);
+    hapticFeedback.selection();
+    Keyboard.dismiss();
+    setIsAttachmentSheetOpen(true);
+  };
+
+  // Emit live typing socket events cleanly
+  const stopTypingEmission = useCallback(() => {
+    if (typingStopTimerRef.current) {
+      clearTimeout(typingStopTimerRef.current);
+      typingStopTimerRef.current = null;
+    }
+    if (isTypingEmittedRef.current) {
+      const socket = getSocket();
+      socket?.emit('typing:stop', { conversationId: conversation.id });
+      isTypingEmittedRef.current = false;
+    }
+  }, [conversation.id]);
+
+  const handleInputTextChange = useCallback(
+    (nextText: string) => {
+      setInputText(nextText);
+      const socket = getSocket();
+      if (!socket) return;
+
+      if (!nextText.trim()) {
+        stopTypingEmission();
+        return;
+      }
+
+      if (!isTypingEmittedRef.current) {
+        socket.emit('typing:start', { conversationId: conversation.id });
+        isTypingEmittedRef.current = true;
+      }
+
+      if (typingStopTimerRef.current) {
+        clearTimeout(typingStopTimerRef.current);
+      }
+      typingStopTimerRef.current = setTimeout(() => {
+        socket.emit('typing:stop', { conversationId: conversation.id });
+        isTypingEmittedRef.current = false;
+      }, 2000);
+    },
+    [conversation.id, stopTypingEmission]
+  );
+
+  // Voice recording helpers (expo-audio)
+  const stopAndDiscardRecording = useCallback(async () => {
+    if (recordingPollRef.current) {
+      clearInterval(recordingPollRef.current);
+      recordingPollRef.current = null;
+    }
+    const rec = recorderRef.current;
+    recorderRef.current = null;
+    setIsRecordingVoice(false);
+    setRecordingSeconds(0);
+    setRecordingMeter(0);
+
+    if (rec) {
+      try {
+        await rec.stop();
+      } catch {
+        // ignore
+      }
+    }
+    const audioMod = getExpoAudioModule();
+    if (audioMod) {
+      audioMod
+        .setAudioModeAsync({ playsInSilentMode: true, allowsRecording: false })
+        .catch(() => {});
+    }
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      stopAndDiscardRecording();
+    };
+  }, [conversation.id, stopAndDiscardRecording]);
+
+  const handleStartVoiceRecording = async () => {
+    if (sending || isRecordingVoice) return;
+    const audioMod = getExpoAudioModule();
+    if (!audioMod) {
+      Alert.alert(
+        'Voice Messages Unavailable',
+        'Voice recording requires the native audio module (Expo Go or a rebuilt app binary).'
+      );
+      return;
+    }
+
+    try {
+      const currentPerm = await audioMod.getRecordingPermissionsAsync();
+      let granted = currentPerm.granted;
+      if (!granted) {
+        const req = await audioMod.requestRecordingPermissionsAsync();
+        granted = req.granted;
+      }
+      if (!granted) {
+        Alert.alert(
+          'Microphone Permission Required',
+          'Please allow microphone access to record voice messages.'
+        );
+        return;
+      }
+
+      hapticFeedback.punchIn();
+      Keyboard.dismiss();
+      stopTypingEmission();
+      setActiveAudioId(null);
+
+      await audioMod.setAudioModeAsync({
+        playsInSilentMode: true,
+        allowsRecording: true,
+      });
+
+      const opts = buildVoiceRecordingOptions();
+      const recorder = new audioMod.AudioModule.AudioRecorder(opts);
+      await recorder.prepareToRecordAsync(opts);
+      recorder.record();
+
+      recorderRef.current = recorder;
+      recordingStartMsRef.current = Date.now();
+      setRecordingSeconds(0);
+      setRecordingMeter(0.2);
+      setIsRecordingVoice(true);
+
+      recordingPollRef.current = setInterval(() => {
+        try {
+          const st = recorder.getStatus();
+          const elapsed =
+            st?.durationMillis && st.durationMillis > 0
+              ? Math.floor(st.durationMillis / 1000)
+              : Math.floor((Date.now() - recordingStartMsRef.current) / 1000);
+          setRecordingSeconds(elapsed);
+
+          if (typeof st?.metering === 'number' && Number.isFinite(st.metering)) {
+            const normalized = Math.max(
+              0.15,
+              Math.min(1, (st.metering + 60) / 60)
+            );
+            setRecordingMeter(normalized);
+          } else {
+            setRecordingMeter((prev) => (prev > 0.6 ? 0.35 : 0.78));
+          }
+        } catch {
+          const elapsed = Math.floor(
+            (Date.now() - recordingStartMsRef.current) / 1000
+          );
+          setRecordingSeconds(elapsed);
+        }
+      }, 200);
+    } catch (err: any) {
+      await stopAndDiscardRecording();
+      Alert.alert(
+        'Recording Error',
+        err?.message || 'Unable to start voice recording.'
+      );
+    }
+  };
+
+  const handleCancelVoiceRecording = async () => {
+    hapticFeedback.selection();
+    await stopAndDiscardRecording();
+  };
+
+  const handleSendVoiceRecording = async () => {
+    const rec = recorderRef.current;
+    if (!rec) return;
+
+    if (recordingPollRef.current) {
+      clearInterval(recordingPollRef.current);
+      recordingPollRef.current = null;
+    }
+
+    const elapsedSeconds = Math.max(
+      1,
+      recordingSeconds ||
+        Math.round((Date.now() - recordingStartMsRef.current) / 1000)
+    );
+
+    recorderRef.current = null;
+    setIsRecordingVoice(false);
+    setRecordingSeconds(0);
+    setRecordingMeter(0);
+
+    hapticFeedback.medium();
+    setSending(true);
+
+    try {
+      await rec.stop();
+      const recordedUri = rec.uri || rec.getStatus()?.url;
+
+      const audioMod = getExpoAudioModule();
+      if (audioMod) {
+        await audioMod
+          .setAudioModeAsync({ playsInSilentMode: true, allowsRecording: false })
+          .catch(() => {});
+      }
+
+      if (!recordedUri) {
+        throw new Error('Recorded audio file could not be saved.');
+      }
+
+      const meta = getVoiceUploadMeta(elapsedSeconds);
+      const parentId = replyingTo?.id;
+      setReplyingTo(null);
+
+      const sentMsg = await chatService.sendMessage(apiUrl, token, {
+        conversationId: conversation.id,
+        file: {
+          uri: recordedUri,
+          name: meta.fileName,
+          type: meta.mimeType,
+        },
+        parentMessageId: parentId || undefined,
+      });
+
+      if (sentMsg) {
+        await chatStorageService.appendMessage(conversation.id, sentMsg);
+        setMessages((prev) => chatStorageService.mergeMessages(prev, [sentMsg]));
+        isUserScrolling.current = false;
+        setTimeout(() => {
+          scrollToBottom(true);
+        }, 60);
+      }
+    } catch (err: any) {
+      Alert.alert(
+        'Voice Send Error',
+        err?.message || 'Failed to send voice message.'
+      );
+    } finally {
+      setSending(false);
+    }
   };
 
   // Send message
@@ -395,6 +840,7 @@ export const ActiveChatScreen: React.FC<ActiveChatScreenProps> = ({
     const trimmed = inputText.trim();
     if (!trimmed && !selectedFile) return;
 
+    stopTypingEmission();
     setSending(true);
     const content = trimmed;
     const file = selectedFile;
@@ -430,7 +876,7 @@ export const ActiveChatScreen: React.FC<ActiveChatScreenProps> = ({
   };
 
   const handleMessageLongPress = useCallback((msg: Message) => {
-    triggerVibration();
+    hapticFeedback.punchIn();
     setSelectedMessageForOptions(msg);
     setIsOptionsModalOpen(true);
   }, []);
@@ -492,20 +938,164 @@ export const ActiveChatScreen: React.FC<ActiveChatScreenProps> = ({
   };
 
   // Render individual message bubble
-  const renderMessageItem = ({ item }: { item: Message }) => {
-    const isMe = item.senderId === currentUserId;
+  const renderMessageItem = ({ item, index }: { item: Message; index: number }) => {
+    const isMe = String(item.senderId) === String(currentUserId);
     const isDeleted = !!item.deletedAt;
+
+    const prevMsg = index > 0 ? messages[index - 1] : null;
+    const nextMsg = index < messages.length - 1 ? messages[index + 1] : null;
+    const GROUP_GAP_MS = 3 * 60 * 1000;
+    const itemMs = new Date(item.createdAt).getTime();
+
+    const isSameGroupWithPrev =
+      !!prevMsg &&
+      !prevMsg.isSystem &&
+      !item.isSystem &&
+      String(prevMsg.senderId) === String(item.senderId) &&
+      Math.abs(itemMs - new Date(prevMsg.createdAt).getTime()) < GROUP_GAP_MS;
+
+    const isSameGroupWithNext =
+      !!nextMsg &&
+      !nextMsg.isSystem &&
+      !item.isSystem &&
+      String(nextMsg.senderId) === String(item.senderId) &&
+      Math.abs(new Date(nextMsg.createdAt).getTime() - itemMs) < GROUP_GAP_MS;
+
     const isLongMessage =
       !isDeleted &&
       !!item.content &&
       (item.content.length > 200 || item.content.split('\n').length > 5);
     const isExpanded = !!expandedMessages[item.id];
+    const isSelectedForMenu =
+      isOptionsModalOpen && selectedMessageForOptions?.id === item.id;
 
-    const attachmentUrl = item.filePath ? buildFileUrl(item.filePath, apiUrl) : null;
-    const isImageAttachment =
-      attachmentUrl &&
-      (/\.(jpg|jpeg|png|gif|webp)$/i.test(item.filePath || '') ||
-        item.fileType?.startsWith('image/'));
+    const attachmentUrl = item.filePath
+      ? buildFileUrl(item.filePath, apiUrl)
+      : null;
+    const attachmentKind =
+      !isDeleted && attachmentUrl
+        ? classifyChatAttachment(item.filePath, item.fileType, item.fileName)
+        : null;
+    const isMediaBubble =
+      attachmentKind === 'image' || attachmentKind === 'video';
+    const isAudioBubble = attachmentKind === 'audio';
+    const hasOverlayTimestamp = isMediaBubble && !item.content;
+    const isInlineTextStamp =
+      !isDeleted &&
+      !isMediaBubble &&
+      attachmentKind !== 'document' &&
+      !isAudioBubble &&
+      !!item.content &&
+      !isLongMessage;
+
+    const isRead =
+      isMe && item.sequence > 0 && item.sequence <= otherReadSequence;
+
+    const senderDisplayName = isMe
+      ? 'You'
+      : item.sender?.employee?.firstName
+        ? `${item.sender.employee.firstName} ${item.sender.employee.lastName || ''}`.trim()
+        : item.sender?.username || chatInfo.name;
+
+    const docBadge =
+      attachmentKind === 'document'
+        ? getDocumentBadgeMeta(item.fileName, item.filePath, item.fileType)
+        : null;
+    const docDisplayName =
+      attachmentKind === 'document'
+        ? resolveAttachmentDisplayName(item.fileName, item.filePath)
+        : '';
+    const videoExt = item.fileName || item.filePath || '';
+    const videoExtLabel = videoExt.includes('.')
+      ? videoExt.split('?')[0].split('.').pop()?.toUpperCase() || 'VIDEO'
+      : 'VIDEO';
+    const sizeText = formatChatFileSize(item.fileSize);
+    const timeLabel = formatMessageTime(item.createdAt);
+
+    // Dynamic pill corners based on message group position
+    const groupedRadiusStyle = isMediaBubble
+      ? isMe
+        ? {
+            borderTopRightRadius: isSameGroupWithPrev ? 8 : 18,
+            borderBottomRightRadius: isSameGroupWithNext ? 8 : 5,
+          }
+        : {
+            borderTopLeftRadius: isSameGroupWithPrev ? 8 : 18,
+            borderBottomLeftRadius: isSameGroupWithNext ? 8 : 5,
+          }
+      : isMe
+        ? {
+            borderTopRightRadius: isSameGroupWithPrev ? 8 : 20,
+            borderBottomRightRadius: isSameGroupWithNext ? 8 : 5,
+          }
+        : {
+            borderTopLeftRadius: isSameGroupWithPrev ? 8 : 20,
+            borderBottomLeftRadius: isSameGroupWithNext ? 8 : 5,
+          };
+
+    const renderMetaStamp = (overlay = false, inlineCorner = false) => (
+      <View
+        style={[
+          overlay
+            ? styles.mediaTimeOverlay
+            : inlineCorner
+              ? styles.inlineMetaCorner
+              : styles.metaRow,
+          isMediaBubble && !overlay && styles.mediaCaptionMetaRow,
+        ]}
+      >
+        {item.isEdited && !isDeleted && (
+          <Text
+            style={[
+              styles.editedIndicator,
+              {
+                color: overlay
+                  ? 'rgba(255,255,255,0.88)'
+                  : isMe
+                    ? 'rgba(255,255,255,0.78)'
+                    : theme.textMuted,
+              },
+            ]}
+          >
+            edited
+          </Text>
+        )}
+        <Text
+          style={[
+            styles.timeText,
+            {
+              color: overlay
+                ? '#ffffff'
+                : isMe
+                  ? 'rgba(255,255,255,0.84)'
+                  : theme.textMuted,
+            },
+          ]}
+        >
+          {timeLabel}
+        </Text>
+        {isMe && (
+          <Ionicons
+            name={isRead ? 'checkmark-done' : 'checkmark'}
+            size={13}
+            color={
+              overlay
+                ? isRead
+                  ? '#38bdf8'
+                  : '#ffffff'
+                : isRead
+                  ? '#ffffff'
+                  : 'rgba(255,255,255,0.72)'
+            }
+            style={styles.checkIcon}
+          />
+        )}
+      </View>
+    );
+
+    const inlineReserveString = `${
+      item.isEdited && !isDeleted ? '  edited ' : '  '
+    }${timeLabel}${isMe ? '  ✓✓' : ' '}`;
 
     return (
       <SwipeableMessageRow
@@ -517,45 +1107,59 @@ export const ActiveChatScreen: React.FC<ActiveChatScreenProps> = ({
           style={[
             styles.messageRow,
             isMe ? styles.messageRowMe : styles.messageRowOther,
+            isSameGroupWithNext
+              ? styles.messageRowGrouped
+              : styles.messageRowGroupEnd,
           ]}
         >
-          {/* Incoming sender avatar for group */}
-          {!isMe && isGroup && (
-            <View style={styles.senderAvatarBox}>
-              <Text style={styles.senderAvatarText}>
-                {(item.sender?.employee?.firstName?.[0] ||
-                  item.sender?.username?.[0] ||
-                  'U'
-                ).toUpperCase()}
-              </Text>
-            </View>
-          )}
+          {/* Incoming sender avatar for group (only on last message of consecutive group) */}
+          {!isMe &&
+            isGroup &&
+            (!isSameGroupWithNext ? (
+              <View style={styles.senderAvatarBox}>
+                <Text style={styles.senderAvatarText}>
+                  {(item.sender?.employee?.firstName?.[0] ||
+                    item.sender?.username?.[0] ||
+                    'U'
+                  ).toUpperCase()}
+                </Text>
+              </View>
+            ) : (
+              <View style={styles.senderAvatarSpacer} />
+            ))}
 
           <TouchableOpacity
             style={[
               styles.bubble,
               isMe
                 ? [
-                  styles.bubbleMe,
-                  { backgroundColor: Brand.orange, borderColor: Brand.orange },
-                ]
+                    styles.bubbleMe,
+                    { backgroundColor: Brand.orange, borderColor: Brand.orange },
+                  ]
                 : [
-                  styles.bubbleOther,
-                  {
-                    backgroundColor: isDark ? '#1a1a1a' : '#ffffff',
-                    borderColor: isDark ? '#262626' : '#e2e8f0',
-                  },
-                ],
+                    styles.bubbleOther,
+                    {
+                      backgroundColor: isDark ? '#1a1a1a' : '#ffffff',
+                      borderColor: isDark ? '#262626' : '#e2e8f0',
+                    },
+                  ],
+              groupedRadiusStyle,
+              isMediaBubble && styles.bubbleMedia,
+              isAudioBubble && styles.bubbleAudio,
+              isSelectedForMenu && styles.bubbleHighlighted,
             ]}
-            activeOpacity={0.8}
+            activeOpacity={0.85}
             onLongPress={() => handleMessageLongPress(item)}
           >
-            {/* Sender Name in group */}
-            {!isMe && isGroup && (
-              <Text style={styles.groupSenderName}>
-                {item.sender?.employee?.firstName
-                  ? `${item.sender.employee.firstName} ${item.sender.employee.lastName || ''}`.trim()
-                  : item.sender?.username || 'Member'}
+            {/* Sender Name in group (only on first message of consecutive group) */}
+            {!isMe && isGroup && !isSameGroupWithPrev && (
+              <Text
+                style={[
+                  styles.groupSenderName,
+                  isMediaBubble && styles.mediaInnerHeader,
+                ]}
+              >
+                {senderDisplayName}
               </Text>
             )}
 
@@ -564,6 +1168,7 @@ export const ActiveChatScreen: React.FC<ActiveChatScreenProps> = ({
               <View
                 style={[
                   styles.replyQuoteBox,
+                  isMediaBubble && styles.mediaQuoteBox,
                   {
                     backgroundColor: isMe
                       ? 'rgba(0,0,0,0.15)'
@@ -587,7 +1192,11 @@ export const ActiveChatScreen: React.FC<ActiveChatScreenProps> = ({
                 <Text
                   style={[
                     styles.replyQuoteContent,
-                    { color: isMe ? 'rgba(255,255,255,0.85)' : theme.textSecondary },
+                    {
+                      color: isMe
+                        ? 'rgba(255,255,255,0.85)'
+                        : theme.textSecondary,
+                    },
                   ]}
                   numberOfLines={2}
                 >
@@ -608,91 +1217,202 @@ export const ActiveChatScreen: React.FC<ActiveChatScreenProps> = ({
               </Text>
             ) : (
               <>
-                {/* Image Attachment */}
-                {isImageAttachment && attachmentUrl && (
+                {/* 1. Edge-to-Edge Image Preview */}
+                {attachmentKind === 'image' && attachmentUrl && (
                   <TouchableOpacity
-                    onPress={() => setPreviewImageUrl(attachmentUrl)}
-                    activeOpacity={0.9}
-                    style={styles.attachmentImgWrap}
+                    onPress={() =>
+                      setPreviewImageData({
+                        url: attachmentUrl,
+                        filePath: item.filePath,
+                        fileName: item.fileName,
+                        senderName: senderDisplayName,
+                      })
+                    }
+                    onLongPress={() => handleMessageLongPress(item)}
+                    activeOpacity={0.92}
+                    style={styles.mediaEdgeWrap}
                   >
-                    <Image source={{ uri: attachmentUrl }} style={styles.attachmentImg} />
+                    <Image
+                      source={{ uri: attachmentUrl }}
+                      style={styles.mediaEdgeImg}
+                      resizeMode="cover"
+                    />
+                    {hasOverlayTimestamp && renderMetaStamp(true)}
                   </TouchableOpacity>
                 )}
 
-                {/* Document / File Attachment */}
-                {attachmentUrl && !isImageAttachment && (
+                {/* 2. WhatsApp-Style Video Thumbnail Preview */}
+                {attachmentKind === 'video' && attachmentUrl && (
+                  <TouchableOpacity
+                    onPress={() =>
+                      setPreviewVideoData({
+                        url: attachmentUrl,
+                        filePath: item.filePath,
+                        fileName: resolveAttachmentDisplayName(
+                          item.fileName,
+                          item.filePath,
+                          'Video'
+                        ),
+                        senderName: senderDisplayName,
+                      })
+                    }
+                    onLongPress={() => handleMessageLongPress(item)}
+                    activeOpacity={0.9}
+                    style={styles.videoThumbWrap}
+                  >
+                    <ChatVideoThumbnail
+                      url={attachmentUrl}
+                      filePath={item.filePath}
+                    />
+
+                    <View style={styles.videoPlayCircle}>
+                      <Ionicons
+                        name="play"
+                        size={24}
+                        color="#1f2937"
+                        style={{ marginLeft: 3 }}
+                      />
+                    </View>
+
+                    <View style={styles.videoBottomScrim}>
+                      <View style={styles.videoBottomLeftMeta}>
+                        <Ionicons name="videocam" size={14} color="#ffffff" />
+                        <Text style={styles.videoBottomMetaText} numberOfLines={1}>
+                          {sizeText || videoExtLabel}
+                        </Text>
+                      </View>
+                    </View>
+                    {hasOverlayTimestamp && renderMetaStamp(true)}
+                  </TouchableOpacity>
+                )}
+
+                {/* 3. WhatsApp-Style Document Card */}
+                {attachmentKind === 'document' && attachmentUrl && docBadge && (
                   <TouchableOpacity
                     style={[
                       styles.fileAttachmentCard,
                       {
                         backgroundColor: isMe
-                          ? 'rgba(0,0,0,0.15)'
+                          ? 'rgba(0,0,0,0.18)'
                           : isDark
                             ? '#141414'
                             : '#f8fafc',
-                        borderColor: isMe ? 'rgba(255,255,255,0.2)' : theme.border,
+                        borderColor: isMe
+                          ? 'rgba(255,255,255,0.22)'
+                          : theme.border,
                       },
                     ]}
-                    activeOpacity={0.7}
+                    activeOpacity={0.75}
+                    onLongPress={() => handleMessageLongPress(item)}
                     onPress={() => {
                       downloadFileToDevice({
                         urlOrPath: item.filePath!,
                         fileName: item.fileName,
                         apiUrl,
                         token,
+                        mimeType: item.fileType,
                       });
                     }}
                   >
-                    <Feather
-                      name="file-text"
-                      size={22}
-                      color={isMe ? '#ffffff' : Brand.orange}
-                    />
+                    <View
+                      style={[
+                        styles.docTypeBadge,
+                        { backgroundColor: docBadge.bgColor },
+                      ]}
+                    >
+                      <Text style={styles.docTypeBadgeText} numberOfLines={1}>
+                        {docBadge.ext}
+                      </Text>
+                    </View>
+
                     <View style={styles.fileAttachmentInfo}>
                       <Text
                         style={[
                           styles.fileAttachmentName,
                           { color: isMe ? '#ffffff' : theme.text },
                         ]}
+                        numberOfLines={2}
+                      >
+                        {docDisplayName}
+                      </Text>
+                      <Text
+                        style={[
+                          styles.fileAttachmentSize,
+                          {
+                            color: isMe
+                              ? 'rgba(255,255,255,0.78)'
+                              : theme.textSecondary,
+                          },
+                        ]}
                         numberOfLines={1}
                       >
-                        {item.fileName || 'Attachment Document'}
+                        {[docBadge.ext, sizeText]
+                          .filter(Boolean)
+                          .join(' • ')}
                       </Text>
-                      {item.fileSize ? (
-                        <Text
-                          style={[
-                            styles.fileAttachmentSize,
-                            {
-                              color: isMe
-                                ? 'rgba(255,255,255,0.7)'
-                                : theme.textSecondary,
-                            },
-                          ]}
-                        >
-                          {(item.fileSize / 1024).toFixed(1)} KB
-                        </Text>
-                      ) : null}
                     </View>
-                    <Feather
-                      name="download"
-                      size={18}
-                      color={isMe ? '#ffffff' : Brand.orange}
-                      style={{ marginLeft: 8 }}
-                    />
+
+                    <View
+                      style={[
+                        styles.docDownloadCircle,
+                        {
+                          backgroundColor: isMe
+                            ? 'rgba(255,255,255,0.18)'
+                            : isDark
+                              ? '#262626'
+                              : '#e2e8f0',
+                        },
+                      ]}
+                    >
+                      <Feather
+                        name="download"
+                        size={15}
+                        color={isMe ? '#ffffff' : Brand.orange}
+                      />
+                    </View>
                   </TouchableOpacity>
+                )}
+
+                {/* 4. In-Chat Voice Message Player */}
+                {attachmentKind === 'audio' && attachmentUrl && (
+                  <VoiceMessagePlayer
+                    messageId={item.id}
+                    url={attachmentUrl}
+                    filePath={item.filePath}
+                    fileName={item.fileName}
+                    isMe={isMe}
+                    isActiveAudio={activeAudioId === item.id}
+                    onRequestPlay={(id) => setActiveAudioId(id)}
+                    onPlaybackEnd={(id) =>
+                      setActiveAudioId((curr) => (curr === id ? null : curr))
+                    }
+                    onLongPress={() => handleMessageLongPress(item)}
+                  />
                 )}
 
                 {/* Message text content */}
                 {item.content ? (
-                  <View style={styles.textContentWrap}>
+                  <View
+                    style={[
+                      styles.textContentWrap,
+                      isMediaBubble && styles.mediaCaptionWrap,
+                    ]}
+                  >
                     <Text
                       style={[
                         styles.messageText,
                         { color: isMe ? '#ffffff' : theme.text },
                       ]}
-                      numberOfLines={isLongMessage && !isExpanded ? 5 : undefined}
+                      numberOfLines={
+                        isLongMessage && !isExpanded ? 5 : undefined
+                      }
                     >
                       {item.content}
+                      {isInlineTextStamp && (
+                        <Text style={styles.inlineMetaReserve}>
+                          {inlineReserveString}
+                        </Text>
+                      )}
                     </Text>
 
                     {isLongMessage && (
@@ -725,39 +1445,8 @@ export const ActiveChatScreen: React.FC<ActiveChatScreenProps> = ({
               </>
             )}
 
-            {/* Timestamp and Double Checkmark */}
-            <View style={styles.metaRow}>
-              {item.isEdited && !isDeleted && (
-                <Text
-                  style={[
-                    styles.editedIndicator,
-                    {
-                      color: isMe
-                        ? 'rgba(255,255,255,0.7)'
-                        : theme.textMuted,
-                    },
-                  ]}
-                >
-                  edited
-                </Text>
-              )}
-              <Text
-                style={[
-                  styles.timeText,
-                  { color: isMe ? 'rgba(255,255,255,0.75)' : theme.textMuted },
-                ]}
-              >
-                {formatMessageTime(item.createdAt)}
-              </Text>
-              {isMe && (
-                <Feather
-                  name="check"
-                  size={12}
-                  color="rgba(255,255,255,0.85)"
-                  style={styles.checkIcon}
-                />
-              )}
-            </View>
+            {/* Inline tucked bottom-right stamp for text bubbles, or bottom row otherwise */}
+            {!hasOverlayTimestamp && renderMetaStamp(false, isInlineTextStamp)}
           </TouchableOpacity>
         </View>
       </SwipeableMessageRow>
@@ -766,112 +1455,126 @@ export const ActiveChatScreen: React.FC<ActiveChatScreenProps> = ({
 
   return (
     <View style={[styles.rootContainer, { backgroundColor: theme.headerBg }]}>
-      {/* Pinned Top Header App Bar (Outside KeyboardAvoidingView so it never collapses or moves) */}
+      {/* Pinned Top Header App Bar (Instagram DM-style open-center layout) */}
       <View
         style={[
           styles.headerBar,
           {
-            backgroundColor: theme.headerBg,
-            borderBottomColor: theme.headerBorder,
+            backgroundColor: isDark ? theme.headerBg : '#ffffff',
+            borderBottomColor: isDark ? '#262626' : '#e2e8f0',
             paddingTop: topInset > 0 ? topInset + 6 : 14,
           },
         ]}
-        onLayout={(e) => {
-          const h = e.nativeEvent.layout.height;
-          if (h > 0 && Math.abs(h - headerHeight) > 1) {
-            setHeaderHeight(h);
-          }
-        }}
       >
         <TouchableOpacity
-          style={styles.headerBackBtn}
+          style={[
+            styles.headerBackBtn,
+            { backgroundColor: isDark ? '#1f1f1f' : '#f1f5f9' },
+          ]}
           onPress={onBack}
-          activeOpacity={0.7}
+          activeOpacity={0.75}
+          accessibilityLabel="Back"
         >
-          <Feather name="arrow-left" size={22} color={theme.text} />
+          <Feather name="arrow-left" size={19} color={theme.text} />
         </TouchableOpacity>
 
-        {/* Profile / Group Avatar (Tap opens WhatsApp-style profile preview modal) */}
-        <TouchableOpacity
-          style={styles.headerAvatarWrap}
-          onPress={() => setIsProfilePreviewOpen(true)}
-          activeOpacity={0.75}
-          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-        >
-          {effectiveHeaderAvatar ? (
-            <Image
-              key={effectiveHeaderAvatar}
-              source={{ uri: effectiveHeaderAvatar }}
-              style={styles.headerAvatar}
-              onError={() => {
-                if (!headerTriedProd) {
-                  setHeaderTriedProd(true);
-                } else {
-                  setHeaderAvatarError(true);
-                }
-              }}
-            />
-          ) : (
-            <View
-              style={[
-                styles.headerAvatarBox,
-                {
-                  backgroundColor: isGroup
-                    ? isDark
-                      ? '#1e293b'
-                      : '#e2e8f0'
-                    : Brand.orange,
-                },
-              ]}
-            >
-              {isGroup ? (
-                <Feather
-                  name="users"
-                  size={16}
-                  color={isDark ? '#94a3b8' : '#475569'}
+        {/* Centered User Block */}
+        <View style={styles.headerCenterContainer}>
+          <TouchableOpacity
+            style={styles.headerCenterBlock}
+            onPress={() => setIsProfilePreviewOpen(true)}
+            activeOpacity={0.75}
+            hitSlop={{ top: 6, bottom: 6, left: 10, right: 10 }}
+          >
+            <View style={styles.headerAvatarWrap}>
+              {effectiveHeaderAvatar ? (
+                <Image
+                  key={effectiveHeaderAvatar}
+                  source={{ uri: effectiveHeaderAvatar }}
+                  style={styles.headerAvatar}
+                  onError={() => {
+                    if (!headerTriedProd) {
+                      setHeaderTriedProd(true);
+                    } else {
+                      setHeaderAvatarError(true);
+                    }
+                  }}
                 />
               ) : (
-                <Text style={styles.headerAvatarInitial}>{chatInfo.initial}</Text>
+                <View
+                  style={[
+                    styles.headerAvatarBox,
+                    {
+                      backgroundColor: isGroup
+                        ? isDark
+                          ? '#1e293b'
+                          : '#e2e8f0'
+                        : Brand.orange,
+                    },
+                  ]}
+                >
+                  {isGroup ? (
+                    <Feather
+                      name="users"
+                      size={16}
+                      color={isDark ? '#94a3b8' : '#475569'}
+                    />
+                  ) : (
+                    <Text style={styles.headerAvatarInitial}>
+                      {chatInfo.initial}
+                    </Text>
+                  )}
+                </View>
+              )}
+
+              {!isGroup && (
+                <View
+                  style={[
+                    styles.headerStatusDot,
+                    {
+                      backgroundColor: isOnline ? '#22c55e' : '#94a3b8',
+                      borderColor: isDark ? theme.headerBg : '#ffffff',
+                    },
+                  ]}
+                />
               )}
             </View>
-          )}
 
-          {!isGroup && isOnline && <View style={styles.headerOnlineDot} />}
-        </TouchableOpacity>
-
-        {/* Titles */}
-        <View style={styles.headerTextWrap}>
-          <Text style={[styles.headerTitle, { color: theme.text }]} numberOfLines={1}>
-            {chatInfo.name}
-          </Text>
-          <Text
-            style={[
-              styles.headerSubtitle,
-              { color: isOnline ? '#10b981' : theme.textSecondary },
-            ]}
-            numberOfLines={1}
-          >
-            {chatInfo.subtitle}
-          </Text>
+            <View style={styles.headerTextWrap}>
+              <Text
+                style={[styles.headerTitle, { color: theme.text }]}
+                numberOfLines={1}
+              >
+                {chatInfo.name}
+              </Text>
+              <Text
+                style={[
+                  styles.headerSubtitle,
+                  { color: isOnline ? '#16a34a' : theme.textSecondary },
+                ]}
+                numberOfLines={1}
+              >
+                {chatInfo.subtitle}
+              </Text>
+            </View>
+          </TouchableOpacity>
         </View>
 
-        {/* Right Action (Group Info or Options) */}
+        {/* Matching Right Spacer (or Group Info Button) */}
         {isGroup ? (
           <TouchableOpacity
-            style={styles.headerActionBtn}
+            style={[
+              styles.headerActionBtn,
+              { backgroundColor: isDark ? '#1f1f1f' : '#f1f5f9' },
+            ]}
             onPress={onOpenDetails}
-            activeOpacity={0.7}
+            activeOpacity={0.75}
+            accessibilityLabel="Group Details"
           >
-            <Feather name="info" size={20} color={Brand.orange} />
+            <Feather name="info" size={18} color={Brand.orange} />
           </TouchableOpacity>
         ) : (
-          <TouchableOpacity
-            style={styles.headerActionBtn}
-            onPress={handleManualSync}
-            activeOpacity={0.7}
-          >
-            <Feather name="rotate-cw" size={18} color={theme.textMuted} />
-          </TouchableOpacity>
+          <View style={styles.headerRightSpacer} />
         )}
       </View>
 
@@ -885,35 +1588,61 @@ export const ActiveChatScreen: React.FC<ActiveChatScreenProps> = ({
               ? 'height'
               : undefined
         }
-        keyboardVerticalOffset={Platform.OS === 'ios' ? headerHeight : 0}
+        keyboardVerticalOffset={0}
       >
         {/* Message Feed */}
         <View style={[styles.feedContainer, { backgroundColor: theme.background }]}>
           {loadingHistory ? (
             <SkeletonLoader type="chat-messages" />
           ) : messages.length === 0 ? (
-            <View style={styles.emptyFeed}>
-              <View
-                style={[
-                  styles.emptyIconCircle,
-                  { backgroundColor: isDark ? '#141414' : '#fff7ed' },
-                ]}
-              >
-                <Feather name="message-square" size={32} color={Brand.orange} />
+            <View style={{ flex: 1 }}>
+              <View style={styles.emptyFeed}>
+                <View
+                  style={[
+                    styles.emptyIconCircle,
+                    { backgroundColor: isDark ? '#141414' : '#fff7ed' },
+                  ]}
+                >
+                  <Feather name="message-square" size={32} color={Brand.orange} />
+                </View>
+                <Text style={[styles.emptyFeedTitle, { color: theme.text }]}>
+                  No messages yet
+                </Text>
+                <Text style={[styles.emptyFeedSubtitle, { color: theme.textSecondary }]}>
+                  Say hello to start the conversation!
+                </Text>
               </View>
-              <Text style={[styles.emptyFeedTitle, { color: theme.text }]}>
-                No messages yet
-              </Text>
-              <Text style={[styles.emptyFeedSubtitle, { color: theme.textSecondary }]}>
-                Say hello to start the conversation!
-              </Text>
+              {activeTypingNames.length > 0 && (
+                <View style={styles.emptyTypingWrap}>
+                  <TypingIndicatorBubble
+                    typingNames={activeTypingNames}
+                    isGroup={isGroup}
+                  />
+                </View>
+              )}
             </View>
           ) : (
             <FlatList
               ref={flatListRef}
               data={messages}
+              extraData={{
+                isOptionsModalOpen,
+                selectedMsgId: selectedMessageForOptions?.id,
+                expandedMessages,
+                otherReadSequence,
+                activeAudioId,
+                typingCount: activeTypingNames.length,
+              }}
               keyExtractor={(item) => item.id}
               renderItem={renderMessageItem}
+              ListFooterComponent={
+                activeTypingNames.length > 0 ? (
+                  <TypingIndicatorBubble
+                    typingNames={activeTypingNames}
+                    isGroup={isGroup}
+                  />
+                ) : undefined
+              }
               contentContainerStyle={styles.flatListContent}
               keyboardShouldPersistTaps="handled"
               keyboardDismissMode="on-drag"
@@ -922,6 +1651,29 @@ export const ActiveChatScreen: React.FC<ActiveChatScreenProps> = ({
               windowSize={21}
               onScrollBeginDrag={() => {
                 isUserScrolling.current = true;
+              }}
+              onScroll={(ev) => {
+                const { contentOffset, layoutMeasurement, contentSize } = ev.nativeEvent;
+                const distanceFromBottom =
+                  contentSize.height - (contentOffset.y + layoutMeasurement.height);
+                const nearBottom = distanceFromBottom <= 180;
+                isNearBottomRef.current = nearBottom;
+                if (nearBottom) {
+                  isUserScrolling.current = false;
+                }
+              }}
+              scrollEventThrottle={16}
+              onLayout={(ev) => {
+                const nextHeight = ev.nativeEvent.layout.height;
+                const prevHeight = prevListHeightRef.current;
+                prevListHeightRef.current = nextHeight;
+                if (
+                  prevHeight > 0 &&
+                  nextHeight < prevHeight &&
+                  (!isUserScrolling.current || isNearBottomRef.current)
+                ) {
+                  requestAnimationFrame(() => scrollToBottom(false));
+                }
               }}
               onContentSizeChange={(w, h) => {
                 if (!isUserScrolling.current && h > 0) {
@@ -967,31 +1719,50 @@ export const ActiveChatScreen: React.FC<ActiveChatScreenProps> = ({
         )}
 
         {/* Selected File Banner */}
-        {selectedFile && (
-          <View
-            style={[
-              styles.selectedFileBanner,
-              {
-                backgroundColor: isDark ? '#1e293b' : '#fff7ed',
-                borderTopColor: theme.border,
-              },
-            ]}
-          >
-            <Feather name="file" size={18} color={Brand.orange} />
-            <Text
-              style={[styles.selectedFileName, { color: theme.text }]}
-              numberOfLines={1}
+        {selectedFile && (() => {
+          const pendingKind = classifyChatAttachment(
+            selectedFile.uri,
+            selectedFile.type,
+            selectedFile.name
+          );
+          return (
+            <View
+              style={[
+                styles.selectedFileBanner,
+                {
+                  backgroundColor: isDark ? '#1e293b' : '#fff7ed',
+                  borderTopColor: theme.border,
+                },
+              ]}
             >
-              {selectedFile.name}
-            </Text>
-            <TouchableOpacity
-              onPress={() => setSelectedFile(null)}
-              style={styles.selectedFileRemove}
-            >
-              <Feather name="x-circle" size={18} color="#ef4444" />
-            </TouchableOpacity>
-          </View>
-        )}
+              {pendingKind === 'image' ? (
+                <Image
+                  source={{ uri: selectedFile.uri }}
+                  style={styles.selectedFileThumb}
+                  resizeMode="cover"
+                />
+              ) : (
+                <Feather
+                  name={pendingKind === 'video' ? 'video' : 'file'}
+                  size={18}
+                  color={Brand.orange}
+                />
+              )}
+              <Text
+                style={[styles.selectedFileName, { color: theme.text }]}
+                numberOfLines={1}
+              >
+                {selectedFile.name}
+              </Text>
+              <TouchableOpacity
+                onPress={() => setSelectedFile(null)}
+                style={styles.selectedFileRemove}
+              >
+                <Feather name="x-circle" size={18} color="#ef4444" />
+              </TouchableOpacity>
+            </View>
+          );
+        })()}
 
         {/* Bottom Input Bar */}
         <View
@@ -1004,105 +1775,184 @@ export const ActiveChatScreen: React.FC<ActiveChatScreenProps> = ({
             },
           ]}
         >
-          {/* Attachment Button */}
-          <TouchableOpacity
-            style={[
-              styles.attachBtn,
-              {
-                backgroundColor: isDark ? theme.cardAlt : '#f8fafc',
-                borderColor: theme.border,
-              },
-            ]}
-            onPress={showAttachmentOptions}
-            activeOpacity={0.7}
-          >
-            <Feather name="paperclip" size={18} color={Brand.orange} />
-          </TouchableOpacity>
-
-          {/* Text Input */}
-          <TextInput
-            style={[
-              styles.textInput,
-              {
-                backgroundColor: theme.inputBg,
-                color: theme.text,
-                borderColor: theme.border,
-              },
-            ]}
-            placeholder="Type a message..."
-            placeholderTextColor={theme.textMuted}
-            value={inputText}
-            onChangeText={setInputText}
-            multiline
-            maxLength={2000}
-          />
-
-          {/* Send Button */}
-          <TouchableOpacity
-            style={[
-              styles.sendBtn,
-              {
-                backgroundColor:
-                  inputText.trim() || selectedFile
-                    ? Brand.orange
-                    : isDark
-                      ? '#262626'
-                      : '#cbd5e1',
-              },
-            ]}
-            disabled={(!inputText.trim() && !selectedFile) || sending}
-            onPress={handleSendMessage}
-            activeOpacity={0.7}
-          >
-            {sending ? (
-              <ActivityIndicator size="small" color="#ffffff" />
-            ) : (
-              <Feather name="send" size={16} color="#ffffff" />
-            )}
-          </TouchableOpacity>
-        </View>
-
-        {/* Fullscreen Image Preview Modal */}
-        <Modal
-          visible={!!previewImageUrl}
-          transparent
-          animationType="fade"
-          onRequestClose={() => setPreviewImageUrl(null)}
-        >
-          <View style={styles.modalBackdrop}>
-            <View style={styles.modalHeaderActions}>
+          {isRecordingVoice ? (
+            <>
+              {/* Cancel Voice Recording */}
               <TouchableOpacity
-                style={styles.modalActionBtn}
-                onPress={() => {
-                  if (previewImageUrl) {
-                    downloadFileToDevice({
-                      urlOrPath: previewImageUrl,
-                      apiUrl,
-                      token,
-                    });
+                style={[
+                  styles.cancelVoiceBtn,
+                  {
+                    backgroundColor: isDark ? theme.cardAlt : '#fef2f2',
+                    borderColor: isDark ? '#3f1d1d' : '#fecaca',
+                  },
+                ]}
+                onPress={handleCancelVoiceRecording}
+                activeOpacity={0.75}
+                accessibilityLabel="Cancel recording"
+              >
+                <Feather name="trash-2" size={16} color="#ef4444" />
+              </TouchableOpacity>
+
+              {/* Live Recording Status & Timer */}
+              <View
+                style={[
+                  styles.recordingPill,
+                  {
+                    backgroundColor: theme.inputBg,
+                    borderColor: theme.border,
+                  },
+                ]}
+              >
+                <View style={styles.recordingDot} />
+                <Text style={[styles.recordingTimerText, { color: theme.text }]}>
+                  {formatAudioDuration(recordingSeconds)}
+                </Text>
+                <View style={styles.recordingMeterTrack}>
+                  {[0.45, 0.85, 0.65, 1.0, 0.72, 0.9, 0.55, 0.8, 0.5].map(
+                    (mult, i) => (
+                      <View
+                        key={i}
+                        style={[
+                          styles.recordingMeterBar,
+                          {
+                            height: Math.max(
+                              5,
+                              Math.round(6 + recordingMeter * 14 * mult)
+                            ),
+                            backgroundColor: Brand.orange,
+                          },
+                        ]}
+                      />
+                    )
+                  )}
+                </View>
+                <Text
+                  style={[styles.recordingHintText, { color: theme.textMuted }]}
+                  numberOfLines={1}
+                >
+                  Recording...
+                </Text>
+              </View>
+
+              {/* Send Voice Message Button */}
+              <TouchableOpacity
+                style={[styles.sendBtn, { backgroundColor: Brand.orange }]}
+                onPress={handleSendVoiceRecording}
+                activeOpacity={0.8}
+                accessibilityLabel="Send voice message"
+              >
+                <Feather name="send" size={16} color="#ffffff" />
+              </TouchableOpacity>
+            </>
+          ) : (
+            <>
+              {/* Attachment Button */}
+              <TouchableOpacity
+                style={[
+                  styles.attachBtn,
+                  {
+                    backgroundColor: isDark ? theme.cardAlt : '#f8fafc',
+                    borderColor: theme.border,
+                  },
+                ]}
+                onPress={showAttachmentOptions}
+                activeOpacity={0.7}
+              >
+                <Feather name="paperclip" size={18} color={Brand.orange} />
+              </TouchableOpacity>
+
+              {/* Text Input */}
+              <TextInput
+                style={[
+                  styles.textInput,
+                  {
+                    backgroundColor: theme.inputBg,
+                    color: theme.text,
+                    borderColor: theme.border,
+                  },
+                ]}
+                placeholder="Type a message..."
+                placeholderTextColor={theme.textMuted}
+                value={inputText}
+                onChangeText={handleInputTextChange}
+                onFocus={() => {
+                  if (isNearBottomRef.current) {
+                    isUserScrolling.current = false;
+                    setTimeout(() => scrollToBottom(true), 120);
                   }
                 }}
-                accessibilityLabel="Download Image"
-              >
-                <Feather name="download" size={22} color="#ffffff" />
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={styles.modalActionBtn}
-                onPress={() => setPreviewImageUrl(null)}
-                accessibilityLabel="Close"
-              >
-                <Feather name="x" size={24} color="#ffffff" />
-              </TouchableOpacity>
-            </View>
-            {previewImageUrl && (
-              <Image
-                source={{ uri: previewImageUrl }}
-                style={styles.fullscreenImage}
-                resizeMode="contain"
+                multiline
+                maxLength={2000}
               />
-            )}
-          </View>
-        </Modal>
+
+              {/* Send Text/File Button or Voice Mic Button */}
+              {inputText.trim() || selectedFile ? (
+                <TouchableOpacity
+                  style={[
+                    styles.sendBtn,
+                    { backgroundColor: Brand.orange },
+                  ]}
+                  disabled={sending}
+                  onPress={handleSendMessage}
+                  activeOpacity={0.7}
+                >
+                  {sending ? (
+                    <ActivityIndicator size="small" color="#ffffff" />
+                  ) : (
+                    <Feather name="send" size={16} color="#ffffff" />
+                  )}
+                </TouchableOpacity>
+              ) : (
+                <TouchableOpacity
+                  style={[
+                    styles.sendBtn,
+                    {
+                      backgroundColor: Brand.orange,
+                    },
+                  ]}
+                  disabled={sending}
+                  onPress={handleStartVoiceRecording}
+                  activeOpacity={0.75}
+                  accessibilityLabel="Record voice message"
+                >
+                  {sending ? (
+                    <ActivityIndicator size="small" color="#ffffff" />
+                  ) : (
+                    <Feather name="mic" size={17} color="#ffffff" />
+                  )}
+                </TouchableOpacity>
+              )}
+            </>
+          )}
+        </View>
+
+        {/* Fullscreen Zoomable Image Preview Modal */}
+        <ChatImagePreviewModal
+          visible={!!previewImageData}
+          data={previewImageData}
+          apiUrl={apiUrl}
+          token={token}
+          onClose={() => setPreviewImageData(null)}
+        />
+
+        {/* In-App Fullscreen Video Player Modal */}
+        <ChatVideoPlayerModal
+          visible={!!previewVideoData}
+          data={previewVideoData}
+          apiUrl={apiUrl}
+          token={token}
+          onClose={() => setPreviewVideoData(null)}
+        />
+
+        {/* WhatsApp-Style Attachment Picker Bottom Sheet */}
+        <ChatAttachmentSheetModal
+          visible={isAttachmentSheetOpen}
+          onClose={() => setIsAttachmentSheetOpen(false)}
+          onSelectCamera={handleTakeCameraMedia}
+          onSelectPhotos={handlePickPhoto}
+          onSelectVideos={handlePickVideo}
+          onSelectDocuments={handlePickDocument}
+        />
 
         {/* Custom Message Options Bottom Sheet / Modal (non-default UI) */}
         <MessageOptionsMenuModal
@@ -1188,32 +2038,35 @@ const styles = StyleSheet.create({
   headerBar: {
     flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'space-between',
     paddingHorizontal: 14,
-    paddingBottom: 12,
-    borderBottomWidth: 1,
-    minHeight: 58,
-    ...Platform.select({
-      ios: {
-        shadowColor: '#000',
-        shadowOffset: { width: 0, height: 1 },
-        shadowOpacity: 0.05,
-        shadowRadius: 3,
-      },
-      android: {
-        elevation: 2,
-      },
-      web: {
-        boxShadow: '0 1px 4px rgba(0,0,0,0.05)',
-      },
-    }),
+    paddingBottom: 10,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    minHeight: 56,
   },
   headerBackBtn: {
-    padding: 8,
-    marginRight: 6,
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  headerCenterContainer: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 8,
+    minWidth: 0,
+  },
+  headerCenterBlock: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 10,
+    maxWidth: '100%',
   },
   headerAvatarWrap: {
     position: 'relative',
-    marginRight: 10,
   },
   headerAvatar: {
     width: 38,
@@ -1229,22 +2082,21 @@ const styles = StyleSheet.create({
   },
   headerAvatarInitial: {
     color: '#ffffff',
-    fontSize: 16,
+    fontSize: 15,
     fontWeight: '800',
   },
-  headerOnlineDot: {
-    width: 10,
-    height: 10,
-    borderRadius: 5,
-    backgroundColor: '#10b981',
-    borderWidth: 1.5,
-    borderColor: '#ffffff',
+  headerStatusDot: {
+    width: 11,
+    height: 11,
+    borderRadius: 5.5,
+    borderWidth: 2,
     position: 'absolute',
-    bottom: 0,
-    right: 0,
+    bottom: -1,
+    right: -1,
   },
   headerTextWrap: {
-    flex: 1,
+    flexShrink: 1,
+    minWidth: 0,
     justifyContent: 'center',
   },
   headerTitle: {
@@ -1258,10 +2110,19 @@ const styles = StyleSheet.create({
     marginTop: 1,
   },
   headerActionBtn: {
-    padding: 8,
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  headerRightSpacer: {
+    width: 38,
+    height: 38,
   },
   feedContainer: {
     flex: 1,
+    minHeight: 0,
   },
   centerLoading: {
     flex: 1,
@@ -1298,12 +2159,20 @@ const styles = StyleSheet.create({
   flatListContent: {
     paddingHorizontal: 14,
     paddingVertical: 14,
-    gap: 10,
+  },
+  emptyTypingWrap: {
+    paddingHorizontal: 14,
+    paddingBottom: 10,
   },
   messageRow: {
     flexDirection: 'row',
-    marginBottom: 8,
     alignItems: 'flex-end',
+  },
+  messageRowGrouped: {
+    marginBottom: 3,
+  },
+  messageRowGroupEnd: {
+    marginBottom: 11,
   },
   messageRowMe: {
     justifyContent: 'flex-end',
@@ -1321,23 +2190,45 @@ const styles = StyleSheet.create({
     marginRight: 6,
     marginBottom: 2,
   },
+  senderAvatarSpacer: {
+    width: 34,
+  },
   senderAvatarText: {
     color: '#ffffff',
     fontSize: 11,
     fontWeight: '800',
   },
   bubble: {
-    maxWidth: '78%',
-    borderRadius: 16,
+    position: 'relative',
+    maxWidth: '80%',
+    borderRadius: 20,
     paddingHorizontal: 13,
     paddingVertical: 9,
     borderWidth: 1,
   },
+  bubbleAudio: {
+    paddingHorizontal: 11,
+    paddingTop: 9,
+    paddingBottom: 7,
+  },
+  bubbleMedia: {
+    maxWidth: '78%',
+    padding: 2.5,
+    paddingHorizontal: 2.5,
+    paddingVertical: 2.5,
+    borderWidth: 0,
+    borderRadius: 18,
+    overflow: 'hidden',
+  },
+  bubbleHighlighted: {
+    opacity: 0.96,
+    transform: [{ scale: 0.985 }],
+  },
   bubbleMe: {
-    borderBottomRightRadius: 4,
+    borderBottomRightRadius: 5,
   },
   bubbleOther: {
-    borderBottomLeftRadius: 4,
+    borderBottomLeftRadius: 5,
   },
   groupSenderName: {
     fontSize: 11,
@@ -1345,12 +2236,23 @@ const styles = StyleSheet.create({
     color: Brand.orange,
     marginBottom: 4,
   },
+  mediaInnerHeader: {
+    paddingHorizontal: 10,
+    paddingTop: 6,
+    paddingBottom: 2,
+    marginBottom: 2,
+  },
   replyQuoteBox: {
     borderLeftWidth: 3,
     borderRadius: 6,
     paddingHorizontal: 8,
     paddingVertical: 4,
     marginBottom: 6,
+  },
+  mediaQuoteBox: {
+    marginHorizontal: 6,
+    marginTop: 4,
+    marginBottom: 4,
   },
   replyQuoteSender: {
     fontSize: 10,
@@ -1360,35 +2262,130 @@ const styles = StyleSheet.create({
   replyQuoteContent: {
     fontSize: 11,
   },
-  attachmentImgWrap: {
-    borderRadius: 10,
+  mediaEdgeWrap: {
+    position: 'relative',
+    borderRadius: 13,
     overflow: 'hidden',
-    marginBottom: 6,
   },
-  attachmentImg: {
-    width: 210,
-    height: 150,
+  mediaEdgeImg: {
+    width: 252,
+    height: 276,
+    borderRadius: 13,
+  },
+  mediaTimeOverlay: {
+    position: 'absolute',
+    right: 8,
+    bottom: 8,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+    paddingHorizontal: 7,
+    paddingVertical: 2.5,
     borderRadius: 10,
+    backgroundColor: 'rgba(0,0,0,0.42)',
+  },
+  mediaCaptionWrap: {
+    paddingHorizontal: 10,
+    paddingTop: 7,
+    paddingBottom: 2,
+  },
+  mediaCaptionMetaRow: {
+    paddingHorizontal: 10,
+    paddingBottom: 6,
+    marginTop: 2,
+  },
+  videoThumbWrap: {
+    position: 'relative',
+    width: 252,
+    height: 276,
+    borderRadius: 13,
+    backgroundColor: '#0f172a',
+    alignItems: 'center',
+    justifyContent: 'center',
+    overflow: 'hidden',
+  },
+  videoPlayCircle: {
+    width: 54,
+    height: 54,
+    borderRadius: 27,
+    backgroundColor: 'rgba(255,255,255,0.85)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    zIndex: 2,
+  },
+  videoBottomScrim: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
+    paddingTop: 18,
+    paddingBottom: 8,
+    paddingHorizontal: 10,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    backgroundColor: 'rgba(0,0,0,0.28)',
+    zIndex: 2,
+  },
+  videoBottomLeftMeta: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 8,
+    backgroundColor: 'rgba(0,0,0,0.34)',
+  },
+  videoBottomMetaText: {
+    color: '#ffffff',
+    fontSize: 11,
+    fontWeight: '600',
   },
   fileAttachmentCard: {
     flexDirection: 'row',
     alignItems: 'center',
+    minWidth: 224,
+    maxWidth: '100%',
     padding: 10,
-    borderRadius: 10,
+    borderRadius: 12,
     borderWidth: 1,
     marginBottom: 6,
     gap: 10,
   },
+  docTypeBadge: {
+    width: 38,
+    height: 44,
+    borderRadius: 8,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 4,
+  },
+  docTypeBadgeText: {
+    color: '#ffffff',
+    fontSize: 10,
+    fontWeight: '900',
+    letterSpacing: 0.3,
+  },
   fileAttachmentInfo: {
     flex: 1,
+    minWidth: 0,
   },
   fileAttachmentName: {
-    fontSize: 12,
+    fontSize: 13,
     fontWeight: '700',
+    lineHeight: 17,
   },
   fileAttachmentSize: {
-    fontSize: 10,
+    fontSize: 10.5,
+    fontWeight: '500',
     marginTop: 2,
+  },
+  docDownloadCircle: {
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   messageText: {
     fontSize: 14,
@@ -1430,12 +2427,25 @@ const styles = StyleSheet.create({
     marginTop: 4,
     gap: 3,
   },
+  inlineMetaCorner: {
+    position: 'absolute',
+    right: 12,
+    bottom: 7,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+  },
+  inlineMetaReserve: {
+    opacity: 0,
+    fontSize: 10.5,
+    letterSpacing: 0.2,
+  },
   timeText: {
-    fontSize: 9,
+    fontSize: 9.5,
     fontWeight: '500',
   },
   checkIcon: {
-    marginLeft: 2,
+    marginLeft: 1,
   },
   replyBanner: {
     flexDirection: 'row',
@@ -1464,7 +2474,12 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 8,
     borderTopWidth: 1,
-    gap: 8,
+    gap: 10,
+  },
+  selectedFileThumb: {
+    width: 34,
+    height: 34,
+    borderRadius: 8,
   },
   selectedFileName: {
     flex: 1,
@@ -1507,34 +2522,50 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  modalBackdrop: {
-    flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.92)',
+  cancelVoiceBtn: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  modalCloseBtn: {
-    position: 'absolute',
-    top: 50,
-    right: 20,
-    padding: 10,
-    zIndex: 10,
-  },
-  modalHeaderActions: {
-    position: 'absolute',
-    top: 50,
-    right: 20,
+  recordingPill: {
+    flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 16,
-    zIndex: 10,
+    borderRadius: 20,
+    borderWidth: 1,
+    paddingHorizontal: 12,
+    height: 40,
+    gap: 8,
   },
-  modalActionBtn: {
-    padding: 8,
+  recordingDot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    backgroundColor: '#ef4444',
   },
-  fullscreenImage: {
-    width: '95%',
-    height: '80%',
+  recordingTimerText: {
+    fontSize: 13,
+    fontWeight: '700',
+    fontVariant: ['tabular-nums'],
+  },
+  recordingMeterTrack: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 3,
+    height: 22,
+  },
+  recordingMeterBar: {
+    width: 3,
+    borderRadius: 1.5,
+  },
+  recordingHintText: {
+    fontSize: 11,
+    fontWeight: '500',
   },
   editedIndicator: {
     fontSize: 10,

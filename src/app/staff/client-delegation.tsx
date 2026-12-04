@@ -13,8 +13,8 @@ import {
   Alert,
   BackHandler,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { useRouter } from 'expo-router';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useRouter, useFocusEffect } from 'expo-router';
 import { Feather } from '@expo/vector-icons';
 import { Brand } from '../../constants/theme';
 import { SkeletonLoader } from '../../components/common';
@@ -37,6 +37,7 @@ import {
 } from '../../components/staff/clientDelegation';
 
 export default function ClientDelegationScreen() {
+  const insets = useSafeAreaInsets();
   const router = useRouter();
   const { apiUrl, token } = useAuth();
   const { theme, isDark } = useTheme();
@@ -72,14 +73,16 @@ export default function ClientDelegationScreen() {
   }, [router]);
 
   // Hardware Back Handler on Android
-  useEffect(() => {
+  useFocusEffect(
+    useCallback(() => {
     const onBackPress = () => {
       handleBack();
       return true;
     };
     const sub = BackHandler.addEventListener('hardwareBackPress', onBackPress);
     return () => sub.remove();
-  }, [handleBack]);
+  }, [handleBack])
+  );
 
   // Load All Data
   const loadData = useCallback(
@@ -468,7 +471,7 @@ export default function ClientDelegationScreen() {
         />
 
         {/* Floating Action Button (FAB) matching Referral & Grievance */}
-        <View style={styles.floatingActionContainer} pointerEvents="box-none">
+        <View style={[styles.floatingActionContainer, { bottom: Math.max(insets.bottom + 14, 22) }]} pointerEvents="box-none">
           <TouchableOpacity
             style={styles.floatingActionBtn}
             activeOpacity={0.88}

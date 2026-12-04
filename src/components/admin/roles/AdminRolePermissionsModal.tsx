@@ -13,7 +13,6 @@ import {
   ActivityIndicator,
   Platform,
   Animated,
-  KeyboardAvoidingView,
   Alert,
 } from 'react-native';
 import { Feather } from '@expo/vector-icons';
@@ -27,6 +26,7 @@ import {
   GroupedCapabilities,
   adminRoleService,
 } from './adminRoleService';
+import { AdaptiveKeyboardAvoidingView } from '../../common';
 
 export interface AdminRolePermissionsModalProps {
   visible: boolean;
@@ -777,8 +777,7 @@ export const AdminRolePermissionsModal: React.FC<
         }
       }}
     >
-      <KeyboardAvoidingView
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      <AdaptiveKeyboardAvoidingView
         style={styles.overlay}
       >
         <TouchableOpacity
@@ -1519,7 +1518,7 @@ export const AdminRolePermissionsModal: React.FC<
             </>
           )}
         </Animated.View>
-      </KeyboardAvoidingView>
+      </AdaptiveKeyboardAvoidingView>
     </Modal>
   );
 };

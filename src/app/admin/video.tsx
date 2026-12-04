@@ -14,7 +14,7 @@ import {
   Alert,
   Linking,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter, useFocusEffect } from 'expo-router';
 import { Feather } from '@expo/vector-icons';
 import { useAuth } from '../../context/AuthContext';
@@ -53,14 +53,15 @@ const SORT_CYCLE: {
   dir: 'asc' | 'desc';
   label: string;
 }[] = [
-  { key: 'createdAt', dir: 'desc', label: 'Newest' },
-  { key: 'createdAt', dir: 'asc', label: 'Oldest' },
-  { key: 'scheduledAt', dir: 'asc', label: 'Upcoming' },
-  { key: 'scheduledAt', dir: 'desc', label: 'Latest Sched.' },
-  { key: 'title', dir: 'asc', label: 'Title (A-Z)' },
-];
+    { key: 'createdAt', dir: 'desc', label: 'Newest' },
+    { key: 'createdAt', dir: 'asc', label: 'Oldest' },
+    { key: 'scheduledAt', dir: 'asc', label: 'Upcoming' },
+    { key: 'scheduledAt', dir: 'desc', label: 'Latest Sched.' },
+    { key: 'title', dir: 'asc', label: 'Title (A-Z)' },
+  ];
 
 export default function AdminVideoMeetingsScreen() {
+  const insets = useSafeAreaInsets();
   const router = useRouter();
   const { apiUrl, token, user, hasCapability, isAdministrator } = useAuth();
   const { theme, isDark } = useTheme();
@@ -160,28 +161,30 @@ export default function AdminVideoMeetingsScreen() {
     }
   }, [router]);
 
-  useEffect(() => {
-    const onBackPress = () => {
-      if (showFiltersModal) {
-        setShowFiltersModal(false);
+  useFocusEffect(
+    useCallback(() => {
+      const onBackPress = () => {
+        if (showFiltersModal) {
+          setShowFiltersModal(false);
+          return true;
+        }
+        if (showDetailModal) {
+          setShowDetailModal(false);
+          setSelectedMeeting(null);
+          return true;
+        }
+        if (showFormModal) {
+          setShowFormModal(false);
+          setEditingMeeting(null);
+          return true;
+        }
+        handleBack();
         return true;
-      }
-      if (showDetailModal) {
-        setShowDetailModal(false);
-        setSelectedMeeting(null);
-        return true;
-      }
-      if (showFormModal) {
-        setShowFormModal(false);
-        setEditingMeeting(null);
-        return true;
-      }
-      handleBack();
-      return true;
-    };
-    const sub = BackHandler.addEventListener('hardwareBackPress', onBackPress);
-    return () => sub.remove();
-  }, [showFiltersModal, showDetailModal, showFormModal, handleBack]);
+      };
+      const sub = BackHandler.addEventListener('hardwareBackPress', onBackPress);
+      return () => sub.remove();
+    }, [showFiltersModal, showDetailModal, showFormModal, handleBack])
+  );
 
   const loadStorage = useCallback(async () => {
     if (!apiUrl || !token || !canListAll) return;
@@ -321,8 +324,8 @@ export default function AdminVideoMeetingsScreen() {
     const baseList =
       statusFilter === 'CANCELLED'
         ? scopedMeetings.filter(
-            (m) => (m.status || '').toUpperCase() === 'CANCELLED'
-          )
+          (m) => (m.status || '').toUpperCase() === 'CANCELLED'
+        )
         : activeMeetings;
 
     const filtered = baseList.filter((m) => {
@@ -808,8 +811,7 @@ export default function AdminVideoMeetingsScreen() {
 
         {/* Down-center Floating Action Button matching Management standard */}
         {canSchedule ? (
-          <View
-            style={styles.floatingActionContainer}
+          <View style={[styles.floatingActionContainer, { bottom: Math.max(insets.bottom + 14, 22) }]}
             pointerEvents="box-none"
           >
             <TouchableOpacity

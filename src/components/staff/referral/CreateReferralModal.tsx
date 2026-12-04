@@ -12,7 +12,6 @@ import {
   ActivityIndicator,
   Alert,
   Platform,
-  KeyboardAvoidingView,
   Animated,
 } from 'react-native';
 import { Feather } from '@expo/vector-icons';
@@ -22,6 +21,7 @@ import { useTheme } from '../../../hooks/useTheme';
 import { Brand } from '../../../constants/theme';
 import { useBottomSheetDismiss } from '../../../hooks/useBottomSheetDismiss';
 import { CreateReferralPayload, referralService } from './referralService';
+import { AdaptiveKeyboardAvoidingView } from '../../common';
 
 export interface CreateReferralModalProps {
   visible: boolean;
@@ -215,9 +215,8 @@ export const CreateReferralModal: React.FC<CreateReferralModalProps> = ({
       transparent
       onRequestClose={closeWithAnimation}
     >
-      <KeyboardAvoidingView
+      <AdaptiveKeyboardAvoidingView
         style={styles.backdrop}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
         <TouchableOpacity
           style={styles.backdropOverlay}
@@ -686,7 +685,7 @@ export const CreateReferralModal: React.FC<CreateReferralModalProps> = ({
             </TouchableOpacity>
           </View>
         </Animated.View>
-      </KeyboardAvoidingView>
+      </AdaptiveKeyboardAvoidingView>
     </Modal>
   );
 };

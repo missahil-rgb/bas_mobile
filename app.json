@@ -16,6 +16,7 @@
         },
         "NSCameraUsageDescription": "The app accesses your camera to let you take profile pictures and document photos.",
         "NSPhotoLibraryUsageDescription": "The app accesses your photos to let you set a profile picture and attach documents.",
+        "NSMicrophoneUsageDescription": "Bizzomation accesses your microphone to record and send voice messages in chat.",
         "NSLocationWhenInUseUsageDescription": "BAS uses your location to verify your office geo-fence and field attendance check-in.",
         "ITSAppUsesNonExemptEncryption": false
       }
@@ -73,6 +74,13 @@
         "expo-camera",
         {
           "cameraPermission": "Allow $(PRODUCT_NAME) to access your camera to scan workspace QR codes."
+        }
+      ],
+      [
+        "expo-audio",
+        {
+          "microphonePermission": "Allow $(PRODUCT_NAME) to access your microphone to record voice messages in chat.",
+          "enableBackgroundPlayback": false
         }
       ],
       [

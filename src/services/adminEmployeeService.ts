@@ -47,6 +47,7 @@ export interface CreateEmployeePayload {
   address?: string;
   departmentId?: string;
   designation?: string;
+  isScorable?: boolean;
   userId?: string;
 }
 
@@ -176,6 +177,7 @@ export const normalizeEmployee = (raw: any): AdminEmployee => {
     email,
     department: dept,
     departmentId: raw.departmentId ?? (dept ? dept.id : undefined),
+    isScorable: raw.isScorable ?? true,
     status: (raw.status ? String(raw.status).toUpperCase() : 'ACTIVE') as 'ACTIVE' | 'INACTIVE',
   };
 };

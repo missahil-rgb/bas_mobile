@@ -35,6 +35,7 @@ import {
   getPreviousWorkingDay,
 } from '../../../services/fmsService';
 import { getSocket, emitFmsTaskCompleted } from '../../../utils/socketClient';
+import { AdaptiveKeyboardAvoidingView } from '../../common';
 
 const MONTH_NAMES = [
   'January',
@@ -969,9 +970,9 @@ export const FmsExecutionModal: React.FC<FmsExecutionModalProps> = ({
                 value === true
                   ? { backgroundColor: '#10b981', borderColor: '#10b981' }
                   : {
-                      backgroundColor: isDark ? '#1a1a1a' : '#f8fafc',
-                      borderColor: isDark ? '#333333' : '#cbd5e1',
-                    },
+                    backgroundColor: isDark ? '#1a1a1a' : '#f8fafc',
+                    borderColor: isDark ? '#333333' : '#cbd5e1',
+                  },
               ]}
               onPress={() => handleInputChange(field.key, true)}
               activeOpacity={0.8}
@@ -997,9 +998,9 @@ export const FmsExecutionModal: React.FC<FmsExecutionModalProps> = ({
                 value === false
                   ? { backgroundColor: '#ef4444', borderColor: '#ef4444' }
                   : {
-                      backgroundColor: isDark ? '#1a1a1a' : '#f8fafc',
-                      borderColor: isDark ? '#333333' : '#cbd5e1',
-                    },
+                    backgroundColor: isDark ? '#1a1a1a' : '#f8fafc',
+                    borderColor: isDark ? '#333333' : '#cbd5e1',
+                  },
               ]}
               onPress={() => handleInputChange(field.key, false)}
               activeOpacity={0.8}
@@ -1819,9 +1820,8 @@ export const FmsExecutionModal: React.FC<FmsExecutionModalProps> = ({
         </View>
 
         {/* Content Body wrapped in KeyboardAvoidingView */}
-        <KeyboardAvoidingView
+        <AdaptiveKeyboardAvoidingView
           style={{ flex: 1 }}
-          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
           keyboardVerticalOffset={Platform.OS === 'ios' ? 0 : 0}
         >
           {loading ? (
@@ -2104,13 +2104,13 @@ export const FmsExecutionModal: React.FC<FmsExecutionModalProps> = ({
                               backgroundColor: isSelected
                                 ? Brand.orange
                                 : isDark
-                                ? '#1f1f1f'
-                                : '#ffffff',
+                                  ? '#1f1f1f'
+                                  : '#ffffff',
                               borderColor: isSelected
                                 ? Brand.orange
                                 : isDark
-                                ? '#333333'
-                                : '#cbd5e1',
+                                  ? '#333333'
+                                  : '#cbd5e1',
                             },
                           ]}
                           onPress={() => setSelectedStatus(opt)}
@@ -2250,7 +2250,7 @@ export const FmsExecutionModal: React.FC<FmsExecutionModalProps> = ({
               <Text style={styles.confirmText}>Confirm Task</Text>
             </TouchableOpacity>
           </View>
-        </KeyboardAvoidingView>
+        </AdaptiveKeyboardAvoidingView>
 
         {/* Option Picker Overlay (for Employee, Client, Department, Dropdown) */}
         {activePickerField ? (
@@ -2493,10 +2493,10 @@ export const FmsExecutionModal: React.FC<FmsExecutionModalProps> = ({
                               color: isSelected
                                 ? '#ffffff'
                                 : isToday
-                                ? Brand.orange
-                                : isWeekendOrHoliday
-                                ? '#f87171'
-                                : theme.text,
+                                  ? Brand.orange
+                                  : isWeekendOrHoliday
+                                    ? '#f87171'
+                                    : theme.text,
                               fontWeight: isSelected || isToday ? '700' : '500',
                             },
                           ]}

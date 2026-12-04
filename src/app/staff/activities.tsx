@@ -14,7 +14,7 @@ import {
   BackHandler,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useRouter } from 'expo-router';
+import { useRouter, useFocusEffect } from 'expo-router';
 import { Feather } from '@expo/vector-icons';
 import { useAuth } from '../../context/AuthContext';
 import { useTabBarScroll } from '../../context/TabBarScrollContext';
@@ -178,13 +178,15 @@ export default function StaffActivitiesScreen() {
     router.replace('/staff/settings' as any);
   }, [router]);
 
-  useEffect(() => {
+  useFocusEffect(
+    useCallback(() => {
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
       handleBack();
       return true;
     });
     return () => sub.remove();
-  }, [handleBack]);
+  }, [handleBack])
+  );
 
   // Resolve entity names for all activities
   const enrichedActivities = useMemo(() => {

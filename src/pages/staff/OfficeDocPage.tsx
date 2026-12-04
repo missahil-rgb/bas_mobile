@@ -12,9 +12,9 @@ import {
   Alert,
   Platform,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Feather } from '@expo/vector-icons';
-import { useRouter } from 'expo-router';
+import { useRouter, useFocusEffect } from 'expo-router';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../hooks/useTheme';
 import { Brand } from '../../constants/theme';
@@ -31,12 +31,14 @@ import {
 } from '../../components/staff/officedoc';
 
 export default function OfficeDocPage() {
+  const insets = useSafeAreaInsets();
   const router = useRouter();
   const { token, apiUrl, user, hasCapability } = useAuth();
   const { theme, isDark } = useTheme();
 
   // Hardware back button handler
-  useEffect(() => {
+  useFocusEffect(
+    useCallback(() => {
     const onBackPress = () => {
       if (router.canGoBack()) {
         router.back();
@@ -47,7 +49,8 @@ export default function OfficeDocPage() {
     };
     const sub = BackHandler.addEventListener('hardwareBackPress', onBackPress);
     return () => sub.remove();
-  }, [router]);
+  }, [router])
+  );
 
   // Capabilities
   const hasCap = useCallback(
@@ -374,7 +377,7 @@ export default function OfficeDocPage() {
 
         {/* Floating Action Button (Register Document) */}
         {canCreate && (
-          <View style={styles.fabWrap} pointerEvents="box-none">
+          <View style={[styles.fabWrap, { bottom: Math.max(insets.bottom + 14, 22) }]} pointerEvents="box-none">
             <TouchableOpacity
               style={styles.fabBtn}
               onPress={() => {

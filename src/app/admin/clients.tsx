@@ -18,11 +18,10 @@ import {
   Platform,
   BackHandler,
   Alert,
-  Share,
   ActivityIndicator,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { useRouter } from 'expo-router';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useRouter, useFocusEffect } from 'expo-router';
 import { Feather } from '@expo/vector-icons';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../hooks/useTheme';
@@ -71,15 +70,8 @@ const DEFAULT_META: ClientListMeta = {
   totalPages: 1,
 };
 
-const csvEscape = (val: unknown): string => {
-  const s = String(val ?? '');
-  if (s.includes(',') || s.includes('"') || s.includes('\n')) {
-    return `"${s.replace(/"/g, '""')}"`;
-  }
-  return s;
-};
-
 export default function AdminClientsScreen() {
+  const insets = useSafeAreaInsets();
   const router = useRouter();
   const { apiUrl, token, user, hasCapability } = useAuth();
   const { theme, isDark } = useTheme();
@@ -238,7 +230,8 @@ export default function AdminClientsScreen() {
   }, [router]);
 
   // Hardware back button closes active modal first
-  useEffect(() => {
+  useFocusEffect(
+    useCallback(() => {
     if (Platform.OS === 'web') return;
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
       if (showFiltersModal) {
@@ -259,7 +252,8 @@ export default function AdminClientsScreen() {
       return true;
     });
     return () => sub.remove();
-  }, [showFiltersModal, showFormModal, showDetailModal, handleBack]);
+  }, [showFiltersModal, showFormModal, showDetailModal, handleBack])
+  );
 
   const currentSort = SORT_CYCLE[sortIndex] || SORT_CYCLE[0];
 
@@ -422,76 +416,10 @@ export default function AdminClientsScreen() {
     );
   };
 
-  const handleExportCsv = async () => {
-    if (!apiUrl || !token) return;
-    hapticFeedback.selection();
-    try {
-      const exportRes = await adminClientService.listClients(apiUrl, token, {
-        page: 1,
-        limit: 10000,
-        search: debouncedSearch || undefined,
-        status: statusFilter,
-        type:
-          selectedTypes.length > 0 ? selectedTypes.join(',') : undefined,
-        level:
-          selectedLevels.length > 0 ? selectedLevels.join(',') : undefined,
-        startDate: startDate.trim() || undefined,
-        endDate: endDate.trim() || undefined,
-      });
-
-      const rows = exportRes.data || [];
-      if (rows.length === 0) {
-        Alert.alert('Export CSV', 'No clients match the current filters.');
-        return;
-      }
-
-      const header = [
-        'Client ID',
-        'Company / Firm',
-        'Contact Person',
-        'Type',
-        'Tier Level',
-        'Status',
-        'File No',
-        'Phone',
-        'Email',
-        'City',
-        'State',
-        'Country',
-        'GSTINs',
-      ].join(',');
-
-      const lines = rows.map((c) => {
-        const gstins = (c.gstProfiles || []).map((g) => g.gstin).join(' | ');
-        return [
-          csvEscape(c.displayId),
-          csvEscape(c.companyName || ''),
-          csvEscape(getClientFullName(c)),
-          csvEscape(c.clientType),
-          csvEscape(c.clientlevel || 'SILVER'),
-          csvEscape(c.clientStatus),
-          csvEscape(c.fileNo || ''),
-          csvEscape(c.phoneNumber),
-          csvEscape(c.emailId || ''),
-          csvEscape(c.city),
-          csvEscape(c.state),
-          csvEscape(c.country),
-          csvEscape(gstins),
-        ].join(',');
-      });
-
-      const csvContent = [header, ...lines].join('\n');
-      await Share.share({
-        title: `Client Portfolio (${rows.length})`,
-        message: csvContent,
-      });
-    } catch (err: any) {
-      Alert.alert(
-        'Export Failed',
-        err?.message || 'Unable to generate client CSV.'
-      );
-    }
-  };
+  const hasActiveFilterState =
+    Boolean(searchTerm.trim()) ||
+    activeAdvancedCount > 0 ||
+    statusFilter !== 'ACTIVE';
 
   const renderEmpty = () => {
     if (loading) {
@@ -643,6 +571,8 @@ export default function AdminClientsScreen() {
                 meta={meta}
                 activeAdvancedCount={activeAdvancedCount}
                 onOpenAdvancedFilters={() => setShowFiltersModal(true)}
+                hasActiveFilters={hasActiveFilterState}
+                onResetFilters={handleResetFilters}
                 sortLabel={currentSort.label}
                 sortDir={currentSort.dir}
                 onCycleSort={handleCycleSort}
@@ -702,8 +632,7 @@ export default function AdminClientsScreen() {
         />
 
         {canCreate ? (
-          <View
-            style={styles.floatingActionContainer}
+          <View style={[styles.floatingActionContainer, { bottom: Math.max(insets.bottom + 14, 22) }]}
             pointerEvents="box-none"
           >
             <TouchableOpacity

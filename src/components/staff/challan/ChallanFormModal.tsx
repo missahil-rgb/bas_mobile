@@ -9,7 +9,6 @@ import {
   TouchableOpacity,
   TextInput,
   ScrollView,
-  KeyboardAvoidingView,
   Platform,
   ActivityIndicator,
   Alert,
@@ -26,6 +25,7 @@ import {
   MONTH_NAMES,
 } from './challanConstants';
 import { Calendar } from '../../common/Calendar';
+import { AdaptiveKeyboardAvoidingView } from '../../common';
 
 interface ChallanFormModalProps {
   visible: boolean;
@@ -235,9 +235,8 @@ export const ChallanFormModal: React.FC<ChallanFormModalProps> = ({
       onRequestClose={closeWithAnimation}
       statusBarTranslucent
     >
-      <KeyboardAvoidingView
+      <AdaptiveKeyboardAvoidingView
         style={styles.keyboardWrap}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
         <View style={styles.backdrop}>
           <TouchableOpacity
@@ -1000,7 +999,7 @@ export const ChallanFormModal: React.FC<ChallanFormModalProps> = ({
             </View>
           </Animated.View>
         </View>
-      </KeyboardAvoidingView>
+      </AdaptiveKeyboardAvoidingView>
 
       {/* Client Picker Modal Sheet */}
       {showClientPicker && (

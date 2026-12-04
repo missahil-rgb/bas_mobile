@@ -15,7 +15,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Feather } from '@expo/vector-icons';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useLocalSearchParams, useNavigation, useRouter } from 'expo-router';
 import { Brand } from '../../constants/theme';
 import { useTheme } from '../../hooks/useTheme';
 import { useAuth } from '../../context/AuthContext';
@@ -38,7 +38,8 @@ type ChatFilterTab = 'CHATS' | 'GROUPS' | 'UNREAD';
 export default function AdminChatScreen() {
   const { theme, isDark } = useTheme();
   const { token, user, apiUrl } = useAuth();
-  const { onScroll: onTabBarScroll } = useTabBarScroll();
+  const { onScroll: onTabBarScroll, resetTabBar } = useTabBarScroll();
+  const navigation = useNavigation();
   const router = useRouter();
   const params = useLocalSearchParams<{ userId?: string; chatId?: string }>();
   const insets = useSafeAreaInsets();
@@ -80,7 +81,7 @@ export default function AdminChatScreen() {
     if (apiUrl && token && conversations && conversations.length > 0) {
       chatStorageService
         .syncAllConversationsOneByOne(apiUrl, token, conversations)
-        .catch(() => {});
+        .catch(() => { });
     }
   }, [apiUrl, token, conversations]);
 
@@ -175,6 +176,26 @@ export default function AdminChatScreen() {
     [conversations, activeChatId]
   );
 
+  // Hide Liquid Glass tab bar when inside a conversation so it never covers the composer/keyboard
+  useEffect(() => {
+    if (activeChat) {
+      navigation.setOptions({
+        tabBarStyle: { display: 'none' },
+      });
+    } else {
+      navigation.setOptions({
+        tabBarStyle: undefined,
+      });
+      resetTabBar();
+    }
+
+    return () => {
+      navigation.setOptions({
+        tabBarStyle: undefined,
+      });
+    };
+  }, [activeChat, navigation, resetTabBar]);
+
   const handleBackFromList = useCallback(() => {
     hapticFeedback.selection();
     if (router.canGoBack()) {
@@ -259,51 +280,32 @@ export default function AdminChatScreen() {
               },
             ]}
           >
-            <View style={styles.headerLeftGroup}>
-              <TouchableOpacity
-                onPress={handleBackFromList}
-                style={[
-                  styles.backIconBtn,
-                  { backgroundColor: isDark ? '#1a1a1a' : '#f1f5f9' },
-                ]}
-                activeOpacity={0.7}
-                accessibilityLabel="Go back"
-              >
-                <Feather name="chevron-left" size={20} color={theme.text} />
-              </TouchableOpacity>
-
-              <View style={styles.headerTitleRow}>
-                <Text style={[styles.pageTitle, { color: theme.text }]}>
-                  Messages
-                </Text>
-                {stats.unreadTotal > 0 && (
-                  <View style={styles.totalUnreadBadge}>
-                    <Text style={styles.totalUnreadText}>
-                      {stats.unreadTotal > 99 ? '99+' : stats.unreadTotal}
-                    </Text>
-                  </View>
-                )}
-              </View>
-            </View>
-
             <TouchableOpacity
+              onPress={handleBackFromList}
               style={[
-                styles.refreshBtn,
+                styles.backIconBtn,
                 { backgroundColor: isDark ? '#1a1a1a' : '#f1f5f9' },
               ]}
-              onPress={() => {
-                hapticFeedback.selection();
-                fetchConversations(true);
-              }}
-              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-              accessibilityLabel="Refresh messages"
+              activeOpacity={0.7}
+              accessibilityLabel="Go back"
             >
-              <Feather
-                name="refresh-cw"
-                size={16}
-                color={isDark ? '#d4d4d4' : '#475569'}
-              />
+              <Feather name="chevron-left" size={20} color={theme.text} />
             </TouchableOpacity>
+
+            <View style={styles.headerTitleRow}>
+              <Text style={[styles.pageTitle, { color: theme.text }]}>
+                Chats
+              </Text>
+              {stats.unreadTotal > 0 && (
+                <View style={styles.totalUnreadBadge}>
+                  <Text style={styles.totalUnreadText}>
+                    {stats.unreadTotal > 99 ? '99+' : stats.unreadTotal}
+                  </Text>
+                </View>
+              )}
+            </View>
+
+            <View style={styles.headerRightSpacer} />
           </View>
 
           {/* Search Input Bar */}
@@ -490,7 +492,7 @@ export default function AdminChatScreen() {
                 onScroll={onTabBarScroll}
                 scrollEventThrottle={16}
                 contentContainerStyle={{
-                  paddingBottom: Math.max(insets.bottom, 16) + 84,
+                  paddingBottom: Math.max(insets.bottom, 16) + 148,
                 }}
                 renderItem={({ item }) => (
                   <ChatConversationRow
@@ -518,7 +520,7 @@ export default function AdminChatScreen() {
           <TouchableOpacity
             style={[
               styles.fabBtn,
-              { bottom: Math.max(insets.bottom, 16) + 18 },
+              { bottom: Math.max(insets.bottom, 16) + 84 },
             ]}
             onPress={() => {
               hapticFeedback.selection();
@@ -578,11 +580,6 @@ const styles = StyleSheet.create({
     paddingBottom: 10,
     minHeight: 56,
   },
-  headerLeftGroup: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-  },
   backIconBtn: {
     width: 34,
     height: 34,
@@ -590,9 +587,15 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  headerRightSpacer: {
+    width: 34,
+    height: 34,
+  },
   headerTitleRow: {
+    flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'center',
     gap: 8,
   },
   pageTitle: {
@@ -610,13 +613,6 @@ const styles = StyleSheet.create({
     color: '#ffffff',
     fontSize: 10,
     fontWeight: '800',
-  },
-  refreshBtn: {
-    width: 34,
-    height: 34,
-    borderRadius: 10,
-    alignItems: 'center',
-    justifyContent: 'center',
   },
   searchWrapper: {
     paddingHorizontal: 16,

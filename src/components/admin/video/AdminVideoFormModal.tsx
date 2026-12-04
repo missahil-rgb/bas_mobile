@@ -278,7 +278,7 @@ export const AdminVideoFormModal: React.FC<AdminVideoFormModalProps> = ({
                 timezone,
               }
             );
-          } catch {}
+          } catch { }
         }
       } else {
         saved = await adminVideoService.scheduleMeeting(apiUrl, token, {

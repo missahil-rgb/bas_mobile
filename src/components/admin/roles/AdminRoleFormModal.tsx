@@ -13,7 +13,6 @@ import {
   ActivityIndicator,
   Platform,
   Animated,
-  KeyboardAvoidingView,
 } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { useTheme } from '../../../hooks/useTheme';
@@ -21,6 +20,7 @@ import { Brand } from '../../../constants/theme';
 import { useBottomSheetDismiss } from '../../../hooks/useBottomSheetDismiss';
 import { hapticFeedback } from '../../../utils/haptics';
 import { RoleDefinition, adminRoleService } from './adminRoleService';
+import { AdaptiveKeyboardAvoidingView } from '../../common';
 
 export interface AdminRoleFormModalProps {
   visible: boolean;
@@ -139,8 +139,7 @@ export const AdminRoleFormModal: React.FC<AdminRoleFormModalProps> = ({
       statusBarTranslucent
       onRequestClose={closeWithAnimation}
     >
-      <KeyboardAvoidingView
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      <AdaptiveKeyboardAvoidingView
         style={styles.overlay}
       >
         <TouchableOpacity
@@ -557,7 +556,7 @@ export const AdminRoleFormModal: React.FC<AdminRoleFormModalProps> = ({
             </TouchableOpacity>
           </View>
         </Animated.View>
-      </KeyboardAvoidingView>
+      </AdaptiveKeyboardAvoidingView>
     </Modal>
   );
 };

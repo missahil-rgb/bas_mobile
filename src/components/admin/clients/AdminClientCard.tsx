@@ -18,7 +18,6 @@ import {
   getClientDisplayTitle,
   getClientFullName,
   getClientLevelTheme,
-  getClientStatusTheme,
 } from './adminClientService';
 
 export interface AdminClientCardProps {
@@ -40,7 +39,6 @@ export const AdminClientCard: React.FC<AdminClientCardProps> = ({
   const displayTitle = getClientDisplayTitle(client);
   const fullName = getClientFullName(client);
   const initial = displayTitle.charAt(0).toUpperCase() || 'C';
-  const statusTheme = getClientStatusTheme(client.clientStatus);
   const levelTheme = getClientLevelTheme(client.clientlevel);
   const isActive = (client.clientStatus || '').toUpperCase() === 'ACTIVE';
   const gstCount = client.gstProfiles?.length || 0;
@@ -49,12 +47,6 @@ export const AdminClientCard: React.FC<AdminClientCardProps> = ({
   const handleCall = () => {
     if (client.phoneNumber) {
       Linking.openURL(`tel:${client.phoneNumber}`).catch(() => {});
-    }
-  };
-
-  const handleEmail = () => {
-    if (client.emailId) {
-      Linking.openURL(`mailto:${client.emailId}`).catch(() => {});
     }
   };
 
@@ -124,30 +116,14 @@ export const AdminClientCard: React.FC<AdminClientCardProps> = ({
           </View>
         </View>
 
-        <View style={styles.badgesCol}>
-          <View
-            style={[
-              styles.statusBadge,
-              {
-                backgroundColor: statusTheme.bg,
-                borderColor: statusTheme.border,
-              },
-            ]}
-          >
-            <Feather
-              name={statusTheme.icon}
-              size={10}
-              color={statusTheme.color}
-              style={{ marginRight: 3 }}
-            />
-            <Text style={[styles.statusText, { color: statusTheme.color }]}>
-              {statusTheme.label}
-            </Text>
-          </View>
-        </View>
+        <Feather
+          name="chevron-right"
+          size={18}
+          color={isDark ? '#737373' : '#94a3b8'}
+        />
       </View>
 
-      {/* Info Strip matching Referral Card's inner pill */}
+      {/* Info Strip */}
       <View
         style={[
           styles.metaStrip,
@@ -202,57 +178,6 @@ export const AdminClientCard: React.FC<AdminClientCardProps> = ({
               • #{client.fileNo}
             </Text>
           ) : null}
-        </View>
-
-        {locationStr ? (
-          <View style={styles.locationRow}>
-            <Feather
-              name="map-pin"
-              size={10}
-              color={isDark ? '#737373' : '#94a3b8'}
-            />
-            <Text
-              style={[
-                styles.locationText,
-                { color: isDark ? '#a3a3a3' : '#64748b' },
-              ]}
-              numberOfLines={1}
-            >
-              {locationStr}
-            </Text>
-          </View>
-        ) : null}
-      </View>
-
-      {/* Bottom Action Bar */}
-      <View
-        style={[
-          styles.bottomMetaRow,
-          {
-            borderTopColor: isDark
-              ? 'rgba(255, 255, 255, 0.06)'
-              : 'rgba(0, 0, 0, 0.05)',
-          },
-        ]}
-      >
-        <View style={styles.contactGroup}>
-          {client.phoneNumber ? (
-            <TouchableOpacity
-              style={styles.contactPill}
-              onPress={handleCall}
-              activeOpacity={0.7}
-            >
-              <Feather name="phone" size={11} color={Brand.orange} />
-              <Text
-                style={[
-                  styles.contactText,
-                  { color: isDark ? '#e5e5e5' : '#334155' },
-                ]}
-              >
-                {client.phoneNumber}
-              </Text>
-            </TouchableOpacity>
-          ) : null}
 
           {gstCount > 0 ? (
             <View style={styles.gstPill}>
@@ -264,36 +189,101 @@ export const AdminClientCard: React.FC<AdminClientCardProps> = ({
           ) : null}
         </View>
 
-        <View style={styles.actionGroup}>
-          {client.emailId ? (
-            <TouchableOpacity
-              style={[
-                styles.iconBtn,
-                { backgroundColor: isDark ? '#262626' : '#f1f5f9' },
-              ]}
-              onPress={handleEmail}
-              activeOpacity={0.75}
-              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-            >
-              <Feather
-                name="mail"
-                size={12}
-                color={isDark ? '#d4d4d4' : '#475569'}
-              />
-            </TouchableOpacity>
-          ) : null}
+        {(locationStr || client.phoneNumber) ? (
+          <View style={styles.locationPhoneRow}>
+            {locationStr ? (
+              <View style={styles.locationRow}>
+                <Feather
+                  name="map-pin"
+                  size={10}
+                  color={isDark ? '#737373' : '#94a3b8'}
+                />
+                <Text
+                  style={[
+                    styles.locationText,
+                    { color: isDark ? '#a3a3a3' : '#64748b' },
+                  ]}
+                  numberOfLines={1}
+                >
+                  {locationStr}
+                </Text>
+              </View>
+            ) : <View />}
 
-          {canEdit && onToggleStatus ? (
+            {client.phoneNumber ? (
+              <TouchableOpacity
+                style={styles.contactPill}
+                onPress={handleCall}
+                activeOpacity={0.7}
+              >
+                <Feather name="phone" size={11} color={Brand.orange} />
+                <Text
+                  style={[
+                    styles.contactText,
+                    { color: isDark ? '#e5e5e5' : '#334155' },
+                  ]}
+                >
+                  {client.phoneNumber}
+                </Text>
+              </TouchableOpacity>
+            ) : null}
+          </View>
+        ) : null}
+      </View>
+
+      {/* Bottom Action Bar matching Employee Directory & Departments cards */}
+      {canEdit && (onEdit || onToggleStatus) ? (
+        <View
+          style={[
+            styles.cardFooter,
+            {
+              borderTopColor: isDark ? '#1f1f1f' : '#f1f5f9',
+            },
+          ]}
+        >
+          {onEdit ? (
             <TouchableOpacity
               style={[
-                styles.iconBtn,
+                styles.editPillBtn,
                 {
+                  backgroundColor: isDark
+                    ? 'rgba(249, 115, 22, 0.12)'
+                    : '#fff7ed',
+                  borderColor: isDark
+                    ? 'rgba(249, 115, 22, 0.30)'
+                    : '#ffedd5',
+                },
+              ]}
+              onPress={() => {
+                hapticFeedback.selection();
+                onEdit();
+              }}
+              activeOpacity={0.7}
+              hitSlop={{ top: 8, bottom: 8, left: 6, right: 6 }}
+            >
+              <Feather name="edit-2" size={12} color={Brand.orange} />
+              <Text style={[styles.editPillText, { color: Brand.orange }]}>
+                Edit
+              </Text>
+            </TouchableOpacity>
+          ) : (
+            <View />
+          )}
+
+          {onToggleStatus ? (
+            <TouchableOpacity
+              style={[
+                styles.statusActionBtn,
+                {
+                  borderColor: isActive
+                    ? 'rgba(239, 68, 68, 0.4)'
+                    : '#10b981',
                   backgroundColor: isActive
                     ? isDark
-                      ? 'rgba(245, 158, 11, 0.14)'
-                      : '#fffbeb'
+                      ? 'rgba(239, 68, 68, 0.12)'
+                      : '#fef2f2'
                     : isDark
-                      ? 'rgba(16, 185, 129, 0.14)'
+                      ? 'rgba(16, 185, 129, 0.12)'
                       : '#ecfdf5',
                 },
               ]}
@@ -301,50 +291,25 @@ export const AdminClientCard: React.FC<AdminClientCardProps> = ({
                 hapticFeedback.selection();
                 onToggleStatus();
               }}
-              activeOpacity={0.75}
-              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+              activeOpacity={0.7}
             >
               <Feather
-                name={isActive ? 'power' : 'check'}
+                name={isActive ? 'user-x' : 'user-check'}
                 size={12}
-                color={isActive ? '#f59e0b' : '#10b981'}
+                color={isActive ? '#ef4444' : '#10b981'}
               />
+              <Text
+                style={[
+                  styles.statusActionText,
+                  { color: isActive ? '#ef4444' : '#10b981' },
+                ]}
+              >
+                {isActive ? 'Deactivate' : 'Activate'}
+              </Text>
             </TouchableOpacity>
           ) : null}
-
-          {canEdit && onEdit ? (
-            <TouchableOpacity
-              style={[
-                styles.iconBtn,
-                { backgroundColor: isDark ? '#262626' : '#f1f5f9' },
-              ]}
-              onPress={() => {
-                hapticFeedback.selection();
-                onEdit();
-              }}
-              activeOpacity={0.75}
-              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-            >
-              <Feather
-                name="edit-2"
-                size={12}
-                color={isDark ? '#d4d4d4' : '#475569'}
-              />
-            </TouchableOpacity>
-          ) : null}
-
-          <TouchableOpacity
-            style={[styles.detailsBtn, { backgroundColor: Brand.orange }]}
-            onPress={() => {
-              hapticFeedback.selection();
-              onPress();
-            }}
-            activeOpacity={0.82}
-          >
-            <Text style={styles.detailsBtnText}>Details</Text>
-          </TouchableOpacity>
         </View>
-      </View>
+      ) : null}
     </TouchableOpacity>
   );
 };
@@ -410,22 +375,6 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     flex: 1,
   },
-  badgesCol: {
-    alignItems: 'flex-end',
-  },
-  statusBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 8,
-    borderWidth: 1,
-  },
-  statusText: {
-    fontSize: 10,
-    fontWeight: '800',
-    textTransform: 'uppercase',
-  },
   metaStrip: {
     paddingHorizontal: 10,
     paddingVertical: 8,
@@ -461,29 +410,21 @@ const styles = StyleSheet.create({
     fontSize: 11,
     fontWeight: '600',
   },
+  locationPhoneRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
   locationRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
+    flex: 1,
   },
   locationText: {
     fontSize: 11,
     fontWeight: '600',
-  },
-  bottomMetaRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingTop: 10,
-    borderTopWidth: 1,
-    gap: 8,
-  },
-  contactGroup: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    flexWrap: 'wrap',
-    gap: 8,
-    flex: 1,
   },
   contactPill: {
     flexDirection: 'row',
@@ -508,29 +449,39 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: '#6366f1',
   },
-  actionGroup: {
+  cardFooter: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    justifyContent: 'space-between',
+    borderTopWidth: StyleSheet.hairlineWidth,
+    paddingTop: 10,
+    gap: 8,
   },
-  iconBtn: {
-    width: 28,
-    height: 28,
-    borderRadius: 8,
+  editPillBtn: {
+    flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
+    gap: 5,
+    paddingHorizontal: 11,
+    paddingVertical: 5,
+    borderRadius: 14,
+    borderWidth: 1,
   },
-  detailsBtn: {
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 8,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  detailsBtnText: {
-    color: '#ffffff',
+  editPillText: {
     fontSize: 11,
-    fontWeight: '800',
+    fontWeight: '700',
+  },
+  statusActionBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 11,
+    paddingVertical: 5,
+    borderRadius: 14,
+    borderWidth: 1,
+  },
+  statusActionText: {
+    fontSize: 11,
+    fontWeight: '700',
   },
 });
 

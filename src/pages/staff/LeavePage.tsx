@@ -13,9 +13,9 @@ import {
   Dimensions,
   BackHandler,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Feather } from '@expo/vector-icons';
-import { useRouter } from 'expo-router';
+import { useRouter, useFocusEffect } from 'expo-router';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../hooks/useTheme';
 import { Brand } from '../../constants/theme';
@@ -34,19 +34,22 @@ import {
 } from '../../components/staff/leave';
 
 export default function LeavePage() {
+  const insets = useSafeAreaInsets();
   const router = useRouter();
   const { token, apiUrl, user, refreshPermissions } = useAuth();
   const { theme, isDark } = useTheme();
 
   // Android hardware back handler: returns to Settings
-  useEffect(() => {
+  useFocusEffect(
+    useCallback(() => {
     const onBackPress = () => {
       router.replace('/staff/settings' as any);
       return true;
     };
     const sub = BackHandler.addEventListener('hardwareBackPress', onBackPress);
     return () => sub.remove();
-  }, [router]);
+  }, [router])
+  );
 
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -449,7 +452,7 @@ export default function LeavePage() {
         </ScrollView>
 
         {/* Floating Action Button (FAB) for One-Hand Reach */}
-        <View style={styles.floatingActionContainer} pointerEvents="box-none">
+        <View style={[styles.floatingActionContainer, { bottom: Math.max(insets.bottom + 14, 22) }]} pointerEvents="box-none">
           <TouchableOpacity
             style={styles.floatingActionBtn}
             activeOpacity={0.88}

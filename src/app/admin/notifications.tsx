@@ -25,8 +25,8 @@ import {
   NativeSyntheticEvent,
   NativeScrollEvent,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { useRouter } from 'expo-router';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useRouter, useFocusEffect } from 'expo-router';
 import { Feather } from '@expo/vector-icons';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../hooks/useTheme';
@@ -89,6 +89,7 @@ const HorizontalChipStrip: React.FC<{
 );
 
 export default function AdminNotificationsScreen() {
+  const insets = useSafeAreaInsets();
   const router = useRouter();
   const { apiUrl, token, hasCapability } = useAuth();
   const { theme, isDark } = useTheme();
@@ -191,13 +192,15 @@ export default function AdminNotificationsScreen() {
     }
   }, [router]);
 
-  useEffect(() => {
+  useFocusEffect(
+    useCallback(() => {
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
       handleBack();
       return true;
     });
     return () => sub.remove();
-  }, [handleBack]);
+  }, [handleBack])
+  );
 
   const handleTabPress = useCallback(
     (target: ActiveTab) => {
@@ -1054,7 +1057,7 @@ export default function AdminNotificationsScreen() {
 
         {/* Bottom-Center Floating Action Button */}
         {(activeTab === 'controls' || canCreateTemplate) && (
-          <View style={styles.floatingActionContainer} pointerEvents="box-none">
+          <View style={[styles.floatingActionContainer, { bottom: Math.max(insets.bottom + 14, 22) }]} pointerEvents="box-none">
             <TouchableOpacity
               style={styles.floatingActionBtn}
               activeOpacity={0.88}

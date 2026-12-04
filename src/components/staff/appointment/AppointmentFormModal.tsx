@@ -10,7 +10,6 @@ import {
   ActivityIndicator,
   Alert,
   Platform,
-  KeyboardAvoidingView,
   Animated,
 } from 'react-native';
 import { Feather } from '@expo/vector-icons';
@@ -29,6 +28,7 @@ import {
   APPOINTMENT_PRIORITY,
   APPOINTMENT_STATUS,
 } from './appointmentConstants';
+import { AdaptiveKeyboardAvoidingView } from '../../common';
 
 interface AppointmentFormModalProps {
   visible: boolean;
@@ -432,8 +432,7 @@ export const AppointmentFormModal: React.FC<AppointmentFormModalProps> = ({
       onRequestClose={closeWithAnimation}
       statusBarTranslucent
     >
-      <KeyboardAvoidingView
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      <AdaptiveKeyboardAvoidingView
         style={styles.keyboardWrap}
       >
         <View style={styles.backdrop}>
@@ -1071,7 +1070,7 @@ export const AppointmentFormModal: React.FC<AppointmentFormModalProps> = ({
             </View>
           </Animated.View>
         </View>
-      </KeyboardAvoidingView>
+      </AdaptiveKeyboardAvoidingView>
 
       {/* Date Picker Modal */}
       {showDatePicker && (

@@ -5,6 +5,7 @@ import {
   StyleSheet,
   ScrollView,
   TouchableOpacity,
+  TouchableHighlight,
   Alert,
   Modal,
   TextInput,
@@ -269,30 +270,49 @@ export default function AdminSettingsScreen() {
       .filter((sec) => sec.items.length > 0);
   }, [sections, search]);
 
+  const pageBg = isDark ? '#000000' : theme.background;
+  const primaryTextColor = isDark ? '#FFFFFF' : theme.text;
+  const sectionHeaderColor = isDark ? '#A8A8A8' : theme.textSecondary;
+  const leftIconColor = isDark ? '#F5F5F5' : orangeIconColor;
+  const chevronColor = isDark ? '#737373' : theme.textMuted;
+  const pressHighlightColor = isDark ? '#1A1A1A' : '#f1f5f9';
+  const sectionBarColor = isDark ? '#1C1E21' : '#f1f5f9';
+
   return (
-    <SafeAreaView style={[styles.safeArea, { backgroundColor: theme.background }]} edges={['top']}>
+    <SafeAreaView style={[styles.safeArea, { backgroundColor: pageBg }]} edges={['top']}>
       {/* Header with Title (Clean Minimal Instagram / Staff Style) */}
-      <View style={[styles.header, { backgroundColor: theme.background }]}>
-        <Text style={[styles.headerTitle, { color: theme.text }]}>Settings and controls</Text>
+      <View style={[styles.header, { backgroundColor: pageBg }]}>
+        <Text style={[styles.headerTitle, { color: primaryTextColor }]}>Settings and controls</Text>
       </View>
 
-      {/* Clean Minimal Search Input with Warm Orange Accent */}
-      <View style={[styles.searchWrapper, { backgroundColor: theme.background }]}>
+      {/* Clean Minimal Search Input */}
+      <View style={[styles.searchWrapper, { backgroundColor: pageBg }]}>
         <View
           style={[
             styles.searchBar,
             {
-              backgroundColor: isDark ? '#141414' : '#f8fafc',
-              borderColor: search ? orangeAccent : isDark ? '#262626' : '#e2e8f0',
-              borderWidth: 1,
+              backgroundColor: isDark ? '#1C1E21' : '#f8fafc',
+              borderColor: isDark
+                ? search
+                  ? '#737373'
+                  : 'transparent'
+                : search
+                  ? orangeAccent
+                  : '#e2e8f0',
+              borderWidth: isDark ? 0 : 1,
             },
           ]}
         >
-          <Feather name="search" size={16} color={orangeIconColor} style={styles.searchIcon} />
+          <Feather
+            name="search"
+            size={16}
+            color={isDark ? '#A8A8A8' : orangeIconColor}
+            style={styles.searchIcon}
+          />
           <TextInput
-            style={[styles.searchInput, { color: theme.text }]}
+            style={[styles.searchInput, { color: primaryTextColor }]}
             placeholder="Search 50+ admin modules, HR, CRM, IMS..."
-            placeholderTextColor={theme.textMuted}
+            placeholderTextColor={isDark ? '#A8A8A8' : theme.textMuted}
             value={search}
             onChangeText={setSearch}
             autoCorrect={false}
@@ -300,14 +320,14 @@ export default function AdminSettingsScreen() {
           />
           {search.length > 0 && (
             <TouchableOpacity onPress={() => setSearch('')} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
-              <Feather name="x" size={16} color={theme.textMuted} />
+              <Feather name="x" size={16} color={chevronColor} />
             </TouchableOpacity>
           )}
         </View>
       </View>
 
       <ScrollView
-        style={[styles.scrollView, { backgroundColor: theme.background }]}
+        style={[styles.scrollView, { backgroundColor: pageBg }]}
         contentContainerStyle={[
           styles.scrollContent,
           { paddingBottom: Math.max(130, insets.bottom + 95) },
@@ -328,143 +348,195 @@ export default function AdminSettingsScreen() {
         {!search && (
           <View style={styles.accountsCenterSection}>
             <View style={styles.sectionHeadingRow}>
-              <View style={styles.headingAccentBar} />
-              <Text style={[styles.sectionTitle, { color: theme.textSecondary }]}>Your Account</Text>
+              <Text style={[styles.sectionTitle, { color: sectionHeaderColor }]}>Your Account</Text>
             </View>
-            <TouchableOpacity
-              activeOpacity={0.65}
+            <TouchableHighlight
+              underlayColor={pressHighlightColor}
               onPress={() => router.push('/profile' as any)}
-              style={styles.accountRow}
             >
-              {/* Profile Avatar with Warm Accent Ring */}
-              <View style={styles.avatarWrapper}>
-                {avatarUrl ? (
-                  <Image
-                    key={avatarUrl}
-                    source={{ uri: avatarUrl }}
-                    style={[styles.avatarImg, { borderColor: avatarBorderColor }]}
-                    onError={() => {
-                      if (!triedProd) {
-                        setTriedProd(true);
-                      } else {
-                        setAvatarError(true);
-                      }
-                    }}
-                  />
-                ) : (
-                  <View style={[styles.avatarFallback, { backgroundColor: avatarFallbackBg, borderColor: avatarBorderColor }]}>
-                    <Text style={[styles.avatarText, { color: orangeIconColor }]}>
-                      {fullName.charAt(0).toUpperCase()}
-                    </Text>
-                  </View>
-                )}
-              </View>
+              <View style={styles.accountRow}>
+                {/* Profile Avatar */}
+                <View style={styles.avatarWrapper}>
+                  {avatarUrl ? (
+                    <Image
+                      key={avatarUrl}
+                      source={{ uri: avatarUrl }}
+                      style={[
+                        styles.avatarImg,
+                        { borderColor: isDark ? '#262626' : avatarBorderColor },
+                      ]}
+                      onError={() => {
+                        if (!triedProd) {
+                          setTriedProd(true);
+                        } else {
+                          setAvatarError(true);
+                        }
+                      }}
+                    />
+                  ) : (
+                    <View
+                      style={[
+                        styles.avatarFallback,
+                        {
+                          backgroundColor: isDark ? '#1C1E21' : avatarFallbackBg,
+                          borderColor: isDark ? '#262626' : avatarBorderColor,
+                        },
+                      ]}
+                    >
+                      <Text
+                        style={[
+                          styles.avatarText,
+                          { color: isDark ? '#F5F5F5' : orangeIconColor },
+                        ]}
+                      >
+                        {fullName.charAt(0).toUpperCase()}
+                      </Text>
+                    </View>
+                  )}
+                </View>
 
-              <View style={styles.accountInfoCol}>
-                <View style={styles.nameRow}>
-                  <Text style={[styles.accountFullName, { color: theme.text }]} numberOfLines={1}>
-                    {fullName}
+                <View style={styles.accountInfoCol}>
+                  <View style={styles.nameRow}>
+                    <Text style={[styles.accountFullName, { color: primaryTextColor }]} numberOfLines={1}>
+                      {fullName}
+                    </Text>
+                    <Feather
+                      name="check-circle"
+                      size={14}
+                      color={isDark ? '#F5F5F5' : orangeAccent}
+                      style={{ marginLeft: 5 }}
+                    />
+                  </View>
+                  <Text
+                    style={[
+                      styles.accountSubText,
+                      { color: isDark ? '#A8A8A8' : theme.textSecondary },
+                    ]}
+                    numberOfLines={1}
+                  >
+                    {userEmail}
                   </Text>
-                  <Feather name="check-circle" size={14} color={orangeAccent} style={{ marginLeft: 5 }} />
-                </View>
-                <Text style={[styles.accountSubText, { color: theme.textSecondary }]} numberOfLines={1}>
-                  {userEmail}
-                </Text>
-                <View style={styles.badgeRow}>
-                  <View style={[styles.tagPill, { backgroundColor: pillBg, borderColor: pillBorder }]}>
-                    <Text style={[styles.tagText, { color: pillText }]}>
-                      #{employeeId} • {roleDisplay}
-                    </Text>
+                  <View style={styles.badgeRow}>
+                    <View
+                      style={[
+                        styles.tagPill,
+                        {
+                          backgroundColor: isDark ? '#1C1E21' : pillBg,
+                          borderColor: isDark ? 'transparent' : pillBorder,
+                        },
+                      ]}
+                    >
+                      <Text
+                        style={[
+                          styles.tagText,
+                          { color: isDark ? '#A8A8A8' : pillText },
+                        ]}
+                      >
+                        #{employeeId} • {roleDisplay}
+                      </Text>
+                    </View>
                   </View>
                 </View>
+
+                <Feather name="chevron-right" size={20} color={chevronColor} />
               </View>
+            </TouchableHighlight>
 
-              <Feather name="chevron-right" size={20} color={theme.textMuted} />
-            </TouchableOpacity>
-
-            {/* Flat Divider Line */}
-            <View style={[styles.sectionDividerLine, { backgroundColor: theme.border }]} />
+            {/* Section Partition Bar */}
+            <View style={[styles.sectionDividerLine, { backgroundColor: sectionBarColor }]} />
           </View>
         )}
 
-        {/* Flat Settings Sections (Instagram Clean List with Subtle Orange Accents) */}
+        {/* Flat Settings Sections (Instagram Dark Mode Style) */}
         {filteredSections.map((section, sIdx) => (
           <View key={section.category} style={styles.sectionBlock}>
-            {/* Clean Section Header with Warm Vertical Orange Accent Bar */}
+            {/* Muted Section Header */}
             <View style={styles.sectionHeadingRow}>
-              <View style={styles.headingAccentBar} />
-              <Text style={[styles.sectionTitle, { color: theme.textSecondary }]}>{section.category}</Text>
-              <Text style={[styles.countBadge, { color: orangeIconColor }]}>
+              <Text style={[styles.sectionTitle, { color: sectionHeaderColor }]}>
+                {section.category}
+              </Text>
+              <Text style={[styles.countBadge, { color: sectionHeaderColor }]}>
                 {section.items.length}
               </Text>
             </View>
 
-            {/* List Rows - Completely Flat, NO outer card box */}
+            {/* List Rows - Completely Flat, No thin lines between rows */}
             {section.items.map((item) => (
-              <TouchableOpacity
+              <TouchableHighlight
                 key={item.id}
-                activeOpacity={0.65}
+                underlayColor={pressHighlightColor}
                 onPress={item.onPress}
-                style={styles.itemRow}
               >
-                {/* Clean Warm Monochrome Icon */}
-                <View style={styles.iconCol}>
-                  <Feather
-                    name={item.icon as any}
-                    size={22}
-                    color={item.destructive ? '#ef4444' : orangeIconColor}
-                  />
-                </View>
+                <View style={styles.itemRow}>
+                  {/* Monochrome Icon */}
+                  <View style={styles.iconCol}>
+                    <Feather
+                      name={item.icon as any}
+                      size={22}
+                      color={item.destructive ? '#ef4444' : leftIconColor}
+                    />
+                  </View>
 
-                {/* Title Column */}
-                <View style={styles.titleCol}>
-                  <Text
-                    style={[
-                      styles.itemTitle,
-                      { color: item.destructive ? '#ef4444' : theme.text },
-                    ]}
-                    numberOfLines={1}
-                  >
-                    {item.label}
-                  </Text>
-                </View>
-
-                {/* Right Side: Badge Pill, Value, Dot, Chevron */}
-                <View style={styles.rightCol}>
-                  {item.badge ? (
-                    <View
+                  {/* Title Column */}
+                  <View style={styles.titleCol}>
+                    <Text
                       style={[
-                        styles.badgePill,
-                        {
-                          backgroundColor: isDark ? 'rgba(249,115,22,0.12)' : '#fff7ed',
-                          borderColor: isDark ? 'rgba(249,115,22,0.25)' : '#ffedd5',
-                        },
+                        styles.itemTitle,
+                        { color: item.destructive ? '#ef4444' : primaryTextColor },
                       ]}
+                      numberOfLines={1}
                     >
-                      <Text style={[styles.badgePillText, { color: Brand.orange }]}>
-                        {item.badge}
-                      </Text>
-                    </View>
-                  ) : null}
-
-                  {item.value ? (
-                    <Text style={[styles.itemValueText, { color: theme.textSecondary }]}>
-                      {item.value}
+                      {item.label}
                     </Text>
-                  ) : null}
+                  </View>
 
-                  {item.badgeDot ? (
-                    <View style={[styles.blueDot, { backgroundColor: Brand.orange }]} />
-                  ) : null}
+                  {/* Right Side: Badge Pill, Value, Dot, Chevron */}
+                  <View style={styles.rightCol}>
+                    {item.badge ? (
+                      <View
+                        style={[
+                          styles.badgePill,
+                          {
+                            backgroundColor: isDark ? '#1C1E21' : '#fff7ed',
+                            borderColor: isDark ? 'transparent' : '#ffedd5',
+                          },
+                        ]}
+                      >
+                        <Text
+                          style={[
+                            styles.badgePillText,
+                            { color: isDark ? '#F5F5F5' : Brand.orange },
+                          ]}
+                        >
+                          {item.badge}
+                        </Text>
+                      </View>
+                    ) : null}
 
-                  <Feather name="chevron-right" size={20} color={theme.textMuted} />
+                    {item.value ? (
+                      <Text
+                        style={[
+                          styles.itemValueText,
+                          { color: isDark ? '#A8A8A8' : theme.textSecondary },
+                        ]}
+                      >
+                        {item.value}
+                      </Text>
+                    ) : null}
+
+                    {item.badgeDot ? (
+                      <View style={[styles.blueDot, { backgroundColor: Brand.orange }]} />
+                    ) : null}
+
+                    <Feather name="chevron-right" size={20} color={chevronColor} />
+                  </View>
                 </View>
-              </TouchableOpacity>
+              </TouchableHighlight>
             ))}
 
-            {/* Thin Separation Line Between Sections */}
+            {/* Section Partition Bar */}
             {sIdx < filteredSections.length - 1 && (
-              <View style={[styles.sectionDividerLine, { backgroundColor: theme.border }]} />
+              <View style={[styles.sectionDividerLine, { backgroundColor: sectionBarColor }]} />
             )}
           </View>
         ))}
@@ -623,8 +695,8 @@ export default function AdminSettingsScreen() {
               >
                 <Text style={styles.moduleActionBtnText}>
                   {activeModule.item.to &&
-                  activeModule.item.to !== '/admin/settings' &&
-                  isImplementedAdminRoute(activeModule.item.to)
+                    activeModule.item.to !== '/admin/settings' &&
+                    isImplementedAdminRoute(activeModule.item.to)
                     ? 'Open Module'
                     : 'Close'}
                 </Text>
@@ -751,7 +823,7 @@ const styles = StyleSheet.create({
 
   /* Section Block */
   sectionBlock: {
-    paddingTop: 6,
+    paddingTop: 4,
   },
   sectionHeadingRow: {
     flexDirection: 'row',
@@ -760,22 +832,15 @@ const styles = StyleSheet.create({
     paddingTop: 14,
     paddingBottom: 6,
   },
-  headingAccentBar: {
-    width: 3.5,
-    height: 14,
-    borderRadius: 2,
-    backgroundColor: Brand.orange,
-    marginRight: 7,
-  },
   sectionTitle: {
-    fontSize: 14.5,
-    fontWeight: '700',
+    fontSize: 13,
+    fontWeight: '600',
     letterSpacing: 0.1,
     flex: 1,
   },
   countBadge: {
     fontSize: 12,
-    fontWeight: '700',
+    fontWeight: '600',
   },
 
   /* Item Row - Pure Flat, No Outer Boxes */
@@ -833,10 +898,11 @@ const styles = StyleSheet.create({
     marginRight: 4,
   },
 
-  /* Section Separation Line */
+  /* Section Separation Bar */
   sectionDividerLine: {
-    height: StyleSheet.hairlineWidth,
-    marginVertical: 8,
+    height: 6,
+    marginTop: 6,
+    marginBottom: 4,
   },
 
   /* Empty Search */

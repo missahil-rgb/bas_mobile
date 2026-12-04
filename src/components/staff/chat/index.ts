@@ -10,4 +10,8 @@ export * from './NewChatModal';
 export * from './SwipeableMessageRow';
 export * from './chatNotificationHelper';
 export * from './ProfilePhotoPreviewModal';
+export * from './ChatMediaModals';
+export * from './TypingIndicatorBubble';
+export * from './VoiceMessagePlayer';
+export * from './voiceAudioHelper';
 

@@ -15,6 +15,7 @@ import {
   Animated,
   Alert,
   FlatList,
+  Keyboard,
 } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { Country, State, City } from 'country-state-city';
@@ -22,6 +23,7 @@ import { useTheme } from '../../../hooks/useTheme';
 import { Brand } from '../../../constants/theme';
 import { useBottomSheetDismiss } from '../../../hooks/useBottomSheetDismiss';
 import { useKeyboardOffset } from '../../../hooks/useKeyboardOffset';
+import { Calendar } from '../../common/Calendar';
 import { hapticFeedback } from '../../../utils/haptics';
 import {
   CLIENT_LEVEL_OPTIONS,
@@ -44,7 +46,7 @@ export interface AdminClientFormModalProps {
 }
 
 type FormTab = 'basic' | 'gst';
-type PickerKind = 'clientType' | 'clientlevel' | 'country' | 'state' | 'city' | null;
+type PickerKind = 'clientType' | 'clientlevel' | 'country' | 'state' | 'city' | 'gstState' | null;
 
 interface PickerItem {
   label: string;
@@ -134,6 +136,8 @@ export const AdminClientFormModal: React.FC<AdminClientFormModalProps> = ({
   // Picker overlay state (in-modal overlay avoids nested React Native Modal bugs)
   const [pickerKind, setPickerKind] = useState<PickerKind>(null);
   const [pickerSearch, setPickerSearch] = useState('');
+  const [activeGstStateIndex, setActiveGstStateIndex] = useState<number | null>(null);
+  const [activeGstDateIndex, setActiveGstDateIndex] = useState<number | null>(null);
 
   // Basic Info State
   const [clientType, setClientType] = useState<string>('INDIVIDUAL');
@@ -168,6 +172,8 @@ export const AdminClientFormModal: React.FC<AdminClientFormModalProps> = ({
     setActiveTab('basic');
     setPickerKind(null);
     setPickerSearch('');
+    setActiveGstStateIndex(null);
+    setActiveGstDateIndex(null);
     setErrorMsg(null);
     setDeletedGstIds([]);
     setRevealedGstIndices({});
@@ -221,7 +227,7 @@ export const AdminClientFormModal: React.FC<AdminClientFormModalProps> = ({
         registrationDate: toIsoDateInput(g.registrationDate),
         portalPassword: g.portalPassword || '',
       }));
-      setGstProfiles(seedGst);
+      setGstProfiles(seedGst.length > 0 ? seedGst : [createEmptyGstProfile()]);
 
       // Hydrate decrypted GST profiles from /api/gst-portal/client/:id
       if (apiUrl && token && initialData.id) {
@@ -231,11 +237,13 @@ export const AdminClientFormModal: React.FC<AdminClientFormModalProps> = ({
           .then((list) => {
             if (Array.isArray(list)) {
               setGstProfiles(
-                list.map((g) => ({
-                  ...g,
-                  registrationDate: toIsoDateInput(g.registrationDate),
-                  portalPassword: g.portalPassword || '',
-                }))
+                list.length > 0
+                  ? list.map((g) => ({
+                      ...g,
+                      registrationDate: toIsoDateInput(g.registrationDate),
+                      portalPassword: g.portalPassword || '',
+                    }))
+                  : [createEmptyGstProfile()]
               );
             }
           })
@@ -266,7 +274,7 @@ export const AdminClientFormModal: React.FC<AdminClientFormModalProps> = ({
       setStateCode('');
       setCityName('');
       setPinCode('');
-      setGstProfiles([]);
+      setGstProfiles([createEmptyGstProfile()]);
       setLoadingGst(false);
     }
   }, [visible, initialData, apiUrl, token]);
@@ -309,6 +317,13 @@ export const AdminClientFormModal: React.FC<AdminClientFormModalProps> = ({
         label: s.name,
         value: s.isoCode,
       }));
+    } else if (pickerKind === 'gstState') {
+      const gstCountryStates =
+        statesList.length > 0 ? statesList : State.getStatesOfCountry('IN');
+      items = gstCountryStates.map((s) => ({
+        label: s.name,
+        value: s.isoCode,
+      }));
     } else if (pickerKind === 'city') {
       items = citiesList.map((c) => ({
         label: c.name,
@@ -348,22 +363,12 @@ export const AdminClientFormModal: React.FC<AdminClientFormModalProps> = ({
       setCityName('');
     } else if (pickerKind === 'city') {
       setCityName(item.label);
+    } else if (pickerKind === 'gstState' && activeGstStateIndex !== null) {
+      handleUpdateGstField(activeGstStateIndex, 'state', item.label);
+      setActiveGstStateIndex(null);
     }
     setPickerKind(null);
     setPickerSearch('');
-  };
-
-  const handleAddGstRow = () => {
-    hapticFeedback.selection();
-    setGstProfiles((prev) => [
-      ...prev,
-      {
-        ...createEmptyGstProfile(),
-        state: stateName || '',
-        contactNumber: phoneNumber ? formatPhoneWithDial(phoneNumber, dialCode) : '',
-        contactEmail: emailId.trim(),
-      },
-    ]);
   };
 
   const handleUpdateGstField = (
@@ -494,9 +499,11 @@ export const AdminClientFormModal: React.FC<AdminClientFormModalProps> = ({
       const hasAnySecondary = Boolean(
         g.legalName?.trim() ||
           g.tradeName?.trim() ||
+          g.state?.trim() ||
           g.portalUsername?.trim() ||
           g.portalPassword?.trim() ||
           g.registrationDate?.trim() ||
+          g.contactNumber?.trim() ||
           g.contactEmail?.trim()
       );
       if ((hasAnySecondary || g.id) && !gstin) {
@@ -750,7 +757,7 @@ export const AdminClientFormModal: React.FC<AdminClientFormModalProps> = ({
         ? 'Select Tier Level'
         : pickerKind === 'country'
           ? 'Select Country'
-          : pickerKind === 'state'
+          : pickerKind === 'state' || pickerKind === 'gstState'
             ? 'Select State / Province'
             : pickerKind === 'city'
               ? 'Select City'
@@ -762,8 +769,11 @@ export const AdminClientFormModal: React.FC<AdminClientFormModalProps> = ({
       transparent
       animationType="fade"
       onRequestClose={() => {
-        if (pickerKind) {
+        if (activeGstDateIndex !== null) {
+          setActiveGstDateIndex(null);
+        } else if (pickerKind) {
           setPickerKind(null);
+          setActiveGstStateIndex(null);
         } else {
           closeWithAnimation();
         }
@@ -1235,35 +1245,29 @@ export const AdminClientFormModal: React.FC<AdminClientFormModalProps> = ({
                 </>
               ) : (
                 <>
-                  {/* GST Tab matching ClientModal.tsx */}
-                  <View style={styles.gstTabIntro}>
-                    <View style={styles.gstTabIntroTextCol}>
-                      <Text
-                        style={[
-                          styles.gstTabHeading,
-                          { color: isDark ? '#ffffff' : '#0f172a' },
-                        ]}
-                      >
-                        GST Portal Registrations
-                      </Text>
-                      <Text
-                        style={[
-                          styles.gstTabSubtext,
-                          { color: isDark ? '#a3a3a3' : '#64748b' },
-                        ]}
-                      >
-                        Optional multi-GSTIN profiles with encrypted portal credentials.
-                      </Text>
-                    </View>
-
-                    <TouchableOpacity
-                      style={styles.addGstBtn}
-                      onPress={handleAddGstRow}
-                      activeOpacity={0.85}
+                  {/* GST Tab matching Portal ClientModal.tsx */}
+                  <View
+                    style={[
+                      styles.gstNoteBox,
+                      {
+                        backgroundColor: isDark
+                          ? 'rgba(59, 130, 246, 0.10)'
+                          : '#eff6ff',
+                        borderColor: isDark
+                          ? 'rgba(59, 130, 246, 0.28)'
+                          : '#dbeafe',
+                      },
+                    ]}
+                  >
+                    <Feather name="info" size={14} color="#3b82f6" />
+                    <Text
+                      style={[
+                        styles.gstNoteText,
+                        { color: isDark ? '#93c5fd' : '#1e40af' },
+                      ]}
                     >
-                      <Feather name="plus" size={14} color="#ffffff" />
-                      <Text style={styles.addGstBtnText}>Add GST</Text>
-                    </TouchableOpacity>
+                      Note: Filling out this section will automatically generate GST Profiles linked to this client upon saving.
+                    </Text>
                   </View>
 
                   {loadingGst ? (
@@ -1280,62 +1284,34 @@ export const AdminClientFormModal: React.FC<AdminClientFormModalProps> = ({
                     </View>
                   ) : null}
 
-                  {gstProfiles.length === 0 ? (
-                    <View
-                      style={[
-                        styles.emptyGstBox,
-                        {
-                          backgroundColor: isDark ? '#141414' : '#f8fafc',
-                          borderColor: isDark ? '#262626' : '#e2e8f0',
-                        },
-                      ]}
-                    >
-                      <Feather
-                        name="file-text"
-                        size={28}
-                        color={isDark ? '#525252' : '#94a3b8'}
-                      />
-                      <Text
+                  {gstProfiles.map((gst, idx) => {
+                    const pwVisible = Boolean(revealedGstIndices[idx]);
+                    const canRemoveRow = gstProfiles.length > 1 || Boolean(gst.id);
+                    return (
+                      <View
+                        key={gst.id || `gst-new-${idx}`}
                         style={[
-                          styles.emptyGstTitle,
-                          { color: isDark ? '#e5e5e5' : '#334155' },
+                          styles.gstCard,
+                          {
+                            backgroundColor: isDark ? '#141414' : '#f8fafc',
+                            borderColor: isDark ? '#262626' : '#e2e8f0',
+                          },
                         ]}
                       >
-                        No GST Profiles Linked
-                      </Text>
-                      <Text
-                        style={[
-                          styles.emptyGstSub,
-                          { color: isDark ? '#737373' : '#64748b' },
-                        ]}
-                      >
-                        Tap "Add GST" above to attach one or more GSTINs, or save Basic Info directly.
-                      </Text>
-                    </View>
-                  ) : (
-                    gstProfiles.map((gst, idx) => {
-                      const pwVisible = Boolean(revealedGstIndices[idx]);
-                      return (
-                        <View
-                          key={gst.id || `gst-new-${idx}`}
-                          style={[
-                            styles.gstCard,
-                            {
-                              backgroundColor: isDark ? '#141414' : '#f8fafc',
-                              borderColor: isDark ? '#262626' : '#e2e8f0',
-                            },
-                          ]}
-                        >
-                          <View style={styles.gstCardHeader}>
+                        <View style={styles.gstCardHeader}>
+                          <View style={styles.gstCardTitleRow}>
+                            <Feather name="file-text" size={14} color={Brand.orange} />
                             <Text
                               style={[
                                 styles.gstCardTitle,
-                                { color: Brand.orange },
+                                { color: isDark ? '#ffffff' : '#0f172a' },
                               ]}
                             >
-                              GST Profile #{idx + 1}
-                              {gst.id ? ' (Saved)' : ' (New)'}
+                              Profile {idx + 1}
                             </Text>
+                          </View>
+
+                          {canRemoveRow ? (
                             <TouchableOpacity
                               onPress={() => handleRemoveGstRow(idx)}
                               style={[
@@ -1350,63 +1326,126 @@ export const AdminClientFormModal: React.FC<AdminClientFormModalProps> = ({
                               <Feather name="trash-2" size={13} color="#ef4444" />
                               <Text style={styles.removeGstText}>Remove</Text>
                             </TouchableOpacity>
+                          ) : null}
+                        </View>
+
+                        {/* Identity & Registration Fields matching Portal */}
+                        {renderFieldInput(
+                          `gst_gstin_${idx}`,
+                          'GSTIN',
+                          gst.gstin || '',
+                          (v) => handleUpdateGstField(idx, 'gstin', v),
+                          {
+                            placeholder: '15 Character GSTIN',
+                            autoCapitalize: 'characters',
+                          }
+                        )}
+
+                        <View style={styles.rowTwo}>
+                          <View style={styles.halfCol}>
+                            {renderSelectButton(
+                              'State',
+                              gst.state || '',
+                              'Registration State',
+                              () => {
+                                Keyboard.dismiss();
+                                setActiveGstStateIndex(idx);
+                                setPickerSearch('');
+                                setPickerKind('gstState');
+                              }
+                            )}
                           </View>
-
-                          {renderFieldInput(
-                            `gst_gstin_${idx}`,
-                            'GSTIN (15 chars)',
-                            gst.gstin || '',
-                            (v) => handleUpdateGstField(idx, 'gstin', v),
-                            {
-                              required: true,
-                              placeholder: 'e.g. 24AABCU9603R1ZM',
-                              autoCapitalize: 'characters',
-                            }
-                          )}
-
-                          <View style={styles.rowTwo}>
-                            <View style={styles.halfCol}>
-                              {renderFieldInput(
-                                `gst_legal_${idx}`,
-                                'Legal Name',
-                                gst.legalName || '',
-                                (v) => handleUpdateGstField(idx, 'legalName', v),
-                                { placeholder: 'Registered legal name' }
-                              )}
-                            </View>
-                            <View style={styles.halfCol}>
-                              {renderFieldInput(
-                                `gst_trade_${idx}`,
-                                'Trade Name',
-                                gst.tradeName || '',
-                                (v) => handleUpdateGstField(idx, 'tradeName', v),
-                                { placeholder: 'Trade name' }
-                              )}
-                            </View>
+                          <View style={styles.halfCol}>
+                            {renderFieldInput(
+                              `gst_trade_${idx}`,
+                              'Trade Name',
+                              gst.tradeName || '',
+                              (v) => handleUpdateGstField(idx, 'tradeName', v),
+                              { placeholder: 'Trade Name (Optional)' }
+                            )}
                           </View>
+                        </View>
 
-                          <View style={styles.rowTwo}>
-                            <View style={styles.halfCol}>
-                              {renderFieldInput(
-                                `gst_state_${idx}`,
-                                'GST State',
-                                gst.state || '',
-                                (v) => handleUpdateGstField(idx, 'state', v),
-                                { placeholder: 'e.g. Gujarat' }
-                              )}
+                        {/* Registration Date Calendar Picker */}
+                        <View style={styles.fieldGroup}>
+                          <Text
+                            style={[
+                              styles.label,
+                              { color: isDark ? '#d4d4d4' : '#334155' },
+                            ]}
+                          >
+                            Registration Date
+                          </Text>
+                          <TouchableOpacity
+                            style={[
+                              styles.selectBtn,
+                              {
+                                backgroundColor: isDark ? '#1a1a1a' : '#ffffff',
+                                borderColor: isDark ? '#2e2e2e' : '#cbd5e1',
+                              },
+                            ]}
+                            activeOpacity={0.75}
+                            onPress={() => {
+                              hapticFeedback.selection();
+                              Keyboard.dismiss();
+                              setActiveGstDateIndex(idx);
+                            }}
+                          >
+                            <View style={styles.dateTriggerLeft}>
+                              <Feather
+                                name="calendar"
+                                size={15}
+                                color={Brand.orange}
+                              />
+                              <Text
+                                style={[
+                                  styles.selectBtnText,
+                                  {
+                                    color: gst.registrationDate
+                                      ? isDark
+                                        ? '#ffffff'
+                                        : '#0f172a'
+                                      : isDark
+                                        ? '#525252'
+                                        : '#94a3b8',
+                                  },
+                                ]}
+                                numberOfLines={1}
+                              >
+                                {gst.registrationDate || 'Select Registration Date'}
+                              </Text>
                             </View>
-                            <View style={styles.halfCol}>
-                              {renderFieldInput(
-                                `gst_regdate_${idx}`,
-                                'Reg. Date (YYYY-MM-DD)',
-                                gst.registrationDate || '',
-                                (v) =>
-                                  handleUpdateGstField(idx, 'registrationDate', v),
-                                { placeholder: '2024-04-01' }
-                              )}
-                            </View>
-                          </View>
+                            {gst.registrationDate ? (
+                              <TouchableOpacity
+                                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                                onPress={(e) => {
+                                  e.stopPropagation();
+                                  handleUpdateGstField(idx, 'registrationDate', '');
+                                }}
+                              >
+                                <Feather
+                                  name="x"
+                                  size={14}
+                                  color={isDark ? '#737373' : '#64748b'}
+                                />
+                              </TouchableOpacity>
+                            ) : (
+                              <Feather
+                                name="chevron-down"
+                                size={16}
+                                color={isDark ? '#737373' : '#64748b'}
+                              />
+                            )}
+                          </TouchableOpacity>
+                        </View>
 
+                        {/* Portal Credentials Divider Section */}
+                        <View
+                          style={[
+                            styles.gstSubDivider,
+                            { borderTopColor: isDark ? '#262626' : '#e2e8f0' },
+                          ]}
+                        >
                           <View style={styles.rowTwo}>
                             <View style={styles.halfCol}>
                               {renderFieldInput(
@@ -1416,7 +1455,7 @@ export const AdminClientFormModal: React.FC<AdminClientFormModalProps> = ({
                                 (v) =>
                                   handleUpdateGstField(idx, 'portalUsername', v),
                                 {
-                                  placeholder: 'GST portal ID',
+                                  placeholder: 'GST Portal ID',
                                   autoCapitalize: 'none',
                                 }
                               )}
@@ -1449,7 +1488,7 @@ export const AdminClientFormModal: React.FC<AdminClientFormModalProps> = ({
                                     onChangeText={(v) =>
                                       handleUpdateGstField(idx, 'portalPassword', v)
                                     }
-                                    placeholder="Password"
+                                    placeholder="Enter password"
                                     placeholderTextColor={
                                       isDark ? '#525252' : '#94a3b8'
                                     }
@@ -1479,17 +1518,25 @@ export const AdminClientFormModal: React.FC<AdminClientFormModalProps> = ({
                               </View>
                             </View>
                           </View>
+                        </View>
 
+                        {/* OTP Contact Details Divider Section */}
+                        <View
+                          style={[
+                            styles.gstSubDivider,
+                            { borderTopColor: isDark ? '#262626' : '#e2e8f0' },
+                          ]}
+                        >
                           <View style={styles.rowTwo}>
                             <View style={styles.halfCol}>
                               {renderFieldInput(
                                 `gst_cphone_${idx}`,
-                                'GST Contact Phone',
+                                'OTP Contact Number',
                                 gst.contactNumber || '',
                                 (v) =>
                                   handleUpdateGstField(idx, 'contactNumber', v),
                                 {
-                                  placeholder: '+91...',
+                                  placeholder: 'Phone for OTPs',
                                   keyboardType: 'phone-pad',
                                 }
                               )}
@@ -1497,12 +1544,12 @@ export const AdminClientFormModal: React.FC<AdminClientFormModalProps> = ({
                             <View style={styles.halfCol}>
                               {renderFieldInput(
                                 `gst_cemail_${idx}`,
-                                'GST Contact Email',
+                                'OTP Contact Email',
                                 gst.contactEmail || '',
                                 (v) =>
                                   handleUpdateGstField(idx, 'contactEmail', v),
                                 {
-                                  placeholder: 'tax@company.com',
+                                  placeholder: 'Email for OTPs',
                                   keyboardType: 'email-address',
                                   autoCapitalize: 'none',
                                 }
@@ -1510,9 +1557,9 @@ export const AdminClientFormModal: React.FC<AdminClientFormModalProps> = ({
                             </View>
                           </View>
                         </View>
-                      );
-                    })
-                  )}
+                      </View>
+                    );
+                  })}
                 </>
               )}
             </ScrollView>
@@ -1692,6 +1739,65 @@ export const AdminClientFormModal: React.FC<AdminClientFormModalProps> = ({
                     </View>
                   }
                 />
+              </View>
+            ) : null}
+
+            {/* In-modal Calendar Overlay for GST Registration Date */}
+            {activeGstDateIndex !== null ? (
+              <View
+                style={[
+                  styles.pickerOverlay,
+                  { backgroundColor: isDark ? '#0f0f0f' : '#ffffff' },
+                ]}
+              >
+                <View
+                  style={[
+                    styles.pickerHeader,
+                    { borderBottomColor: isDark ? '#262626' : '#e2e8f0' },
+                  ]}
+                >
+                  <TouchableOpacity
+                    onPress={() => setActiveGstDateIndex(null)}
+                    style={[
+                      styles.pickerBackBtn,
+                      { backgroundColor: isDark ? '#1a1a1a' : '#f1f5f9' },
+                    ]}
+                  >
+                    <Feather
+                      name="arrow-left"
+                      size={17}
+                      color={isDark ? '#e5e5e5' : '#334155'}
+                    />
+                  </TouchableOpacity>
+                  <Text
+                    style={[
+                      styles.pickerTitle,
+                      { color: isDark ? '#ffffff' : '#0f172a' },
+                    ]}
+                  >
+                    Select Registration Date
+                  </Text>
+                </View>
+
+                <ScrollView
+                  contentContainerStyle={{ padding: 16, paddingBottom: 32 }}
+                  showsVerticalScrollIndicator={false}
+                >
+                  <Calendar
+                    selectedDate={
+                      gstProfiles[activeGstDateIndex]?.registrationDate || ''
+                    }
+                    onSelectDate={(selectedDate) => {
+                      hapticFeedback.selection();
+                      handleUpdateGstField(
+                        activeGstDateIndex,
+                        'registrationDate',
+                        selectedDate
+                      );
+                      setActiveGstDateIndex(null);
+                    }}
+                  />
+                </ScrollView>
               </View>
             ) : null}
           </KeyboardAvoidingView>
@@ -1897,6 +2003,37 @@ const styles = StyleSheet.create({
   statusOptionText: {
     fontSize: 12,
     fontWeight: '700',
+  },
+  gstNoteBox: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 8,
+    padding: 12,
+    borderRadius: 12,
+    borderWidth: 1,
+    marginBottom: 14,
+  },
+  gstNoteText: {
+    flex: 1,
+    fontSize: 12,
+    fontWeight: '500',
+    lineHeight: 17,
+  },
+  gstCardTitleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 7,
+  },
+  dateTriggerLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    flex: 1,
+  },
+  gstSubDivider: {
+    borderTopWidth: 1,
+    marginTop: 6,
+    paddingTop: 12,
   },
   gstTabIntro: {
     flexDirection: 'row',

@@ -11,7 +11,6 @@ import {
   ActivityIndicator,
   Alert,
   Platform,
-  KeyboardAvoidingView,
 } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { Brand } from '../../../constants/theme';
@@ -21,6 +20,7 @@ import {
   ClientItem,
   consumerDelegationService,
 } from '../../../services/consumerDelegationService';
+import { AdaptiveKeyboardAvoidingView } from '../../common';
 
 interface CreateClientTaskModalProps {
   visible: boolean;
@@ -226,9 +226,8 @@ export const CreateClientTaskModal: React.FC<CreateClientTaskModalProps> = ({
         }
       }}
     >
-      <KeyboardAvoidingView
+      <AdaptiveKeyboardAvoidingView
         style={styles.modalBackdrop}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
         {/* Backdrop Tap to Dismiss */}
         <TouchableOpacity
@@ -856,7 +855,7 @@ export const CreateClientTaskModal: React.FC<CreateClientTaskModalProps> = ({
             </View>
           )}
         </View>
-      </KeyboardAvoidingView>
+      </AdaptiveKeyboardAvoidingView>
     </Modal>
   );
 };

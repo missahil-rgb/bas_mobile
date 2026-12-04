@@ -12,7 +12,6 @@ import {
   Alert,
   Switch,
   Platform,
-  KeyboardAvoidingView,
 } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { Brand } from '../../../constants/theme';
@@ -21,6 +20,7 @@ import {
   ClientItem,
   consumerDelegationService,
 } from '../../../services/consumerDelegationService';
+import { AdaptiveKeyboardAvoidingView } from '../../common';
 
 interface CreateClientSheetModalProps {
   visible: boolean;
@@ -152,9 +152,8 @@ export const CreateClientSheetModal: React.FC<CreateClientSheetModalProps> = ({
         if (!submitting) onClose();
       }}
     >
-      <KeyboardAvoidingView
+      <AdaptiveKeyboardAvoidingView
         style={styles.modalBackdrop}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
         <TouchableOpacity
           style={StyleSheet.absoluteFill}
@@ -478,7 +477,7 @@ export const CreateClientSheetModal: React.FC<CreateClientSheetModalProps> = ({
             </TouchableOpacity>
           </View>
         </View>
-      </KeyboardAvoidingView>
+      </AdaptiveKeyboardAvoidingView>
     </Modal>
   );
 };

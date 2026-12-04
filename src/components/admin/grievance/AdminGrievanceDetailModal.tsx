@@ -13,7 +13,6 @@ import {
   Animated,
   Alert,
   TextInput,
-  KeyboardAvoidingView,
 } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -27,6 +26,7 @@ import {
 } from './adminGrievanceService';
 import { downloadFileToDevice } from '../../../utils/fileDownloadHelper';
 import { hapticFeedback } from '../../../utils/haptics';
+import { AdaptiveKeyboardAvoidingView } from '../../common';
 
 export interface AdminGrievanceDetailModalProps {
   visible: boolean;
@@ -210,8 +210,7 @@ export const AdminGrievanceDetailModal: React.FC<AdminGrievanceDetailModalProps>
       animationType="fade"
       onRequestClose={closeWithAnimation}
     >
-      <KeyboardAvoidingView
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      <AdaptiveKeyboardAvoidingView
         style={styles.backdrop}
       >
         <TouchableOpacity
@@ -852,7 +851,7 @@ export const AdminGrievanceDetailModal: React.FC<AdminGrievanceDetailModalProps>
             </TouchableOpacity>
           </View>
         </Animated.View>
-      </KeyboardAvoidingView>
+      </AdaptiveKeyboardAvoidingView>
     </Modal>
   );
 };

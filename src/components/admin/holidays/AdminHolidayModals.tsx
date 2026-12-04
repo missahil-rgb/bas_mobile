@@ -13,7 +13,6 @@ import {
   ActivityIndicator,
   Platform,
   Animated,
-  KeyboardAvoidingView,
 } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { useTheme } from '../../../hooks/useTheme';
@@ -28,6 +27,7 @@ import {
   WEEKDAY_NAMES,
   adminHolidayService,
 } from './adminHolidayService';
+import { AdaptiveKeyboardAvoidingView } from '../../common';
 
 // ── 1. CREATE / EDIT HOLIDAY MODAL ──
 export interface AdminHolidayFormModalProps {
@@ -143,8 +143,7 @@ export const AdminHolidayFormModal: React.FC<AdminHolidayFormModalProps> = ({
       statusBarTranslucent
       onRequestClose={closeWithAnimation}
     >
-      <KeyboardAvoidingView
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      <AdaptiveKeyboardAvoidingView
         style={styles.overlay}
       >
         <TouchableOpacity
@@ -525,7 +524,7 @@ export const AdminHolidayFormModal: React.FC<AdminHolidayFormModalProps> = ({
             </TouchableOpacity>
           </View>
         </Animated.View>
-      </KeyboardAvoidingView>
+      </AdaptiveKeyboardAvoidingView>
     </Modal>
   );
 };

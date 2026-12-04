@@ -10,7 +10,6 @@ import {
   ScrollView,
   TextInput,
   ActivityIndicator,
-  KeyboardAvoidingView,
   Platform,
 } from 'react-native';
 import { Feather, FontAwesome5 } from '@expo/vector-icons';
@@ -24,6 +23,7 @@ import {
 } from './adminAttendanceService';
 import { useAuth } from '../../../context/AuthContext';
 import { hapticFeedback } from '../../../utils/haptics';
+import { AdaptiveKeyboardAvoidingView } from '../../common';
 
 export interface AdminMarkAttendanceModalProps {
   isOpen: boolean;
@@ -209,9 +209,8 @@ export const AdminMarkAttendanceModal: React.FC<AdminMarkAttendanceModalProps> =
       animationType="slide"
       onRequestClose={onClose}
     >
-      <KeyboardAvoidingView
+      <AdaptiveKeyboardAvoidingView
         style={styles.backdrop}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
         <View
           style={[
@@ -831,7 +830,7 @@ export const AdminMarkAttendanceModal: React.FC<AdminMarkAttendanceModalProps> =
             </View>
           </Modal>
         )}
-      </KeyboardAvoidingView>
+      </AdaptiveKeyboardAvoidingView>
     </Modal>
   );
 };
