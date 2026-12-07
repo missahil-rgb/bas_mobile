@@ -1,17 +1,91 @@
 import React, { useState, useMemo } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, Image } from 'react-native';
-import { Feather } from '@expo/vector-icons';
-import { Brand } from '../../../constants/theme';
+import {
+  View,
+  Text,
+  StyleSheet,
+  TouchableOpacity,
+  Image,
+} from 'react-native';
+import { Feather, Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../../../hooks/useTheme';
 import { Conversation } from '../../../services/chatService';
 import { buildFileUrl, getProductionFileUrl } from '../../../utils/fileHelper';
 import { classifyChatAttachment } from './ChatMediaModals';
 import { ProfilePhotoPreviewData } from './ProfilePhotoPreviewModal';
 
+const AVATAR_PASTEL_PALETTES = [
+  { bg: '#E0E7FF', fg: '#3730A3', darkBg: '#1E1B4B', darkFg: '#C7D2FE' }, // Lavender
+  { bg: '#D1FAE5', fg: '#065F46', darkBg: '#064E3B', darkFg: '#6EE7B7' }, // Mint
+  { bg: '#FEF3C7', fg: '#92400E', darkBg: '#451A03', darkFg: '#FDE68A' }, // Cream / Amber
+  { bg: '#E0F2FE', fg: '#075985', darkBg: '#082F49', darkFg: '#BAE6FD' }, // Sky Blue
+];
+
+export type ConversationRoleLabel = 'Admin' | 'Client' | 'Staff';
+
+const ROLE_PILL_STYLES: Record<
+  ConversationRoleLabel,
+  {
+    bg: string;
+    border: string;
+    text: string;
+    darkBg: string;
+    darkBorder: string;
+    darkText: string;
+  }
+> = {
+  Admin: {
+    bg: '#FFF7ED',
+    border: '#FED7AA',
+    text: '#EA580C',
+    darkBg: 'rgba(249, 115, 22, 0.18)',
+    darkBorder: 'rgba(251, 146, 60, 0.45)',
+    darkText: '#FB923C',
+  },
+  Client: {
+    bg: '#EFF6FF',
+    border: '#BFDBFE',
+    text: '#2563EB',
+    darkBg: 'rgba(37, 99, 235, 0.2)',
+    darkBorder: 'rgba(96, 165, 250, 0.45)',
+    darkText: '#93C5FD',
+  },
+  Staff: {
+    bg: '#F1F5F9',
+    border: '#CBD5E1',
+    text: '#475569',
+    darkBg: '#1E293B',
+    darkBorder: '#334155',
+    darkText: '#CBD5E1',
+  },
+};
+
+function getAvatarPalette(
+  nameSeed: string,
+  isDark: boolean,
+  rowIndex?: number
+) {
+  let paletteIndex: number;
+  if (typeof rowIndex === 'number' && rowIndex >= 0) {
+    paletteIndex = rowIndex % AVATAR_PASTEL_PALETTES.length;
+  } else {
+    let hash = 0;
+    for (let i = 0; i < nameSeed.length; i += 1) {
+      hash = (hash * 31 + nameSeed.charCodeAt(i)) >>> 0;
+    }
+    paletteIndex = hash % AVATAR_PASTEL_PALETTES.length;
+  }
+  const palette = AVATAR_PASTEL_PALETTES[paletteIndex];
+  return isDark
+    ? { bg: palette.darkBg, fg: palette.darkFg }
+    : { bg: palette.bg, fg: palette.fg };
+}
+
 interface ChatConversationRowProps {
   conversation: Conversation;
   currentUserId?: string;
   isOnline?: boolean;
+  roleLabel?: ConversationRoleLabel;
+  rowIndex?: number;
   onPress: () => void;
   onAvatarPress?: (data: ProfilePhotoPreviewData) => void;
   apiUrl: string;
@@ -21,6 +95,8 @@ export const ChatConversationRow: React.FC<ChatConversationRowProps> = ({
   conversation,
   currentUserId,
   isOnline = false,
+  roleLabel,
+  rowIndex,
   onPress,
   onAvatarPress,
   apiUrl,
@@ -45,7 +121,9 @@ export const ChatConversationRow: React.FC<ChatConversationRowProps> = ({
       const name = other.firstName
         ? `${other.firstName} ${other.lastName || ''}`.trim()
         : other.username || 'Direct Message';
-      const initial = (other.firstName?.[0] || other.username?.[0] || 'U').toUpperCase();
+      const firstChar = other.firstName?.[0] || other.username?.[0] || 'U';
+      const lastChar = other.lastName?.[0] || '';
+      const initial = `${firstChar}${lastChar}`.toUpperCase();
       const avatarUrl = other.profilePicture
         ? buildFileUrl(other.profilePicture, apiUrl)
         : null;
@@ -72,6 +150,29 @@ export const ChatConversationRow: React.FC<ChatConversationRowProps> = ({
   const [imgError, setImgError] = useState(false);
   const [triedProd, setTriedProd] = useState(false);
 
+  const avatarPalette = useMemo(
+    () => getAvatarPalette(name, isDark, rowIndex),
+    [name, isDark, rowIndex]
+  );
+
+  const resolvedRole: ConversationRoleLabel | undefined = useMemo(() => {
+    if (roleLabel) return roleLabel;
+    const rawRole = (other as any)?.role;
+    if (typeof rawRole === 'string' && rawRole.trim()) {
+      const upper = rawRole.toUpperCase();
+      if (upper.includes('ADMIN')) return 'Admin';
+      if (upper.includes('CLIENT')) return 'Client';
+      return 'Staff';
+    }
+    if (conversation.isExternal) return 'Client';
+    return undefined;
+  }, [roleLabel, other, conversation.isExternal]);
+
+  const roleStyle = resolvedRole ? ROLE_PILL_STYLES[resolvedRole] : null;
+  const isPinned = Boolean(
+    (conversation as any)?.isPinned || (conversation as any)?.pinned
+  );
+
   const effectiveAvatarUrl = useMemo(() => {
     if (!avatarUrl || imgError) return null;
     if (triedProd && other?.profilePicture) {
@@ -95,24 +196,42 @@ export const ChatConversationRow: React.FC<ChatConversationRowProps> = ({
     return date.toLocaleDateString([], { month: 'short', day: 'numeric' });
   };
 
+  const lastMsg = conversation.lastMessage;
+  const isLastMsgFromMe =
+    Boolean(lastMsg) && String(lastMsg?.senderId) === String(currentUserId);
+
+  const isLastMsgRead = useMemo(() => {
+    if (!isLastMsgFromMe || !lastMsg || (lastMsg.sequence || 0) <= 0) {
+      return false;
+    }
+    const maxOtherReadSeq = (conversation.participants || [])
+      .filter((p) => String(p.userId) !== String(currentUserId))
+      .reduce((acc, p) => Math.max(acc, p.lastReadSequence || 0), 0);
+    return lastMsg.sequence <= maxOtherReadSeq;
+  }, [isLastMsgFromMe, lastMsg, conversation.participants, currentUserId]);
+
   const getLastMessageText = () => {
-    const msg = conversation.lastMessage;
+    const msg = lastMsg;
     if (!msg) return 'No messages yet';
-    const isMe = msg.senderId === currentUserId;
-    const prefix = isMe ? 'You: ' : isGroup && msg.sender?.employee?.firstName ? `${msg.sender.employee.firstName}: ` : '';
+    const prefix = isLastMsgFromMe
+      ? 'You: '
+      : isGroup && msg.sender?.employee?.firstName
+        ? `${msg.sender.employee.firstName}: `
+        : '';
 
     if (msg.deletedAt) return `${prefix}Message deleted`;
     if (msg.filePath && !msg.content) {
       const kind = classifyChatAttachment(msg.filePath, msg.fileType, msg.fileName);
-      if (kind === 'audio') return `${prefix}🎤 Voice message`;
-      if (kind === 'image') return `${prefix}📷 Photo`;
-      if (kind === 'video') return `${prefix}🎬 Video`;
-      return `${prefix}📎 ${msg.fileName || 'Attachment'}`;
+      if (kind === 'audio') return `${prefix}Voice message`;
+      if (kind === 'image') return `${prefix}Photo`;
+      if (kind === 'video') return `${prefix}Video`;
+      return `${prefix}${msg.fileName || 'Attachment'}`;
     }
     return `${prefix}${msg.content || 'Attachment'}`;
   };
 
   const hasUnread = (conversation.unreadCount || 0) > 0;
+  const rowBg = isDark ? theme.card : '#FFFFFF';
 
   const handleAvatarTap = () => {
     if (onAvatarPress) {
@@ -137,16 +256,16 @@ export const ChatConversationRow: React.FC<ChatConversationRowProps> = ({
   return (
     <TouchableOpacity
       style={[
-        styles.row,
+        styles.rowCard,
         {
-          backgroundColor: theme.card,
-          borderBottomColor: theme.cardBorder,
+          backgroundColor: rowBg,
+          borderColor: isDark ? theme.cardBorder : '#E2E8F0',
         },
       ]}
-      activeOpacity={0.7}
+      activeOpacity={0.75}
       onPress={onPress}
     >
-      {/* Avatar column (Tap triggers WhatsApp-style profile preview modal) */}
+      {/* Avatar column (48x48px circle; tap triggers profile preview modal) */}
       <TouchableOpacity
         style={styles.avatarWrap}
         onPress={handleAvatarTap}
@@ -174,8 +293,8 @@ export const ChatConversationRow: React.FC<ChatConversationRowProps> = ({
                 backgroundColor: isGroup
                   ? isDark
                     ? '#1e293b'
-                    : '#e2e8f0'
-                  : Brand.orange,
+                    : '#F1F5F9'
+                  : avatarPalette.bg,
               },
             ]}
           >
@@ -186,17 +305,22 @@ export const ChatConversationRow: React.FC<ChatConversationRowProps> = ({
                 color={isDark ? '#94a3b8' : '#475569'}
               />
             ) : (
-              <Text style={styles.avatarInitial}>{initial}</Text>
+              <Text
+                style={[styles.avatarInitial, { color: avatarPalette.fg }]}
+                maxFontSizeMultiplier={1.2}
+              >
+                {initial}
+              </Text>
             )}
           </View>
         )}
 
-        {/* Online Status Dot (for DMs) */}
+        {/* Online Indicator: 11x11px emerald green dot with 2px white border */}
         {!isGroup && isOnline && (
           <View
             style={[
               styles.onlineDot,
-              { borderColor: theme.card, backgroundColor: '#10b981' },
+              { borderColor: rowBg, backgroundColor: '#10B981' },
             ]}
           />
         )}
@@ -205,52 +329,110 @@ export const ChatConversationRow: React.FC<ChatConversationRowProps> = ({
       {/* Main Info */}
       <View style={styles.contentWrap}>
         <View style={styles.topRow}>
-          <Text
-            style={[
-              styles.name,
-              {
-                color: theme.text,
-                fontWeight: hasUnread ? '800' : '700',
-              },
-            ]}
-            numberOfLines={1}
-          >
-            {name}
-          </Text>
+          <View style={styles.nameAndRoleWrap}>
+            <Text
+              style={[
+                styles.name,
+                {
+                  color: isDark ? theme.text : '#0F172A',
+                },
+              ]}
+              numberOfLines={1}
+              ellipsizeMode="tail"
+            >
+              {name}
+            </Text>
+            {resolvedRole && roleStyle && (
+              <View
+                style={[
+                  styles.rolePill,
+                  {
+                    backgroundColor: isDark ? roleStyle.darkBg : roleStyle.bg,
+                    borderColor: isDark ? roleStyle.darkBorder : roleStyle.border,
+                  },
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.rolePillText,
+                    { color: isDark ? roleStyle.darkText : roleStyle.text },
+                  ]}
+                  maxFontSizeMultiplier={1.2}
+                >
+                  {resolvedRole}
+                </Text>
+              </View>
+            )}
+          </View>
+
           <Text
             style={[
               styles.time,
               {
-                color: hasUnread ? Brand.orange : theme.textMuted,
+                color: hasUnread
+                  ? '#F97316'
+                  : isDark
+                    ? theme.textMuted
+                    : '#94A3B8',
                 fontWeight: hasUnread ? '700' : '500',
               },
             ]}
+            maxFontSizeMultiplier={1.2}
           >
             {formatTime(conversation.lastMessage?.createdAt || conversation.updatedAt)}
           </Text>
         </View>
 
         <View style={styles.bottomRow}>
-          <Text
-            style={[
-              styles.lastMessage,
-              {
-                color: hasUnread ? theme.text : theme.textSecondary,
-                fontWeight: hasUnread ? '600' : '400',
-              },
-            ]}
-            numberOfLines={1}
-          >
-            {getLastMessageText()}
-          </Text>
+          <View style={styles.previewWrap}>
+            {isLastMsgFromMe && !lastMsg?.deletedAt && (
+              <Ionicons
+                name="checkmark-done"
+                size={14}
+                color={isLastMsgRead ? '#0EA5E9' : '#94A3B8'}
+                style={styles.previewTick}
+              />
+            )}
+            <Text
+              style={[
+                styles.lastMessage,
+                {
+                  color: hasUnread
+                    ? isDark
+                      ? theme.text
+                      : '#0F172A'
+                    : isDark
+                      ? theme.textSecondary
+                      : '#64748B',
+                  fontWeight: hasUnread ? '500' : '400',
+                },
+              ]}
+              numberOfLines={1}
+              ellipsizeMode="tail"
+            >
+              {getLastMessageText()}
+            </Text>
+          </View>
 
-          {hasUnread && (
-            <View style={styles.unreadBadge}>
-              <Text style={styles.unreadBadgeText}>
-                {conversation.unreadCount > 99 ? '99+' : conversation.unreadCount}
-              </Text>
-            </View>
-          )}
+          <View style={styles.rightMetaWrap}>
+            {hasUnread ? (
+              <View style={styles.unreadBadge}>
+                <Text
+                  style={styles.unreadBadgeText}
+                  maxFontSizeMultiplier={1.2}
+                >
+                  {conversation.unreadCount > 99 ? '99+' : conversation.unreadCount}
+                </Text>
+              </View>
+            ) : isPinned ? (
+              <Ionicons
+                name="pin"
+                size={13}
+                color="#94A3B8"
+                style={{ transform: [{ rotate: '45deg' }] }}
+              />
+            ) : null}
+          </View>
         </View>
       </View>
     </TouchableOpacity>
@@ -258,16 +440,22 @@ export const ChatConversationRow: React.FC<ChatConversationRowProps> = ({
 };
 
 const styles = StyleSheet.create({
-  row: {
+  rowCard: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingVertical: 14,
-    paddingHorizontal: 16,
-    borderBottomWidth: 1,
+    borderRadius: 14,
+    marginHorizontal: 12,
+    marginBottom: 8,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    borderWidth: 1,
   },
   avatarWrap: {
+    width: 48,
+    height: 48,
     position: 'relative',
-    marginRight: 14,
+    marginRight: 12,
+    flexShrink: 0,
   },
   avatarImg: {
     width: 48,
@@ -282,14 +470,16 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   avatarInitial: {
-    color: '#ffffff',
-    fontSize: 18,
-    fontWeight: '800',
+    fontSize: 16,
+    fontWeight: '700',
+    letterSpacing: -0.2,
+    includeFontPadding: false,
+    textAlignVertical: 'center',
   },
   onlineDot: {
-    width: 12,
-    height: 12,
-    borderRadius: 6,
+    width: 11,
+    height: 11,
+    borderRadius: 5.5,
     borderWidth: 2,
     position: 'absolute',
     bottom: 0,
@@ -297,6 +487,8 @@ const styles = StyleSheet.create({
   },
   contentWrap: {
     flex: 1,
+    flexDirection: 'column',
+    minWidth: 0,
     justifyContent: 'center',
   },
   topRow: {
@@ -305,37 +497,82 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     marginBottom: 4,
   },
-  name: {
-    fontSize: 15,
-    letterSpacing: -0.2,
+  nameAndRoleWrap: {
     flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
     marginRight: 8,
+    minWidth: 0,
+  },
+  name: {
+    fontSize: 15.5,
+    fontWeight: '700',
+    letterSpacing: -0.2,
+    flexShrink: 1,
+    includeFontPadding: false,
+  },
+  rolePill: {
+    flexShrink: 0,
+    borderRadius: 999,
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderWidth: 1,
+    marginLeft: 6,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  rolePillText: {
+    fontSize: 11,
+    fontWeight: '600',
+    includeFontPadding: false,
+    textAlignVertical: 'center',
   },
   time: {
-    fontSize: 11,
+    fontSize: 12,
+    flexShrink: 0,
+    includeFontPadding: false,
   },
   bottomRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
   },
-  lastMessage: {
-    fontSize: 13,
+  previewWrap: {
     flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
     marginRight: 8,
+    minWidth: 0,
+  },
+  previewTick: {
+    flexShrink: 0,
+    marginRight: 4,
+  },
+  lastMessage: {
+    fontSize: 14,
+    flex: 1,
+    flexShrink: 1,
+    includeFontPadding: false,
+  },
+  rightMetaWrap: {
+    flexShrink: 0,
+    alignItems: 'flex-end',
+    justifyContent: 'center',
   },
   unreadBadge: {
     minWidth: 20,
     height: 20,
     borderRadius: 10,
-    backgroundColor: Brand.orange,
-    paddingHorizontal: 6,
+    backgroundColor: '#F97316',
+    paddingHorizontal: 5,
     alignItems: 'center',
     justifyContent: 'center',
   },
   unreadBadgeText: {
-    color: '#ffffff',
-    fontSize: 10,
-    fontWeight: '800',
+    color: '#FFFFFF',
+    fontSize: 11,
+    fontWeight: '700',
+    includeFontPadding: false,
+    textAlignVertical: 'center',
   },
 });

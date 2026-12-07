@@ -17,6 +17,11 @@ import { useTheme } from '../../../hooks/useTheme';
 import { getProductionFileUrl } from '../../../utils/fileHelper';
 import { hapticFeedback } from '../../../utils/haptics';
 import {
+  CHAT_ACCENT_TANGERINE,
+  OUTGOING_TIMESTAMP_COLOR,
+  INCOMING_TIMESTAMP_COLOR_LIGHT,
+} from './ChatVisualPrimitives';
+import {
   getExpoAudioModule,
   formatAudioDuration,
   parseVoiceDurationFromName,
@@ -286,9 +291,9 @@ export const VoiceMessagePlayer: React.FC<VoiceMessagePlayerProps> = ({
       : 0;
   const activeBarCount = Math.round(progress * BAR_COUNT);
 
-  const playedColor = isMe ? '#ffffff' : Brand.orange;
+  const playedColor = isMe ? '#FFFDFB' : CHAT_ACCENT_TANGERINE;
   const unplayedColor = isMe
-    ? 'rgba(255,255,255,0.4)'
+    ? 'rgba(255, 252, 248, 0.42)'
     : isDark
       ? '#404040'
       : '#cbd5e1';
@@ -314,7 +319,7 @@ export const VoiceMessagePlayer: React.FC<VoiceMessagePlayerProps> = ({
           {
             backgroundColor: isMe
               ? 'rgba(255,255,255,0.24)'
-              : Brand.orange,
+              : CHAT_ACCENT_TANGERINE || Brand.orange,
           },
         ]}
         accessibilityLabel={isPlaying ? 'Pause voice message' : 'Play voice message'}
@@ -360,15 +365,17 @@ export const VoiceMessagePlayer: React.FC<VoiceMessagePlayerProps> = ({
           <Ionicons
             name="mic"
             size={11}
-            color={isMe ? 'rgba(255,255,255,0.8)' : theme.textMuted}
+            color={isMe ? OUTGOING_TIMESTAMP_COLOR : isDark ? theme.textMuted : INCOMING_TIMESTAMP_COLOR_LIGHT}
           />
           <Text
             style={[
               styles.durationText,
               {
                 color: isMe
-                  ? 'rgba(255,255,255,0.9)'
-                  : theme.textSecondary,
+                  ? OUTGOING_TIMESTAMP_COLOR
+                  : isDark
+                    ? theme.textSecondary
+                    : INCOMING_TIMESTAMP_COLOR_LIGHT,
               },
             ]}
           >

@@ -13,7 +13,7 @@ import {
   StatusBar,
   BackHandler,
 } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Feather } from '@expo/vector-icons';
 import { useLocalSearchParams, useNavigation, useRouter } from 'expo-router';
 import { Brand } from '../../constants/theme';
@@ -22,10 +22,12 @@ import { useAuth } from '../../context/AuthContext';
 import { useChat } from '../../context/ChatContext';
 import { useTabBarScroll } from '../../context/TabBarScrollContext';
 import { SkeletonLoader } from '../../components/common';
+import { chatService } from '../../services/chatService';
 import { chatStorageService } from '../../services/chatStorageService';
 import { hapticFeedback } from '../../utils/haptics';
 import {
   ChatConversationRow,
+  type ConversationRoleLabel,
   ActiveChatScreen,
   NewChatModal,
   GroupDetailsModal,
@@ -33,7 +35,7 @@ import {
   ProfilePhotoPreviewData,
 } from '../../components/staff/chat';
 
-type ChatFilterTab = 'CHATS' | 'GROUPS' | 'UNREAD';
+type ChatFilterTab = 'CHATS' | 'GROUPS';
 
 export default function AdminChatScreen() {
   const { theme, isDark } = useTheme();
@@ -66,8 +68,47 @@ export default function AdminChatScreen() {
   const [isGroupDetailsOpen, setIsGroupDetailsOpen] = useState(false);
   const [previewProfile, setPreviewProfile] =
     useState<ProfilePhotoPreviewData | null>(null);
+  const [userRolesById, setUserRolesById] = useState<
+    Record<string, ConversationRoleLabel>
+  >({});
 
   const processedUserId = useRef<string | null>(null);
+
+  // Resolve participant roles (Admin / Client / Staff) from existing chat directory
+  useEffect(() => {
+    if (!apiUrl || !token) return;
+    let active = true;
+    chatService
+      .getDirectory(apiUrl, token)
+      .then((directory) => {
+        if (!active || !Array.isArray(directory)) return;
+        const map: Record<string, ConversationRoleLabel> = {};
+        for (const u of directory) {
+          if (!u?.id) continue;
+          const roles = Array.isArray(u.roles) ? u.roles : [];
+          const firstRole = roles[0];
+          const roleStr = (
+            typeof firstRole === 'string'
+              ? firstRole
+              : firstRole?.name || ''
+          ).toUpperCase();
+          if (u.client || roleStr.includes('CLIENT')) {
+            map[String(u.id)] = 'Client';
+          } else if (roleStr.includes('ADMIN')) {
+            map[String(u.id)] = 'Admin';
+          } else {
+            map[String(u.id)] = 'Staff';
+          }
+        }
+        setUserRolesById(map);
+      })
+      .catch(() => {
+        // Optional enrichment only; silently ignore if unavailable
+      });
+    return () => {
+      active = false;
+    };
+  }, [apiUrl, token]);
 
   // Clear activeChatId when leaving Admin Chat so banners behave accurately
   useEffect(() => {
@@ -127,7 +168,6 @@ export default function AdminChatScreen() {
     return conversations.filter((c) => {
       if (activeTab === 'CHATS' && c.type !== 'DIRECT') return false;
       if (activeTab === 'GROUPS' && c.type !== 'GROUP') return false;
-      if (activeTab === 'UNREAD' && (c.unreadCount || 0) <= 0) return false;
 
       if (!search.trim()) return true;
       const term = search.toLowerCase();
@@ -153,23 +193,6 @@ export default function AdminChatScreen() {
       return false;
     });
   }, [conversations, activeTab, search]);
-
-  const stats = useMemo(() => {
-    let unreadTotal = 0;
-    let chatsUnread = 0;
-    let groupsUnread = 0;
-
-    conversations.forEach((c) => {
-      const count = c.unreadCount || 0;
-      if (count > 0) {
-        unreadTotal += count;
-        if (c.type === 'DIRECT') chatsUnread += count;
-        if (c.type === 'GROUP') groupsUnread += count;
-      }
-    });
-
-    return { unreadTotal, chatsUnread, groupsUnread };
-  }, [conversations]);
 
   const activeChat = useMemo(
     () => conversations.find((c) => c.id === activeChatId) || null,
@@ -266,17 +289,21 @@ export default function AdminChatScreen() {
           )}
         </View>
       ) : (
-        <View
-          style={[styles.rootContainer, { backgroundColor: theme.headerBg }]}
+        <SafeAreaView
+          edges={['top']}
+          style={[
+            styles.rootContainer,
+            { backgroundColor: isDark ? theme.headerBg : '#FFFFFF' },
+          ]}
         >
-          {/* Top Header Bar with Back button & Unread badge */}
+          {/* Native Header Row */}
           <View
             style={[
               styles.headerBar,
               {
-                backgroundColor: theme.headerBg,
-                borderBottomColor: theme.headerBorder,
-                paddingTop: topInset > 0 ? topInset + 6 : 14,
+                backgroundColor: isDark ? theme.headerBg : '#FFFFFF',
+                paddingTop:
+                  topInset > insets.top ? Math.max(0, topInset - insets.top) + 6 : 8,
               },
             ]}
           >
@@ -284,171 +311,179 @@ export default function AdminChatScreen() {
               onPress={handleBackFromList}
               style={[
                 styles.backIconBtn,
-                { backgroundColor: isDark ? '#1a1a1a' : '#f1f5f9' },
+                { backgroundColor: isDark ? '#1a1a1a' : '#F3F4F6' },
               ]}
               activeOpacity={0.7}
               accessibilityLabel="Go back"
             >
-              <Feather name="chevron-left" size={20} color={theme.text} />
+              <Feather
+                name="chevron-left"
+                size={20}
+                color={isDark ? theme.text : '#0F172A'}
+              />
             </TouchableOpacity>
 
-            <View style={styles.headerTitleRow}>
-              <Text style={[styles.pageTitle, { color: theme.text }]}>
-                Chats
-              </Text>
-              {stats.unreadTotal > 0 && (
-                <View style={styles.totalUnreadBadge}>
-                  <Text style={styles.totalUnreadText}>
-                    {stats.unreadTotal > 99 ? '99+' : stats.unreadTotal}
-                  </Text>
-                </View>
-              )}
-            </View>
-
-            <View style={styles.headerRightSpacer} />
+            <Text
+              style={[
+                styles.pageTitle,
+                { color: isDark ? theme.text : '#0F172A' },
+              ]}
+            >
+              Chats
+            </Text>
           </View>
 
-          {/* Search Input Bar */}
+          {/* Rounded Search Input Bar */}
           <View
-            style={[styles.searchWrapper, { backgroundColor: theme.headerBg }]}
+            style={[
+              styles.searchWrapper,
+              { backgroundColor: isDark ? theme.headerBg : '#FFFFFF' },
+            ]}
           >
             <View
               style={[
                 styles.searchBar,
                 {
-                  backgroundColor: theme.inputBg,
-                  borderColor: theme.border,
+                  backgroundColor: isDark ? theme.inputBg : '#F3F4F6',
                 },
               ]}
             >
-              <Feather name="search" size={16} color={theme.textMuted} />
+              <Feather
+                name="search"
+                size={16}
+                color={isDark ? theme.textMuted : '#9CA3AF'}
+              />
               <TextInput
-                style={[styles.searchInput, { color: theme.text }]}
+                style={[
+                  styles.searchInput,
+                  { color: isDark ? theme.text : '#0F172A' },
+                ]}
                 placeholder="Search conversations, members..."
-                placeholderTextColor={theme.textMuted}
+                placeholderTextColor={isDark ? theme.textMuted : '#9CA3AF'}
                 value={search}
                 onChangeText={setSearch}
               />
               {search.length > 0 && (
-                <TouchableOpacity onPress={() => setSearch('')}>
-                  <Feather name="x" size={16} color={theme.textMuted} />
+                <TouchableOpacity
+                  onPress={() => setSearch('')}
+                  hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                  accessibilityLabel="Clear search"
+                >
+                  <Feather
+                    name="x"
+                    size={16}
+                    color={isDark ? theme.textMuted : '#9CA3AF'}
+                  />
                 </TouchableOpacity>
               )}
             </View>
           </View>
 
-          {/* Filter Tabs (Direct Chats / Groups / Unread) */}
+          {/* Filter Pills (Direct Chats / Groups) */}
           <View
             style={[
               styles.tabsRow,
               {
-                backgroundColor: theme.headerBg,
-                borderBottomColor: theme.headerBorder,
+                backgroundColor: isDark ? theme.headerBg : '#FFFFFF',
+                borderBottomColor: isDark ? theme.headerBorder : '#F1F5F9',
               },
             ]}
           >
             <TouchableOpacity
               style={[
-                styles.tabItem,
-                activeTab === 'CHATS' && [
-                  styles.tabItemActive,
-                  { borderBottomColor: Brand.orange },
-                ],
+                styles.pillChip,
+                activeTab === 'CHATS'
+                  ? {
+                      backgroundColor: isDark
+                        ? 'rgba(249, 115, 22, 0.16)'
+                        : '#FFF7ED',
+                      borderColor: isDark
+                        ? 'rgba(251, 146, 60, 0.45)'
+                        : '#FED7AA',
+                    }
+                  : {
+                      backgroundColor: isDark ? '#1a1a1a' : '#F3F4F6',
+                      borderColor: 'transparent',
+                    },
               ]}
               onPress={() => {
                 hapticFeedback.selection();
                 setActiveTab('CHATS');
               }}
-              activeOpacity={0.7}
+              activeOpacity={0.75}
             >
               <Text
                 style={[
-                  styles.tabItemText,
+                  styles.pillChipText,
                   {
                     color:
-                      activeTab === 'CHATS' ? Brand.orange : theme.textSecondary,
-                    fontWeight: activeTab === 'CHATS' ? '800' : '600',
+                      activeTab === 'CHATS'
+                        ? isDark
+                          ? '#FB923C'
+                          : '#EA580C'
+                        : isDark
+                          ? theme.textSecondary
+                          : '#4B5563',
+                    fontWeight: activeTab === 'CHATS' ? '700' : '600',
                   },
                 ]}
+                maxFontSizeMultiplier={1.2}
               >
                 Direct Chats
               </Text>
-              {stats.chatsUnread > 0 && (
-                <View style={styles.tabDotBadge}>
-                  <Text style={styles.tabDotText}>{stats.chatsUnread}</Text>
-                </View>
-              )}
             </TouchableOpacity>
 
             <TouchableOpacity
               style={[
-                styles.tabItem,
-                activeTab === 'GROUPS' && [
-                  styles.tabItemActive,
-                  { borderBottomColor: Brand.orange },
-                ],
+                styles.pillChip,
+                activeTab === 'GROUPS'
+                  ? {
+                      backgroundColor: isDark
+                        ? 'rgba(249, 115, 22, 0.16)'
+                        : '#FFF7ED',
+                      borderColor: isDark
+                        ? 'rgba(251, 146, 60, 0.45)'
+                        : '#FED7AA',
+                    }
+                  : {
+                      backgroundColor: isDark ? '#1a1a1a' : '#F3F4F6',
+                      borderColor: 'transparent',
+                    },
               ]}
               onPress={() => {
                 hapticFeedback.selection();
                 setActiveTab('GROUPS');
               }}
-              activeOpacity={0.7}
+              activeOpacity={0.75}
             >
               <Text
                 style={[
-                  styles.tabItemText,
+                  styles.pillChipText,
                   {
                     color:
                       activeTab === 'GROUPS'
-                        ? Brand.orange
-                        : theme.textSecondary,
-                    fontWeight: activeTab === 'GROUPS' ? '800' : '600',
+                        ? isDark
+                          ? '#FB923C'
+                          : '#EA580C'
+                        : isDark
+                          ? theme.textSecondary
+                          : '#4B5563',
+                    fontWeight: activeTab === 'GROUPS' ? '700' : '600',
                   },
                 ]}
+                maxFontSizeMultiplier={1.2}
               >
                 Groups
-              </Text>
-              {stats.groupsUnread > 0 && (
-                <View style={styles.tabDotBadge}>
-                  <Text style={styles.tabDotText}>{stats.groupsUnread}</Text>
-                </View>
-              )}
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              style={[
-                styles.tabItem,
-                activeTab === 'UNREAD' && [
-                  styles.tabItemActive,
-                  { borderBottomColor: Brand.orange },
-                ],
-              ]}
-              onPress={() => {
-                hapticFeedback.selection();
-                setActiveTab('UNREAD');
-              }}
-              activeOpacity={0.7}
-            >
-              <Text
-                style={[
-                  styles.tabItemText,
-                  {
-                    color:
-                      activeTab === 'UNREAD'
-                        ? Brand.orange
-                        : theme.textSecondary,
-                    fontWeight: activeTab === 'UNREAD' ? '800' : '600',
-                  },
-                ]}
-              >
-                Unread
               </Text>
             </TouchableOpacity>
           </View>
 
           {/* Main Conversation Feed */}
           <View
-            style={[styles.feedContainer, { backgroundColor: theme.background }]}
+            style={[
+              styles.feedContainer,
+              { backgroundColor: isDark ? theme.background : '#F8FAFC' },
+            ]}
           >
             {loading ? (
               <SkeletonLoader type="chat" />
@@ -457,7 +492,7 @@ export default function AdminChatScreen() {
                 <View
                   style={[
                     styles.emptyIconCircle,
-                    { backgroundColor: isDark ? '#141414' : '#fff7ed' },
+                    { backgroundColor: isDark ? '#141414' : '#FFF7ED' },
                   ]}
                 >
                   <Feather
@@ -466,11 +501,19 @@ export default function AdminChatScreen() {
                     color={Brand.orange}
                   />
                 </View>
-                <Text style={[styles.emptyTitle, { color: theme.text }]}>
+                <Text
+                  style={[
+                    styles.emptyTitle,
+                    { color: isDark ? theme.text : '#0F172A' },
+                  ]}
+                >
                   {search ? 'No matches found' : 'No conversations yet'}
                 </Text>
                 <Text
-                  style={[styles.emptySubtitle, { color: theme.textSecondary }]}
+                  style={[
+                    styles.emptySubtitle,
+                    { color: isDark ? theme.textSecondary : '#64748B' },
+                  ]}
                 >
                   {search
                     ? 'Try a different search keyword'
@@ -491,19 +534,39 @@ export default function AdminChatScreen() {
                 keyExtractor={(item) => item.id}
                 onScroll={onTabBarScroll}
                 scrollEventThrottle={16}
-                contentContainerStyle={{
-                  paddingBottom: Math.max(insets.bottom, 16) + 148,
+                style={{
+                  flex: 1,
+                  backgroundColor: isDark ? theme.background : '#F8FAFC',
                 }}
-                renderItem={({ item }) => (
-                  <ChatConversationRow
-                    conversation={item}
-                    currentUserId={user?.id || user?.userId}
-                    isOnline={isOtherUserOnline(item)}
-                    onPress={() => setActiveChatId(item.id)}
-                    onAvatarPress={(data) => setPreviewProfile(data)}
-                    apiUrl={apiUrl}
-                  />
-                )}
+                contentContainerStyle={{
+                  paddingTop: 8,
+                  paddingBottom: 140 + insets.bottom,
+                }}
+                renderItem={({ item, index }) => {
+                  const myId = user?.id || user?.userId;
+                  const otherParticipant =
+                    item.type === 'DIRECT'
+                      ? item.participants?.find(
+                          (p) => String(p.userId) !== String(myId)
+                        )
+                      : undefined;
+                  const roleLabel = otherParticipant?.userId
+                    ? userRolesById[String(otherParticipant.userId)]
+                    : undefined;
+
+                  return (
+                    <ChatConversationRow
+                      conversation={item}
+                      currentUserId={myId}
+                      isOnline={isOtherUserOnline(item)}
+                      roleLabel={roleLabel}
+                      rowIndex={index}
+                      onPress={() => setActiveChatId(item.id)}
+                      onAvatarPress={(data) => setPreviewProfile(data)}
+                      apiUrl={apiUrl}
+                    />
+                  );
+                }}
                 refreshControl={
                   <RefreshControl
                     refreshing={refreshing}
@@ -530,7 +593,7 @@ export default function AdminChatScreen() {
           >
             <Feather name="edit" size={20} color="#ffffff" />
           </TouchableOpacity>
-        </View>
+        </SafeAreaView>
       )}
 
       {/* New Chat Modal */}
@@ -575,92 +638,64 @@ const styles = StyleSheet.create({
   headerBar: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
+    justifyContent: 'flex-start',
     paddingHorizontal: 16,
-    paddingBottom: 10,
-    minHeight: 56,
+    paddingBottom: 12,
+    gap: 12,
   },
   backIconBtn: {
-    width: 34,
-    height: 34,
-    borderRadius: 10,
+    width: 36,
+    height: 36,
+    borderRadius: 12,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  headerRightSpacer: {
-    width: 34,
-    height: 34,
-  },
-  headerTitleRow: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
   },
   pageTitle: {
-    fontSize: 21,
-    fontWeight: '900',
-    letterSpacing: -0.4,
-  },
-  totalUnreadBadge: {
-    paddingHorizontal: 7,
-    paddingVertical: 2,
-    borderRadius: 10,
-    backgroundColor: Brand.orange,
-  },
-  totalUnreadText: {
-    color: '#ffffff',
-    fontSize: 10,
+    fontSize: 24,
     fontWeight: '800',
+    letterSpacing: -0.5,
+    includeFontPadding: false,
   },
   searchWrapper: {
     paddingHorizontal: 16,
-    paddingBottom: 10,
+    paddingBottom: 12,
   },
   searchBar: {
     flexDirection: 'row',
     alignItems: 'center',
     borderRadius: 12,
-    borderWidth: 1,
     paddingHorizontal: 12,
-    height: 40,
+    height: 42,
     gap: 8,
   },
   searchInput: {
     flex: 1,
-    fontSize: 13,
+    fontSize: 14,
+    paddingVertical: 0,
+    textAlignVertical: 'center',
+    includeFontPadding: false,
   },
   tabsRow: {
     flexDirection: 'row',
+    alignItems: 'center',
     paddingHorizontal: 16,
+    paddingBottom: 12,
     borderBottomWidth: 1,
+    gap: 8,
   },
-  tabItem: {
+  pillChip: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingVertical: 10,
-    marginRight: 22,
-    borderBottomWidth: 2,
-    borderBottomColor: 'transparent',
+    borderRadius: 999,
+    borderWidth: 1,
+    paddingHorizontal: 14,
+    paddingVertical: 6,
     gap: 6,
   },
-  tabItemActive: {
-    borderBottomWidth: 2,
-  },
-  tabItemText: {
+  pillChipText: {
     fontSize: 13,
-  },
-  tabDotBadge: {
-    paddingHorizontal: 5,
-    paddingVertical: 1,
-    borderRadius: 8,
-    backgroundColor: Brand.orange,
-  },
-  tabDotText: {
-    color: '#ffffff',
-    fontSize: 9,
-    fontWeight: '800',
+    includeFontPadding: false,
+    textAlignVertical: 'center',
   },
   feedContainer: {
     flex: 1,

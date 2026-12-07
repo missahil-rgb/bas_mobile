@@ -152,6 +152,40 @@ export const cleanUrl = (apiUrl: string): string => {
   return trimmed.endsWith('/api') ? trimmed : `${trimmed}/api`;
 };
 
+const FIELD_LABELS: Record<string, string> = {
+  title: 'Subject',
+  description: 'Description',
+  startTime: 'Start Time',
+  endTime: 'End Time',
+  employeeId: 'Assigned Staff',
+  clientId: 'Client',
+  departmentId: 'Department',
+  location: 'Location',
+  meetingLink: 'Meeting Link',
+  notes: 'Notes',
+  guestName: 'Guest Name',
+  guestPhone: 'Guest Phone',
+  guestEmail: 'Guest Email',
+  guestCompany: 'Guest Company',
+};
+
+const extractAppointmentApiError = (json: any, fallback: string): string => {
+  if (Array.isArray(json?.details) && json.details.length > 0) {
+    const msgs = json.details
+      .map((d: any) => {
+        const label = FIELD_LABELS[d?.path] || d?.path;
+        const msg = d?.message || 'Invalid value';
+        return label ? `${label}: ${msg}` : msg;
+      })
+      .filter(Boolean);
+    if (msgs.length > 0) return msgs.join('\n');
+  }
+  if (Array.isArray(json?.errors) && json.errors.length > 0) {
+    return json.errors.join('\n');
+  }
+  return json?.message || fallback;
+};
+
 // ------------------------------------------------------------------
 // Theme & Badge Helpers matching App UI
 // ------------------------------------------------------------------
@@ -519,7 +553,9 @@ export const adminAppointmentService = {
 
       const json = await res.json();
       if (!res.ok) {
-        throw new Error(json.message || 'Failed to create appointment');
+        throw new Error(
+          extractAppointmentApiError(json, 'Failed to create appointment')
+        );
       }
 
       return json.data || json;
@@ -548,7 +584,9 @@ export const adminAppointmentService = {
 
       const json = await res.json();
       if (!res.ok) {
-        throw new Error(json.message || 'Failed to update appointment');
+        throw new Error(
+          extractAppointmentApiError(json, 'Failed to update appointment')
+        );
       }
 
       return json.data || json;

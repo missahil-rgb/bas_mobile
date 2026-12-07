@@ -14,4 +14,6 @@ export * from './ChatMediaModals';
 export * from './TypingIndicatorBubble';
 export * from './VoiceMessagePlayer';
 export * from './voiceAudioHelper';
+export * from './ChatTechWallpaper';
+export * from './ChatVisualPrimitives';
 

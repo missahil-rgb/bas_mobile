@@ -82,7 +82,7 @@ const formatDateTimeInput = (d: Date): string => {
 const parseIsoString = (input: string): string | null => {
   if (!input || !input.trim()) return null;
   try {
-    const parts = input.trim().replace('T', ' ').split(' ');
+    const parts = input.trim().replace('T', ' ').split(/\s+/);
     const datePart = parts[0];
     const timePart = parts[1] || '10:00';
 
@@ -94,12 +94,29 @@ const parseIsoString = (input: string): string | null => {
       isNaN(month) ||
       isNaN(day) ||
       isNaN(hours) ||
-      isNaN(minutes)
+      isNaN(minutes) ||
+      year < 1900 ||
+      month < 1 ||
+      month > 12 ||
+      day < 1 ||
+      day > 31 ||
+      hours < 0 ||
+      hours > 23 ||
+      minutes < 0 ||
+      minutes > 59
     ) {
       return null;
     }
     const d = new Date(year, month - 1, day, hours, minutes, 0, 0);
-    return isNaN(d.getTime()) ? null : d.toISOString();
+    if (
+      isNaN(d.getTime()) ||
+      d.getFullYear() !== year ||
+      d.getMonth() !== month - 1 ||
+      d.getDate() !== day
+    ) {
+      return null;
+    }
+    return d.toISOString();
   } catch {
     return null;
   }
@@ -422,9 +439,20 @@ export const AdminAppointmentFormModal: React.FC<AdminAppointmentFormModalProps>
 
   const handleSave = async () => {
     const trimmedSubject = subject.trim();
-    if (!trimmedSubject) {
+    if (trimmedSubject.length < 3) {
       hapticFeedback.error();
-      Alert.alert('Validation Error', 'Please enter appointment Subject.');
+      Alert.alert(
+        'Validation Error',
+        'Appointment Subject must be at least 3 characters.'
+      );
+      return;
+    }
+    if (trimmedSubject.length > 100) {
+      hapticFeedback.error();
+      Alert.alert(
+        'Validation Error',
+        'Appointment Subject must be 100 characters or fewer.'
+      );
       return;
     }
 
@@ -451,15 +479,65 @@ export const AdminAppointmentFormModal: React.FC<AdminAppointmentFormModalProps>
       return;
     }
 
-    if (attendeeType === 'GUEST' && !guestName.trim()) {
+    const trimmedGuestName = guestName.trim();
+    const trimmedGuestPhone = guestPhone.trim();
+    const trimmedGuestEmail = guestEmail.trim();
+    const trimmedGuestCompany = guestCompany.trim();
+    const trimmedLocation = location.trim();
+    const trimmedMeetingLink = meetingLink.trim();
+    const trimmedNotes = notes.trim();
+
+    if (attendeeType === 'GUEST') {
+      if (!trimmedGuestName) {
+        hapticFeedback.error();
+        Alert.alert('Required Field', 'Please enter Guest Name.');
+        return;
+      }
+      if (trimmedGuestName.length > 100) {
+        hapticFeedback.error();
+        Alert.alert('Validation Error', 'Guest Name must be 100 characters or fewer.');
+        return;
+      }
+      if (trimmedGuestPhone.length > 20) {
+        hapticFeedback.error();
+        Alert.alert('Validation Error', 'Guest Phone must be 20 characters or fewer.');
+        return;
+      }
+      if (trimmedGuestCompany.length > 100) {
+        hapticFeedback.error();
+        Alert.alert('Validation Error', 'Guest Company must be 100 characters or fewer.');
+        return;
+      }
+      if (
+        trimmedGuestEmail &&
+        !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedGuestEmail)
+      ) {
+        hapticFeedback.error();
+        Alert.alert('Validation Error', 'Please enter a valid Guest Email address.');
+        return;
+      }
+    }
+
+    if (locationType === 'ONLINE') {
+      if (!trimmedMeetingLink) {
+        hapticFeedback.error();
+        Alert.alert('Required Field', 'Please enter the online Meeting Link.');
+        return;
+      }
+      if (trimmedMeetingLink.length > 500) {
+        hapticFeedback.error();
+        Alert.alert('Validation Error', 'Meeting Link must be 500 characters or fewer.');
+        return;
+      }
+    } else if (trimmedLocation.length > 100) {
       hapticFeedback.error();
-      Alert.alert('Required Field', 'Please enter Guest Name.');
+      Alert.alert('Validation Error', 'Location must be 100 characters or fewer.');
       return;
     }
 
-    if (locationType === 'ONLINE' && !meetingLink.trim()) {
+    if (trimmedNotes.length > 1000) {
       hapticFeedback.error();
-      Alert.alert('Required Field', 'Please enter the online Meeting Link.');
+      Alert.alert('Validation Error', 'Notes must be 1000 characters or fewer.');
       return;
     }
 
@@ -473,8 +551,8 @@ export const AdminAppointmentFormModal: React.FC<AdminAppointmentFormModalProps>
         startTime: startIso,
         endTime: endIso,
         departmentId: departmentId || undefined,
-        notes: notes.trim() || undefined,
-        description: notes.trim() || undefined,
+        notes: trimmedNotes || undefined,
+        description: trimmedNotes ? trimmedNotes.slice(0, 500) : undefined,
       };
 
       if (attendeeType === 'CLIENT') {
@@ -485,17 +563,17 @@ export const AdminAppointmentFormModal: React.FC<AdminAppointmentFormModalProps>
         payload.guestEmail = null;
       } else {
         payload.clientId = null;
-        payload.guestName = guestName.trim() || null;
-        payload.guestCompany = guestCompany.trim() || null;
-        payload.guestPhone = guestPhone.trim() || null;
-        payload.guestEmail = guestEmail.trim() || null;
+        payload.guestName = trimmedGuestName || null;
+        payload.guestCompany = trimmedGuestCompany || null;
+        payload.guestPhone = trimmedGuestPhone || null;
+        payload.guestEmail = trimmedGuestEmail || null;
       }
 
       if (locationType === 'ONLINE') {
-        payload.meetingLink = meetingLink.trim() || null;
+        payload.meetingLink = trimmedMeetingLink || null;
         payload.location = null;
       } else {
-        payload.location = location.trim() || 'Office';
+        payload.location = trimmedLocation || 'Office';
         payload.meetingLink = null;
       }
 
