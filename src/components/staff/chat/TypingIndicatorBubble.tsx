@@ -100,9 +100,10 @@ export const TypingIndicatorBubble: React.FC<TypingIndicatorBubbleProps> = ({
         style={[
           styles.bubble,
           {
-            backgroundColor: isDark ? '#1a1a1a' : '#ffffff',
-            borderColor: isDark ? '#262626' : '#e2e8f0',
+            backgroundColor: isDark ? '#1a1a1a' : '#FFFFFF',
+            borderColor: isDark ? '#262626' : 'rgba(15, 23, 42, 0.04)',
           },
+          !isDark && styles.incomingShadow,
         ]}
       >
         {isGroup && label ? (
@@ -135,12 +136,19 @@ const styles = StyleSheet.create({
     width: 34,
   },
   bubble: {
-    borderRadius: 20,
-    borderBottomLeftRadius: 5,
+    borderRadius: 18,
+    borderBottomLeftRadius: 4,
     borderWidth: 1,
     paddingHorizontal: 14,
     paddingVertical: 11,
     alignSelf: 'flex-start',
+  },
+  incomingShadow: {
+    shadowColor: '#0f172a',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.06,
+    shadowRadius: 4,
+    elevation: 2,
   },
   senderLabel: {
     fontSize: 10,
