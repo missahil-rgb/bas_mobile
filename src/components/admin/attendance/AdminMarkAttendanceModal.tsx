@@ -49,6 +49,14 @@ const getCurrentTimeString = () => {
   return `${hours}:${minutes}`;
 };
 
+const getDepartmentLabel = (
+  dept: string | { id?: string; name?: string } | null | undefined,
+): string => {
+  if (!dept) return '';
+  if (typeof dept === 'string') return dept;
+  return typeof dept.name === 'string' ? dept.name : '';
+};
+
 export const AdminMarkAttendanceModal: React.FC<AdminMarkAttendanceModalProps> = ({
   isOpen,
   onClose,
@@ -100,7 +108,9 @@ export const AdminMarkAttendanceModal: React.FC<AdminMarkAttendanceModalProps> =
       (e) =>
         (e.name || '').toLowerCase().includes(q) ||
         (e.employeeId || '').toLowerCase().includes(q) ||
-        (e.department || '').toLowerCase().includes(q)
+        getDepartmentLabel(e.department as string | { id?: string; name?: string } | null | undefined)
+          .toLowerCase()
+          .includes(q)
     );
   }, [employees, employeeSearch]);
 
@@ -349,7 +359,7 @@ export const AdminMarkAttendanceModal: React.FC<AdminMarkAttendanceModalProps> =
                     ]}
                   >
                     {selectedEmployee
-                      ? `${selectedEmployee.name} (${selectedEmployee.employeeId || selectedEmployee.department || 'Staff'})`
+                      ? `${selectedEmployee.name} (${selectedEmployee.employeeId || getDepartmentLabel(selectedEmployee.department as string | { id?: string; name?: string } | null | undefined) || 'Staff'})`
                       : 'Choose employee from staff list...'}
                   </Text>
                 </View>
@@ -805,7 +815,7 @@ export const AdminMarkAttendanceModal: React.FC<AdminMarkAttendanceModalProps> =
                             { color: isDark ? '#a3a3a3' : '#64748b' },
                           ]}
                         >
-                          {emp.employeeId || 'ID N/A'} • {emp.department || 'General'}
+                          {emp.employeeId || 'ID N/A'} • {getDepartmentLabel(emp.department as string | { id?: string; name?: string } | null | undefined) || 'General'}
                         </Text>
                       </View>
                       {emp.id === employeeId && (
