@@ -28,22 +28,6 @@ export const AdminUsersHeaderCard: React.FC<AdminUsersHeaderCardProps> = ({ stat
         },
       ]}
     >
-      {/* Top Tag: Security & RBAC */}
-      <View style={styles.topRow}>
-        <View
-          style={[
-            styles.tagPill,
-            {
-              backgroundColor: isDark ? 'rgba(99, 102, 241, 0.12)' : '#eef2ff',
-              borderColor: isDark ? 'rgba(99, 102, 241, 0.3)' : '#c7d2fe',
-            },
-          ]}
-        >
-          <Feather name="shield" size={10} color="#6366f1" />
-          <Text style={styles.tagText}>SECURITY & RBAC</Text>
-        </View>
-      </View>
-
       {/* Main Title */}
       <Text style={[styles.mainTitle, { color: isDark ? '#ffffff' : '#0f172a' }]}>
         Users Management

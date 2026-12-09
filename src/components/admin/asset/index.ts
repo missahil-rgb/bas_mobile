@@ -3,6 +3,7 @@
 export * from './adminAssetService';
 export * from './AdminAssetHeaderCard';
 export * from './AdminAssetFilterBar';
+export * from './AdminAssetFiltersModal';
 export * from './AdminAssetCard';
 export * from './AdminAssetDetailModal';
 export * from './AdminAssetModal';

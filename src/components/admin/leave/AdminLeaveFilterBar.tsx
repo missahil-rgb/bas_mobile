@@ -25,6 +25,10 @@ export interface AdminLeaveFilterBarProps {
     APPROVED: number;
     REJECTED: number;
   };
+  activeFilterCount?: number;
+  onOpenFilters?: () => void;
+  onResetFilters?: () => void;
+  isFiltered?: boolean;
   onInteractionStart?: () => void;
   onInteractionEnd?: () => void;
 }
@@ -42,6 +46,10 @@ export const AdminLeaveFilterBar: React.FC<AdminLeaveFilterBarProps> = ({
   selectedStatus,
   onSelectStatus,
   statusCounts,
+  activeFilterCount = 0,
+  onOpenFilters,
+  onResetFilters,
+  isFiltered,
   onInteractionStart,
   onInteractionEnd,
 }) => {
@@ -93,6 +101,80 @@ export const AdminLeaveFilterBar: React.FC<AdminLeaveFilterBarProps> = ({
             </TouchableOpacity>
           )}
         </View>
+
+        {onOpenFilters && (
+          <TouchableOpacity
+            style={[
+              styles.filterBtn,
+              {
+                backgroundColor:
+                  activeFilterCount > 0
+                    ? isDark
+                      ? 'rgba(249, 115, 22, 0.16)'
+                      : '#fff7ed'
+                    : isDark
+                    ? '#141414'
+                    : '#ffffff',
+                borderColor:
+                  activeFilterCount > 0
+                    ? Brand.orange
+                    : isDark
+                    ? '#262626'
+                    : '#e2e8f0',
+              },
+            ]}
+            onPress={() => {
+              hapticFeedback.selection();
+              onOpenFilters();
+            }}
+            activeOpacity={0.78}
+          >
+            <Feather
+              name="sliders"
+              size={15}
+              color={
+                activeFilterCount > 0
+                  ? Brand.orange
+                  : isDark
+                  ? '#d4d4d4'
+                  : '#475569'
+              }
+            />
+            {activeFilterCount > 0 && (
+              <View style={styles.filterBadge}>
+                <Text style={styles.filterBadgeText}>{activeFilterCount}</Text>
+              </View>
+            )}
+          </TouchableOpacity>
+        )}
+
+        {onResetFilters &&
+          Boolean(
+            isFiltered ||
+              activeFilterCount > 0 ||
+              Boolean(searchTerm.trim()) ||
+              selectedStatus !== 'ALL'
+          ) ? (
+          <TouchableOpacity
+            style={[
+              styles.resetBtn,
+              {
+                backgroundColor: isDark
+                  ? 'rgba(249, 115, 22, 0.16)'
+                  : '#fff7ed',
+                borderColor: Brand.orange,
+              },
+            ]}
+            onPress={() => {
+              hapticFeedback.medium();
+              onResetFilters();
+            }}
+            activeOpacity={0.75}
+            accessibilityLabel="Reset all filters"
+          >
+            <Feather name="rotate-ccw" size={14} color={Brand.orange} />
+          </TouchableOpacity>
+        ) : null}
       </View>
 
       {/* Horizontal Status Chips */}
@@ -221,6 +303,40 @@ const styles = StyleSheet.create({
     flex: 1,
     fontSize: 13,
     paddingVertical: 0,
+  },
+  filterBtn: {
+    width: 38,
+    height: 38,
+    borderRadius: 12,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    position: 'relative',
+  },
+  filterBadge: {
+    position: 'absolute',
+    top: -4,
+    right: -4,
+    minWidth: 16,
+    height: 16,
+    borderRadius: 8,
+    backgroundColor: Brand.orange,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 3,
+  },
+  filterBadgeText: {
+    fontSize: 9.5,
+    fontWeight: '800',
+    color: '#ffffff',
+  },
+  resetBtn: {
+    width: 38,
+    height: 38,
+    borderRadius: 12,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   chipsScroll: {
     flexDirection: 'row',

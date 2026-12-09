@@ -26,21 +26,8 @@ export const AdminAppointmentHeaderCard: React.FC<AdminAppointmentHeaderCardProp
         },
       ]}
     >
-      {/* Top Tag & Hint Row matching Users, Office Docs & Department */}
-      <View style={styles.topRow}>
-        <View
-          style={[
-            styles.tagPill,
-            {
-              backgroundColor: isDark ? 'rgba(99, 102, 241, 0.12)' : '#eef2ff',
-              borderColor: isDark ? 'rgba(99, 102, 241, 0.3)' : '#c7d2fe',
-            },
-          ]}
-        >
-          <Feather name="calendar" size={10} color="#6366f1" />
-          <Text style={styles.tagText}>CALENDAR & CONSULTATIONS</Text>
-        </View>
-
+      {/* Hint Row */}
+      <View style={[styles.topRow, { justifyContent: 'flex-end' }]}>
         <View style={styles.hintBox}>
           <Feather name="clock" size={11} color={Brand.orange} />
           <Text style={styles.hintText}>{stats.today} Today</Text>

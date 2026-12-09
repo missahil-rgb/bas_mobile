@@ -55,31 +55,6 @@ export const AdminDelegationHeaderCard: React.FC<AdminDelegationHeaderCardProps>
         },
       ]}
     >
-      {/* Top Tag & Summary */}
-      <View style={styles.topRow}>
-        <View
-          style={[
-            styles.tagPill,
-            {
-              backgroundColor: isDark
-                ? 'rgba(139, 92, 246, 0.14)'
-                : '#f5f3ff',
-              borderColor: isDark
-                ? 'rgba(139, 92, 246, 0.35)'
-                : '#ddd6fe',
-            },
-          ]}
-        >
-          <Feather name="share-2" size={11} color="#7c3aed" />
-          <Text style={styles.tagText}>OPERATIONS • DELEGATION</Text>
-        </View>
-
-        <View style={styles.hintRow}>
-          <Feather name="layers" size={12} color={Brand.orange} />
-          <Text style={styles.hintText}>{totalTasks} Tasks</Text>
-        </View>
-      </View>
-
       {/* Main Title + Scope Pill Toggle */}
       <View style={styles.titleRow}>
         <Text
@@ -325,37 +300,6 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.04,
     shadowRadius: 8,
     elevation: 2,
-  },
-  topRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: 8,
-  },
-  tagPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    paddingHorizontal: 9,
-    paddingVertical: 4,
-    borderRadius: 99,
-    borderWidth: 1,
-  },
-  tagText: {
-    fontSize: 10,
-    fontWeight: '800',
-    color: '#7c3aed',
-    letterSpacing: 0.4,
-  },
-  hintRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-  },
-  hintText: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: Brand.orange,
   },
   titleRow: {
     flexDirection: 'row',

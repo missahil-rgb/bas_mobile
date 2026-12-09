@@ -112,9 +112,8 @@ export const AdminSalaryStructureDetailModal: React.FC<
               transform: [{ translateY }],
             },
           ]}
-          {...panResponder.panHandlers}
         >
-          <View style={styles.grabberWrapper}>
+          <View style={styles.grabberWrapper} {...panResponder.panHandlers}>
             <View
               style={[
                 styles.grabber,
@@ -486,8 +485,8 @@ export const AdminSalaryStructureDetailModal: React.FC<
               <TouchableOpacity
                 style={[styles.editActionBtn, { backgroundColor: Brand.orange }]}
                 onPress={() => {
-                  closeWithAnimation();
-                  onEdit(structure);
+                  onClose();
+                  setTimeout(() => onEdit(structure), 80);
                 }}
               >
                 <Feather name="edit-3" size={14} color="#ffffff" />

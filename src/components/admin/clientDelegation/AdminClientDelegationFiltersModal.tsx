@@ -14,7 +14,7 @@ import {
 import { Feather } from '@expo/vector-icons';
 import { useTheme } from '../../../hooks/useTheme';
 import { Brand } from '../../../constants/theme';
-import { Calendar } from '../../common/Calendar';
+import { DateRangeCalendar, DateRange } from '../../common/DateRangeCalendar';
 import { ConsumerSheet } from '../../../services/consumerDelegationService';
 import { hapticFeedback } from '../../../utils/haptics';
 import { formatDateShort, toYmdDate } from './adminClientDelegationHelpers';
@@ -26,6 +26,7 @@ interface AssignorOption {
 
 interface AdminClientDelegationFiltersModalProps {
   visible: boolean;
+  statusFilter: string;
   priorityFilter: string;
   assignorFilter: string;
   sheetFilter: string;
@@ -35,6 +36,7 @@ interface AdminClientDelegationFiltersModalProps {
   sheets: ConsumerSheet[];
   onClose: () => void;
   onApply: (filters: {
+    status: string;
     priority: string;
     assignorId: string;
     sheetId: string;
@@ -44,12 +46,22 @@ interface AdminClientDelegationFiltersModalProps {
   onReset: () => void;
 }
 
+const STATUS_ITEMS = [
+  { key: 'ALL', label: 'All Status' },
+  { key: 'PENDING', label: 'Pending' },
+  { key: 'IN_PROGRESS', label: 'In Progress' },
+  { key: 'SUBMITTED', label: 'Submitted' },
+  { key: 'COMPLETED', label: 'Completed' },
+  { key: 'RETURNED', label: 'Returned' },
+];
+
 const PRIORITIES = ['ALL', 'LOW', 'MEDIUM', 'HIGH', 'CRITICAL'];
 
 export const AdminClientDelegationFiltersModal: React.FC<
   AdminClientDelegationFiltersModalProps
 > = ({
   visible,
+  statusFilter,
   priorityFilter,
   assignorFilter,
   sheetFilter,
@@ -62,27 +74,55 @@ export const AdminClientDelegationFiltersModal: React.FC<
   onReset,
 }) => {
   const { isDark } = useTheme();
+  const [status, setStatus] = useState(statusFilter);
   const [priority, setPriority] = useState(priorityFilter);
   const [assignorId, setAssignorId] = useState(assignorFilter);
   const [sheetId, setSheetId] = useState(sheetFilter);
   const [fromYmd, setFromYmd] = useState(dueDateFrom);
   const [toYmd, setToYmd] = useState(dueDateTo);
+  const [calendarOpen, setCalendarOpen] = useState(false);
 
-  const [pickerType, setPickerType] = useState<
-    'ASSIGNOR' | 'SHEET' | 'DATE_FROM' | 'DATE_TO' | null
-  >(null);
+  const [pickerType, setPickerType] = useState<'ASSIGNOR' | 'SHEET' | null>(
+    null
+  );
   const [pickerSearch, setPickerSearch] = useState('');
 
   useEffect(() => {
     if (!visible) return;
+    setStatus(statusFilter);
     setPriority(priorityFilter);
     setAssignorId(assignorFilter);
     setSheetId(sheetFilter);
     setFromYmd(dueDateFrom);
     setToYmd(dueDateTo);
+    setCalendarOpen(false);
     setPickerType(null);
     setPickerSearch('');
-  }, [visible, priorityFilter, assignorFilter, sheetFilter, dueDateFrom, dueDateTo]);
+  }, [
+    visible,
+    statusFilter,
+    priorityFilter,
+    assignorFilter,
+    sheetFilter,
+    dueDateFrom,
+    dueDateTo,
+  ]);
+
+  const applyDatePreset = (days: number | null) => {
+    hapticFeedback.selection();
+    if (days === null) {
+      setFromYmd('');
+      setToYmd('');
+      return;
+    }
+    const end = new Date();
+    const start = new Date();
+    if (days > 0) {
+      start.setDate(start.getDate() - days);
+    }
+    setFromYmd(toYmdDate(start));
+    setToYmd(toYmdDate(end));
+  };
 
   const selectedAssignor = useMemo(
     () => assignors.find((a) => a.id === assignorId),
@@ -218,11 +258,65 @@ export const AdminClientDelegationFiltersModal: React.FC<
             contentContainerStyle={styles.content}
             showsVerticalScrollIndicator={false}
           >
-            {/* Priority Filter */}
+            {/* Status Filter */}
             <Text
               style={[
                 styles.sectionLabel,
                 { color: isDark ? '#a3a3a3' : '#64748b' },
+              ]}
+            >
+              STATUS
+            </Text>
+            <View style={styles.chipsWrap}>
+              {STATUS_ITEMS.map((st) => {
+                const active = status === st.key;
+                return (
+                  <TouchableOpacity
+                    key={st.key}
+                    style={[
+                      styles.chip,
+                      {
+                        backgroundColor: active
+                          ? Brand.orange
+                          : isDark
+                            ? '#1a1a1a'
+                            : '#f8fafc',
+                        borderColor: active
+                          ? Brand.orange
+                          : isDark
+                            ? '#262626'
+                            : '#e2e8f0',
+                      },
+                    ]}
+                    onPress={() => {
+                      hapticFeedback.selection();
+                      setStatus(st.key);
+                    }}
+                  >
+                    <Text
+                      style={[
+                        styles.chipText,
+                        {
+                          color: active
+                            ? '#ffffff'
+                            : isDark
+                              ? '#d4d4d4'
+                              : '#475569',
+                        },
+                      ]}
+                    >
+                      {st.label}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+
+            {/* Priority Filter */}
+            <Text
+              style={[
+                styles.sectionLabel,
+                { color: isDark ? '#a3a3a3' : '#64748b', marginTop: 18 },
               ]}
             >
               PRIORITY
@@ -356,7 +450,7 @@ export const AdminClientDelegationFiltersModal: React.FC<
               />
             </TouchableOpacity>
 
-            {/* Due Date Range Filter matching portal DateRangeFilter */}
+            {/* Date Range Filter */}
             <View style={styles.dueHeaderRow}>
               <Text
                 style={[
@@ -364,9 +458,9 @@ export const AdminClientDelegationFiltersModal: React.FC<
                   { color: isDark ? '#a3a3a3' : '#64748b', marginTop: 18 },
                 ]}
               >
-                FILTER BY DUE DATE
+                DATE RANGE
               </Text>
-              {(fromYmd || toYmd) && (
+              {(fromYmd || toYmd) ? (
                 <TouchableOpacity
                   onPress={() => {
                     hapticFeedback.selection();
@@ -376,71 +470,84 @@ export const AdminClientDelegationFiltersModal: React.FC<
                 >
                   <Text style={styles.clearDateText}>Clear Dates</Text>
                 </TouchableOpacity>
-              )}
+              ) : null}
             </View>
-            <View style={styles.dateRangeRow}>
-              <TouchableOpacity
+            <View style={styles.presetsRow}>
+              {[
+                { label: 'All Time', days: null },
+                { label: 'Today', days: 0 },
+                { label: 'Last 7d', days: 7 },
+                { label: 'Last 30d', days: 30 },
+              ].map((preset) => (
+                <TouchableOpacity
+                  key={preset.label}
+                  style={[
+                    styles.presetBtn,
+                    {
+                      backgroundColor: isDark ? '#1a1a1a' : '#f1f5f9',
+                      borderColor: isDark ? '#262626' : '#e2e8f0',
+                    },
+                  ]}
+                  onPress={() => applyDatePreset(preset.days)}
+                >
+                  <Text
+                    style={[
+                      styles.presetText,
+                      { color: isDark ? '#e5e5e5' : '#334155' },
+                    ]}
+                  >
+                    {preset.label}
+                  </Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+            <TouchableOpacity
+              style={[
+                styles.selectorRow,
+                {
+                  backgroundColor: isDark ? '#1a1a1a' : '#f8fafc',
+                  borderColor:
+                    fromYmd || toYmd
+                      ? Brand.orange
+                      : isDark
+                        ? '#262626'
+                        : '#e2e8f0',
+                },
+              ]}
+              onPress={() => {
+                hapticFeedback.selection();
+                setCalendarOpen(true);
+              }}
+            >
+              <Feather name="calendar" size={15} color={Brand.orange} />
+              <Text
                 style={[
-                  styles.dateBox,
+                  styles.selectorText,
                   {
-                    backgroundColor: isDark ? '#1a1a1a' : '#f8fafc',
-                    borderColor: isDark ? '#262626' : '#e2e8f0',
+                    color:
+                      fromYmd || toYmd
+                        ? isDark
+                          ? '#ffffff'
+                          : '#0f172a'
+                        : isDark
+                          ? '#737373'
+                          : '#94a3b8',
                   },
                 ]}
-                onPress={() => setPickerType('DATE_FROM')}
+                numberOfLines={1}
               >
-                <Feather name="calendar" size={14} color={Brand.orange} />
-                <View style={{ flex: 1 }}>
-                  <Text
-                    style={[
-                      styles.dateSmallLabel,
-                      { color: isDark ? '#737373' : '#94a3b8' },
-                    ]}
-                  >
-                    From
-                  </Text>
-                  <Text
-                    style={[
-                      styles.dateValue,
-                      { color: isDark ? '#ffffff' : '#0f172a' },
-                    ]}
-                  >
-                    {fromYmd ? formatDateShort(fromYmd) : 'Any'}
-                  </Text>
-                </View>
-              </TouchableOpacity>
-
-              <TouchableOpacity
-                style={[
-                  styles.dateBox,
-                  {
-                    backgroundColor: isDark ? '#1a1a1a' : '#f8fafc',
-                    borderColor: isDark ? '#262626' : '#e2e8f0',
-                  },
-                ]}
-                onPress={() => setPickerType('DATE_TO')}
-              >
-                <Feather name="calendar" size={14} color={Brand.orange} />
-                <View style={{ flex: 1 }}>
-                  <Text
-                    style={[
-                      styles.dateSmallLabel,
-                      { color: isDark ? '#737373' : '#94a3b8' },
-                    ]}
-                  >
-                    To
-                  </Text>
-                  <Text
-                    style={[
-                      styles.dateValue,
-                      { color: isDark ? '#ffffff' : '#0f172a' },
-                    ]}
-                  >
-                    {toYmd ? formatDateShort(toYmd) : 'Any'}
-                  </Text>
-                </View>
-              </TouchableOpacity>
-            </View>
+                {fromYmd || toYmd
+                  ? `${fromYmd ? formatDateShort(fromYmd) : 'Any'} → ${
+                      toYmd ? formatDateShort(toYmd) : 'Any'
+                    }`
+                  : 'Select date range...'}
+              </Text>
+              <Feather
+                name="chevron-right"
+                size={16}
+                color={isDark ? '#737373' : '#94a3b8'}
+              />
+            </TouchableOpacity>
           </ScrollView>
 
           <View
@@ -475,6 +582,7 @@ export const AdminClientDelegationFiltersModal: React.FC<
               onPress={() => {
                 hapticFeedback.selection();
                 onApply({
+                  status,
                   priority,
                   assignorId,
                   sheetId,
@@ -523,40 +631,12 @@ export const AdminClientDelegationFiltersModal: React.FC<
                 >
                   {pickerType === 'SHEET'
                     ? 'Select Template'
-                    : pickerType === 'ASSIGNOR'
-                      ? 'Select Creator'
-                      : pickerType === 'DATE_FROM'
-                        ? 'Due Date From'
-                        : 'Due Date To'}
+                    : 'Select Creator'}
                 </Text>
                 <View style={{ width: 34 }} />
               </View>
 
-              {pickerType === 'DATE_FROM' || pickerType === 'DATE_TO' ? (
-                <ScrollView contentContainerStyle={{ padding: 16 }}>
-                  <Calendar
-                    selectedDate={
-                      (pickerType === 'DATE_FROM' ? fromYmd : toYmd) ||
-                      toYmdDate()
-                    }
-                    minDate={
-                      pickerType === 'DATE_TO' && fromYmd ? fromYmd : undefined
-                    }
-                    onSelectDate={(ymd) => {
-                      hapticFeedback.selection();
-                      if (pickerType === 'DATE_FROM') {
-                        setFromYmd(ymd);
-                        if (!toYmd || toYmd < ymd) setToYmd(ymd);
-                      } else {
-                        setToYmd(ymd);
-                        if (!fromYmd || fromYmd > ymd) setFromYmd(ymd);
-                      }
-                      setPickerType(null);
-                    }}
-                  />
-                </ScrollView>
-              ) : (
-                <>
+              <>
                   <View style={styles.pickerSearchWrap}>
                     <View
                       style={[
@@ -673,11 +753,22 @@ export const AdminClientDelegationFiltersModal: React.FC<
                     }}
                   />
                 </>
-              )}
             </View>
           ) : null}
         </View>
       </View>
+
+      <DateRangeCalendar
+        visible={calendarOpen}
+        onClose={() => setCalendarOpen(false)}
+        startDate={fromYmd}
+        endDate={toYmd}
+        title="Filter by Date Range"
+        onApply={(range: DateRange) => {
+          setFromYmd(range.startDate);
+          setToYmd(range.endDate);
+        }}
+      />
     </Modal>
   );
 };
@@ -699,9 +790,25 @@ const styles = StyleSheet.create({
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
     borderTopWidth: 1,
-    minHeight: 460,
-    maxHeight: '88%',
+    height: '86%',
+    maxHeight: '90%',
     overflow: 'hidden',
+  },
+  presetsRow: {
+    flexDirection: 'row',
+    gap: 8,
+    marginBottom: 10,
+  },
+  presetBtn: {
+    flex: 1,
+    paddingVertical: 8,
+    borderRadius: 10,
+    borderWidth: 1,
+    alignItems: 'center',
+  },
+  presetText: {
+    fontSize: 11,
+    fontWeight: '700',
   },
   handleWrapper: {
     alignItems: 'center',

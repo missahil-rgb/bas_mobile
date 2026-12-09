@@ -9,6 +9,7 @@ import {
   TouchableOpacity,
   TextInput,
   ScrollView,
+  FlatList,
   Switch,
   ActivityIndicator,
   Alert,
@@ -16,6 +17,7 @@ import {
 import { Feather } from '@expo/vector-icons';
 import { useTheme } from '../../../hooks/useTheme';
 import { Brand } from '../../../constants/theme';
+import { AdaptiveKeyboardAvoidingView } from '../../common';
 import {
   DelegationEmployeeRef,
   DelegationField,
@@ -61,6 +63,7 @@ export const AdminDelegationSheetModal: React.FC<AdminDelegationSheetModalProps>
   const [fields, setFields] = useState<EditableField[]>([]);
   const [allowedIds, setAllowedIds] = useState<string[]>([]);
   const [empSearch, setEmpSearch] = useState('');
+  const [showStaffPicker, setShowStaffPicker] = useState(false);
   const [saving, setSaving] = useState(false);
 
   const availableTypes = useMemo(() => {
@@ -77,6 +80,7 @@ export const AdminDelegationSheetModal: React.FC<AdminDelegationSheetModalProps>
   useEffect(() => {
     if (!visible) return;
     setEmpSearch('');
+    setShowStaffPicker(false);
     if (initialData) {
       setName(initialData.name || '');
       setDescription(initialData.description || '');
@@ -196,12 +200,29 @@ export const AdminDelegationSheetModal: React.FC<AdminDelegationSheetModalProps>
   };
 
   return (
-    <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
-      <View style={styles.backdrop}>
+    <Modal
+      visible={visible}
+      animationType="slide"
+      transparent
+      onRequestClose={() => {
+        if (showStaffPicker) {
+          setShowStaffPicker(false);
+        } else {
+          onClose();
+        }
+      }}
+      statusBarTranslucent
+    >
+      <AdaptiveKeyboardAvoidingView style={styles.backdrop}>
         <View
           style={[
             styles.sheet,
-            { backgroundColor: theme.card, borderColor: theme.cardBorder },
+            {
+              backgroundColor: theme.card,
+              borderColor: theme.cardBorder,
+              height: showStaffPicker ? '90%' : undefined,
+              overflow: 'hidden',
+            },
           ]}
         >
           <View style={[styles.header, { borderBottomColor: theme.border }]}>
@@ -359,7 +380,7 @@ export const AdminDelegationSheetModal: React.FC<AdminDelegationSheetModalProps>
               <Text style={styles.addBtnText}>Add Custom Field</Text>
             </TouchableOpacity>
 
-            {/* Authorized Staff Section */}
+            {/* Authorized Staff Section (Work Memos-style list trigger) */}
             <View style={styles.staffHeader}>
               <Text style={[styles.label, { color: theme.textSecondary, marginTop: 14 }]}>
                 AUTHORIZED STAFF (OPTIONAL)
@@ -368,52 +389,42 @@ export const AdminDelegationSheetModal: React.FC<AdminDelegationSheetModalProps>
                 {allowedIds.length} Selected
               </Text>
             </View>
-            <TextInput
+
+            <TouchableOpacity
               style={[
-                styles.input,
+                styles.pickerTrigger,
                 {
                   backgroundColor: theme.cardAlt,
-                  borderColor: theme.border,
-                  color: theme.text,
+                  borderColor: allowedIds.length > 0 ? Brand.orange : theme.border,
                 },
               ]}
-              placeholder="Search staff..."
-              placeholderTextColor={theme.textMuted}
-              value={empSearch}
-              onChangeText={setEmpSearch}
-            />
-
-            <View
-              style={[
-                styles.staffBox,
-                { backgroundColor: theme.cardAlt, borderColor: theme.border },
-              ]}
+              onPress={() => {
+                hapticFeedback.selection();
+                setEmpSearch('');
+                setShowStaffPicker(true);
+              }}
+              activeOpacity={0.75}
             >
-              {filteredEmployees.map((emp) => {
-                const selected = allowedIds.includes(String(emp.id));
-                return (
-                  <TouchableOpacity
-                    key={emp.id}
-                    style={[
-                      styles.staffRow,
-                      selected && {
-                        backgroundColor: isDark
-                          ? 'rgba(249,115,22,0.16)'
-                          : '#fff7ed',
-                      },
-                    ]}
-                    onPress={() => toggleEmp(String(emp.id))}
-                  >
-                    <Text style={[styles.staffName, { color: theme.text }]}>
-                      {getEmployeeDisplayName(emp)}
-                    </Text>
-                    {selected ? (
-                      <Feather name="check" size={15} color={Brand.orange} />
-                    ) : null}
-                  </TouchableOpacity>
-                );
-              })}
-            </View>
+              <View style={styles.pickerTriggerLeft}>
+                <Feather
+                  name="users"
+                  size={15}
+                  color={allowedIds.length > 0 ? Brand.orange : theme.textSecondary}
+                />
+                <Text
+                  style={[
+                    styles.pickerTriggerText,
+                    { color: allowedIds.length > 0 ? theme.text : theme.textMuted },
+                  ]}
+                  numberOfLines={1}
+                >
+                  {allowedIds.length > 0
+                    ? `${allowedIds.length} Employee(s) Selected`
+                    : 'All Active Employees (Tap to select)'}
+                </Text>
+              </View>
+              <Feather name="chevron-right" size={16} color={theme.textSecondary} />
+            </TouchableOpacity>
           </ScrollView>
 
           <View style={[styles.footer, { borderTopColor: theme.border }]}>
@@ -460,8 +471,163 @@ export const AdminDelegationSheetModal: React.FC<AdminDelegationSheetModalProps>
               </TouchableOpacity>
             </View>
           </View>
+
+          {/* In-modal Searchable Authorized Staff List Overlay */}
+          {showStaffPicker ? (
+            <View
+              style={[
+                styles.pickerOverlay,
+                { backgroundColor: isDark ? '#0f0f0f' : '#ffffff' },
+              ]}
+            >
+              <View
+                style={[
+                  styles.pickerHeader,
+                  { borderBottomColor: isDark ? '#262626' : '#e2e8f0' },
+                ]}
+              >
+                <TouchableOpacity
+                  onPress={() => setShowStaffPicker(false)}
+                  style={[
+                    styles.pickerBackBtn,
+                    { backgroundColor: isDark ? '#1a1a1a' : '#f1f5f9' },
+                  ]}
+                >
+                  <Feather
+                    name="arrow-left"
+                    size={17}
+                    color={isDark ? '#e5e5e5' : '#334155'}
+                  />
+                </TouchableOpacity>
+                <Text
+                  style={[
+                    styles.pickerTitle,
+                    { color: isDark ? '#ffffff' : '#0f172a' },
+                  ]}
+                >
+                  Select Authorized Staff
+                </Text>
+              </View>
+
+              <View style={styles.pickerSearchWrap}>
+                <View
+                  style={[
+                    styles.pickerSearchBox,
+                    {
+                      backgroundColor: isDark ? '#1a1a1a' : '#f8fafc',
+                      borderColor: isDark ? '#262626' : '#e2e8f0',
+                    },
+                  ]}
+                >
+                  <Feather
+                    name="search"
+                    size={15}
+                    color={isDark ? '#737373' : '#94a3b8'}
+                  />
+                  <TextInput
+                    value={empSearch}
+                    onChangeText={setEmpSearch}
+                    placeholder="Search staff..."
+                    placeholderTextColor={isDark ? '#525252' : '#94a3b8'}
+                    style={[
+                      styles.pickerSearchInput,
+                      { color: isDark ? '#ffffff' : '#0f172a' },
+                    ]}
+                  />
+                  {empSearch ? (
+                    <TouchableOpacity onPress={() => setEmpSearch('')}>
+                      <Feather
+                        name="x"
+                        size={15}
+                        color={isDark ? '#737373' : '#64748b'}
+                      />
+                    </TouchableOpacity>
+                  ) : null}
+                </View>
+              </View>
+
+              <FlatList
+                data={filteredEmployees}
+                keyExtractor={(item) => String(item.id)}
+                keyboardShouldPersistTaps="handled"
+                renderItem={({ item: emp }) => {
+                  const selected = allowedIds.includes(String(emp.id));
+                  return (
+                    <TouchableOpacity
+                      style={[
+                        styles.pickerOptionRow,
+                        { borderBottomColor: isDark ? '#1f1f1f' : '#f1f5f9' },
+                      ]}
+                      onPress={() => toggleEmp(String(emp.id))}
+                    >
+                      <View style={styles.pickerOptionCol}>
+                        <Text
+                          style={[
+                            styles.pickerOptionLabel,
+                            {
+                              color: selected
+                                ? Brand.orange
+                                : isDark
+                                ? '#f5f5f5'
+                                : '#0f172a',
+                            },
+                          ]}
+                        >
+                          {getEmployeeDisplayName(emp)}
+                        </Text>
+                        {emp.designation ? (
+                          <Text
+                            style={[
+                              styles.pickerOptionSub,
+                              { color: isDark ? '#a3a3a3' : '#64748b' },
+                            ]}
+                          >
+                            {emp.designation}
+                          </Text>
+                        ) : null}
+                      </View>
+                      {selected && (
+                        <Feather name="check" size={16} color={Brand.orange} />
+                      )}
+                    </TouchableOpacity>
+                  );
+                }}
+                ListEmptyComponent={
+                  <View style={styles.pickerEmpty}>
+                    <Text
+                      style={[
+                        styles.pickerEmptyText,
+                        { color: isDark ? '#737373' : '#64748b' },
+                      ]}
+                    >
+                      No employees found.
+                    </Text>
+                  </View>
+                }
+              />
+
+              <View
+                style={[
+                  styles.pickerFooter,
+                  {
+                    backgroundColor: isDark ? '#0f0f0f' : '#ffffff',
+                    borderTopColor: isDark ? '#262626' : '#e2e8f0',
+                  },
+                ]}
+              >
+                <TouchableOpacity
+                  style={styles.pickerDoneBtn}
+                  onPress={() => setShowStaffPicker(false)}
+                >
+                  <Text style={styles.pickerDoneBtnText}>
+                    Done ({allowedIds.length} Selected)
+                  </Text>
+                </TouchableOpacity>
+              </View>
+            </View>
+          ) : null}
         </View>
-      </View>
+      </AdaptiveKeyboardAvoidingView>
     </Modal>
   );
 };
@@ -634,6 +800,117 @@ const styles = StyleSheet.create({
   },
   saveText: {
     fontSize: 13,
+    fontWeight: '800',
+    color: '#ffffff',
+  },
+  pickerTrigger: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    height: 44,
+    borderRadius: 12,
+    borderWidth: 1,
+    paddingHorizontal: 12,
+  },
+  pickerTriggerLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    flex: 1,
+  },
+  pickerTriggerText: {
+    fontSize: 13.5,
+    fontWeight: '600',
+    flex: 1,
+  },
+  pickerOverlay: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    zIndex: 50,
+  },
+  pickerHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingHorizontal: 16,
+    paddingTop: 18,
+    paddingBottom: 12,
+    borderBottomWidth: 1,
+  },
+  pickerBackBtn: {
+    width: 34,
+    height: 34,
+    borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  pickerTitle: {
+    fontSize: 16,
+    fontWeight: '800',
+  },
+  pickerSearchWrap: {
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+  },
+  pickerSearchBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    borderWidth: 1,
+    borderRadius: 11,
+    height: 42,
+    paddingHorizontal: 12,
+  },
+  pickerSearchInput: {
+    flex: 1,
+    fontSize: 13.5,
+    fontWeight: '500',
+  },
+  pickerOptionRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 18,
+    paddingVertical: 12,
+    borderBottomWidth: 1,
+  },
+  pickerOptionCol: {
+    flex: 1,
+  },
+  pickerOptionLabel: {
+    fontSize: 14,
+    fontWeight: '600',
+  },
+  pickerOptionSub: {
+    fontSize: 11.5,
+    fontWeight: '500',
+    marginTop: 2,
+  },
+  pickerEmpty: {
+    padding: 30,
+    alignItems: 'center',
+  },
+  pickerEmptyText: {
+    fontSize: 13,
+    fontWeight: '500',
+  },
+  pickerFooter: {
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    borderTopWidth: 1,
+  },
+  pickerDoneBtn: {
+    height: 44,
+    borderRadius: 12,
+    backgroundColor: Brand.orange,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  pickerDoneBtnText: {
+    fontSize: 14,
     fontWeight: '800',
     color: '#ffffff',
   },

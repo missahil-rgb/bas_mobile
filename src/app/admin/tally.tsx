@@ -400,23 +400,7 @@ export default function AdminTallyScreen() {
           </Text>
         </View>
 
-        <TouchableOpacity
-          style={[
-            styles.navRightBtn,
-            { backgroundColor: isDark ? '#1a1a1a' : '#f1f5f9' },
-          ]}
-          onPress={() => {
-            hapticFeedback.selection();
-            loadData(true);
-          }}
-          hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-        >
-          <Feather
-            name="refresh-cw"
-            size={16}
-            color={isDark ? '#d4d4d4' : '#475569'}
-          />
-        </TouchableOpacity>
+        <View style={styles.navRightBtn} />
       </View>
 
       {/* Main Content */}

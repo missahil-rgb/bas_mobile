@@ -9,11 +9,14 @@ import {
   TouchableOpacity,
   TextInput,
   ScrollView,
+  FlatList,
   Switch,
   ActivityIndicator,
+  Animated,
 } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { useTheme } from '../../../hooks/useTheme';
+import { useBottomSheetDismiss } from '../../../hooks/useBottomSheetDismiss';
 import { Brand } from '../../../constants/theme';
 import { Calendar } from '../../common/Calendar';
 import {
@@ -75,11 +78,23 @@ export const AdminDelegationFormModal: React.FC<AdminDelegationFormModalProps> =
   const { theme, isDark } = useTheme();
   const isEditing = Boolean(initialData?.id);
 
+  const {
+    translateY,
+    panResponder,
+    closeWithAnimation,
+    handleBackdropPress,
+    handleScroll,
+    handleScrollEndDrag,
+  } = useBottomSheetDismiss({ visible, onClose });
+
   const [step, setStep] = useState<1 | 2>(1);
   const [saving, setSaving] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [dateTarget, setDateTarget] = useState<'start' | 'due' | null>(null);
   const [empSearch, setEmpSearch] = useState('');
+  const [empPickerKind, setEmpPickerKind] = useState<
+    'assignee' | 'verifier' | null
+  >(null);
 
   // Form states matching bas_frontend DelegationModal 1:1
   const [selectedSheetId, setSelectedSheetId] = useState('');
@@ -118,6 +133,7 @@ export const AdminDelegationFormModal: React.FC<AdminDelegationFormModalProps> =
   useEffect(() => {
     if (!visible) return;
     setStep(1);
+    setEmpPickerKind(null);
     setErrorMsg(null);
     setDateTarget(null);
     setEmpSearch('');
@@ -318,6 +334,7 @@ export const AdminDelegationFormModal: React.FC<AdminDelegationFormModalProps> =
     setErrorMsg(null);
     if (!title.trim()) {
       setStep(1);
+    setEmpPickerKind(null);
       setErrorMsg('Task Title is required.');
       return;
     }
@@ -373,7 +390,7 @@ export const AdminDelegationFormModal: React.FC<AdminDelegationFormModalProps> =
     setSaving(true);
     try {
       await onSubmit(payload);
-      onClose();
+      closeWithAnimation();
     } catch (err: any) {
       setErrorMsg(err?.message || 'Failed to save delegation.');
     } finally {
@@ -386,14 +403,43 @@ export const AdminDelegationFormModal: React.FC<AdminDelegationFormModalProps> =
     : ['LOW', 'MEDIUM', 'HIGH', 'CRITICAL'];
 
   return (
-    <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
-      <View style={styles.backdrop}>
-        <View
+    <Modal
+      visible={visible}
+      animationType="fade"
+      transparent
+      statusBarTranslucent
+      onRequestClose={() => {
+        if (empPickerKind) {
+          setEmpPickerKind(null);
+        } else {
+          closeWithAnimation();
+        }
+      }}
+    >
+      <View style={styles.overlay}>
+        <TouchableOpacity
+          style={styles.backdrop}
+          activeOpacity={1}
+          onPress={handleBackdropPress}
+        />
+        <Animated.View
           style={[
             styles.sheet,
-            { backgroundColor: theme.card, borderColor: theme.cardBorder },
+            {
+              backgroundColor: theme.card,
+              borderColor: theme.cardBorder,
+              transform: [{ translateY }],
+            },
           ]}
         >
+          <View {...panResponder.panHandlers} style={styles.handleZone}>
+            <View
+              style={[
+                styles.handleBar,
+                { backgroundColor: isDark ? '#333333' : '#cbd5e1' },
+              ]}
+            />
+          </View>
           {/* Header */}
           <View style={[styles.header, { borderBottomColor: theme.border }]}>
             <View>
@@ -405,7 +451,7 @@ export const AdminDelegationFormModal: React.FC<AdminDelegationFormModalProps> =
                 {step === 1 ? 'Details, Schedule & Sub-tasks' : 'Assign Staff & Verification'}
               </Text>
             </View>
-            <TouchableOpacity onPress={onClose} style={styles.closeBtn}>
+            <TouchableOpacity onPress={closeWithAnimation} style={styles.closeBtn}>
               <Feather name="x" size={20} color={theme.textSecondary} />
             </TouchableOpacity>
           </View>
@@ -446,7 +492,13 @@ export const AdminDelegationFormModal: React.FC<AdminDelegationFormModalProps> =
             </TouchableOpacity>
           </View>
 
-          <ScrollView contentContainerStyle={{ padding: 18, paddingBottom: 28 }}>
+          <ScrollView
+            onScroll={handleScroll}
+            onScrollEndDrag={handleScrollEndDrag}
+            scrollEventThrottle={16}
+            keyboardShouldPersistTaps="handled"
+            contentContainerStyle={{ padding: 18, paddingBottom: 28 }}
+          >
             {errorMsg ? (
               <View
                 style={[
@@ -848,69 +900,68 @@ export const AdminDelegationFormModal: React.FC<AdminDelegationFormModalProps> =
                   </View>
                 ) : null}
 
-                <TextInput
-                  style={[
-                    styles.input,
-                    {
-                      backgroundColor: theme.cardAlt,
-                      borderColor: theme.border,
-                      color: theme.text,
-                    },
-                  ]}
-                  placeholder="Search employees..."
-                  placeholderTextColor={theme.textMuted}
-                  value={empSearch}
-                  onChangeText={setEmpSearch}
-                />
-
                 <Text style={[styles.label, { color: theme.textSecondary }]}>
                   {isEditing
                     ? 'ASSIGNEE *'
                     : `ASSIGN TO * (${selectedAssigneeIds.length} SELECTED)`}
                 </Text>
-                <View
+                <TouchableOpacity
                   style={[
-                    styles.empBox,
-                    { backgroundColor: theme.cardAlt, borderColor: theme.border },
+                    styles.pickerTrigger,
+                    {
+                      backgroundColor: theme.cardAlt,
+                      borderColor:
+                        selectedAssigneeIds.length > 0
+                          ? Brand.orange
+                          : theme.border,
+                    },
                   ]}
+                  onPress={() => {
+                    hapticFeedback.selection();
+                    setEmpSearch('');
+                    setEmpPickerKind('assignee');
+                  }}
+                  activeOpacity={0.75}
                 >
-                  {eligibleAssignees.map((emp) => {
-                    const selected = selectedAssigneeIds.includes(String(emp.id));
-                    return (
-                      <TouchableOpacity
-                        key={emp.id}
-                        style={[
-                          styles.empRow,
-                          selected && {
-                            backgroundColor: isDark
-                              ? 'rgba(249,115,22,0.18)'
-                              : '#fff7ed',
-                          },
-                        ]}
-                        onPress={() => toggleAssignee(String(emp.id))}
-                      >
-                        <View style={{ flex: 1 }}>
-                          <Text style={[styles.empName, { color: theme.text }]}>
-                            {getEmployeeDisplayName(emp)}
-                          </Text>
-                          {emp.designation ? (
-                            <Text
-                              style={[
-                                styles.empDesig,
-                                { color: theme.textSecondary },
-                              ]}
-                            >
-                              {emp.designation}
-                            </Text>
-                          ) : null}
-                        </View>
-                        {selected ? (
-                          <Feather name="check-circle" size={16} color={Brand.orange} />
-                        ) : null}
-                      </TouchableOpacity>
-                    );
-                  })}
-                </View>
+                  <View style={styles.pickerTriggerLeft}>
+                    <Feather
+                      name="user"
+                      size={15}
+                      color={
+                        selectedAssigneeIds.length > 0
+                          ? Brand.orange
+                          : theme.textSecondary
+                      }
+                    />
+                    <Text
+                      style={[
+                        styles.pickerTriggerText,
+                        {
+                          color:
+                            selectedAssigneeIds.length > 0
+                              ? theme.text
+                              : theme.textMuted,
+                        },
+                      ]}
+                      numberOfLines={1}
+                    >
+                      {selectedAssigneeIds.length === 0
+                        ? 'Select employee(s)...'
+                        : selectedAssigneeIds.length === 1
+                        ? getEmployeeDisplayName(
+                            employees.find(
+                              (e) => String(e.id) === selectedAssigneeIds[0]
+                            ) || null
+                          )
+                        : `${selectedAssigneeIds.length} Employees Selected`}
+                    </Text>
+                  </View>
+                  <Feather
+                    name="chevron-right"
+                    size={16}
+                    color={theme.textSecondary}
+                  />
+                </TouchableOpacity>
 
                 <View
                   style={[
@@ -938,37 +989,63 @@ export const AdminDelegationFormModal: React.FC<AdminDelegationFormModalProps> =
                     <Text style={[styles.label, { color: theme.textSecondary }]}>
                       AUTHORIZED VERIFIERS ({selectedVerifierIds.length})
                     </Text>
-                    <View
+                    <TouchableOpacity
                       style={[
-                        styles.empBox,
-                        { backgroundColor: theme.cardAlt, borderColor: theme.border },
+                        styles.pickerTrigger,
+                        {
+                          backgroundColor: theme.cardAlt,
+                          borderColor:
+                            selectedVerifierIds.length > 0
+                              ? '#7c3aed'
+                              : theme.border,
+                        },
                       ]}
+                      onPress={() => {
+                        hapticFeedback.selection();
+                        setEmpSearch('');
+                        setEmpPickerKind('verifier');
+                      }}
+                      activeOpacity={0.75}
                     >
-                      {verifierEmployees.map((emp) => {
-                        const selected = selectedVerifierIds.includes(String(emp.id));
-                        return (
-                          <TouchableOpacity
-                            key={`v-${emp.id}`}
-                            style={[
-                              styles.empRow,
-                              selected && {
-                                backgroundColor: isDark
-                                  ? 'rgba(139,92,246,0.16)'
-                                  : '#f5f3ff',
-                              },
-                            ]}
-                            onPress={() => toggleVerifier(String(emp.id))}
-                          >
-                            <Text style={[styles.empName, { color: theme.text }]}>
-                              {getEmployeeDisplayName(emp)}
-                            </Text>
-                            {selected ? (
-                              <Feather name="check-circle" size={16} color="#7c3aed" />
-                            ) : null}
-                          </TouchableOpacity>
-                        );
-                      })}
-                    </View>
+                      <View style={styles.pickerTriggerLeft}>
+                        <Feather
+                          name="shield"
+                          size={15}
+                          color={
+                            selectedVerifierIds.length > 0
+                              ? '#7c3aed'
+                              : theme.textSecondary
+                          }
+                        />
+                        <Text
+                          style={[
+                            styles.pickerTriggerText,
+                            {
+                              color:
+                                selectedVerifierIds.length > 0
+                                  ? theme.text
+                                  : theme.textMuted,
+                            },
+                          ]}
+                          numberOfLines={1}
+                        >
+                          {selectedVerifierIds.length === 0
+                            ? 'Select authorized verifiers...'
+                            : selectedVerifierIds.length === 1
+                            ? getEmployeeDisplayName(
+                                employees.find(
+                                  (e) => String(e.id) === selectedVerifierIds[0]
+                                ) || null
+                              )
+                            : `${selectedVerifierIds.length} Verifiers Selected`}
+                        </Text>
+                      </View>
+                      <Feather
+                        name="chevron-right"
+                        size={16}
+                        color={theme.textSecondary}
+                      />
+                    </TouchableOpacity>
                   </>
                 ) : null}
 
@@ -997,7 +1074,7 @@ export const AdminDelegationFormModal: React.FC<AdminDelegationFormModalProps> =
             ) : (
               <TouchableOpacity
                 style={[styles.backBtn, { backgroundColor: theme.cardAlt }]}
-                onPress={onClose}
+                onPress={closeWithAnimation}
                 disabled={saving}
               >
                 <Text style={[styles.backText, { color: theme.textSecondary }]}>
@@ -1030,7 +1107,187 @@ export const AdminDelegationFormModal: React.FC<AdminDelegationFormModalProps> =
               </TouchableOpacity>
             )}
           </View>
-        </View>
+
+          {/* In-modal Searchable Employee List Overlay (Assign To / Verifiers) */}
+          {empPickerKind ? (
+            <View
+              style={[
+                styles.pickerOverlay,
+                { backgroundColor: isDark ? '#0f0f0f' : '#ffffff' },
+              ]}
+            >
+              <View
+                style={[
+                  styles.pickerHeader,
+                  { borderBottomColor: isDark ? '#262626' : '#e2e8f0' },
+                ]}
+              >
+                <TouchableOpacity
+                  onPress={() => setEmpPickerKind(null)}
+                  style={[
+                    styles.pickerBackBtn,
+                    { backgroundColor: isDark ? '#1a1a1a' : '#f1f5f9' },
+                  ]}
+                >
+                  <Feather
+                    name="arrow-left"
+                    size={17}
+                    color={isDark ? '#e5e5e5' : '#334155'}
+                  />
+                </TouchableOpacity>
+                <Text
+                  style={[
+                    styles.pickerTitle,
+                    { color: isDark ? '#ffffff' : '#0f172a' },
+                  ]}
+                >
+                  {empPickerKind === 'assignee'
+                    ? isEditing
+                      ? 'Select Assignee'
+                      : 'Select Assignees'
+                    : 'Select Authorized Verifiers'}
+                </Text>
+              </View>
+
+              <View style={styles.pickerSearchWrap}>
+                <View
+                  style={[
+                    styles.pickerSearchBox,
+                    {
+                      backgroundColor: isDark ? '#1a1a1a' : '#f8fafc',
+                      borderColor: isDark ? '#262626' : '#e2e8f0',
+                    },
+                  ]}
+                >
+                  <Feather
+                    name="search"
+                    size={15}
+                    color={isDark ? '#737373' : '#94a3b8'}
+                  />
+                  <TextInput
+                    value={empSearch}
+                    onChangeText={setEmpSearch}
+                    placeholder="Search employee..."
+                    placeholderTextColor={isDark ? '#525252' : '#94a3b8'}
+                    style={[
+                      styles.pickerSearchInput,
+                      { color: isDark ? '#ffffff' : '#0f172a' },
+                    ]}
+                  />
+                  {empSearch ? (
+                    <TouchableOpacity onPress={() => setEmpSearch('')}>
+                      <Feather
+                        name="x"
+                        size={15}
+                        color={isDark ? '#737373' : '#64748b'}
+                      />
+                    </TouchableOpacity>
+                  ) : null}
+                </View>
+              </View>
+
+              <FlatList
+                data={
+                  empPickerKind === 'assignee'
+                    ? eligibleAssignees
+                    : verifierEmployees
+                }
+                keyExtractor={(item) => `${empPickerKind}-${item.id}`}
+                keyboardShouldPersistTaps="handled"
+                renderItem={({ item: emp }) => {
+                  const id = String(emp.id);
+                  const selected =
+                    empPickerKind === 'assignee'
+                      ? selectedAssigneeIds.includes(id)
+                      : selectedVerifierIds.includes(id);
+                  const accent =
+                    empPickerKind === 'assignee' ? Brand.orange : '#7c3aed';
+                  return (
+                    <TouchableOpacity
+                      style={[
+                        styles.pickerOptionRow,
+                        { borderBottomColor: isDark ? '#1f1f1f' : '#f1f5f9' },
+                      ]}
+                      onPress={() => {
+                        if (empPickerKind === 'assignee') {
+                          toggleAssignee(id);
+                          if (isEditing) setEmpPickerKind(null);
+                        } else {
+                          toggleVerifier(id);
+                        }
+                      }}
+                    >
+                      <View style={styles.pickerOptionCol}>
+                        <Text
+                          style={[
+                            styles.pickerOptionLabel,
+                            {
+                              color: selected
+                                ? accent
+                                : isDark
+                                ? '#f5f5f5'
+                                : '#0f172a',
+                            },
+                          ]}
+                        >
+                          {getEmployeeDisplayName(emp)}
+                        </Text>
+                        {emp.designation ? (
+                          <Text
+                            style={[
+                              styles.pickerOptionSub,
+                              { color: isDark ? '#a3a3a3' : '#64748b' },
+                            ]}
+                          >
+                            {emp.designation}
+                          </Text>
+                        ) : null}
+                      </View>
+                      {selected && (
+                        <Feather name="check" size={16} color={accent} />
+                      )}
+                    </TouchableOpacity>
+                  );
+                }}
+                ListEmptyComponent={
+                  <View style={styles.pickerEmpty}>
+                    <Text
+                      style={[
+                        styles.pickerEmptyText,
+                        { color: isDark ? '#737373' : '#64748b' },
+                      ]}
+                    >
+                      No employees found.
+                    </Text>
+                  </View>
+                }
+              />
+
+              <View
+                style={[
+                  styles.pickerFooter,
+                  {
+                    backgroundColor: isDark ? '#0f0f0f' : '#ffffff',
+                    borderTopColor: isDark ? '#262626' : '#e2e8f0',
+                  },
+                ]}
+              >
+                <TouchableOpacity
+                  style={styles.pickerDoneBtn}
+                  onPress={() => setEmpPickerKind(null)}
+                >
+                  <Text style={styles.pickerDoneBtnText}>
+                    Done (
+                    {empPickerKind === 'assignee'
+                      ? selectedAssigneeIds.length
+                      : selectedVerifierIds.length}{' '}
+                    Selected)
+                  </Text>
+                </TouchableOpacity>
+              </View>
+            </View>
+          ) : null}
+        </Animated.View>
       </View>
 
       {/* Nested Calendar Picker */}
@@ -1066,16 +1323,33 @@ export const AdminDelegationFormModal: React.FC<AdminDelegationFormModalProps> =
 };
 
 const styles = StyleSheet.create({
-  backdrop: {
+  overlay: {
     flex: 1,
     backgroundColor: 'rgba(15, 23, 42, 0.58)',
     justifyContent: 'flex-end',
+  },
+  backdrop: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
   },
   sheet: {
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
     borderTopWidth: 1,
     height: '90%',
+    overflow: 'hidden',
+  },
+  handleZone: {
+    alignItems: 'center',
+    paddingVertical: 10,
+  },
+  handleBar: {
+    width: 38,
+    height: 4,
+    borderRadius: 2,
   },
   header: {
     flexDirection: 'row',
@@ -1377,6 +1651,118 @@ const styles = StyleSheet.create({
     borderRadius: 20,
     overflow: 'hidden',
     padding: 8,
+  },
+  pickerTrigger: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    height: 44,
+    borderRadius: 12,
+    borderWidth: 1,
+    paddingHorizontal: 12,
+    marginBottom: 10,
+  },
+  pickerTriggerLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    flex: 1,
+  },
+  pickerTriggerText: {
+    fontSize: 13.5,
+    fontWeight: '600',
+    flex: 1,
+  },
+  pickerOverlay: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    zIndex: 50,
+  },
+  pickerHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingHorizontal: 16,
+    paddingTop: 18,
+    paddingBottom: 12,
+    borderBottomWidth: 1,
+  },
+  pickerBackBtn: {
+    width: 34,
+    height: 34,
+    borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  pickerTitle: {
+    fontSize: 16,
+    fontWeight: '800',
+  },
+  pickerSearchWrap: {
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+  },
+  pickerSearchBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    borderWidth: 1,
+    borderRadius: 11,
+    height: 42,
+    paddingHorizontal: 12,
+  },
+  pickerSearchInput: {
+    flex: 1,
+    fontSize: 13.5,
+    fontWeight: '500',
+  },
+  pickerOptionRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 18,
+    paddingVertical: 12,
+    borderBottomWidth: 1,
+  },
+  pickerOptionCol: {
+    flex: 1,
+  },
+  pickerOptionLabel: {
+    fontSize: 14,
+    fontWeight: '600',
+  },
+  pickerOptionSub: {
+    fontSize: 11.5,
+    fontWeight: '500',
+    marginTop: 2,
+  },
+  pickerEmpty: {
+    padding: 30,
+    alignItems: 'center',
+  },
+  pickerEmptyText: {
+    fontSize: 13,
+    fontWeight: '500',
+  },
+  pickerFooter: {
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    borderTopWidth: 1,
+  },
+  pickerDoneBtn: {
+    height: 44,
+    borderRadius: 12,
+    backgroundColor: Brand.orange,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  pickerDoneBtnText: {
+    fontSize: 14,
+    fontWeight: '800',
+    color: '#ffffff',
   },
 });
 

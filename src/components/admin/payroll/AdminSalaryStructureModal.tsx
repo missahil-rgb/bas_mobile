@@ -278,9 +278,8 @@ export const AdminSalaryStructureModal: React.FC<AdminSalaryStructureModalProps>
               transform: [{ translateY }],
             },
           ]}
-          {...panResponder.panHandlers}
         >
-          <View style={styles.grabberWrapper}>
+          <View style={styles.grabberWrapper} {...panResponder.panHandlers}>
             <View
               style={[
                 styles.grabber,

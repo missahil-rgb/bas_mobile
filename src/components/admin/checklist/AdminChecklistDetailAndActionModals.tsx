@@ -9,6 +9,7 @@ import {
   TouchableOpacity,
   ScrollView,
   TextInput,
+  FlatList,
   ActivityIndicator,
   Alert,
 } from 'react-native';
@@ -678,6 +679,9 @@ export const AdminChecklistFiltersModal: React.FC<FiltersModalProps> = ({
   onReset,
 }) => {
   const { theme, isDark } = useTheme();
+  const [showAssigneePicker, setShowAssigneePicker] = useState(false);
+  const [assigneeSearch, setAssigneeSearch] = useState('');
+
   const freqChoices = [
     'ALL',
     ...(frequencies.length > 0 ? frequencies : ['DAILY', 'WEEKLY', 'MONTHLY']),
@@ -688,13 +692,44 @@ export const AdminChecklistFiltersModal: React.FC<FiltersModalProps> = ({
     [employees]
   );
 
+  const selectedAssigneeName = useMemo(() => {
+    if (assigneeFilter === 'ALL') return 'All Employees';
+    const found = activeEmployees.find((e) => e.id === assigneeFilter);
+    return found ? getEmployeeFullName(found) : 'All Employees';
+  }, [assigneeFilter, activeEmployees]);
+
+  const filteredAssignees = useMemo(() => {
+    const q = assigneeSearch.trim().toLowerCase();
+    if (!q) return activeEmployees;
+    return activeEmployees.filter((e) =>
+      getEmployeeFullName(e).toLowerCase().includes(q)
+    );
+  }, [activeEmployees, assigneeSearch]);
+
   return (
-    <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
+    <Modal
+      visible={visible}
+      animationType="slide"
+      transparent
+      onRequestClose={() => {
+        if (showAssigneePicker) {
+          setShowAssigneePicker(false);
+        } else {
+          onClose();
+        }
+      }}
+      statusBarTranslucent
+    >
       <View style={styles.backdrop}>
         <View
           style={[
             styles.sheet,
-            { backgroundColor: theme.card, borderColor: theme.cardBorder },
+            {
+              backgroundColor: theme.card,
+              borderColor: theme.cardBorder,
+              height: showAssigneePicker ? '90%' : undefined,
+              overflow: 'hidden',
+            },
           ]}
         >
           <View style={[styles.header, { borderBottomColor: theme.border }]}>
@@ -753,62 +788,43 @@ export const AdminChecklistFiltersModal: React.FC<FiltersModalProps> = ({
             <Text style={[styles.label, { color: theme.textSecondary }]}>
               ASSIGNEE / OWNER
             </Text>
-            <View
+            <TouchableOpacity
               style={[
-                styles.empScroll,
+                styles.pickerTrigger,
                 {
                   backgroundColor: theme.cardAlt,
-                  borderColor: theme.border,
-                  maxHeight: 220,
+                  borderColor:
+                    assigneeFilter !== 'ALL' ? Brand.orange : theme.border,
                 },
               ]}
+              onPress={() => {
+                hapticFeedback.selection();
+                setAssigneeSearch('');
+                setShowAssigneePicker(true);
+              }}
+              activeOpacity={0.75}
             >
-              <ScrollView nestedScrollEnabled>
-                <TouchableOpacity
-                  style={[
-                    styles.empItem,
-                    assigneeFilter === 'ALL' && {
-                      backgroundColor: 'rgba(249,115,22,0.16)',
-                    },
-                  ]}
-                  onPress={() => {
-                    hapticFeedback.selection();
-                    onAssigneeChange('ALL');
-                  }}
+              <View style={styles.pickerTriggerLeft}>
+                <Feather
+                  name="user"
+                  size={15}
+                  color={
+                    assigneeFilter !== 'ALL' ? Brand.orange : theme.textSecondary
+                  }
+                />
+                <Text
+                  style={[styles.pickerTriggerText, { color: theme.text }]}
+                  numberOfLines={1}
                 >
-                  <Text style={[styles.empName, { color: theme.text }]}>
-                    All Employees
-                  </Text>
-                  {assigneeFilter === 'ALL' ? (
-                    <Feather name="check" size={14} color={Brand.orange} />
-                  ) : null}
-                </TouchableOpacity>
-
-                {activeEmployees.map((emp) => {
-                  const active = assigneeFilter === emp.id;
-                  return (
-                    <TouchableOpacity
-                      key={`f-${emp.id}`}
-                      style={[
-                        styles.empItem,
-                        active && { backgroundColor: 'rgba(249,115,22,0.16)' },
-                      ]}
-                      onPress={() => {
-                        hapticFeedback.selection();
-                        onAssigneeChange(emp.id);
-                      }}
-                    >
-                      <Text style={[styles.empName, { color: theme.text }]}>
-                        {getEmployeeFullName(emp)}
-                      </Text>
-                      {active ? (
-                        <Feather name="check" size={14} color={Brand.orange} />
-                      ) : null}
-                    </TouchableOpacity>
-                  );
-                })}
-              </ScrollView>
-            </View>
+                  {selectedAssigneeName}
+                </Text>
+              </View>
+              <Feather
+                name="chevron-right"
+                size={16}
+                color={theme.textSecondary}
+              />
+            </TouchableOpacity>
           </ScrollView>
 
           <View style={[styles.footer, { borderTopColor: theme.border }]}>
@@ -828,6 +844,153 @@ export const AdminChecklistFiltersModal: React.FC<FiltersModalProps> = ({
               <Text style={styles.primaryBtnText}>Apply Filters</Text>
             </TouchableOpacity>
           </View>
+
+          {/* In-modal Searchable Assignee List Overlay (matching Work Memos) */}
+          {showAssigneePicker ? (
+            <View
+              style={[
+                styles.pickerOverlay,
+                { backgroundColor: isDark ? '#0f0f0f' : '#ffffff' },
+              ]}
+            >
+              <View
+                style={[
+                  styles.pickerHeader,
+                  { borderBottomColor: isDark ? '#262626' : '#e2e8f0' },
+                ]}
+              >
+                <TouchableOpacity
+                  onPress={() => setShowAssigneePicker(false)}
+                  style={[
+                    styles.pickerBackBtn,
+                    { backgroundColor: isDark ? '#1a1a1a' : '#f1f5f9' },
+                  ]}
+                >
+                  <Feather
+                    name="arrow-left"
+                    size={17}
+                    color={isDark ? '#e5e5e5' : '#334155'}
+                  />
+                </TouchableOpacity>
+                <Text
+                  style={[
+                    styles.pickerTitle,
+                    { color: isDark ? '#ffffff' : '#0f172a' },
+                  ]}
+                >
+                  Select Assignee / Owner
+                </Text>
+              </View>
+
+              <View style={styles.pickerSearchWrap}>
+                <View
+                  style={[
+                    styles.pickerSearchBox,
+                    {
+                      backgroundColor: isDark ? '#1a1a1a' : '#f8fafc',
+                      borderColor: isDark ? '#262626' : '#e2e8f0',
+                    },
+                  ]}
+                >
+                  <Feather
+                    name="search"
+                    size={15}
+                    color={isDark ? '#737373' : '#94a3b8'}
+                  />
+                  <TextInput
+                    value={assigneeSearch}
+                    onChangeText={setAssigneeSearch}
+                    placeholder="Search employee..."
+                    placeholderTextColor={isDark ? '#525252' : '#94a3b8'}
+                    style={[
+                      styles.pickerSearchInput,
+                      { color: isDark ? '#ffffff' : '#0f172a' },
+                    ]}
+                  />
+                  {assigneeSearch ? (
+                    <TouchableOpacity onPress={() => setAssigneeSearch('')}>
+                      <Feather
+                        name="x"
+                        size={15}
+                        color={isDark ? '#737373' : '#64748b'}
+                      />
+                    </TouchableOpacity>
+                  ) : null}
+                </View>
+              </View>
+
+              <FlatList
+                data={[
+                  { id: 'ALL', name: 'All Employees', sub: undefined as string | undefined },
+                  ...filteredAssignees.map((e) => ({
+                    id: e.id,
+                    name: getEmployeeFullName(e),
+                    sub: e.designation || undefined,
+                  })),
+                ]}
+                keyExtractor={(it, idx) => `assignee-${it.id}-${idx}`}
+                keyboardShouldPersistTaps="handled"
+                renderItem={({ item }) => {
+                  const active = assigneeFilter === item.id;
+                  return (
+                    <TouchableOpacity
+                      style={[
+                        styles.pickerOptionRow,
+                        { borderBottomColor: isDark ? '#1f1f1f' : '#f1f5f9' },
+                      ]}
+                      onPress={() => {
+                        hapticFeedback.selection();
+                        onAssigneeChange(item.id);
+                        setShowAssigneePicker(false);
+                      }}
+                    >
+                      <View style={styles.pickerOptionCol}>
+                        <Text
+                          style={[
+                            styles.pickerOptionLabel,
+                            {
+                              color: active
+                                ? Brand.orange
+                                : isDark
+                                ? '#f5f5f5'
+                                : '#0f172a',
+                            },
+                          ]}
+                        >
+                          {item.name}
+                        </Text>
+                        {item.sub ? (
+                          <Text
+                            style={[
+                              styles.pickerOptionSub,
+                              { color: isDark ? '#a3a3a3' : '#64748b' },
+                            ]}
+                          >
+                            {item.sub}
+                          </Text>
+                        ) : null}
+                      </View>
+                      {active && (
+                        <Feather name="check" size={16} color={Brand.orange} />
+                      )}
+                    </TouchableOpacity>
+                  );
+                }}
+                ListEmptyComponent={
+                  <View style={styles.pickerEmpty}>
+                    <Text
+                      style={[
+                        styles.pickerEmptyText,
+                        { color: isDark ? '#737373' : '#64748b' },
+                      ]}
+                    >
+                      No employees found.
+                    </Text>
+                  </View>
+                }
+              />
+            </View>
+          ) : null}
         </View>
       </View>
     </Modal>
@@ -1052,6 +1215,100 @@ const styles = StyleSheet.create({
     height: 44,
     fontSize: 14,
     fontWeight: '600',
+  },
+  pickerTrigger: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    height: 44,
+    borderRadius: 12,
+    borderWidth: 1,
+    paddingHorizontal: 12,
+  },
+  pickerTriggerLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    flex: 1,
+  },
+  pickerTriggerText: {
+    fontSize: 13.5,
+    fontWeight: '600',
+    flex: 1,
+  },
+  pickerOverlay: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    zIndex: 50,
+  },
+  pickerHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingHorizontal: 16,
+    paddingTop: 18,
+    paddingBottom: 12,
+    borderBottomWidth: 1,
+  },
+  pickerBackBtn: {
+    width: 34,
+    height: 34,
+    borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  pickerTitle: {
+    fontSize: 16,
+    fontWeight: '800',
+  },
+  pickerSearchWrap: {
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+  },
+  pickerSearchBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    borderWidth: 1,
+    borderRadius: 11,
+    height: 42,
+    paddingHorizontal: 12,
+  },
+  pickerSearchInput: {
+    flex: 1,
+    fontSize: 13.5,
+    fontWeight: '500',
+  },
+  pickerOptionRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 18,
+    paddingVertical: 13,
+    borderBottomWidth: 1,
+  },
+  pickerOptionCol: {
+    flex: 1,
+  },
+  pickerOptionLabel: {
+    fontSize: 14,
+    fontWeight: '600',
+  },
+  pickerOptionSub: {
+    fontSize: 11.5,
+    fontWeight: '500',
+    marginTop: 2,
+  },
+  pickerEmpty: {
+    padding: 30,
+    alignItems: 'center',
+  },
+  pickerEmptyText: {
+    fontSize: 13,
+    fontWeight: '500',
   },
 });
 

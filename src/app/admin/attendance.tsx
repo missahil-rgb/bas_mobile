@@ -38,6 +38,10 @@ import {
   AdminEditAttendanceModal,
 } from '../../components/admin/attendance';
 import { DateRangeCalendar, DateRange } from '../../components/common/DateRangeCalendar';
+import {
+  exportAdminAttendanceCsv,
+  exportAdminAttendancePdf,
+} from '../../components/admin/attendance/adminAttendanceExportHelper';
 import { hapticFeedback } from '../../utils/haptics';
 
 type AttendanceMainTab = 'today' | 'records' | 'config';
@@ -116,6 +120,7 @@ export default function AdminAttendanceScreen() {
   const [markModalOpen, setMarkModalOpen] = useState(false);
   const [editModalOpen, setEditModalOpen] = useState(false);
   const [editingRecord, setEditingRecord] = useState<AttendanceRecord | null>(null);
+  const [exportingRecords, setExportingRecords] = useState<'csv' | 'pdf' | null>(null);
 
   // Back Navigation
   const handleBack = useCallback(() => {
@@ -462,6 +467,51 @@ export default function AdminAttendanceScreen() {
     }
   };
 
+  const handleExportRecords = async (format: 'csv' | 'pdf') => {
+    if (exportingRecords || !apiUrl || !token) return;
+    hapticFeedback.selection();
+    setExportingRecords(format);
+    try {
+      let sourceRecords = filteredRecords;
+      if (recordsTotal > records.length) {
+        const res = await adminAttendanceService.getPaginatedAttendanceList(
+          apiUrl,
+          token,
+          {
+            page: 1,
+            limit: Math.max(recordsTotal, 1000),
+            startDate: filterStartDate || undefined,
+            endDate: filterEndDate || undefined,
+          }
+        );
+        const q = recordsSearch.trim().toLowerCase();
+        sourceRecords = q
+          ? res.records.filter((rec) => {
+              const name = (rec.employee?.name || '').toLowerCase();
+              const code = (rec.employee?.employeeId || '').toLowerCase();
+              const dept = (rec.employee?.department || '').toLowerCase();
+              return name.includes(q) || code.includes(q) || dept.includes(q);
+            })
+          : res.records;
+      }
+
+      if (sourceRecords.length === 0) {
+        Alert.alert('Export', 'No attendance records found to export.');
+        return;
+      }
+
+      if (format === 'csv') {
+        await exportAdminAttendanceCsv(sourceRecords, dateRangeLabel);
+      } else {
+        await exportAdminAttendancePdf(sourceRecords, dateRangeLabel);
+      }
+    } catch (err: any) {
+      Alert.alert('Export Error', err?.message || 'Unable to export attendance records.');
+    } finally {
+      setExportingRecords(null);
+    }
+  };
+
   return (
     <SafeAreaView
       style={[
@@ -504,17 +554,7 @@ export default function AdminAttendanceScreen() {
               { color: isDark ? '#ffffff' : '#0f172a' },
             ]}
           >
-            Staff Attendance
-          </Text>
-          <Text
-            style={[
-              styles.navSubtitle,
-              { color: isDark ? '#a3a3a3' : '#64748b' },
-            ]}
-          >
-            {activeTab === 'today'
-              ? `${todayRecords.length} Today Logs`
-              : `${recordsTotal} Total Records`}
+            Attendance
           </Text>
         </View>
 
@@ -1047,6 +1087,64 @@ export default function AdminAttendanceScreen() {
                     </Text>
                   </TouchableOpacity>
                 )}
+
+                <TouchableOpacity
+                  style={[
+                    styles.exportBtn,
+                    {
+                      backgroundColor: isDark ? '#141414' : '#ffffff',
+                      borderColor: isDark ? '#262626' : '#e2e8f0',
+                    },
+                  ]}
+                  onPress={() => handleExportRecords('csv')}
+                  disabled={Boolean(exportingRecords)}
+                  activeOpacity={0.75}
+                >
+                  {exportingRecords === 'csv' ? (
+                    <ActivityIndicator size="small" color="#10b981" />
+                  ) : (
+                    <>
+                      <Feather name="download" size={13} color="#10b981" />
+                      <Text
+                        style={[
+                          styles.exportBtnText,
+                          { color: isDark ? '#e5e5e5' : '#0f172a' },
+                        ]}
+                      >
+                        CSV
+                      </Text>
+                    </>
+                  )}
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                  style={[
+                    styles.exportBtn,
+                    {
+                      backgroundColor: isDark ? '#141414' : '#ffffff',
+                      borderColor: isDark ? '#262626' : '#e2e8f0',
+                    },
+                  ]}
+                  onPress={() => handleExportRecords('pdf')}
+                  disabled={Boolean(exportingRecords)}
+                  activeOpacity={0.75}
+                >
+                  {exportingRecords === 'pdf' ? (
+                    <ActivityIndicator size="small" color="#ef4444" />
+                  ) : (
+                    <>
+                      <Feather name="file-text" size={13} color="#ef4444" />
+                      <Text
+                        style={[
+                          styles.exportBtnText,
+                          { color: isDark ? '#e5e5e5' : '#0f172a' },
+                        ]}
+                      >
+                        PDF
+                      </Text>
+                    </>
+                  )}
+                </TouchableOpacity>
               </View>
 
               {/* Quick Preset Chips */}
@@ -1284,17 +1382,19 @@ export default function AdminAttendanceScreen() {
       </View>
 
       {/* Floating Action Button (+ Mark Attendance) */}
-      <TouchableOpacity
-        onPress={() => {
-          hapticFeedback.medium();
-          setMarkModalOpen(true);
-        }}
-        style={[styles.fab, { backgroundColor: Brand.orange }]}
-        activeOpacity={0.85}
-      >
-        <Feather name="plus" size={18} color="#ffffff" />
-        <Text style={styles.fabText}>Mark Attendance</Text>
-      </TouchableOpacity>
+      <View style={styles.floatingActionContainer} pointerEvents="box-none">
+        <TouchableOpacity
+          onPress={() => {
+            hapticFeedback.medium();
+            setMarkModalOpen(true);
+          }}
+          style={[styles.fab, { backgroundColor: Brand.orange }]}
+          activeOpacity={0.85}
+        >
+          <Feather name="plus" size={18} color="#ffffff" />
+          <Text style={styles.fabText}>Mark Attendance</Text>
+        </TouchableOpacity>
+      </View>
 
       {/* User's Common DateRangeCalendar Component */}
       <DateRangeCalendar
@@ -1502,6 +1602,21 @@ const styles = StyleSheet.create({
     fontSize: 11.5,
     fontWeight: '700',
   },
+  exportBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 4,
+    paddingHorizontal: 10,
+    paddingVertical: 9,
+    borderRadius: 10,
+    borderWidth: 1,
+    minWidth: 54,
+  },
+  exportBtnText: {
+    fontSize: 11.5,
+    fontWeight: '700',
+  },
   quickChipsContent: {
     paddingHorizontal: 16,
     paddingBottom: 10,
@@ -1616,13 +1731,19 @@ const styles = StyleSheet.create({
     fontSize: 12.5,
     fontWeight: '700',
   },
-  fab: {
+  floatingActionContainer: {
     position: 'absolute',
     bottom: 24,
-    right: 18,
+    left: 0,
+    right: 0,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  fab: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 18,
+    justifyContent: 'center',
+    paddingHorizontal: 22,
     paddingVertical: 12,
     borderRadius: 24,
     shadowColor: '#000',

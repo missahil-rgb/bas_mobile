@@ -39,25 +39,8 @@ export const AdminMemoHeaderCard: React.FC<AdminMemoHeaderCardProps> = ({
         },
       ]}
     >
-      {/* Top Tag & Net Fees Hint matching AdminPaymentHeaderCard */}
-      <View style={styles.topRow}>
-        <View
-          style={[
-            styles.tagPill,
-            {
-              backgroundColor: isDark
-                ? 'rgba(99, 102, 241, 0.12)'
-                : '#eef2ff',
-              borderColor: isDark
-                ? 'rgba(99, 102, 241, 0.3)'
-                : '#c7d2fe',
-            },
-          ]}
-        >
-          <Feather name="layers" size={11} color="#6366f1" />
-          <Text style={styles.tagText}>WORK ALLOCATION</Text>
-        </View>
-
+      {/* Memos Count */}
+      <View style={[styles.topRow, { justifyContent: 'flex-end' }]}>
         <View style={styles.hintRow}>
           <Feather name="file-text" size={12} color={Brand.orange} />
           <Text style={styles.hintText}>{stats.total} Memos</Text>

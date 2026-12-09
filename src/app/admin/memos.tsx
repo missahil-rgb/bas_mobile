@@ -24,6 +24,11 @@ import {
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter, useFocusEffect } from 'expo-router';
 import { Feather } from '@expo/vector-icons';
+import * as FileSystem from 'expo-file-system/legacy';
+import {
+  downloadOrSaveFile,
+  encodeBase64,
+} from '../../components/staff/attendance/attendanceExportHelper';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../hooks/useTheme';
 import { Brand } from '../../constants/theme';
@@ -437,10 +442,28 @@ export default function AdminMemosScreen() {
         ].join(',')
       );
 
-      await Share.share({
-        title: `Work Memos (${rows.length})`,
-        message: [header, ...lines].join('\n'),
-      });
+      const stamp = new Date().toISOString().split('T')[0];
+      const fileName = `Work_Memos_${stamp}.csv`;
+      const csvContent = `\uFEFF${[header, ...lines].join('\n')}`;
+
+      if (Platform.OS !== 'ios') {
+        await downloadOrSaveFile(fileName, csvContent, 'text/csv');
+      } else {
+        const base64Data = encodeBase64(csvContent);
+        const docUri = `${FileSystem.documentDirectory}${fileName}`;
+        await FileSystem.writeAsStringAsync(docUri, base64Data, {
+          encoding: FileSystem.EncodingType.Base64,
+        });
+        Alert.alert('Download Complete', `"${fileName}" is ready.`, [
+          { text: 'OK', style: 'cancel' },
+          {
+            text: 'Share / Save to Files',
+            onPress: () => {
+              Share.share({ title: fileName, url: docUri }).catch(() => {});
+            },
+          },
+        ]);
+      }
     } catch (err: any) {
       Alert.alert('Export Error', err?.message || 'Unable to export memos.');
     }

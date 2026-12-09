@@ -1132,8 +1132,10 @@ export default function AdminPayrollScreen() {
           setSelectedStructure(null);
         }}
         onEdit={(struct) => {
+          setShowStructureDetailModal(false);
+          setSelectedStructure(null);
           setStructureToEdit(struct);
-          setShowStructureFormModal(true);
+          setTimeout(() => setShowStructureFormModal(true), 80);
         }}
         apiUrl={apiUrl || ''}
         token={token}
