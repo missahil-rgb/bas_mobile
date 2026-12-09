@@ -368,14 +368,14 @@ export const AdminOfficeDocFormModal: React.FC<AdminOfficeDocFormModalProps> = (
                               ? 'rgba(16, 185, 129, 0.16)'
                               : '#ecfdf5'
                             : isDark
-                            ? '#1a1a1a'
-                            : '#f8fafc',
+                              ? '#1a1a1a'
+                              : '#f8fafc',
                         borderColor:
                           flow === 'INWARD'
                             ? '#10b981'
                             : isDark
-                            ? '#262626'
-                            : '#e2e8f0',
+                              ? '#262626'
+                              : '#e2e8f0',
                       },
                     ]}
                     onPress={() => {
@@ -391,8 +391,8 @@ export const AdminOfficeDocFormModal: React.FC<AdminOfficeDocFormModalProps> = (
                         flow === 'INWARD'
                           ? '#10b981'
                           : isDark
-                          ? '#737373'
-                          : '#94a3b8'
+                            ? '#737373'
+                            : '#94a3b8'
                       }
                     />
                     <Text
@@ -424,14 +424,14 @@ export const AdminOfficeDocFormModal: React.FC<AdminOfficeDocFormModalProps> = (
                               ? 'rgba(59, 130, 246, 0.16)'
                               : '#eff6ff'
                             : isDark
-                            ? '#1a1a1a'
-                            : '#f8fafc',
+                              ? '#1a1a1a'
+                              : '#f8fafc',
                         borderColor:
                           flow === 'OUTWARD'
                             ? '#3b82f6'
                             : isDark
-                            ? '#262626'
-                            : '#e2e8f0',
+                              ? '#262626'
+                              : '#e2e8f0',
                       },
                     ]}
                     onPress={() => {
@@ -447,8 +447,8 @@ export const AdminOfficeDocFormModal: React.FC<AdminOfficeDocFormModalProps> = (
                         flow === 'OUTWARD'
                           ? '#3b82f6'
                           : isDark
-                          ? '#737373'
-                          : '#94a3b8'
+                            ? '#737373'
+                            : '#94a3b8'
                       }
                     />
                     <Text
@@ -498,8 +498,8 @@ export const AdminOfficeDocFormModal: React.FC<AdminOfficeDocFormModalProps> = (
                             ? 'rgba(16, 185, 129, 0.16)'
                             : '#ecfdf5'
                           : isDark
-                          ? 'rgba(249, 115, 22, 0.16)'
-                          : '#fff7ed',
+                            ? 'rgba(249, 115, 22, 0.16)'
+                            : '#fff7ed',
                       borderColor:
                         flow === 'INWARD'
                           ? 'rgba(16, 185, 129, 0.35)'
@@ -670,11 +670,10 @@ export const AdminOfficeDocFormModal: React.FC<AdminOfficeDocFormModalProps> = (
                     numberOfLines={1}
                   >
                     {selectedEmployee
-                      ? `${selectedEmployee.firstName || ''} ${selectedEmployee.lastName || ''}${
-                          getDeptName(selectedEmployee.department)
-                            ? ` (${getDeptName(selectedEmployee.department)})`
-                            : ''
-                        }`
+                      ? `${selectedEmployee.firstName || ''} ${selectedEmployee.lastName || ''}${getDeptName(selectedEmployee.department)
+                        ? ` (${getDeptName(selectedEmployee.department)})`
+                        : ''
+                      }`
                       : 'Select Staff...'}
                   </Text>
                 </View>
@@ -746,8 +745,8 @@ export const AdminOfficeDocFormModal: React.FC<AdminOfficeDocFormModalProps> = (
                       ? 'rgba(239, 68, 68, 0.35)'
                       : '#fecaca'
                     : isDark
-                    ? '#262626'
-                    : '#e2e8f0',
+                      ? '#262626'
+                      : '#e2e8f0',
                 },
               ]}
             >
