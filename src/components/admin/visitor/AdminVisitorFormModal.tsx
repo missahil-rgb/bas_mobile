@@ -8,14 +8,15 @@ import {
   StyleSheet,
   TouchableOpacity,
   ScrollView,
+  FlatList,
   TextInput,
   Platform,
-  KeyboardAvoidingView,
   ActivityIndicator,
   Animated,
   PanResponder,
   Alert,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { Feather } from '@expo/vector-icons';
 import { useTheme } from '../../../hooks/useTheme';
 import { Brand } from '../../../constants/theme';
@@ -56,8 +57,8 @@ export const AdminVisitorFormModal: React.FC<AdminVisitorFormModalProps> = ({
   const [purpose, setPurpose] = useState('');
   const [hostId, setHostId] = useState('');
 
-  // Dropdown state for host employee
-  const [hostDropdownOpen, setHostDropdownOpen] = useState(false);
+  // Full-screen sheet state for host employee picker
+  const [hostSheetOpen, setHostSheetOpen] = useState(false);
   const [hostSearch, setHostSearch] = useState('');
 
   const [saving, setSaving] = useState(false);
@@ -124,7 +125,7 @@ export const AdminVisitorFormModal: React.FC<AdminVisitorFormModalProps> = ({
         setPurpose('');
         setHostId('');
       }
-      setHostDropdownOpen(false);
+      setHostSheetOpen(false);
       setHostSearch('');
 
       Animated.spring(translateY, {
@@ -459,16 +460,13 @@ export const AdminVisitorFormModal: React.FC<AdminVisitorFormModalProps> = ({
                   styles.inputBox,
                   {
                     backgroundColor: isDark ? '#1a1a1a' : '#f8fafc',
-                    borderColor: hostDropdownOpen
-                      ? Brand.orange
-                      : isDark
-                        ? '#262626'
-                        : '#e2e8f0',
+                    borderColor: isDark ? '#262626' : '#e2e8f0',
                   },
                 ]}
                 onPress={() => {
                   hapticFeedback.selection();
-                  setHostDropdownOpen((prev) => !prev);
+                  setHostSearch('');
+                  setHostSheetOpen(true);
                 }}
                 activeOpacity={0.8}
               >
@@ -490,131 +488,17 @@ export const AdminVisitorFormModal: React.FC<AdminVisitorFormModalProps> = ({
                   numberOfLines={1}
                 >
                   {selectedHost
-                    ? `${selectedHost.firstName} ${selectedHost.lastName}${selectedHost.designation ? ` (${selectedHost.designation})` : ''
-                    }`
+                    ? `${selectedHost.firstName} ${selectedHost.lastName}${
+                        selectedHost.designation ? ` (${selectedHost.designation})` : ''
+                      }`
                     : 'Select staff member...'}
                 </Text>
                 <Feather
-                  name={hostDropdownOpen ? 'chevron-up' : 'chevron-down'}
+                  name="chevron-right"
                   size={16}
                   color={isDark ? '#737373' : '#94a3b8'}
                 />
               </TouchableOpacity>
-
-              {/* Host Searchable Dropdown List */}
-              {hostDropdownOpen && (
-                <View
-                  style={[
-                    styles.dropdownCard,
-                    {
-                      backgroundColor: isDark ? '#1a1a1a' : '#ffffff',
-                      borderColor: isDark ? '#2e2e2e' : '#e2e8f0',
-                    },
-                  ]}
-                >
-                  <View
-                    style={[
-                      styles.dropdownSearchBox,
-                      {
-                        backgroundColor: isDark ? '#141414' : '#f8fafc',
-                        borderColor: isDark ? '#262626' : '#e2e8f0',
-                      },
-                    ]}
-                  >
-                    <Feather
-                      name="search"
-                      size={13}
-                      color={isDark ? '#737373' : '#94a3b8'}
-                      style={{ marginRight: 6 }}
-                    />
-                    <TextInput
-                      style={[
-                        styles.dropdownSearchInput,
-                        { color: isDark ? '#ffffff' : '#0f172a' },
-                      ]}
-                      placeholder="Search staff..."
-                      placeholderTextColor={isDark ? '#525252' : '#94a3b8'}
-                      value={hostSearch}
-                      onChangeText={setHostSearch}
-                      autoCapitalize="none"
-                    />
-                  </View>
-
-                  <ScrollView
-                    nestedScrollEnabled
-                    style={styles.dropdownList}
-                    showsVerticalScrollIndicator
-                  >
-                    {filteredHosts.length === 0 ? (
-                      <Text
-                        style={[
-                          styles.dropdownEmptyText,
-                          { color: isDark ? '#737373' : '#94a3b8' },
-                        ]}
-                      >
-                        No matching staff found
-                      </Text>
-                    ) : (
-                      filteredHosts.map((emp) => {
-                        const isSelected = emp.id === hostId;
-                        return (
-                          <TouchableOpacity
-                            key={emp.id}
-                            style={[
-                              styles.dropdownItem,
-                              isSelected && {
-                                backgroundColor: isDark
-                                  ? 'rgba(249, 115, 22, 0.12)'
-                                  : '#fff7ed',
-                              },
-                            ]}
-                            onPress={() => {
-                              hapticFeedback.selection();
-                              setHostId(emp.id);
-                              setHostDropdownOpen(false);
-                            }}
-                          >
-                            <View style={styles.dropdownItemContent}>
-                              <Text
-                                style={[
-                                  styles.dropdownItemName,
-                                  {
-                                    color: isSelected
-                                      ? Brand.orange
-                                      : isDark
-                                        ? '#ffffff'
-                                        : '#0f172a',
-                                    fontWeight: isSelected ? '700' : '500',
-                                  },
-                                ]}
-                              >
-                                {emp.firstName} {emp.lastName}
-                              </Text>
-                              {emp.designation && (
-                                <Text
-                                  style={[
-                                    styles.dropdownItemSub,
-                                    { color: isDark ? '#a3a3a3' : '#64748b' },
-                                  ]}
-                                >
-                                  {emp.designation}
-                                </Text>
-                              )}
-                            </View>
-                            {isSelected && (
-                              <Feather
-                                name="check"
-                                size={15}
-                                color={Brand.orange}
-                              />
-                            )}
-                          </TouchableOpacity>
-                        );
-                      })
-                    )}
-                  </ScrollView>
-                </View>
-              )}
             </View>
 
             {/* Field 5: Purpose of Visit */}
@@ -724,6 +608,211 @@ export const AdminVisitorFormModal: React.FC<AdminVisitorFormModalProps> = ({
           </View>
         </Animated.View>
       </View>
+
+      {/* Full-Screen Meeting Host Picker Sheet */}
+      <Modal
+        visible={hostSheetOpen}
+        animationType="slide"
+        presentationStyle="fullScreen"
+        onRequestClose={() => setHostSheetOpen(false)}
+      >
+        <SafeAreaView
+          style={[
+            styles.fullPickerContainer,
+            { backgroundColor: isDark ? '#0a0a0a' : '#ffffff' },
+          ]}
+          edges={['top', 'bottom', 'left', 'right']}
+        >
+          <View
+            style={[
+              styles.fullPickerHeader,
+              { borderBottomColor: isDark ? '#262626' : '#e2e8f0' },
+            ]}
+          >
+            <TouchableOpacity
+              onPress={() => setHostSheetOpen(false)}
+              style={[
+                styles.fullPickerBackBtn,
+                { backgroundColor: isDark ? '#1a1a1a' : '#f1f5f9' },
+              ]}
+              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+            >
+              <Feather
+                name="arrow-left"
+                size={18}
+                color={isDark ? '#e5e5e5' : '#334155'}
+              />
+            </TouchableOpacity>
+
+            <View style={{ flex: 1 }}>
+              <Text
+                style={[
+                  styles.fullPickerTitle,
+                  { color: isDark ? '#ffffff' : '#0f172a' },
+                ]}
+              >
+                Select Meeting Host
+              </Text>
+              <Text
+                style={[
+                  styles.fullPickerSub,
+                  { color: isDark ? '#a3a3a3' : '#64748b' },
+                ]}
+              >
+                {filteredHosts.length} active staff available
+              </Text>
+            </View>
+          </View>
+
+          <View style={styles.fullPickerSearchWrap}>
+            <View
+              style={[
+                styles.fullPickerSearchBox,
+                {
+                  backgroundColor: isDark ? '#141414' : '#f8fafc',
+                  borderColor: isDark ? '#262626' : '#e2e8f0',
+                },
+              ]}
+            >
+              <Feather
+                name="search"
+                size={16}
+                color={isDark ? '#737373' : '#94a3b8'}
+              />
+              <TextInput
+                value={hostSearch}
+                onChangeText={setHostSearch}
+                placeholder="Search staff by name or designation..."
+                placeholderTextColor={isDark ? '#525252' : '#94a3b8'}
+                style={[
+                  styles.fullPickerSearchInput,
+                  { color: isDark ? '#ffffff' : '#0f172a' },
+                ]}
+                autoCapitalize="none"
+                autoFocus={Platform.OS !== 'web'}
+              />
+              {hostSearch ? (
+                <TouchableOpacity onPress={() => setHostSearch('')}>
+                  <Feather
+                    name="x-circle"
+                    size={16}
+                    color={isDark ? '#737373' : '#94a3b8'}
+                  />
+                </TouchableOpacity>
+              ) : null}
+            </View>
+          </View>
+
+          <FlatList
+            data={filteredHosts}
+            keyExtractor={(emp) => emp.id}
+            keyboardShouldPersistTaps="handled"
+            contentContainerStyle={styles.fullPickerListContent}
+            ListEmptyComponent={
+              <View style={styles.fullPickerEmpty}>
+                <Feather
+                  name="users"
+                  size={28}
+                  color={isDark ? '#525252' : '#cbd5e1'}
+                />
+                <Text
+                  style={[
+                    styles.fullPickerEmptyText,
+                    { color: isDark ? '#737373' : '#94a3b8' },
+                  ]}
+                >
+                  No matching staff found
+                </Text>
+              </View>
+            }
+            renderItem={({ item: emp }) => {
+              const isSelected = emp.id === hostId;
+              const initials = `${(emp.firstName || '').charAt(0)}${(emp.lastName || '').charAt(0)}`.toUpperCase() || 'S';
+              return (
+                <TouchableOpacity
+                  style={[
+                    styles.fullPickerRow,
+                    { borderBottomColor: isDark ? '#1a1a1a' : '#f1f5f9' },
+                    isSelected && {
+                      backgroundColor: isDark
+                        ? 'rgba(249, 115, 22, 0.12)'
+                        : '#fff7ed',
+                    },
+                  ]}
+                  onPress={() => {
+                    hapticFeedback.selection();
+                    setHostId(emp.id);
+                    setHostSheetOpen(false);
+                  }}
+                  activeOpacity={0.75}
+                >
+                  <View
+                    style={[
+                      styles.fullPickerAvatar,
+                      {
+                        backgroundColor: isSelected
+                          ? Brand.orange
+                          : isDark
+                            ? '#1f1f1f'
+                            : '#f1f5f9',
+                      },
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        styles.fullPickerAvatarText,
+                        {
+                          color: isSelected
+                            ? '#ffffff'
+                            : isDark
+                              ? '#d4d4d4'
+                              : '#475569',
+                        },
+                      ]}
+                    >
+                      {initials}
+                    </Text>
+                  </View>
+
+                  <View style={styles.dropdownItemContent}>
+                    <Text
+                      style={[
+                        styles.fullPickerItemName,
+                        {
+                          color: isSelected
+                            ? Brand.orange
+                            : isDark
+                              ? '#ffffff'
+                              : '#0f172a',
+                          fontWeight: isSelected ? '800' : '600',
+                        },
+                      ]}
+                    >
+                      {emp.firstName} {emp.lastName}
+                    </Text>
+                    {emp.designation ? (
+                      <Text
+                        style={[
+                          styles.fullPickerItemSub,
+                          { color: isDark ? '#a3a3a3' : '#64748b' },
+                        ]}
+                      >
+                        {emp.designation}
+                      </Text>
+                    ) : null}
+                  </View>
+
+                  {isSelected ? (
+                    <View style={styles.fullPickerCheckBadge}>
+                      <Feather name="check" size={14} color="#ffffff" />
+                    </View>
+                  ) : null}
+                </TouchableOpacity>
+              );
+            }}
+          />
+        </SafeAreaView>
+      </Modal>
     </Modal>
   );
 };
@@ -826,53 +915,103 @@ const styles = StyleSheet.create({
     paddingVertical: 0,
     height: '100%',
   },
-  dropdownCard: {
-    marginTop: 6,
-    borderRadius: 12,
-    borderWidth: 1,
-    padding: 8,
-    maxHeight: 180,
+  fullPickerContainer: {
+    flex: 1,
   },
-  dropdownSearchBox: {
+  fullPickerHeader: {
     flexDirection: 'row',
     alignItems: 'center',
-    height: 34,
-    borderRadius: 8,
-    borderWidth: 1,
-    paddingHorizontal: 8,
-    marginBottom: 6,
+    gap: 12,
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+    borderBottomWidth: 1,
   },
-  dropdownSearchInput: {
+  fullPickerBackBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  fullPickerTitle: {
+    fontSize: 16.5,
+    fontWeight: '800',
+    letterSpacing: -0.2,
+  },
+  fullPickerSub: {
+    fontSize: 11.5,
+    fontWeight: '500',
+    marginTop: 1,
+  },
+  fullPickerSearchWrap: {
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+  },
+  fullPickerSearchBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    borderWidth: 1,
+    borderRadius: 12,
+    height: 44,
+    paddingHorizontal: 12,
+  },
+  fullPickerSearchInput: {
     flex: 1,
-    fontSize: 12,
+    fontSize: 14,
+    fontWeight: '500',
     paddingVertical: 0,
     height: '100%',
   },
-  dropdownList: {
-    maxHeight: 130,
+  fullPickerListContent: {
+    paddingBottom: 24,
   },
-  dropdownEmptyText: {
-    fontSize: 12,
-    textAlign: 'center',
-    paddingVertical: 10,
+  fullPickerEmpty: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 48,
+    gap: 10,
   },
-  dropdownItem: {
+  fullPickerEmptyText: {
+    fontSize: 13.5,
+    fontWeight: '500',
+  },
+  fullPickerRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingVertical: 8,
-    paddingHorizontal: 8,
-    borderRadius: 8,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    borderBottomWidth: 1,
+    gap: 12,
+  },
+  fullPickerAvatar: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  fullPickerAvatarText: {
+    fontSize: 13,
+    fontWeight: '800',
+  },
+  fullPickerItemName: {
+    fontSize: 14.5,
+  },
+  fullPickerItemSub: {
+    fontSize: 12,
+    marginTop: 2,
+  },
+  fullPickerCheckBadge: {
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    backgroundColor: Brand.orange,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   dropdownItemContent: {
     flex: 1,
-  },
-  dropdownItemName: {
-    fontSize: 13,
-  },
-  dropdownItemSub: {
-    fontSize: 11,
-    marginTop: 1,
   },
   footerBar: {
     flexDirection: 'row',

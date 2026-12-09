@@ -9,19 +9,21 @@ import {
   TouchableOpacity,
   ScrollView,
   ActivityIndicator,
-  Share,
   Alert,
   TextInput,
   Linking,
-  Platform,
   Animated,
 } from 'react-native';
 import { Feather } from '@expo/vector-icons';
+import { useAuth } from '../../../context/AuthContext';
 import { useTheme } from '../../../hooks/useTheme';
 import { Brand } from '../../../constants/theme';
 import { useBottomSheetDismiss } from '../../../hooks/useBottomSheetDismiss';
 import { PaymentLog, paymentService } from './paymentService';
-import { downloadPaymentReceipt } from './paymentReceiptPdfHelper';
+import {
+  downloadPaymentReceipt,
+  sharePaymentReceipt,
+} from './paymentReceiptPdfHelper';
 
 export interface PaymentReceiptModalProps {
   visible: boolean;
@@ -43,6 +45,7 @@ export const PaymentReceiptModal: React.FC<PaymentReceiptModalProps> = ({
   onUpdated,
 }) => {
   const { isDark } = useTheme();
+  const { workspaceConfig } = useAuth();
 
   const {
     translateY,
@@ -61,12 +64,13 @@ export const PaymentReceiptModal: React.FC<PaymentReceiptModalProps> = ({
   const [cancelReason, setCancelReason] = useState('');
   const [cancelling, setCancelling] = useState(false);
   const [downloading, setDownloading] = useState(false);
+  const [sharing, setSharing] = useState(false);
 
   const handleDownloadReceipt = async () => {
     if (!payment) return;
     setDownloading(true);
     try {
-      await downloadPaymentReceipt(payment);
+      await downloadPaymentReceipt(payment, { workspaceConfig });
     } catch (err: any) {
       Alert.alert('Download Failed', err.message || 'Unable to download receipt.');
     } finally {
@@ -93,36 +97,18 @@ export const PaymentReceiptModal: React.FC<PaymentReceiptModalProps> = ({
       ? `${payment.receivedBy.employee.firstName || ''} ${payment.receivedBy.employee.lastName || ''}`.trim()
       : payment.receivedBy?.username || 'Staff';
 
-  // Handle Share Receipt
+  // Handle Share Receipt using portal print format
   const handleShareReceipt = async () => {
+    if (!payment) return;
+    setSharing(true);
     try {
-      const summary = [
-        `🧾 PAYMENT RECEIPT`,
-        `Receipt No: ${payment.receiptNo}`,
-        `Status: ${payment.status}`,
-        `Date: ${paymentService.formatDateTime(payment.createdAt)}`,
-        `-----------------------------`,
-        `Client: ${clientDisplay}`,
-        phone ? `Phone: ${phone}` : '',
-        `Amount: ${paymentService.formatInr(payment.amount)}`,
-        `Mode: ${mode}`,
-        `Account: ${payment.receivingAccount || 'Cash in Hand'}`,
-        `Purpose: ${payment.purpose || 'General Payment'}`,
-        payment.remark ? `Remark: ${payment.remark}` : '',
-        `-----------------------------`,
-        `Logged by: ${receiverName}`,
-      ]
-        .filter(Boolean)
-        .join('\n');
-
-      await Share.share({
-        message: summary,
-        title: `Payment Receipt ${payment.receiptNo}`,
-      });
+      await sharePaymentReceipt(payment, { workspaceConfig });
     } catch (err: any) {
-      if (err.message !== 'User did not share') {
-        Alert.alert('Share Error', err.message || 'Unable to share receipt.');
+      if (err?.message !== 'User did not share') {
+        Alert.alert('Share Error', err?.message || 'Unable to share receipt.');
       }
+    } finally {
+      setSharing(false);
     }
   };
 
@@ -808,10 +794,17 @@ export const PaymentReceiptModal: React.FC<PaymentReceiptModalProps> = ({
                 },
               ]}
               onPress={handleShareReceipt}
+              disabled={sharing}
               activeOpacity={0.8}
             >
-              <Feather name="share-2" size={15} color="#ffffff" />
-              <Text style={styles.shareBtnText}>Share</Text>
+              {sharing ? (
+                <ActivityIndicator size="small" color="#ffffff" />
+              ) : (
+                <>
+                  <Feather name="share-2" size={15} color="#ffffff" />
+                  <Text style={styles.shareBtnText}>Share</Text>
+                </>
+              )}
             </TouchableOpacity>
 
             {canCancel && !isCancelled && !showCancelPrompt && (

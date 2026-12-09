@@ -12,6 +12,7 @@ import {
   Dimensions,
   Platform,
   Alert,
+  Linking,
   StatusBar,
   Keyboard,
   BackHandler,
@@ -32,6 +33,7 @@ import Reanimated, {
 import { Feather, Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
 import * as DocumentPicker from 'expo-document-picker';
+import * as FileSystem from 'expo-file-system/legacy';
 import { Brand } from '../../../constants/theme';
 import { SkeletonLoader } from '../../common';
 import { useTheme } from '../../../hooks/useTheme';
@@ -39,8 +41,10 @@ import {
   chatService,
   Conversation,
   Message,
+  Participant,
   SelectedFile,
 } from '../../../services/chatService';
+import { adminEmployeeService } from '../../../services/adminEmployeeService';
 import { chatStorageService } from '../../../services/chatStorageService';
 import { buildFileUrl, getProductionFileUrl } from '../../../utils/fileHelper';
 import { downloadFileToDevice } from '../../../utils/fileDownloadHelper';
@@ -56,12 +60,19 @@ import {
   resolveAttachmentDisplayName,
   formatChatFileSize,
   getDocumentBadgeMeta,
+  getDocumentLowerExt,
+  isPdfDocumentAttachment,
+  usePdfPageCount,
+  ChatPdfFirstPageBanner,
   ChatImagePreviewModal,
   ChatImagePreviewData,
   ChatVideoPlayerModal,
   ChatVideoPlayerData,
   ChatVideoThumbnail,
   ChatAttachmentSheetModal,
+  ChatAttachmentPreviewModal,
+  ChatDocumentViewerModal,
+  ChatDocumentViewerData,
 } from './ChatMediaModals';
 import { TypingIndicatorBubble } from './TypingIndicatorBubble';
 import { VoiceMessagePlayer } from './VoiceMessagePlayer';
@@ -82,6 +93,8 @@ import {
   INCOMING_TEXT_COLOR_LIGHT,
   INCOMING_TIMESTAMP_COLOR_LIGHT,
   GradientBubbleSurface,
+  BottomDarkGradientScrim,
+  FoldedFileIcon,
   FrostedHeaderSurface,
   AdaptiveChatImage,
   ElasticJellyPopBubble,
@@ -97,6 +110,38 @@ function getDateKey(dateStr: string): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(
     d.getDate()
   ).padStart(2, '0')}`;
+}
+
+function sanitizePhoneNumber(raw?: unknown): string | null {
+  if (typeof raw !== 'string' && typeof raw !== 'number') return null;
+  const trimmed = String(raw).trim();
+  if (!trimmed) return null;
+  const hasLeadingPlus = trimmed.startsWith('+');
+  const digits = trimmed.replace(/\D/g, '');
+  if (digits.length < 10) return null;
+  return hasLeadingPlus ? `+${digits}` : digits;
+}
+
+function extractPhoneFromRecord(record: any): string | null {
+  if (!record || typeof record !== 'object') return null;
+  const directCandidates = [
+    record.phone,
+    record.phoneNumber,
+    record.mobile,
+    record.contactNumber,
+  ];
+  for (const val of directCandidates) {
+    const clean = sanitizePhoneNumber(val);
+    if (clean) return clean;
+  }
+  const nestedCandidates = [record.employee, record.client, record.user];
+  for (const nested of nestedCandidates) {
+    if (nested && typeof nested === 'object') {
+      const inner = extractPhoneFromRecord(nested);
+      if (inner) return inner;
+    }
+  }
+  return null;
 }
 
 function formatDatePillLabel(dateStr: string): string {
@@ -116,6 +161,125 @@ function formatDatePillLabel(dateStr: string): string {
     year: d.getFullYear() === now.getFullYear() ? undefined : 'numeric',
   });
 }
+
+interface ChatDocumentBubbleCardProps {
+  attachmentUrl: string;
+  filePath?: string | null;
+  fileName?: string | null;
+  fileType?: string | null;
+  fileSize?: number | null;
+  token: string;
+  isMe: boolean;
+  isDark: boolean;
+  textColor: string;
+  metaColor: string;
+  onPress: () => void;
+  onLongPress: () => void;
+}
+
+const ChatDocumentBubbleCard: React.FC<ChatDocumentBubbleCardProps> = React.memo(
+  ({
+    attachmentUrl,
+    filePath,
+    fileName,
+    fileType,
+    fileSize,
+    token,
+    isMe,
+    isDark,
+    textColor,
+    metaColor,
+    onPress,
+    onLongPress,
+  }) => {
+    const isPdf = isPdfDocumentAttachment(fileName, filePath, fileType);
+    const pdfPageCount = usePdfPageCount(attachmentUrl, isPdf, token);
+    const docBadge = getDocumentBadgeMeta(fileName, filePath, fileType);
+    const lowerExt = getDocumentLowerExt(fileName, filePath, fileType);
+    const displayName = resolveAttachmentDisplayName(
+      fileName,
+      filePath,
+      'Document',
+      fileType
+    );
+    const sizeText = formatChatFileSize(fileSize);
+
+    const cardBg = isMe
+      ? 'rgba(0, 0, 0, 0.16)'
+      : isDark
+        ? '#141414'
+        : '#f1f5f9';
+    const cardBorder = isMe
+      ? 'rgba(255, 255, 255, 0.14)'
+      : isDark
+        ? '#262626'
+        : '#e2e8f0';
+    const iconCornerCutColor = isMe
+      ? '#b95529'
+      : isDark
+        ? '#141414'
+        : '#f1f5f9';
+
+    const metaParts = [
+      isPdf && pdfPageCount
+        ? `${pdfPageCount} ${pdfPageCount === 1 ? 'page' : 'pages'}`
+        : null,
+      sizeText || null,
+      lowerExt || null,
+    ].filter(Boolean);
+
+    return (
+      <TouchableOpacity
+        style={[
+          styles.fileAttachmentCard,
+          {
+            backgroundColor: cardBg,
+            borderColor: cardBorder,
+          },
+        ]}
+        activeOpacity={0.78}
+        onPress={onPress}
+        onLongPress={onLongPress}
+      >
+        {isPdf ? (
+          <ChatPdfFirstPageBanner
+            uri={attachmentUrl}
+            token={token}
+            height={112}
+          />
+        ) : null}
+
+        <View style={styles.docInfoRow}>
+          <FoldedFileIcon
+            ext={docBadge.ext}
+            badgeColor={docBadge.bgColor}
+            cornerCutColor={iconCornerCutColor}
+            size="sm"
+          />
+
+          <View style={styles.fileAttachmentInfo}>
+            <Text
+              style={[styles.fileAttachmentName, { color: textColor }]}
+              numberOfLines={2}
+            >
+              {displayName}
+            </Text>
+            {metaParts.length > 0 ? (
+              <Text
+                style={[styles.fileAttachmentSize, { color: metaColor }]}
+                numberOfLines={1}
+              >
+                {metaParts.join(' • ')}
+              </Text>
+            ) : null}
+          </View>
+        </View>
+      </TouchableOpacity>
+    );
+  }
+);
+
+ChatDocumentBubbleCard.displayName = 'ChatDocumentBubbleCard';
 
 interface ActiveChatScreenProps {
   conversation: Conversation;
@@ -373,8 +537,14 @@ export const ActiveChatScreen: React.FC<ActiveChatScreenProps> = ({
   const insets = useSafeAreaInsets();
   const { width: windowWidth } = useWindowDimensions();
   const isCompactScreen = windowWidth < 370;
-  const photoMaxWidth = Math.round(Math.min(windowWidth * 0.68, 285));
-  const videoMaxWidth = Math.round(Math.min(windowWidth * 0.68, 285));
+  const listHorizontalPadding = isCompactScreen ? 10 : 14;
+  const availableRowWidth = Math.max(
+    windowWidth - listHorizontalPadding * 2,
+    240
+  );
+  const photoMaxWidth = Math.round(Math.min(availableRowWidth * 0.68, 280));
+  const videoMaxWidth = photoMaxWidth;
+  const docBubbleMaxWidth = Math.round(Math.min(availableRowWidth * 0.78, 304));
   const topInset = Math.max(
     insets.top,
     Platform.OS === 'android' ? StatusBar.currentHeight || 0 : 0
@@ -384,7 +554,16 @@ export const ActiveChatScreen: React.FC<ActiveChatScreenProps> = ({
   const [loadingHistory, setLoadingHistory] = useState(true);
   const [inputText, setInputText] = useState('');
   const [sending, setSending] = useState(false);
-  const [selectedFile, setSelectedFile] = useState<SelectedFile | null>(null);
+  const [pendingAttachments, setPendingAttachments] = useState<SelectedFile[]>(
+    []
+  );
+  const [attachmentSourceMode, setAttachmentSourceMode] = useState<
+    'media' | 'documents' | 'camera'
+  >('media');
+  const lastMediaKindRef = useRef<'images' | 'videos'>('images');
+  const [videoDurations, setVideoDurations] = useState<Record<string, number>>(
+    {}
+  );
   const [replyingTo, setReplyingTo] = useState<Message | null>(null);
   const closedComposerBottomSpacer = Math.max(insets.bottom, 10) - 8;
 
@@ -393,10 +572,14 @@ export const ActiveChatScreen: React.FC<ActiveChatScreenProps> = ({
     useState<ChatImagePreviewData | null>(null);
   const [previewVideoData, setPreviewVideoData] =
     useState<ChatVideoPlayerData | null>(null);
+  const [previewDocumentData, setPreviewDocumentData] =
+    useState<ChatDocumentViewerData | null>(null);
   const [isAttachmentSheetOpen, setIsAttachmentSheetOpen] = useState(false);
   const [isProfilePreviewOpen, setIsProfilePreviewOpen] = useState(false);
   const [headerAvatarError, setHeaderAvatarError] = useState(false);
   const [headerTriedProd, setHeaderTriedProd] = useState(false);
+  const [resolvingCall, setResolvingCall] = useState(false);
+  const resolvingCallRef = useRef(false);
 
   // Custom Message Options & Edit states (non-default UI)
   const [selectedMessageForOptions, setSelectedMessageForOptions] =
@@ -768,23 +951,6 @@ export const ActiveChatScreen: React.FC<ActiveChatScreenProps> = ({
     [typingUsersMap]
   );
 
-  // Track latest outgoing message seen by the recipient for the subtle "Seen" + mini-avatar badge
-  const lastSeenOutgoingId = useMemo(() => {
-    if (!otherReadSequence || otherReadSequence <= 0) return null;
-    for (let i = messages.length - 1; i >= 0; i -= 1) {
-      const m = messages[i];
-      if (
-        String(m.senderId) === String(currentUserId) &&
-        !m.deletedAt &&
-        m.sequence > 0 &&
-        m.sequence <= otherReadSequence
-      ) {
-        return m.id;
-      }
-    }
-    return null;
-  }, [messages, currentUserId, otherReadSequence]);
-
   // Scroll smoothly when typing bubble appears near bottom
   useEffect(() => {
     if (activeTypingNames.length > 0 && (!isUserScrolling.current || isNearBottomRef.current)) {
@@ -829,7 +995,170 @@ export const ActiveChatScreen: React.FC<ActiveChatScreenProps> = ({
     };
   }, [conversation, currentUserId, isGroup, isOnline, apiUrl]);
 
-  const otherParticipant = conversation.participants?.find((p) => p.userId !== currentUserId);
+  const otherParticipant: Participant | undefined =
+    conversation.participants?.find((p) => p.userId !== currentUserId);
+
+  const handleHeaderCallPress = useCallback(async () => {
+    if (isGroup || resolvingCallRef.current) return;
+
+    const triggerDialer = async (sanitizedNumber: string) => {
+      try {
+        await Linking.openURL(`tel:${sanitizedNumber}`);
+      } catch {
+        Alert.alert(
+          'Unable to Place Call',
+          'Phone dialer could not be opened on this device.'
+        );
+      }
+    };
+
+    // 1. Check active chat recipient object first
+    const directPhone = extractPhoneFromRecord(otherParticipant);
+    if (directPhone) {
+      hapticFeedback.selection();
+      await triggerDialer(directPhone);
+      return;
+    }
+
+    // 2. Fallback: look up recipient in Employee & User directory
+    resolvingCallRef.current = true;
+    setResolvingCall(true);
+    hapticFeedback.selection();
+
+    try {
+      const targetUserId = otherParticipant?.userId
+        ? String(otherParticipant.userId)
+        : '';
+      const targetEmployeeId = otherParticipant?.employeeId
+        ? String(otherParticipant.employeeId)
+        : otherParticipant?.employee?.id
+          ? String(otherParticipant.employee.id)
+          : '';
+      const targetEmail = (
+        otherParticipant?.email ||
+        otherParticipant?.employee?.email ||
+        otherParticipant?.client?.email ||
+        ''
+      )
+        .trim()
+        .toLowerCase();
+      const participantFullName = `${otherParticipant?.firstName || ''} ${otherParticipant?.lastName || ''}`.trim();
+      const targetName = (
+        participantFullName ||
+        (chatInfo.name && chatInfo.name !== 'Direct Message' ? chatInfo.name : '')
+      )
+        .trim()
+        .toLowerCase();
+      const targetUsername = (otherParticipant?.username || '')
+        .trim()
+        .toLowerCase();
+
+      const matchesCandidate = (candidate: any): boolean => {
+        if (!candidate || typeof candidate !== 'object') return false;
+        const candId = candidate.id ? String(candidate.id) : '';
+        const candUserId = candidate.userId
+          ? String(candidate.userId)
+          : candidate.user?.id
+            ? String(candidate.user.id)
+            : '';
+        const candEmpId = candidate.employeeId
+          ? String(candidate.employeeId)
+          : candidate.employee?.id
+            ? String(candidate.employee.id)
+            : '';
+
+        if (
+          targetEmployeeId &&
+          (candId === targetEmployeeId || candEmpId === targetEmployeeId)
+        ) {
+          return true;
+        }
+        if (
+          targetUserId &&
+          (candUserId === targetUserId || candId === targetUserId)
+        ) {
+          return true;
+        }
+
+        const candEmail = (
+          candidate.email ||
+          candidate.user?.email ||
+          ''
+        )
+          .trim()
+          .toLowerCase();
+        if (targetEmail && candEmail && candEmail === targetEmail) {
+          return true;
+        }
+
+        const candEmpName = candidate.employee
+          ? `${candidate.employee.firstName || ''} ${candidate.employee.lastName || ''}`.trim()
+          : '';
+        const candDirectName =
+          `${candidate.firstName || ''} ${candidate.lastName || ''}`.trim() ||
+          String(candidate.name || '').trim();
+        const candNames = [candDirectName, candEmpName]
+          .map((n) => n.trim().toLowerCase())
+          .filter(Boolean);
+        if (targetName && candNames.includes(targetName)) {
+          return true;
+        }
+
+        const candUsername = (
+          candidate.username ||
+          candidate.user?.username ||
+          ''
+        )
+          .trim()
+          .toLowerCase();
+        if (targetUsername && candUsername && candUsername === targetUsername) {
+          return true;
+        }
+        return false;
+      };
+
+      let resolvedPhone: string | null = null;
+
+      // Primary directory: Employee module (/employees -> /employees/active fallback)
+      try {
+        let employees = await adminEmployeeService.getAll(apiUrl, token);
+        if (!employees.length) {
+          employees = await adminEmployeeService.getActive(apiUrl, token);
+        }
+        const matchedEmp = employees.find((emp) => matchesCandidate(emp));
+        if (matchedEmp) {
+          resolvedPhone = extractPhoneFromRecord(matchedEmp);
+        }
+      } catch {
+        // Non-admin roles or endpoint errors fall through to chat-directory below
+      }
+
+      // Secondary fallback: User chat directory (/users/chat-directory returns employee.phoneNumber & client.phoneNumber)
+      if (!resolvedPhone) {
+        try {
+          const directoryUsers = await chatService.getDirectory(apiUrl, token);
+          const matchedUser = directoryUsers.find((u) => matchesCandidate(u));
+          if (matchedUser) {
+            resolvedPhone = extractPhoneFromRecord(matchedUser);
+          }
+        } catch {
+          // Handled by unavailable alert below
+        }
+      }
+
+      if (resolvedPhone) {
+        await triggerDialer(resolvedPhone);
+      } else {
+        Alert.alert(
+          'Unavailable',
+          'Phone number is not registered for this employee'
+        );
+      }
+    } finally {
+      resolvingCallRef.current = false;
+      setResolvingCall(false);
+    }
+  }, [isGroup, otherParticipant, chatInfo.name, apiUrl, token]);
   const effectiveHeaderAvatar = useMemo(() => {
     if (!chatInfo.avatarUrl || headerAvatarError) return null;
     if (headerTriedProd && otherParticipant?.profilePicture) {
@@ -838,22 +1167,103 @@ export const ActiveChatScreen: React.FC<ActiveChatScreenProps> = ({
     return chatInfo.avatarUrl;
   }, [chatInfo.avatarUrl, headerAvatarError, headerTriedProd, otherParticipant?.profilePicture]);
 
+  // Ensure filenames sent to bas_backend pass Multer's extension filter cleanly
+  const normalizeBackendAllowedFilename = (
+    rawFilename: string,
+    uri: string,
+    isVideoAsset: boolean
+  ): string => {
+    const clean = rawFilename.trim() || `attachment_${Date.now()}`;
+    const lastDot = clean.lastIndexOf('.');
+    const stem = lastDot > 0 ? clean.slice(0, lastDot) : clean;
+    const ext = lastDot > 0 ? clean.slice(lastDot).toLowerCase() : '';
+    const uriClean = uri.split('?')[0].split('#')[0];
+    const uriDot = uriClean.lastIndexOf('.');
+    const uriExt = uriDot > 0 ? uriClean.slice(uriDot).toLowerCase() : '';
+
+    if (ext === '.heic' || ext === '.heif') {
+      const targetExt =
+        uriExt === '.png' || uriExt === '.webp' ? uriExt : '.jpg';
+      return `${stem}${targetExt}`;
+    }
+    if (
+      ext === '.mov' ||
+      ext === '.m4v' ||
+      ext === '.3gp' ||
+      ext === '.avi' ||
+      ext === '.mkv' ||
+      (isVideoAsset && ext && !/^\.(mp4|webm)$/i.test(ext))
+    ) {
+      return `${stem}.mp4`;
+    }
+    return clean;
+  };
+
   // File pickers
-  const applyPickedMediaAsset = (asset: ImagePicker.ImagePickerAsset) => {
-    const isVideo =
-      asset.type === 'video' ||
-      String(asset.mimeType || '').toLowerCase().startsWith('video/');
-    const uriName = asset.uri.split('?')[0].split('/').pop();
-    const fallbackName = isVideo
-      ? `video_${Date.now()}.mp4`
-      : `photo_${Date.now()}.jpg`;
-    const filename = asset.fileName || uriName || fallbackName;
-    setSelectedFile({
-      uri: asset.uri,
-      name: filename,
-      type: asset.mimeType || (isVideo ? 'video/mp4' : 'image/jpeg'),
-      size: asset.fileSize,
-    });
+  const mapPickedImageAssets = async (
+    assets: ImagePicker.ImagePickerAsset[],
+    options?: { forceDocument?: boolean }
+  ): Promise<SelectedFile[]> => {
+    const forceDoc = Boolean(options?.forceDocument);
+    return Promise.all(
+      assets.map(async (asset) => {
+        const isVideo =
+          asset.type === 'video' ||
+          String(asset.mimeType || '').toLowerCase().startsWith('video/') ||
+          /\.(mp4|mov|m4v|webm|3gp|avi|mkv)$/i.test(
+            `${asset.fileName || ''} ${asset.uri}`.split('?')[0]
+          );
+        const fallbackName = isVideo
+          ? `video_${Date.now()}.mp4`
+          : `photo_${Date.now()}.jpg`;
+        const resolvedName = resolveAttachmentDisplayName(
+          asset.fileName,
+          asset.uri,
+          fallbackName,
+          asset.mimeType
+        );
+        const filename = normalizeBackendAllowedFilename(
+          resolvedName,
+          asset.uri,
+          isVideo
+        );
+
+        let sizeBytes = asset.fileSize;
+        if (
+          (sizeBytes == null || sizeBytes <= 0) &&
+          asset.uri.startsWith('file://')
+        ) {
+          try {
+            const info = await FileSystem.getInfoAsync(asset.uri);
+            if (
+              info.exists &&
+              typeof (info as { size?: number }).size === 'number'
+            ) {
+              sizeBytes = (info as { size: number }).size;
+            }
+          } catch {
+            // Keep size optional if stat fails
+          }
+        }
+
+        const safeMime =
+          asset.mimeType &&
+          !/image\/(heic|heif)/i.test(asset.mimeType) &&
+          !/video\/quicktime/i.test(asset.mimeType)
+            ? asset.mimeType
+            : isVideo
+              ? 'video/mp4'
+              : 'image/jpeg';
+
+        return {
+          uri: asset.uri,
+          name: filename,
+          type: forceDoc ? 'application/octet-stream' : safeMime,
+          size: sizeBytes,
+          sendAsDocument: forceDoc,
+        };
+      })
+    );
   };
 
   const handleTakeCameraMedia = async () => {
@@ -875,34 +1285,52 @@ export const ActiveChatScreen: React.FC<ActiveChatScreenProps> = ({
       const result = await ImagePicker.launchCameraAsync({
         mediaTypes: ['images', 'videos'],
         allowsEditing: false,
-        quality: 0.85,
+        quality: 0.9,
+        videoExportPreset: ImagePicker.VideoExportPreset.H264_1920x1080,
       });
 
-      if (!result.canceled && result.assets && result.assets[0]) {
-        applyPickedMediaAsset(result.assets[0]);
+      if (!result.canceled && result.assets && result.assets.length > 0) {
+        const picked = await mapPickedImageAssets(result.assets);
+        setAttachmentSourceMode('camera');
+        setPendingAttachments(picked);
       }
     } catch {
       Alert.alert('Error', 'Unable to open camera.');
     }
   };
 
-  const handlePickGalleryMedia = async (mediaKind: 'images' | 'videos') => {
+  const handlePickGalleryMedia = async (
+    mediaKind: 'images' | 'videos',
+    opts?: { append?: boolean }
+  ) => {
     try {
+      lastMediaKindRef.current = mediaKind;
       const result = await ImagePicker.launchImageLibraryAsync({
         mediaTypes: [mediaKind],
+        allowsMultipleSelection: true,
+        selectionLimit: 20,
+        orderedSelection: true,
         allowsEditing: false,
-        quality: 0.85,
+        quality: 0.9,
+        preferredAssetRepresentationMode:
+          ImagePicker.UIImagePickerPreferredAssetRepresentationMode.Compatible,
+        videoExportPreset: ImagePicker.VideoExportPreset.H264_1920x1080,
+        shouldDownloadFromNetwork: true,
       });
 
-      if (!result.canceled && result.assets && result.assets[0]) {
-        applyPickedMediaAsset(result.assets[0]);
+      if (!result.canceled && result.assets && result.assets.length > 0) {
+        const picked = await mapPickedImageAssets(result.assets);
+        setAttachmentSourceMode('media');
+        setPendingAttachments((prev) =>
+          opts?.append ? [...prev, ...picked] : picked
+        );
       }
     } catch {
       Alert.alert(
         'Error',
         mediaKind === 'videos'
-          ? 'Unable to pick video.'
-          : 'Unable to pick photo.'
+          ? 'Unable to pick videos.'
+          : 'Unable to pick photos.'
       );
     }
   };
@@ -910,24 +1338,83 @@ export const ActiveChatScreen: React.FC<ActiveChatScreenProps> = ({
   const handlePickPhoto = () => handlePickGalleryMedia('images');
   const handlePickVideo = () => handlePickGalleryMedia('videos');
 
-  const handlePickDocument = async () => {
+  const handlePickDocumentFromFiles = async (opts?: { append?: boolean }) => {
     try {
       const result = await DocumentPicker.getDocumentAsync({
         type: '*/*',
+        multiple: true,
         copyToCacheDirectory: true,
       });
 
-      if (!result.canceled && result.assets && result.assets[0]) {
-        const asset = result.assets[0];
-        setSelectedFile({
-          uri: asset.uri,
-          name: asset.name,
-          type: asset.mimeType || 'application/octet-stream',
-          size: asset.size,
+      if (!result.canceled && result.assets && result.assets.length > 0) {
+        const picked: SelectedFile[] = result.assets.map((asset) => {
+          const rawMime = String(asset.mimeType || '').toLowerCase();
+          const isVideoGuess =
+            rawMime.startsWith('video/') ||
+            /\.(mp4|mov|m4v|3gp|avi|mkv)$/i.test(asset.name || asset.uri);
+          // Force application/octet-stream for media/unknown files picked via Documents
+          // so both sender & receiver always render them as document bubbles.
+          const mimeType =
+            !rawMime ||
+            rawMime.startsWith('image/') ||
+            rawMime.startsWith('video/')
+              ? 'application/octet-stream'
+              : rawMime;
+          const resolvedName = resolveAttachmentDisplayName(
+            asset.name,
+            asset.uri,
+            'Document',
+            mimeType
+          );
+          const displayName = normalizeBackendAllowedFilename(
+            resolvedName,
+            asset.uri,
+            isVideoGuess
+          );
+          return {
+            uri: asset.uri,
+            name: displayName,
+            type: mimeType,
+            size: asset.size,
+            sendAsDocument: true,
+          };
         });
+        setAttachmentSourceMode('documents');
+        setPendingAttachments((prev) =>
+          opts?.append ? [...prev, ...picked] : picked
+        );
       }
     } catch {
-      Alert.alert('Error', 'Unable to pick document.');
+      Alert.alert('Error', 'Unable to pick documents.');
+    }
+  };
+
+  const handlePickDocumentFromMedia = async (opts?: { append?: boolean }) => {
+    try {
+      const result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ['images', 'videos'],
+        allowsMultipleSelection: true,
+        selectionLimit: 20,
+        orderedSelection: true,
+        allowsEditing: false,
+        quality: 0.92,
+        preferredAssetRepresentationMode:
+          ImagePicker.UIImagePickerPreferredAssetRepresentationMode.Compatible,
+        videoExportPreset: ImagePicker.VideoExportPreset.H264_1920x1080,
+        shouldDownloadFromNetwork: true,
+      });
+
+      if (!result.canceled && result.assets && result.assets.length > 0) {
+        const picked = await mapPickedImageAssets(result.assets, {
+          forceDocument: true,
+        });
+        setAttachmentSourceMode('documents');
+        setPendingAttachments((prev) =>
+          opts?.append ? [...prev, ...picked] : picked
+        );
+      }
+    } catch {
+      Alert.alert('Error', 'Unable to pick photos or videos as document.');
     }
   };
 
@@ -1215,15 +1702,17 @@ export const ActiveChatScreen: React.FC<ActiveChatScreenProps> = ({
     }
   };
 
-  // Send message optimistically for 60fps jelly pop-in + clock -> tick cross-fade
-  const handleSendMessage = async () => {
-    const trimmed = inputText.trim();
-    if (!trimmed && !selectedFile) return;
-    if (sending) return;
+  // Unified optimistic message sender for text composer & attachment preview modal
+  const dispatchSendMessage = async (
+    rawContent: string,
+    file: SelectedFile | null,
+    options?: { ignoreSendingGuard?: boolean }
+  ) => {
+    const content = rawContent.trim();
+    if (!content && !file) return;
+    if (sending && !options?.ignoreSendingGuard) return;
 
     stopTypingEmission();
-    const content = trimmed;
-    const file = selectedFile;
     const parentId = replyingTo?.id;
     const parentSnapshot = replyingTo
       ? {
@@ -1239,7 +1728,6 @@ export const ActiveChatScreen: React.FC<ActiveChatScreenProps> = ({
 
     // Reset local inputs immediately
     setInputText('');
-    setSelectedFile(null);
     setReplyingTo(null);
 
     const tempId = `temp-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
@@ -1285,7 +1773,6 @@ export const ActiveChatScreen: React.FC<ActiveChatScreenProps> = ({
 
       if (sentMsg) {
         clientKeyByMsgIdRef.current[sentMsg.id] = tempId;
-        // Store sent message in local single-file storage immediately
         await chatStorageService.appendMessage(conversation.id, sentMsg);
         setMessages((prev) =>
           chatStorageService.mergeMessages(
@@ -1304,6 +1791,21 @@ export const ActiveChatScreen: React.FC<ActiveChatScreenProps> = ({
       if (file) {
         setSending(false);
       }
+    }
+  };
+
+  const handleSendMessage = async () => {
+    await dispatchSendMessage(inputText, null);
+  };
+
+  const handleSendAttachmentFromPreview = async (captions: string[]) => {
+    const filesToSend = pendingAttachments;
+    setPendingAttachments([]);
+    if (!filesToSend.length) return;
+    for (let i = 0; i < filesToSend.length; i++) {
+      await dispatchSendMessage(captions[i] || '', filesToSend[i], {
+        ignoreSendingGuard: true,
+      });
     }
   };
 
@@ -1436,7 +1938,6 @@ export const ActiveChatScreen: React.FC<ActiveChatScreenProps> = ({
       : isRead
         ? 'read'
         : 'sent';
-    const showSeenBadge = isMe && item.id === lastSeenOutgoingId;
     const shouldMountPopWrapper = isMe && popBubbleKeysRef.current.has(stableClientKey);
     const shouldAnimatePop =
       shouldMountPopWrapper && !poppedDoneKeysRef.current.has(stableClientKey);
@@ -1447,19 +1948,12 @@ export const ActiveChatScreen: React.FC<ActiveChatScreenProps> = ({
         ? `${item.sender.employee.firstName} ${item.sender.employee.lastName || ''}`.trim()
         : item.sender?.username || chatInfo.name;
 
-    const docBadge =
-      isDocumentBubble
-        ? getDocumentBadgeMeta(item.fileName, item.filePath, item.fileType)
-        : null;
-    const docDisplayName =
-      isDocumentBubble
-        ? resolveAttachmentDisplayName(item.fileName, item.filePath)
+    const videoDurationSec =
+      videoDurations[item.id] || videoDurations[stableClientKey];
+    const videoLeftLabel =
+      videoDurationSec && videoDurationSec > 0
+        ? formatAudioDuration(videoDurationSec)
         : '';
-    const videoExt = item.fileName || item.filePath || '';
-    const videoExtLabel = videoExt.includes('.')
-      ? videoExt.split('?')[0].split('.').pop()?.toUpperCase() || 'VIDEO'
-      : 'VIDEO';
-    const sizeText = formatChatFileSize(item.fileSize);
     const timeLabel = formatMessageTime(item.createdAt);
 
     // Dynamic pill corners based on message group position
@@ -1483,6 +1977,7 @@ export const ActiveChatScreen: React.FC<ActiveChatScreenProps> = ({
             : inlineCorner
               ? styles.inlineMetaCorner
               : styles.metaRow,
+          isDocumentBubble && !overlay && styles.docMetaRow,
           isMediaBubble && !overlay && styles.mediaCaptionMetaRow,
         ]}
       >
@@ -1507,6 +2002,7 @@ export const ActiveChatScreen: React.FC<ActiveChatScreenProps> = ({
         <Text
           style={[
             styles.timeText,
+            overlay && styles.overlayTextShadow,
             {
               color: overlay
                 ? '#ffffff'
@@ -1536,8 +2032,8 @@ export const ActiveChatScreen: React.FC<ActiveChatScreenProps> = ({
       </View>
     );
 
-    const inlineReserveString = `${item.isEdited && !isDeleted ? '  edited ' : '  '
-      }${timeLabel}${isMe ? '  ✓✓' : ' '}`;
+    const inlineReserveString = `${item.isEdited && !isDeleted ? '   edited ' : '   '
+      }${timeLabel}${isMe ? '   ✓✓ ' : '  '}`;
 
     const bubbleInnerContent = (
       <>
@@ -1625,7 +2121,12 @@ export const ActiveChatScreen: React.FC<ActiveChatScreenProps> = ({
                   maxWidth={photoMaxWidth}
                   style={styles.mediaEdgeImg}
                 />
-                {hasOverlayTimestamp && renderMetaStamp(true)}
+                {hasOverlayTimestamp && (
+                  <>
+                    <BottomDarkGradientScrim height={44} />
+                    {renderMetaStamp(true)}
+                  </>
+                )}
               </TouchableOpacity>
             )}
 
@@ -1639,7 +2140,8 @@ export const ActiveChatScreen: React.FC<ActiveChatScreenProps> = ({
                     fileName: resolveAttachmentDisplayName(
                       item.fileName,
                       item.filePath,
-                      'Video'
+                      'Video',
+                      item.fileType
                     ),
                     senderName: senderDisplayName,
                   })
@@ -1657,124 +2159,110 @@ export const ActiveChatScreen: React.FC<ActiveChatScreenProps> = ({
                 <ChatVideoThumbnail
                   url={attachmentUrl}
                   filePath={item.filePath}
+                  onDurationLoaded={(seconds) => {
+                    setVideoDurations((prev) =>
+                      prev[stableClientKey] === Math.round(seconds)
+                        ? prev
+                        : { ...prev, [stableClientKey]: Math.round(seconds) }
+                    );
+                  }}
                 />
 
                 <View style={styles.videoPlayCircle}>
                   <Ionicons
                     name="play"
                     size={24}
-                    color="#1f2937"
+                    color="#ffffff"
                     style={{ marginLeft: 3 }}
                   />
                 </View>
 
-                <View style={styles.videoBottomScrim}>
+                <BottomDarkGradientScrim height={46} />
+
+                <View style={styles.videoBottomBar} pointerEvents="none">
                   <View style={styles.videoBottomLeftMeta}>
                     <Ionicons name="videocam" size={14} color="#ffffff" />
-                    <Text style={styles.videoBottomMetaText} numberOfLines={1}>
-                      {sizeText || videoExtLabel}
-                    </Text>
+                    {videoLeftLabel ? (
+                      <Text style={styles.videoBottomMetaText} numberOfLines={1}>
+                        {videoLeftLabel}
+                      </Text>
+                    ) : null}
                   </View>
+                  {hasOverlayTimestamp && (
+                    <View style={styles.videoOverlayStampWrap}>
+                      {item.isEdited && !isDeleted && (
+                        <Text
+                          style={[
+                            styles.editedIndicator,
+                            styles.overlayTextShadow,
+                            { color: 'rgba(255,255,255,0.9)' },
+                          ]}
+                        >
+                          edited
+                        </Text>
+                      )}
+                      <Text
+                        style={[
+                          styles.timeText,
+                          styles.overlayTextShadow,
+                          { color: '#ffffff' },
+                        ]}
+                      >
+                        {timeLabel}
+                      </Text>
+                      {isMe && (
+                        <DeliveryStatusIcon
+                          status={deliveryStatus}
+                          pendingColor="rgba(255,255,255,0.88)"
+                          sentColor="rgba(255,255,255,0.92)"
+                          readColor="#FFFFFF"
+                          size={12}
+                        />
+                      )}
+                    </View>
+                  )}
                 </View>
-                {hasOverlayTimestamp && renderMetaStamp(true)}
               </TouchableOpacity>
             )}
 
-            {/* 3. Document Attachment Card */}
-            {isDocumentBubble && attachmentUrl && docBadge && (
-              <TouchableOpacity
-                style={[
-                  styles.fileAttachmentCard,
-                  {
-                    backgroundColor: isMe
-                      ? 'rgba(0,0,0,0.14)'
-                      : isDark
-                        ? '#141414'
-                        : '#f8fafc',
-                    borderColor: isMe
-                      ? 'rgba(255,255,255,0.22)'
-                      : isDark
-                        ? '#262626'
-                        : '#eef2f6',
-                  },
-                ]}
-                activeOpacity={0.75}
+            {/* 3. WhatsApp-Style Document Bubble (PDF preview banner + folded-corner icon cards) */}
+            {isDocumentBubble && attachmentUrl && (
+              <ChatDocumentBubbleCard
+                attachmentUrl={attachmentUrl}
+                filePath={item.filePath}
+                fileName={item.fileName}
+                fileType={item.fileType}
+                fileSize={item.fileSize}
+                token={token}
+                isMe={isMe}
+                isDark={isDark}
+                textColor={
+                  isMe
+                    ? OUTGOING_TEXT_COLOR
+                    : isDark
+                      ? theme.text
+                      : INCOMING_TEXT_COLOR_LIGHT
+                }
+                metaColor={
+                  isMe
+                    ? OUTGOING_TIMESTAMP_COLOR
+                    : isDark
+                      ? theme.textSecondary
+                      : INCOMING_TIMESTAMP_COLOR_LIGHT
+                }
                 onLongPress={() => handleMessageLongPress(item)}
                 onPress={() => {
-                  downloadFileToDevice({
-                    urlOrPath: item.filePath!,
+                  setPreviewDocumentData({
+                    url: attachmentUrl,
+                    filePath: item.filePath,
                     fileName: item.fileName,
-                    apiUrl,
-                    token,
-                    mimeType: item.fileType,
+                    fileType: item.fileType,
+                    fileSize: item.fileSize,
+                    messageId: item.id,
+                    senderName: senderDisplayName,
                   });
                 }}
-              >
-                <View
-                  style={[
-                    styles.docTypeBadge,
-                    { backgroundColor: docBadge.bgColor },
-                  ]}
-                >
-                  <Text style={styles.docTypeBadgeText} numberOfLines={1}>
-                    {docBadge.ext}
-                  </Text>
-                </View>
-
-                <View style={styles.fileAttachmentInfo}>
-                  <Text
-                    style={[
-                      styles.fileAttachmentName,
-                      {
-                        color: isMe
-                          ? OUTGOING_TEXT_COLOR
-                          : isDark
-                            ? theme.text
-                            : INCOMING_TEXT_COLOR_LIGHT,
-                      },
-                    ]}
-                    numberOfLines={2}
-                  >
-                    {docDisplayName}
-                  </Text>
-                  <Text
-                    style={[
-                      styles.fileAttachmentSize,
-                      {
-                        color: isMe
-                          ? OUTGOING_TIMESTAMP_COLOR
-                          : isDark
-                            ? theme.textSecondary
-                            : INCOMING_TIMESTAMP_COLOR_LIGHT,
-                      },
-                    ]}
-                    numberOfLines={1}
-                  >
-                    {[sizeText, `${docBadge.ext} Document`]
-                      .filter(Boolean)
-                      .join(' • ')}
-                  </Text>
-                </View>
-
-                <View
-                  style={[
-                    styles.docDownloadCircle,
-                    {
-                      backgroundColor: isMe
-                        ? 'rgba(255,255,255,0.22)'
-                        : isDark
-                          ? '#262626'
-                          : '#eef2f6',
-                    },
-                  ]}
-                >
-                  <Feather
-                    name="download"
-                    size={15}
-                    color={isMe ? OUTGOING_TEXT_COLOR : CHAT_ACCENT_TANGERINE}
-                  />
-                </View>
-              </TouchableOpacity>
+              />
             )}
 
             {/* 4. In-Chat Voice Message Player */}
@@ -1800,6 +2288,7 @@ export const ActiveChatScreen: React.FC<ActiveChatScreenProps> = ({
                 style={[
                   styles.textContentWrap,
                   isMediaBubble && styles.mediaCaptionWrap,
+                  isDocumentBubble && styles.docCaptionWrap,
                 ]}
               >
                 <Text
@@ -1861,9 +2350,9 @@ export const ActiveChatScreen: React.FC<ActiveChatScreenProps> = ({
     );
 
     const bubbleWidthConstraint = isMediaBubble
-      ? styles.bubbleMediaWrapper
+      ? [styles.bubbleMediaWrapper, { maxWidth: videoMaxWidth }]
       : isDocumentBubble
-        ? styles.bubbleDocumentWrapper
+        ? [styles.bubbleDocumentWrapper, { maxWidth: docBubbleMaxWidth }]
         : styles.bubbleStandardWrapper;
 
     const bubbleTouchElement = (
@@ -1978,7 +2467,7 @@ export const ActiveChatScreen: React.FC<ActiveChatScreenProps> = ({
             style={[
               styles.messageRow,
               isMe ? styles.messageRowMe : styles.messageRowOther,
-              isSameGroupWithNext && !showSeenBadge
+              isSameGroupWithNext
                 ? styles.messageRowGrouped
                 : styles.messageRowGroupEnd,
             ]}
@@ -2011,37 +2500,6 @@ export const ActiveChatScreen: React.FC<ActiveChatScreenProps> = ({
                 </ElasticJellyPopBubble>
               ) : (
                 bubbleTouchElement
-              )}
-
-              {/* Tiny circular mini-avatar + "Seen" label right below latest seen outgoing bubble */}
-              {showSeenBadge && (
-                <View style={styles.seenBadgeRow}>
-                  {effectiveHeaderAvatar ? (
-                    <Image
-                      source={{ uri: effectiveHeaderAvatar }}
-                      style={styles.seenMiniAvatar}
-                    />
-                  ) : (
-                    <View
-                      style={[
-                        styles.seenMiniAvatarFallback,
-                        { backgroundColor: CHAT_ACCENT_TANGERINE },
-                      ]}
-                    >
-                      <Text style={styles.seenMiniAvatarInitial}>
-                        {chatInfo.initial}
-                      </Text>
-                    </View>
-                  )}
-                  <Text
-                    style={[
-                      styles.seenLabelText,
-                      { color: isDark ? '#94a3b8' : '#64748b' },
-                    ]}
-                  >
-                    Seen
-                  </Text>
-                </View>
               )}
             </View>
           </View>
@@ -2170,8 +2628,24 @@ export const ActiveChatScreen: React.FC<ActiveChatScreenProps> = ({
           </TouchableOpacity>
         </View>
 
-        {/* Right side kept completely empty with matching 44x44dp spacer */}
-        <View style={styles.headerRightSpacer} />
+        {/* Top-right native phone call button on direct chats (44x44 spacer on groups to preserve alignment) */}
+        {!isGroup ? (
+          <TouchableOpacity
+            style={styles.headerCallBtn}
+            onPress={handleHeaderCallPress}
+            disabled={resolvingCall}
+            activeOpacity={0.65}
+            accessibilityLabel={`Call ${chatInfo.name}`}
+          >
+            {resolvingCall ? (
+              <ActivityIndicator size="small" color={CHAT_ACCENT_TANGERINE} />
+            ) : (
+              <Feather name="phone" size={20} color={theme.text} />
+            )}
+          </TouchableOpacity>
+        ) : (
+          <View style={styles.headerRightSpacer} />
+        )}
       </FrostedHeaderSurface>
 
       {/* Message Feed & Input */}
@@ -2240,10 +2714,10 @@ export const ActiveChatScreen: React.FC<ActiveChatScreenProps> = ({
                 selectedMsgId: selectedMessageForOptions?.id,
                 expandedMessages,
                 otherReadSequence,
-                lastSeenOutgoingId,
                 activeAudioId,
                 typingCount: activeTypingNames.length,
                 windowWidth,
+                videoDurations,
               }}
               keyExtractor={(item) => clientKeyByMsgIdRef.current[item.id] || item.id}
               renderItem={renderMessageItem}
@@ -2348,52 +2822,6 @@ export const ActiveChatScreen: React.FC<ActiveChatScreenProps> = ({
             </TouchableOpacity>
           </View>
         )}
-
-        {/* Selected File Banner */}
-        {selectedFile && (() => {
-          const pendingKind = classifyChatAttachment(
-            selectedFile.uri,
-            selectedFile.type,
-            selectedFile.name
-          );
-          return (
-            <View
-              style={[
-                styles.selectedFileBanner,
-                {
-                  backgroundColor: isDark ? '#1e293b' : '#fff7ed',
-                  borderTopColor: theme.border,
-                },
-              ]}
-            >
-              {pendingKind === 'image' ? (
-                <Image
-                  source={{ uri: selectedFile.uri }}
-                  style={styles.selectedFileThumb}
-                  resizeMode="cover"
-                />
-              ) : (
-                <Feather
-                  name={pendingKind === 'video' ? 'video' : 'file'}
-                  size={18}
-                  color={Brand.orange}
-                />
-              )}
-              <Text
-                style={[styles.selectedFileName, { color: theme.text }]}
-                numberOfLines={1}
-              >
-                {selectedFile.name}
-              </Text>
-              <TouchableOpacity
-                onPress={() => setSelectedFile(null)}
-                style={styles.selectedFileRemove}
-              >
-                <Feather name="x-circle" size={18} color="#ef4444" />
-              </TouchableOpacity>
-            </View>
-          );
-        })()}
 
         {/* Bottom Composer Bar */}
         <View
@@ -2540,14 +2968,13 @@ export const ActiveChatScreen: React.FC<ActiveChatScreenProps> = ({
 
               {/* Circular Soft Sunset Coral Send Button (#E5703C) */}
               <AnimatedSendButton
-                disabled={(!inputText.trim() && !selectedFile) || sending}
+                disabled={!inputText.trim() || sending}
                 onPress={handleSendMessage}
                 style={[
                   styles.sendBtn,
                   {
                     backgroundColor: CHAT_ACCENT_TANGERINE,
-                    opacity:
-                      inputText.trim() || selectedFile || sending ? 1 : 0.72,
+                    opacity: inputText.trim() || sending ? 1 : 0.72,
                   },
                 ]}
                 accessibilityLabel="Send message"
@@ -2588,6 +3015,15 @@ export const ActiveChatScreen: React.FC<ActiveChatScreenProps> = ({
           onClose={() => setPreviewVideoData(null)}
         />
 
+        {/* In-App Document Downloader & Viewer Modal */}
+        <ChatDocumentViewerModal
+          visible={!!previewDocumentData}
+          data={previewDocumentData}
+          apiUrl={apiUrl}
+          token={token}
+          onClose={() => setPreviewDocumentData(null)}
+        />
+
         {/* WhatsApp-Style Attachment Picker Bottom Sheet */}
         <ChatAttachmentSheetModal
           visible={isAttachmentSheetOpen}
@@ -2595,7 +3031,36 @@ export const ActiveChatScreen: React.FC<ActiveChatScreenProps> = ({
           onSelectCamera={handleTakeCameraMedia}
           onSelectPhotos={handlePickPhoto}
           onSelectVideos={handlePickVideo}
-          onSelectDocuments={handlePickDocument}
+          onSelectDocumentFiles={() => handlePickDocumentFromFiles()}
+          onSelectDocumentMedia={() => handlePickDocumentFromMedia()}
+        />
+
+        {/* Unified WhatsApp-Style Pre-Send Attachment Preview Modal */}
+        <ChatAttachmentPreviewModal
+          visible={pendingAttachments.length > 0}
+          files={pendingAttachments}
+          initialCaption={inputText}
+          recipientName={chatInfo.name}
+          onClose={() => setPendingAttachments([])}
+          onRemoveFile={(idx) =>
+            setPendingAttachments((prev) => prev.filter((_, i) => i !== idx))
+          }
+          onAddMore={
+            attachmentSourceMode === 'media'
+              ? () => handlePickGalleryMedia(lastMediaKindRef.current, { append: true })
+              : undefined
+          }
+          onAddDocumentFiles={
+            attachmentSourceMode === 'documents'
+              ? () => handlePickDocumentFromFiles({ append: true })
+              : undefined
+          }
+          onAddDocumentMedia={
+            attachmentSourceMode === 'documents'
+              ? () => handlePickDocumentFromMedia({ append: true })
+              : undefined
+          }
+          onSend={handleSendAttachmentFromPreview}
         />
 
         {/* Custom Message Options Bottom Sheet / Modal (non-default UI) */}
@@ -2757,6 +3222,13 @@ const styles = StyleSheet.create({
   headerRightSpacer: {
     width: 44,
     height: 44,
+  },
+  headerCallBtn: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   feedContainer: {
     flex: 1,
@@ -2925,9 +3397,9 @@ const styles = StyleSheet.create({
     paddingVertical: 9,
   },
   bubbleDocPadding: {
-    paddingHorizontal: 10,
-    paddingTop: 10,
-    paddingBottom: 7,
+    paddingHorizontal: 5,
+    paddingTop: 5,
+    paddingBottom: 6,
   },
   bubbleAudio: {
     paddingHorizontal: 11,
@@ -2974,35 +3446,6 @@ const styles = StyleSheet.create({
     borderBottomRightRadius: 10,
     transform: [{ skewX: '-18deg' }],
   },
-  seenBadgeRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'flex-end',
-    gap: 4,
-    marginTop: 4,
-    paddingRight: 2,
-  },
-  seenMiniAvatar: {
-    width: 14,
-    height: 14,
-    borderRadius: 7,
-  },
-  seenMiniAvatarFallback: {
-    width: 14,
-    height: 14,
-    borderRadius: 7,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  seenMiniAvatarInitial: {
-    color: '#ffffff',
-    fontSize: 8,
-    fontWeight: '800',
-  },
-  seenLabelText: {
-    fontSize: 10,
-    fontWeight: '600',
-  },
   groupSenderName: {
     fontSize: 11,
     fontWeight: '800',
@@ -3045,30 +3488,42 @@ const styles = StyleSheet.create({
   },
   mediaTimeOverlay: {
     position: 'absolute',
-    right: 8,
-    bottom: 8,
+    right: 16,
+    bottom: 12,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 3,
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 999,
-    backgroundColor: 'rgba(0,0,0,0.48)',
+    gap: 4,
+    zIndex: 3,
+  },
+  overlayTextShadow: {
+    textShadowColor: 'rgba(0,0,0,0.55)',
+    textShadowOffset: { width: 0, height: 1 },
+    textShadowRadius: 3,
   },
   mediaCaptionWrap: {
     paddingHorizontal: 12,
-    paddingTop: 7,
+    paddingTop: 8,
     paddingBottom: 2,
+  },
+  docCaptionWrap: {
+    paddingHorizontal: 7,
+    paddingTop: 6,
+    paddingBottom: 1,
   },
   mediaCaptionMetaRow: {
     paddingHorizontal: 12,
-    paddingBottom: 7,
-    marginTop: 2,
+    paddingBottom: 8,
+    marginTop: 3,
+  },
+  docMetaRow: {
+    paddingHorizontal: 8,
+    paddingBottom: 1,
+    marginTop: 5,
   },
   videoThumbWrap: {
     position: 'relative',
     borderRadius: 16,
-    backgroundColor: '#0f172a',
+    backgroundColor: '#111827',
     alignItems: 'center',
     justifyContent: 'center',
     overflow: 'hidden',
@@ -3077,84 +3532,71 @@ const styles = StyleSheet.create({
     width: 54,
     height: 54,
     borderRadius: 27,
-    backgroundColor: 'rgba(255,255,255,0.85)',
+    backgroundColor: 'rgba(15, 23, 42, 0.56)',
+    borderWidth: 1.5,
+    borderColor: 'rgba(255, 255, 255, 0.4)',
     alignItems: 'center',
     justifyContent: 'center',
     zIndex: 2,
   },
-  videoBottomScrim: {
+  videoBottomBar: {
     position: 'absolute',
-    left: 0,
-    right: 0,
-    bottom: 0,
-    paddingTop: 18,
-    paddingBottom: 8,
-    paddingHorizontal: 10,
+    left: 14,
+    right: 16,
+    bottom: 12,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    backgroundColor: 'rgba(0,0,0,0.28)',
-    zIndex: 2,
+    gap: 8,
+    zIndex: 3,
   },
   videoBottomLeftMeta: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-    borderRadius: 8,
-    backgroundColor: 'rgba(0,0,0,0.34)',
+    flexShrink: 1,
+  },
+  videoOverlayStampWrap: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    flexShrink: 0,
   },
   videoBottomMetaText: {
     color: '#ffffff',
-    fontSize: 11,
+    fontSize: 11.5,
     fontWeight: '600',
+    textShadowColor: 'rgba(0,0,0,0.45)',
+    textShadowOffset: { width: 0, height: 1 },
+    textShadowRadius: 2,
   },
   fileAttachmentCard: {
+    width: '100%',
+    minWidth: 210,
+    borderRadius: 12,
+    borderWidth: StyleSheet.hairlineWidth,
+    overflow: 'hidden',
+  },
+  docInfoRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    minWidth: 196,
-    maxWidth: '100%',
-    padding: 10,
-    borderRadius: 12,
-    borderWidth: 1,
-    marginBottom: 2,
+    paddingHorizontal: 10,
+    paddingVertical: 9,
     gap: 10,
-  },
-  docTypeBadge: {
-    width: 38,
-    height: 44,
-    borderRadius: 8,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 4,
-  },
-  docTypeBadgeText: {
-    color: '#ffffff',
-    fontSize: 10,
-    fontWeight: '900',
-    letterSpacing: 0.3,
   },
   fileAttachmentInfo: {
     flex: 1,
     minWidth: 0,
   },
   fileAttachmentName: {
-    fontSize: 13,
-    fontWeight: '700',
-    lineHeight: 17,
+    fontSize: 14,
+    fontWeight: '600',
+    lineHeight: 18,
   },
   fileAttachmentSize: {
-    fontSize: 10.5,
+    fontSize: 11.5,
     fontWeight: '500',
     marginTop: 2,
-  },
-  docDownloadCircle: {
-    width: 30,
-    height: 30,
-    borderRadius: 15,
-    alignItems: 'center',
-    justifyContent: 'center',
   },
   messageText: {
     fontSize: 14,
@@ -3198,8 +3640,8 @@ const styles = StyleSheet.create({
   },
   inlineMetaCorner: {
     position: 'absolute',
-    right: 12,
-    bottom: 7,
+    right: 11,
+    bottom: 8,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 3,
@@ -3210,8 +3652,10 @@ const styles = StyleSheet.create({
     letterSpacing: 0.2,
   },
   timeText: {
-    fontSize: 9.5,
+    fontSize: 10,
+    lineHeight: 13,
     fontWeight: '500',
+    includeFontPadding: false,
   },
   checkIcon: {
     marginLeft: 1,
@@ -3236,27 +3680,6 @@ const styles = StyleSheet.create({
   },
   replyBannerClose: {
     padding: 6,
-  },
-  selectedFileBanner: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    borderTopWidth: 1,
-    gap: 10,
-  },
-  selectedFileThumb: {
-    width: 34,
-    height: 34,
-    borderRadius: 8,
-  },
-  selectedFileName: {
-    flex: 1,
-    fontSize: 12,
-    fontWeight: '600',
-  },
-  selectedFileRemove: {
-    padding: 4,
   },
   inputBar: {
     flexDirection: 'row',

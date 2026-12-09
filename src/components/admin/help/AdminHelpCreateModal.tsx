@@ -1,6 +1,6 @@
 // Breadcrumb: bas_mobile/src/components/admin/help/AdminHelpCreateModal.tsx
 
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import {
   Modal,
   View,
@@ -8,19 +8,24 @@ import {
   StyleSheet,
   TouchableOpacity,
   ScrollView,
+  FlatList,
   TextInput,
   ActivityIndicator,
   Alert,
   Platform,
   KeyboardAvoidingView,
   Animated,
+  Image,
 } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import * as DocumentPicker from 'expo-document-picker';
+import * as ImagePicker from 'expo-image-picker';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../../../hooks/useTheme';
 import { Brand } from '../../../constants/theme';
 import { useBottomSheetDismiss } from '../../../hooks/useBottomSheetDismiss';
 import { useKeyboardOffset } from '../../../hooks/useKeyboardOffset';
+import { Calendar } from '../../common/Calendar';
 import { FileAttachment } from '../../../utils/uploadHelper';
 import { hapticFeedback } from '../../../utils/haptics';
 import {
@@ -36,25 +41,56 @@ export interface AdminHelpCreateModalProps {
   onClose: () => void;
   apiUrl: string;
   token: string;
+  currentUserId?: string;
   employees: HelpEmployeeOption[];
   templates: AdminHelpTemplate[];
   onCreated: () => void;
 }
 
-const getDefaultDueDateStr = (): string => {
-  const d = new Date();
-  d.setDate(d.getDate() + 1);
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(
+const toLocalDateStr = (d: Date): string =>
+  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(
     d.getDate()
   ).padStart(2, '0')}`;
-};
 
 const addDaysDateStr = (days: number): string => {
   const d = new Date();
   d.setDate(d.getDate() + days);
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(
-    d.getDate()
-  ).padStart(2, '0')}`;
+  return toLocalDateStr(d);
+};
+
+const partsToIsoString = (
+  dateStr: string,
+  hourStr: string,
+  minStr: string,
+  periodStr: 'AM' | 'PM'
+): string | null => {
+  if (!dateStr || !dateStr.trim()) return null;
+  const [year, month, day] = dateStr.trim().split('-').map(Number);
+  const parsedH = parseInt(hourStr, 10);
+  const parsedM = parseInt(minStr, 10);
+  let h = isNaN(parsedH) ? 12 : Math.min(12, Math.max(1, parsedH));
+  const min = isNaN(parsedM) ? 0 : Math.min(59, Math.max(0, parsedM));
+  if (isNaN(year) || isNaN(month) || isNaN(day)) {
+    return null;
+  }
+  if (periodStr === 'PM' && h !== 12) h += 12;
+  if (periodStr === 'AM' && h === 12) h = 0;
+  const d = new Date(year, month - 1, day, h, min, 0, 0);
+  return isNaN(d.getTime()) ? null : d.toISOString();
+};
+
+const normalizeHour = (val: string): string => {
+  const n = parseInt(val, 10);
+  if (isNaN(n)) return '07';
+  const clamped = Math.min(12, Math.max(1, n));
+  return String(clamped).padStart(2, '0');
+};
+
+const normalizeMinute = (val: string): string => {
+  const n = parseInt(val, 10);
+  if (isNaN(n)) return '00';
+  const clamped = Math.min(59, Math.max(0, n));
+  return String(clamped).padStart(2, '0');
 };
 
 export const AdminHelpCreateModal: React.FC<AdminHelpCreateModalProps> = ({
@@ -62,11 +98,14 @@ export const AdminHelpCreateModal: React.FC<AdminHelpCreateModalProps> = ({
   onClose,
   apiUrl,
   token,
+  currentUserId,
   employees,
   templates,
   onCreated,
 }) => {
   const { isDark } = useTheme();
+  const insets = useSafeAreaInsets();
+  const bottomInset = Math.max(insets.bottom, Platform.OS === 'ios' ? 24 : 18);
 
   const [selectedTemplateId, setSelectedTemplateId] = useState<string>('NONE');
   const [title, setTitle] = useState('');
@@ -75,9 +114,68 @@ export const AdminHelpCreateModal: React.FC<AdminHelpCreateModalProps> = ({
   const [priority, setPriority] = useState('MEDIUM');
   const [resolverId, setResolverId] = useState('');
   const [employeeSearch, setEmployeeSearch] = useState('');
-  const [dueDateStr, setDueDateStr] = useState(getDefaultDueDateStr);
+  const [dueDateStr, setDueDateStr] = useState(() => addDaysDateStr(1));
+  const [dueHour, setDueHour] = useState('07');
+  const [dueMinute, setDueMinute] = useState('00');
+  const [duePeriod, setDuePeriod] = useState<'AM' | 'PM'>('PM');
   const [attachment, setAttachment] = useState<FileAttachment | null>(null);
   const [submitting, setSubmitting] = useState(false);
+
+  // Fast in-modal subviews (avoids nested ScrollView & nested Modal issues)
+  const [showAssigneePicker, setShowAssigneePicker] = useState(false);
+  const [showDateTimePicker, setShowDateTimePicker] = useState(false);
+  const [draftDateStr, setDraftDateStr] = useState(() => addDaysDateStr(1));
+  const [draftHour, setDraftHour] = useState('07');
+  const [draftMinute, setDraftMinute] = useState('00');
+  const [draftPeriod, setDraftPeriod] = useState<'AM' | 'PM'>('PM');
+
+  const resetForm = useCallback(() => {
+    setTitle('');
+    setDescription('');
+    setCategory('GENERAL');
+    setPriority('MEDIUM');
+    setResolverId('');
+    setEmployeeSearch('');
+    const tomorrow = addDaysDateStr(1);
+    setDueDateStr(tomorrow);
+    setDueHour('07');
+    setDueMinute('00');
+    setDuePeriod('PM');
+    setDraftDateStr(tomorrow);
+    setDraftHour('07');
+    setDraftMinute('00');
+    setDraftPeriod('PM');
+    setAttachment(null);
+    setShowAssigneePicker(false);
+    setShowDateTimePicker(false);
+    const def = templates.find((t) => t.isDefault);
+    setSelectedTemplateId(def ? def.id : 'NONE');
+  }, [templates]);
+
+  const openDateTimePicker = () => {
+    hapticFeedback.selection();
+    setDraftDateStr(dueDateStr || addDaysDateStr(1));
+    setDraftHour(dueHour);
+    setDraftMinute(dueMinute);
+    setDraftPeriod(duePeriod);
+    setShowDateTimePicker(true);
+  };
+
+  const applyDateTimePicker = () => {
+    hapticFeedback.selection();
+    const h = normalizeHour(draftHour);
+    const m = normalizeMinute(draftMinute);
+    setDueDateStr(draftDateStr || addDaysDateStr(1));
+    setDueHour(h);
+    setDueMinute(m);
+    setDuePeriod(draftPeriod);
+    setShowDateTimePicker(false);
+  };
+
+  const handleClose = useCallback(() => {
+    resetForm();
+    onClose();
+  }, [resetForm, onClose]);
 
   const {
     translateY,
@@ -86,7 +184,7 @@ export const AdminHelpCreateModal: React.FC<AdminHelpCreateModalProps> = ({
     handleBackdropPress,
     handleScroll,
     handleScrollEndDrag,
-  } = useBottomSheetDismiss({ visible, onClose });
+  } = useBottomSheetDismiss({ visible, onClose: handleClose });
 
   const {
     androidPaddingBottom,
@@ -98,18 +196,9 @@ export const AdminHelpCreateModal: React.FC<AdminHelpCreateModalProps> = ({
 
   useEffect(() => {
     if (visible) {
-      setTitle('');
-      setDescription('');
-      setCategory('GENERAL');
-      setPriority('MEDIUM');
-      setResolverId('');
-      setEmployeeSearch('');
-      setDueDateStr(getDefaultDueDateStr());
-      setAttachment(null);
-      const def = templates.find((t) => t.isDefault);
-      setSelectedTemplateId(def ? def.id : 'NONE');
+      resetForm();
     }
-  }, [visible, templates]);
+  }, [visible, resetForm]);
 
   const activeTemplateFields = useMemo(() => {
     if (selectedTemplateId === 'NONE') return [];
@@ -117,23 +206,95 @@ export const AdminHelpCreateModal: React.FC<AdminHelpCreateModalProps> = ({
     return found?.fields || [];
   }, [selectedTemplateId, templates]);
 
+  // Exclude self since backend rejects resolverId === requesterId
+  const selectableEmployees = useMemo(() => {
+    if (!currentUserId) return employees;
+    return employees.filter((e) => String(e.userId) !== String(currentUserId));
+  }, [employees, currentUserId]);
+
   const filteredEmployees = useMemo(() => {
     const q = employeeSearch.trim().toLowerCase();
-    if (!q) return employees.slice(0, 40);
-    return employees.filter(
+    if (!q) return selectableEmployees;
+    return selectableEmployees.filter(
       (e) =>
         e.name.toLowerCase().includes(q) ||
         e.username.toLowerCase().includes(q) ||
         (e.department || '').toLowerCase().includes(q)
     );
-  }, [employees, employeeSearch]);
+  }, [selectableEmployees, employeeSearch]);
 
   const selectedEmployee = useMemo(
-    () => employees.find((e) => e.userId === resolverId) || null,
-    [employees, resolverId]
+    () => selectableEmployees.find((e) => e.userId === resolverId) || null,
+    [selectableEmployees, resolverId]
   );
 
-  const handlePickDocument = async () => {
+  const pickImageFromLibrary = async () => {
+    try {
+      const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
+      if (!perm.granted) {
+        Alert.alert(
+          'Permission Needed',
+          'Please allow photo library access to attach a screenshot or image.'
+        );
+        return;
+      }
+      const res = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ['images'],
+        quality: 0.85,
+      });
+      if (!res.canceled && res.assets && res.assets.length > 0) {
+        const asset = res.assets[0];
+        const fallbackName =
+          asset.fileName ||
+          asset.uri.split('/').pop() ||
+          `screenshot_${Date.now()}.jpg`;
+        setAttachment({
+          uri: asset.uri,
+          name: fallbackName,
+          type: asset.mimeType || 'image/jpeg',
+          size: asset.fileSize,
+        });
+      }
+    } catch (err: any) {
+      Alert.alert(
+        'Image Selection Failed',
+        err?.message || 'Unable to select image.'
+      );
+    }
+  };
+
+  const pickFromCamera = async () => {
+    try {
+      const perm = await ImagePicker.requestCameraPermissionsAsync();
+      if (!perm.granted) {
+        Alert.alert(
+          'Permission Needed',
+          'Please allow camera access to capture a photo.'
+        );
+        return;
+      }
+      const res = await ImagePicker.launchCameraAsync({
+        mediaTypes: ['images'],
+        quality: 0.85,
+      });
+      if (!res.canceled && res.assets && res.assets.length > 0) {
+        const asset = res.assets[0];
+        setAttachment({
+          uri: asset.uri,
+          name: asset.fileName || `photo_${Date.now()}.jpg`,
+          type: asset.mimeType || 'image/jpeg',
+          size: asset.fileSize,
+        });
+      }
+    } catch (err: any) {
+      Alert.alert(
+        'Camera Failed',
+        err?.message || 'Unable to capture photo.'
+      );
+    }
+  };
+
+  const pickDocument = async () => {
     try {
       const res = await DocumentPicker.getDocumentAsync({
         type: ['*/*'],
@@ -151,9 +312,19 @@ export const AdminHelpCreateModal: React.FC<AdminHelpCreateModalProps> = ({
     } catch (err: any) {
       Alert.alert(
         'Attachment Failed',
-        err?.message || 'Unable to pick attachment.'
+        err?.message || 'Unable to pick document.'
       );
     }
+  };
+
+  const handleOpenAttachmentMenu = () => {
+    hapticFeedback.selection();
+    Alert.alert('Attach Proof / Document', 'Choose attachment source:', [
+      { text: 'Photo Library', onPress: pickImageFromLibrary },
+      { text: 'Take Photo', onPress: pickFromCamera },
+      { text: 'Browse Files', onPress: pickDocument },
+      { text: 'Cancel', style: 'cancel' },
+    ]);
   };
 
   const handleSubmit = async () => {
@@ -178,15 +349,11 @@ export const AdminHelpCreateModal: React.FC<AdminHelpCreateModalProps> = ({
 
     let dueIso: string | null = null;
     if (dueDateStr.trim()) {
-      const parsed = new Date(`${dueDateStr.trim()}T19:00:00`);
-      if (isNaN(parsed.getTime())) {
-        Alert.alert(
-          'Invalid Due Date',
-          'Use YYYY-MM-DD format (e.g., 2026-11-28) or clear the field.'
-        );
+      dueIso = partsToIsoString(dueDateStr, dueHour, dueMinute, duePeriod);
+      if (!dueIso) {
+        Alert.alert('Invalid Due Date', 'Please pick a valid due date & time.');
         return;
       }
-      dueIso = parsed.toISOString();
     }
 
     setSubmitting(true);
@@ -212,12 +379,27 @@ export const AdminHelpCreateModal: React.FC<AdminHelpCreateModalProps> = ({
     }
   };
 
+  const todayStr = useMemo(() => toLocalDateStr(new Date()), []);
+  const isImageAttachment =
+    !!attachment?.type?.startsWith('image/') ||
+    /\.(jpg|jpeg|png|webp|gif|heic)$/i.test(attachment?.name || '');
+
   return (
     <Modal
       visible={visible}
       animationType="slide"
       transparent
-      onRequestClose={closeWithAnimation}
+      onRequestClose={() => {
+        if (showDateTimePicker) {
+          setShowDateTimePicker(false);
+          return;
+        }
+        if (showAssigneePicker) {
+          setShowAssigneePicker(false);
+          return;
+        }
+        closeWithAnimation();
+      }}
     >
       <KeyboardAvoidingView
         style={styles.overlay}
@@ -233,6 +415,9 @@ export const AdminHelpCreateModal: React.FC<AdminHelpCreateModalProps> = ({
         <Animated.View
           style={[
             styles.sheet,
+            showAssigneePicker && {
+              height: '82%',
+            },
             {
               backgroundColor: isDark ? '#141414' : '#ffffff',
               borderColor: isDark ? '#262626' : '#e2e8f0',
@@ -249,406 +434,93 @@ export const AdminHelpCreateModal: React.FC<AdminHelpCreateModalProps> = ({
             />
           </View>
 
-          <View
-            style={[
-              styles.header,
-              { borderBottomColor: isDark ? '#262626' : '#e2e8f0' },
-            ]}
-          >
-            <View style={styles.headerLeft}>
-              <Feather name="help-circle" size={17} color={Brand.orange} />
-              <Text
-                style={[
-                  styles.headerTitle,
-                  { color: isDark ? '#ffffff' : '#0f172a' },
-                ]}
-              >
-                Raise Help Slip
-              </Text>
-            </View>
-            <TouchableOpacity
-              style={[
-                styles.closeBtn,
-                { backgroundColor: isDark ? '#262626' : '#f1f5f9' },
-              ]}
-              onPress={closeWithAnimation}
-            >
-              <Feather
-                name="x"
-                size={17}
-                color={isDark ? '#d4d4d4' : '#475569'}
-              />
-            </TouchableOpacity>
-          </View>
-
-          <ScrollView
-            ref={scrollViewRef}
-            onScroll={handleScroll}
-            onScrollEndDrag={handleScrollEndDrag}
-            scrollEventThrottle={16}
-            keyboardShouldPersistTaps="handled"
-            showsVerticalScrollIndicator={false}
-            contentContainerStyle={[
-              styles.body,
-              { paddingBottom: 240 + androidPaddingBottom },
-            ]}
-          >
-            {/* Template Selector */}
-            {templates.length > 0 && (
+          {showAssigneePicker ? (
+            <View style={styles.pickerContainer}>
               <View
                 style={[
-                  styles.templateBox,
-                  {
-                    backgroundColor: isDark
-                      ? 'rgba(99, 102, 241, 0.1)'
-                      : '#eef2ff',
-                    borderColor: isDark
-                      ? 'rgba(99, 102, 241, 0.3)'
-                      : '#c7d2fe',
-                  },
+                  styles.header,
+                  { borderBottomColor: isDark ? '#262626' : '#e2e8f0' },
                 ]}
               >
-                <Text style={styles.templateLabel}>REQUEST TEMPLATE</Text>
-                <ScrollView
-                  horizontal
-                  nestedScrollEnabled
-                  showsHorizontalScrollIndicator={false}
-                  contentContainerStyle={styles.chipStrip}
+                <TouchableOpacity
+                  style={styles.pickerBackBtn}
+                  onPress={() => setShowAssigneePicker(false)}
                 >
-                  {templates.map((t) => {
-                    const active = selectedTemplateId === t.id;
-                    return (
-                      <TouchableOpacity
-                        key={t.id}
-                        style={[
-                          styles.chip,
-                          {
-                            backgroundColor: active
-                              ? '#6366f1'
-                              : isDark
-                                ? '#141414'
-                                : '#ffffff',
-                            borderColor: active
-                              ? '#6366f1'
-                              : isDark
-                                ? '#333333'
-                                : '#cbd5e1',
-                          },
-                        ]}
-                        onPress={() => {
-                          hapticFeedback.selection();
-                          setSelectedTemplateId(t.id);
-                        }}
-                      >
-                        <Text
-                          style={[
-                            styles.chipText,
-                            {
-                              color: active
-                                ? '#ffffff'
-                                : isDark
-                                  ? '#e5e5e5'
-                                  : '#334155',
-                            },
-                          ]}
-                        >
-                          {t.name}
-                          {t.isDefault ? ' (Default)' : ''}
-                        </Text>
-                      </TouchableOpacity>
-                    );
-                  })}
-
-                  <TouchableOpacity
-                    style={[
-                      styles.chip,
-                      {
-                        backgroundColor:
-                          selectedTemplateId === 'NONE'
-                            ? '#6366f1'
-                            : isDark
-                              ? '#141414'
-                              : '#ffffff',
-                        borderColor:
-                          selectedTemplateId === 'NONE'
-                            ? '#6366f1'
-                            : isDark
-                              ? '#333333'
-                              : '#cbd5e1',
-                      },
-                    ]}
-                    onPress={() => {
-                      hapticFeedback.selection();
-                      setSelectedTemplateId('NONE');
-                    }}
-                  >
-                    <Text
-                      style={[
-                        styles.chipText,
-                        {
-                          color:
-                            selectedTemplateId === 'NONE'
-                              ? '#ffffff'
-                              : isDark
-                                ? '#e5e5e5'
-                                : '#334155',
-                        },
-                      ]}
-                    >
-                      General Query (No Form)
-                    </Text>
-                  </TouchableOpacity>
-                </ScrollView>
-                {activeTemplateFields.length > 0 && (
+                  <Feather
+                    name="arrow-left"
+                    size={17}
+                    color={isDark ? '#ffffff' : '#0f172a'}
+                  />
                   <Text
                     style={[
-                      styles.templateNote,
-                      { color: isDark ? '#a5b4fc' : '#4f46e5' },
+                      styles.headerTitle,
+                      { color: isDark ? '#ffffff' : '#0f172a' },
                     ]}
                   >
-                    {activeTemplateFields.length} proof{' '}
-                    {activeTemplateFields.length === 1 ? 'field' : 'fields'}{' '}
-                    attached for assignee completion.
+                    Assign Colleague
                   </Text>
-                )}
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={[
+                    styles.closeBtn,
+                    { backgroundColor: isDark ? '#262626' : '#f1f5f9' },
+                  ]}
+                  onPress={() => setShowAssigneePicker(false)}
+                >
+                  <Feather
+                    name="x"
+                    size={17}
+                    color={isDark ? '#d4d4d4' : '#475569'}
+                  />
+                </TouchableOpacity>
               </View>
-            )}
 
-            {/* Subject */}
-            <View
-              onLayout={(e) =>
-                registerFieldY('title', e.nativeEvent.layout.y)
-              }
-            >
-              <Text
-                style={[
-                  styles.label,
-                  { color: isDark ? '#a3a3a3' : '#64748b' },
-                ]}
-              >
-                SUBJECT *
-              </Text>
-              <TextInput
-                style={[
-                  styles.input,
-                  {
-                    backgroundColor: isDark ? '#1a1a1a' : '#f8fafc',
-                    borderColor: isDark ? '#2e2e2e' : '#cbd5e1',
-                    color: isDark ? '#ffffff' : '#0f172a',
-                  },
-                ]}
-                placeholder="Brief issue title..."
-                placeholderTextColor={isDark ? '#737373' : '#94a3b8'}
-                value={title}
-                onChangeText={setTitle}
-                onFocus={() => handleFieldFocus('title')}
-              />
-            </View>
-
-            {/* Category */}
-            <View>
-              <Text
-                style={[
-                  styles.label,
-                  { color: isDark ? '#a3a3a3' : '#64748b' },
-                ]}
-              >
-                CATEGORY
-              </Text>
-              <ScrollView
-                horizontal
-                nestedScrollEnabled
-                showsHorizontalScrollIndicator={false}
-                contentContainerStyle={styles.chipStrip}
-              >
-                {HELP_CATEGORIES.map((cat) => {
-                  const active = category === cat.key;
-                  return (
-                    <TouchableOpacity
-                      key={cat.key}
-                      style={[
-                        styles.chip,
-                        {
-                          backgroundColor: active
-                            ? Brand.orange
-                            : isDark
-                              ? '#1a1a1a'
-                              : '#f8fafc',
-                          borderColor: active
-                            ? Brand.orange
-                            : isDark
-                              ? '#2e2e2e'
-                              : '#cbd5e1',
-                        },
-                      ]}
-                      onPress={() => {
-                        hapticFeedback.selection();
-                        setCategory(cat.key);
-                      }}
-                    >
-                      <Feather
-                        name={cat.icon}
-                        size={12}
-                        color={
-                          active
-                            ? '#ffffff'
-                            : isDark
-                              ? '#a3a3a3'
-                              : '#64748b'
-                        }
-                      />
-                      <Text
-                        style={[
-                          styles.chipText,
-                          {
-                            color: active
-                              ? '#ffffff'
-                              : isDark
-                                ? '#d4d4d4'
-                                : '#334155',
-                          },
-                        ]}
-                      >
-                        {cat.label}
-                      </Text>
-                    </TouchableOpacity>
-                  );
-                })}
-              </ScrollView>
-            </View>
-
-            {/* Priority */}
-            <View>
-              <Text
-                style={[
-                  styles.label,
-                  { color: isDark ? '#a3a3a3' : '#64748b' },
-                ]}
-              >
-                PRIORITY
-              </Text>
-              <View style={styles.priorityRow}>
-                {HELP_PRIORITIES.map((p) => {
-                  const active = priority === p.key;
-                  return (
-                    <TouchableOpacity
-                      key={p.key}
-                      style={[
-                        styles.priorityBtn,
-                        {
-                          backgroundColor: active
-                            ? p.color
-                            : isDark
-                              ? '#1a1a1a'
-                              : '#f8fafc',
-                          borderColor: active
-                            ? p.color
-                            : isDark
-                              ? '#2e2e2e'
-                              : '#cbd5e1',
-                        },
-                      ]}
-                      onPress={() => {
-                        hapticFeedback.selection();
-                        setPriority(p.key);
-                      }}
-                    >
-                      <Text
-                        style={[
-                          styles.priorityText,
-                          {
-                            color: active
-                              ? '#ffffff'
-                              : isDark
-                                ? '#d4d4d4'
-                                : '#475569',
-                          },
-                        ]}
-                      >
-                        {p.label}
-                      </Text>
-                    </TouchableOpacity>
-                  );
-                })}
-              </View>
-            </View>
-
-            {/* Assignee Picker */}
-            <View
-              onLayout={(e) =>
-                registerFieldY('assignee', e.nativeEvent.layout.y)
-              }
-            >
-              <Text
-                style={[
-                  styles.label,
-                  { color: isDark ? '#a3a3a3' : '#64748b' },
-                ]}
-              >
-                ASSIGN TO *
-              </Text>
-
-              {selectedEmployee && (
+              <View style={styles.pickerSearchWrap}>
                 <View
                   style={[
-                    styles.selectedPersonPill,
+                    styles.pickerSearchBox,
                     {
-                      backgroundColor: isDark
-                        ? 'rgba(16, 185, 129, 0.14)'
-                        : '#ecfdf5',
-                      borderColor: isDark
-                        ? 'rgba(16, 185, 129, 0.35)'
-                        : '#a7f3d0',
+                      backgroundColor: isDark ? '#1a1a1a' : '#f8fafc',
+                      borderColor: isDark ? '#2e2e2e' : '#cbd5e1',
                     },
                   ]}
                 >
-                  <Feather name="user-check" size={14} color="#10b981" />
-                  <Text
+                  <Feather
+                    name="search"
+                    size={15}
+                    color={isDark ? '#737373' : '#94a3b8'}
+                  />
+                  <TextInput
                     style={[
-                      styles.selectedPersonText,
-                      { color: isDark ? '#34d399' : '#047857' },
+                      styles.pickerSearchInput,
+                      { color: isDark ? '#ffffff' : '#0f172a' },
                     ]}
-                    numberOfLines={1}
-                  >
-                    {selectedEmployee.name}{' '}
-                    {selectedEmployee.username
-                      ? `(@${selectedEmployee.username})`
-                      : ''}
-                  </Text>
-                  <TouchableOpacity onPress={() => setResolverId('')}>
-                    <Feather name="x" size={14} color="#10b981" />
-                  </TouchableOpacity>
+                    placeholder="Search colleague by name, username, dept..."
+                    placeholderTextColor={isDark ? '#737373' : '#94a3b8'}
+                    value={employeeSearch}
+                    onChangeText={setEmployeeSearch}
+                    autoFocus
+                    returnKeyType="search"
+                  />
+                  {employeeSearch.length > 0 && (
+                    <TouchableOpacity onPress={() => setEmployeeSearch('')}>
+                      <Feather
+                        name="x-circle"
+                        size={15}
+                        color={isDark ? '#737373' : '#94a3b8'}
+                      />
+                    </TouchableOpacity>
+                  )}
                 </View>
-              )}
+              </View>
 
-              <TextInput
-                style={[
-                  styles.input,
-                  {
-                    backgroundColor: isDark ? '#1a1a1a' : '#f8fafc',
-                    borderColor: isDark ? '#2e2e2e' : '#cbd5e1',
-                    color: isDark ? '#ffffff' : '#0f172a',
-                  },
-                ]}
-                placeholder="Search colleague by name or username..."
-                placeholderTextColor={isDark ? '#737373' : '#94a3b8'}
-                value={employeeSearch}
-                onChangeText={setEmployeeSearch}
-                onFocus={() => handleFieldFocus('assignee')}
-              />
-
-              <ScrollView
-                style={[
-                  styles.empListBox,
-                  {
-                    backgroundColor: isDark ? '#1a1a1a' : '#f8fafc',
-                    borderColor: isDark ? '#262626' : '#e2e8f0',
-                  },
-                ]}
-                nestedScrollEnabled
+              <FlatList
+                data={filteredEmployees}
+                keyExtractor={(item) => item.userId}
                 keyboardShouldPersistTaps="handled"
-              >
-                {filteredEmployees.length === 0 ? (
+                showsVerticalScrollIndicator={false}
+                contentContainerStyle={{ paddingBottom: bottomInset + 16 }}
+                ListEmptyComponent={
                   <Text
                     style={[
                       styles.empEmpty,
@@ -657,283 +529,1083 @@ export const AdminHelpCreateModal: React.FC<AdminHelpCreateModalProps> = ({
                   >
                     No matching colleagues found.
                   </Text>
-                ) : (
-                  filteredEmployees.map((emp) => {
-                    const selected = resolverId === emp.userId;
-                    return (
-                      <TouchableOpacity
-                        key={emp.userId}
+                }
+                renderItem={({ item }) => {
+                  const selected = resolverId === item.userId;
+                  return (
+                    <TouchableOpacity
+                      style={[
+                        styles.empItem,
+                        {
+                          borderBottomColor: isDark ? '#262626' : '#e2e8f0',
+                          backgroundColor: selected
+                            ? isDark
+                              ? 'rgba(249, 115, 22, 0.14)'
+                              : '#fff7ed'
+                            : 'transparent',
+                        },
+                      ]}
+                      onPress={() => {
+                        hapticFeedback.selection();
+                        setResolverId(item.userId);
+                        setShowAssigneePicker(false);
+                      }}
+                    >
+                      <View style={styles.empMeta}>
+                        <Text
+                          style={[
+                            styles.empName,
+                            {
+                              color: selected
+                                ? Brand.orange
+                                : isDark
+                                  ? '#f5f5f5'
+                                  : '#0f172a',
+                            },
+                          ]}
+                          numberOfLines={1}
+                        >
+                          {item.name}
+                        </Text>
+                        <Text
+                          style={[
+                            styles.empSub,
+                            { color: isDark ? '#737373' : '#64748b' },
+                          ]}
+                          numberOfLines={1}
+                        >
+                          @{item.username}
+                          {item.department ? ` · ${item.department}` : ''}
+                        </Text>
+                      </View>
+                      {selected && (
+                        <Feather name="check" size={16} color={Brand.orange} />
+                      )}
+                    </TouchableOpacity>
+                  );
+                }}
+              />
+            </View>
+          ) : showDateTimePicker ? (
+            <View>
+              <View
+                style={[
+                  styles.header,
+                  { borderBottomColor: isDark ? '#262626' : '#e2e8f0' },
+                ]}
+              >
+                <TouchableOpacity
+                  style={styles.pickerBackBtn}
+                  onPress={() => setShowDateTimePicker(false)}
+                >
+                  <Feather
+                    name="arrow-left"
+                    size={17}
+                    color={isDark ? '#ffffff' : '#0f172a'}
+                  />
+                  <Text
+                    style={[
+                      styles.headerTitle,
+                      { color: isDark ? '#ffffff' : '#0f172a' },
+                    ]}
+                  >
+                    Due Date (Incl. Time)
+                  </Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={[
+                    styles.closeBtn,
+                    { backgroundColor: isDark ? '#262626' : '#f1f5f9' },
+                  ]}
+                  onPress={() => setShowDateTimePicker(false)}
+                >
+                  <Feather
+                    name="x"
+                    size={17}
+                    color={isDark ? '#d4d4d4' : '#475569'}
+                  />
+                </TouchableOpacity>
+              </View>
+
+              <ScrollView
+                keyboardShouldPersistTaps="handled"
+                showsVerticalScrollIndicator={false}
+                contentContainerStyle={{
+                  padding: 16,
+                  paddingBottom: bottomInset + androidPaddingBottom + 16,
+                  gap: 14,
+                }}
+              >
+                <Calendar
+                  selectedDate={draftDateStr || addDaysDateStr(1)}
+                  minDate={todayStr}
+                  title="Pick Target Date"
+                  onSelectDate={(dateStr) => {
+                    hapticFeedback.selection();
+                    setDraftDateStr(dateStr);
+                  }}
+                />
+
+                {/* Flatpickr-style Inline Time Selector (Hour : Minute + AM/PM) */}
+                <View
+                  style={[
+                    styles.timeBarCard,
+                    {
+                      backgroundColor: isDark ? '#1a1a1a' : '#f8fafc',
+                      borderColor: isDark ? '#2e2e2e' : '#e2e8f0',
+                    },
+                  ]}
+                >
+                  <View style={styles.timeBarTopRow}>
+                    <View style={styles.timeBarLabelRow}>
+                      <Feather name="clock" size={14} color={Brand.orange} />
+                      <Text
                         style={[
-                          styles.empItem,
+                          styles.label,
                           {
-                            borderBottomColor: isDark ? '#262626' : '#e2e8f0',
-                            backgroundColor: selected
-                              ? isDark
-                                ? 'rgba(232, 92, 35, 0.14)'
-                                : '#fff7ed'
-                              : 'transparent',
+                            color: isDark ? '#a3a3a3' : '#64748b',
+                            marginBottom: 0,
+                          },
+                        ]}
+                      >
+                        SELECT TIME
+                      </Text>
+                    </View>
+                    <Text style={styles.timeFormatPreview}>
+                      {draftDateStr} {normalizeHour(draftHour)}:
+                      {normalizeMinute(draftMinute)} {draftPeriod}
+                    </Text>
+                  </View>
+
+                  <View style={styles.flatpickrTimeRow}>
+                    {/* Hour Stepper + Input */}
+                    <View
+                      style={[
+                        styles.spinnerBox,
+                        {
+                          backgroundColor: isDark ? '#141414' : '#ffffff',
+                          borderColor: isDark ? '#333333' : '#cbd5e1',
+                        },
+                      ]}
+                    >
+                      <TouchableOpacity
+                        style={styles.spinnerBtn}
+                        onPress={() => {
+                          hapticFeedback.selection();
+                          const cur = parseInt(normalizeHour(draftHour), 10);
+                          const prev = cur <= 1 ? 12 : cur - 1;
+                          setDraftHour(String(prev).padStart(2, '0'));
+                        }}
+                      >
+                        <Feather
+                          name="minus"
+                          size={14}
+                          color={isDark ? '#d4d4d4' : '#475569'}
+                        />
+                      </TouchableOpacity>
+
+                      <TextInput
+                        style={[
+                          styles.spinnerInput,
+                          { color: isDark ? '#ffffff' : '#0f172a' },
+                        ]}
+                        value={draftHour}
+                        keyboardType="number-pad"
+                        maxLength={2}
+                        selectTextOnFocus
+                        onChangeText={(txt) =>
+                          setDraftHour(txt.replace(/[^0-9]/g, ''))
+                        }
+                        onBlur={() => setDraftHour(normalizeHour(draftHour))}
+                      />
+
+                      <TouchableOpacity
+                        style={styles.spinnerBtn}
+                        onPress={() => {
+                          hapticFeedback.selection();
+                          const cur = parseInt(normalizeHour(draftHour), 10);
+                          const next = cur >= 12 ? 1 : cur + 1;
+                          setDraftHour(String(next).padStart(2, '0'));
+                        }}
+                      >
+                        <Feather
+                          name="plus"
+                          size={14}
+                          color={isDark ? '#d4d4d4' : '#475569'}
+                        />
+                      </TouchableOpacity>
+                    </View>
+
+                    <Text
+                      style={[
+                        styles.timeColon,
+                        { color: isDark ? '#ffffff' : '#0f172a' },
+                      ]}
+                    >
+                      :
+                    </Text>
+
+                    {/* Minute Stepper + Input */}
+                    <View
+                      style={[
+                        styles.spinnerBox,
+                        {
+                          backgroundColor: isDark ? '#141414' : '#ffffff',
+                          borderColor: isDark ? '#333333' : '#cbd5e1',
+                        },
+                      ]}
+                    >
+                      <TouchableOpacity
+                        style={styles.spinnerBtn}
+                        onPress={() => {
+                          hapticFeedback.selection();
+                          const cur = parseInt(
+                            normalizeMinute(draftMinute),
+                            10
+                          );
+                          const prev = (cur + 55) % 60;
+                          setDraftMinute(String(prev).padStart(2, '0'));
+                        }}
+                      >
+                        <Feather
+                          name="minus"
+                          size={14}
+                          color={isDark ? '#d4d4d4' : '#475569'}
+                        />
+                      </TouchableOpacity>
+
+                      <TextInput
+                        style={[
+                          styles.spinnerInput,
+                          { color: isDark ? '#ffffff' : '#0f172a' },
+                        ]}
+                        value={draftMinute}
+                        keyboardType="number-pad"
+                        maxLength={2}
+                        selectTextOnFocus
+                        onChangeText={(txt) =>
+                          setDraftMinute(txt.replace(/[^0-9]/g, ''))
+                        }
+                        onBlur={() =>
+                          setDraftMinute(normalizeMinute(draftMinute))
+                        }
+                      />
+
+                      <TouchableOpacity
+                        style={styles.spinnerBtn}
+                        onPress={() => {
+                          hapticFeedback.selection();
+                          const cur = parseInt(
+                            normalizeMinute(draftMinute),
+                            10
+                          );
+                          const next = (cur + 5) % 60;
+                          setDraftMinute(String(next).padStart(2, '0'));
+                        }}
+                      >
+                        <Feather
+                          name="plus"
+                          size={14}
+                          color={isDark ? '#d4d4d4' : '#475569'}
+                        />
+                      </TouchableOpacity>
+                    </View>
+
+                    {/* AM / PM Toggle */}
+                    <TouchableOpacity
+                      style={[
+                        styles.ampmToggleBtn,
+                        { backgroundColor: Brand.orange },
+                      ]}
+                      onPress={() => {
+                        hapticFeedback.selection();
+                        setDraftPeriod((p) => (p === 'AM' ? 'PM' : 'AM'));
+                      }}
+                      activeOpacity={0.82}
+                    >
+                      <Text style={styles.ampmToggleText}>{draftPeriod}</Text>
+                    </TouchableOpacity>
+                  </View>
+
+                  {/* Quick Minute Snaps */}
+                  <View style={styles.quickMinRow}>
+                    {['00', '15', '30', '45'].map((m) => {
+                      const active = normalizeMinute(draftMinute) === m;
+                      return (
+                        <TouchableOpacity
+                          key={m}
+                          style={[
+                            styles.quickMinChip,
+                            {
+                              backgroundColor: active
+                                ? isDark
+                                  ? 'rgba(249, 115, 22, 0.18)'
+                                  : '#fff7ed'
+                                : isDark
+                                  ? '#141414'
+                                  : '#ffffff',
+                              borderColor: active
+                                ? Brand.orange
+                                : isDark
+                                  ? '#2e2e2e'
+                                  : '#cbd5e1',
+                            },
+                          ]}
+                          onPress={() => {
+                            hapticFeedback.selection();
+                            setDraftMinute(m);
+                          }}
+                        >
+                          <Text
+                            style={[
+                              styles.quickMinText,
+                              {
+                                color: active
+                                  ? Brand.orange
+                                  : isDark
+                                    ? '#a3a3a3'
+                                    : '#475569',
+                              },
+                            ]}
+                          >
+                            :{m}
+                          </Text>
+                        </TouchableOpacity>
+                      );
+                    })}
+                  </View>
+                </View>
+
+                <View style={styles.footerRow}>
+                  <TouchableOpacity
+                    style={[
+                      styles.cancelBtn,
+                      { borderColor: isDark ? '#333333' : '#cbd5e1' },
+                    ]}
+                    onPress={() => {
+                      hapticFeedback.selection();
+                      setDueDateStr('');
+                      setShowDateTimePicker(false);
+                    }}
+                  >
+                    <Text
+                      style={[styles.cancelBtnText, { color: '#f43f5e' }]}
+                    >
+                      Clear Date
+                    </Text>
+                  </TouchableOpacity>
+
+                  <TouchableOpacity
+                    style={styles.submitBtn}
+                    onPress={applyDateTimePicker}
+                  >
+                    <Feather name="check" size={15} color="#ffffff" />
+                    <Text style={styles.submitBtnText}>Apply Date & Time</Text>
+                  </TouchableOpacity>
+                </View>
+              </ScrollView>
+            </View>
+          ) : (
+            <>
+              <View
+                style={[
+                  styles.header,
+                  { borderBottomColor: isDark ? '#262626' : '#e2e8f0' },
+                ]}
+              >
+                <View style={styles.headerLeft}>
+                  <Feather name="help-circle" size={17} color={Brand.orange} />
+                  <Text
+                    style={[
+                      styles.headerTitle,
+                      { color: isDark ? '#ffffff' : '#0f172a' },
+                    ]}
+                  >
+                    Raise Help Slip
+                  </Text>
+                </View>
+                <TouchableOpacity
+                  style={[
+                    styles.closeBtn,
+                    { backgroundColor: isDark ? '#262626' : '#f1f5f9' },
+                  ]}
+                  onPress={closeWithAnimation}
+                >
+                  <Feather
+                    name="x"
+                    size={17}
+                    color={isDark ? '#d4d4d4' : '#475569'}
+                  />
+                </TouchableOpacity>
+              </View>
+
+              <ScrollView
+                ref={scrollViewRef}
+                onScroll={handleScroll}
+                onScrollEndDrag={handleScrollEndDrag}
+                scrollEventThrottle={16}
+                keyboardShouldPersistTaps="handled"
+                showsVerticalScrollIndicator={false}
+                contentContainerStyle={[
+                  styles.body,
+                  { paddingBottom: bottomInset + androidPaddingBottom + 24 },
+                ]}
+              >
+                {/* Template Selector */}
+                {templates.length > 0 && (
+                  <View
+                    style={[
+                      styles.templateBox,
+                      {
+                        backgroundColor: isDark
+                          ? 'rgba(99, 102, 241, 0.1)'
+                          : '#eef2ff',
+                        borderColor: isDark
+                          ? 'rgba(99, 102, 241, 0.3)'
+                          : '#c7d2fe',
+                      },
+                    ]}
+                  >
+                    <Text style={styles.templateLabel}>REQUEST TEMPLATE</Text>
+                    <ScrollView
+                      horizontal
+                      nestedScrollEnabled
+                      showsHorizontalScrollIndicator={false}
+                      contentContainerStyle={styles.chipStrip}
+                    >
+                      {templates.map((t) => {
+                        const active = selectedTemplateId === t.id;
+                        return (
+                          <TouchableOpacity
+                            key={t.id}
+                            style={[
+                              styles.chip,
+                              {
+                                backgroundColor: active
+                                  ? '#6366f1'
+                                  : isDark
+                                    ? '#141414'
+                                    : '#ffffff',
+                                borderColor: active
+                                  ? '#6366f1'
+                                  : isDark
+                                    ? '#333333'
+                                    : '#cbd5e1',
+                              },
+                            ]}
+                            onPress={() => {
+                              hapticFeedback.selection();
+                              setSelectedTemplateId(t.id);
+                            }}
+                          >
+                            <Text
+                              style={[
+                                styles.chipText,
+                                {
+                                  color: active
+                                    ? '#ffffff'
+                                    : isDark
+                                      ? '#e5e5e5'
+                                      : '#334155',
+                                },
+                              ]}
+                            >
+                              {t.name}
+                              {t.isDefault ? ' (Default)' : ''}
+                            </Text>
+                          </TouchableOpacity>
+                        );
+                      })}
+
+                      <TouchableOpacity
+                        style={[
+                          styles.chip,
+                          {
+                            backgroundColor:
+                              selectedTemplateId === 'NONE'
+                                ? '#6366f1'
+                                : isDark
+                                  ? '#141414'
+                                  : '#ffffff',
+                            borderColor:
+                              selectedTemplateId === 'NONE'
+                                ? '#6366f1'
+                                : isDark
+                                  ? '#333333'
+                                  : '#cbd5e1',
                           },
                         ]}
                         onPress={() => {
                           hapticFeedback.selection();
-                          setResolverId(emp.userId);
+                          setSelectedTemplateId('NONE');
                         }}
                       >
-                        <View style={styles.empMeta}>
-                          <Text
-                            style={[
-                              styles.empName,
-                              {
-                                color: selected
-                                  ? Brand.orange
+                        <Text
+                          style={[
+                            styles.chipText,
+                            {
+                              color:
+                                selectedTemplateId === 'NONE'
+                                  ? '#ffffff'
                                   : isDark
-                                    ? '#f5f5f5'
-                                    : '#0f172a',
-                              },
-                            ]}
-                            numberOfLines={1}
-                          >
-                            {emp.name}
-                          </Text>
-                          <Text
-                            style={[
-                              styles.empSub,
-                              { color: isDark ? '#737373' : '#64748b' },
-                            ]}
-                            numberOfLines={1}
-                          >
-                            @{emp.username}
-                            {emp.department ? ` · ${emp.department}` : ''}
-                          </Text>
-                        </View>
-                        {selected && (
-                          <Feather
-                            name="check"
-                            size={15}
-                            color={Brand.orange}
-                          />
-                        )}
+                                    ? '#e5e5e5'
+                                    : '#334155',
+                            },
+                          ]}
+                        >
+                          General Query (No Form)
+                        </Text>
                       </TouchableOpacity>
-                    );
-                  })
-                )}
-              </ScrollView>
-            </View>
-
-            {/* Due Date */}
-            <View
-              onLayout={(e) =>
-                registerFieldY('dueDate', e.nativeEvent.layout.y)
-              }
-            >
-              <Text
-                style={[
-                  styles.label,
-                  { color: isDark ? '#a3a3a3' : '#64748b' },
-                ]}
-              >
-                DUE DATE (YYYY-MM-DD, 7:00 PM)
-              </Text>
-              <View style={styles.presetRow}>
-                {[
-                  { label: 'Tomorrow', val: addDaysDateStr(1) },
-                  { label: '+3 Days', val: addDaysDateStr(3) },
-                  { label: '+7 Days', val: addDaysDateStr(7) },
-                  { label: 'None', val: '' },
-                ].map((preset) => {
-                  const active = dueDateStr === preset.val;
-                  return (
-                    <TouchableOpacity
-                      key={preset.label}
-                      style={[
-                        styles.presetBtn,
-                        {
-                          backgroundColor: active
-                            ? Brand.orange
-                            : isDark
-                              ? '#1a1a1a'
-                              : '#f8fafc',
-                          borderColor: active
-                            ? Brand.orange
-                            : isDark
-                              ? '#2e2e2e'
-                              : '#cbd5e1',
-                        },
-                      ]}
-                      onPress={() => setDueDateStr(preset.val)}
-                    >
+                    </ScrollView>
+                    {activeTemplateFields.length > 0 && (
                       <Text
                         style={[
-                          styles.presetText,
-                          {
-                            color: active
-                              ? '#ffffff'
-                              : isDark
-                                ? '#d4d4d4'
-                                : '#475569',
-                          },
+                          styles.templateNote,
+                          { color: isDark ? '#a5b4fc' : '#4f46e5' },
                         ]}
                       >
-                        {preset.label}
+                        Resolver must answer:{' '}
+                        <Text style={{ fontWeight: '800' }}>
+                          {activeTemplateFields
+                            .map((f) => f.label || 'Field')
+                            .join(', ')}
+                        </Text>
                       </Text>
-                    </TouchableOpacity>
-                  );
-                })}
-              </View>
+                    )}
+                  </View>
+                )}
 
-              <TextInput
-                style={[
-                  styles.input,
-                  {
-                    backgroundColor: isDark ? '#1a1a1a' : '#f8fafc',
-                    borderColor: isDark ? '#2e2e2e' : '#cbd5e1',
-                    color: isDark ? '#ffffff' : '#0f172a',
-                  },
-                ]}
-                placeholder="YYYY-MM-DD (optional)"
-                placeholderTextColor={isDark ? '#737373' : '#94a3b8'}
-                value={dueDateStr}
-                onChangeText={setDueDateStr}
-                onFocus={() => handleFieldFocus('dueDate')}
-              />
-            </View>
-
-            {/* Description */}
-            <View
-              onLayout={(e) =>
-                registerFieldY('description', e.nativeEvent.layout.y)
-              }
-            >
-              <Text
-                style={[
-                  styles.label,
-                  { color: isDark ? '#a3a3a3' : '#64748b' },
-                ]}
-              >
-                DESCRIPTION *
-              </Text>
-              <TextInput
-                style={[
-                  styles.input,
-                  styles.textArea,
-                  {
-                    backgroundColor: isDark ? '#1a1a1a' : '#f8fafc',
-                    borderColor: isDark ? '#2e2e2e' : '#cbd5e1',
-                    color: isDark ? '#ffffff' : '#0f172a',
-                  },
-                ]}
-                placeholder="Explain exact support required..."
-                placeholderTextColor={isDark ? '#737373' : '#94a3b8'}
-                value={description}
-                onChangeText={setDescription}
-                onFocus={() => {
-                  handleFieldFocus('description');
-                  setTimeout(() => {
-                    scrollViewRef.current?.scrollToEnd({ animated: true });
-                  }, 120);
-                }}
-                multiline
-              />
-            </View>
-
-            {/* Attachment */}
-            <View>
-              <Text
-                style={[
-                  styles.label,
-                  { color: isDark ? '#a3a3a3' : '#64748b' },
-                ]}
-              >
-                ATTACHMENT (OPTIONAL)
-              </Text>
-              {attachment ? (
+                {/* Subject */}
                 <View
-                  style={[
-                    styles.fileCard,
-                    {
-                      backgroundColor: isDark ? '#1a1a1a' : '#f8fafc',
-                      borderColor: isDark ? '#2e2e2e' : '#cbd5e1',
-                    },
-                  ]}
+                  onLayout={(e) =>
+                    registerFieldY('title', e.nativeEvent.layout.y)
+                  }
                 >
-                  <Feather name="paperclip" size={15} color={Brand.orange} />
                   <Text
                     style={[
-                      styles.fileName,
-                      { color: isDark ? '#e5e5e5' : '#0f172a' },
+                      styles.label,
+                      { color: isDark ? '#a3a3a3' : '#64748b' },
                     ]}
-                    numberOfLines={1}
                   >
-                    {attachment.name}
+                    SUBJECT *
                   </Text>
-                  <TouchableOpacity onPress={() => setAttachment(null)}>
-                    <Feather name="x" size={16} color="#f43f5e" />
+                  <TextInput
+                    style={[
+                      styles.input,
+                      {
+                        backgroundColor: isDark ? '#1a1a1a' : '#f8fafc',
+                        borderColor: isDark ? '#2e2e2e' : '#cbd5e1',
+                        color: isDark ? '#ffffff' : '#0f172a',
+                      },
+                    ]}
+                    placeholder="Brief issue title..."
+                    placeholderTextColor={isDark ? '#737373' : '#94a3b8'}
+                    value={title}
+                    onChangeText={setTitle}
+                    onFocus={() => handleFieldFocus('title')}
+                  />
+                </View>
+
+                {/* Category */}
+                <View>
+                  <Text
+                    style={[
+                      styles.label,
+                      { color: isDark ? '#a3a3a3' : '#64748b' },
+                    ]}
+                  >
+                    CATEGORY
+                  </Text>
+                  <ScrollView
+                    horizontal
+                    nestedScrollEnabled
+                    showsHorizontalScrollIndicator={false}
+                    contentContainerStyle={styles.chipStrip}
+                  >
+                    {HELP_CATEGORIES.map((cat) => {
+                      const active = category === cat.key;
+                      return (
+                        <TouchableOpacity
+                          key={cat.key}
+                          style={[
+                            styles.chip,
+                            {
+                              backgroundColor: active
+                                ? Brand.orange
+                                : isDark
+                                  ? '#1a1a1a'
+                                  : '#f8fafc',
+                              borderColor: active
+                                ? Brand.orange
+                                : isDark
+                                  ? '#2e2e2e'
+                                  : '#cbd5e1',
+                            },
+                          ]}
+                          onPress={() => {
+                            hapticFeedback.selection();
+                            setCategory(cat.key);
+                          }}
+                        >
+                          <Feather
+                            name={cat.icon}
+                            size={12}
+                            color={
+                              active
+                                ? '#ffffff'
+                                : isDark
+                                  ? '#a3a3a3'
+                                  : '#64748b'
+                            }
+                          />
+                          <Text
+                            style={[
+                              styles.chipText,
+                              {
+                                color: active
+                                  ? '#ffffff'
+                                  : isDark
+                                    ? '#d4d4d4'
+                                    : '#334155',
+                              },
+                            ]}
+                          >
+                            {cat.label}
+                          </Text>
+                        </TouchableOpacity>
+                      );
+                    })}
+                  </ScrollView>
+                </View>
+
+                {/* Priority */}
+                <View>
+                  <Text
+                    style={[
+                      styles.label,
+                      { color: isDark ? '#a3a3a3' : '#64748b' },
+                    ]}
+                  >
+                    PRIORITY
+                  </Text>
+                  <View style={styles.priorityRow}>
+                    {HELP_PRIORITIES.map((p) => {
+                      const active = priority === p.key;
+                      return (
+                        <TouchableOpacity
+                          key={p.key}
+                          style={[
+                            styles.priorityBtn,
+                            {
+                              backgroundColor: active
+                                ? p.color
+                                : isDark
+                                  ? '#1a1a1a'
+                                  : '#f8fafc',
+                              borderColor: active
+                                ? p.color
+                                : isDark
+                                  ? '#2e2e2e'
+                                  : '#cbd5e1',
+                            },
+                          ]}
+                          onPress={() => {
+                            hapticFeedback.selection();
+                            setPriority(p.key);
+                          }}
+                        >
+                          <Text
+                            style={[
+                              styles.priorityText,
+                              {
+                                color: active
+                                  ? '#ffffff'
+                                  : isDark
+                                    ? '#d4d4d4'
+                                    : '#475569',
+                              },
+                            ]}
+                          >
+                            {p.label}
+                          </Text>
+                        </TouchableOpacity>
+                      );
+                    })}
+                  </View>
+                </View>
+
+                {/* Assignee Selector Button (Opens Clean FlatList View) */}
+                <View>
+                  <Text
+                    style={[
+                      styles.label,
+                      { color: isDark ? '#a3a3a3' : '#64748b' },
+                    ]}
+                  >
+                    ASSIGN TO *
+                  </Text>
+                  <TouchableOpacity
+                    style={[
+                      styles.selectTrigger,
+                      {
+                        backgroundColor: isDark ? '#1a1a1a' : '#f8fafc',
+                        borderColor: selectedEmployee
+                          ? Brand.orange
+                          : isDark
+                            ? '#2e2e2e'
+                            : '#cbd5e1',
+                      },
+                    ]}
+                    onPress={() => {
+                      hapticFeedback.selection();
+                      setShowAssigneePicker(true);
+                    }}
+                    activeOpacity={0.78}
+                  >
+                    <Feather
+                      name={selectedEmployee ? 'user-check' : 'user'}
+                      size={15}
+                      color={
+                        selectedEmployee
+                          ? Brand.orange
+                          : isDark
+                            ? '#737373'
+                            : '#94a3b8'
+                      }
+                    />
+                    <View style={{ flex: 1 }}>
+                      <Text
+                        style={[
+                          styles.selectTriggerTitle,
+                          {
+                            color: selectedEmployee
+                              ? isDark
+                                ? '#ffffff'
+                                : '#0f172a'
+                              : isDark
+                                ? '#737373'
+                                : '#94a3b8',
+                          },
+                        ]}
+                        numberOfLines={1}
+                      >
+                        {selectedEmployee
+                          ? selectedEmployee.name
+                          : 'Select colleague to assign...'}
+                      </Text>
+                      {selectedEmployee && (
+                        <Text
+                          style={[
+                            styles.selectTriggerSub,
+                            { color: isDark ? '#a3a3a3' : '#64748b' },
+                          ]}
+                          numberOfLines={1}
+                        >
+                          @{selectedEmployee.username}
+                          {selectedEmployee.department
+                            ? ` · ${selectedEmployee.department}`
+                            : ''}
+                        </Text>
+                      )}
+                    </View>
+                    {selectedEmployee ? (
+                      <TouchableOpacity
+                        onPress={() => setResolverId('')}
+                        hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                      >
+                        <Feather
+                          name="x-circle"
+                          size={15}
+                          color={isDark ? '#737373' : '#94a3b8'}
+                        />
+                      </TouchableOpacity>
+                    ) : (
+                      <Feather
+                        name="chevron-right"
+                        size={16}
+                        color={isDark ? '#737373' : '#94a3b8'}
+                      />
+                    )}
                   </TouchableOpacity>
                 </View>
-              ) : (
-                <TouchableOpacity
-                  style={[
-                    styles.uploadBtn,
-                    {
-                      backgroundColor: isDark ? '#1a1a1a' : '#f8fafc',
-                      borderColor: isDark ? '#2e2e2e' : '#cbd5e1',
-                    },
-                  ]}
-                  onPress={handlePickDocument}
-                >
-                  <Feather
-                    name="upload"
-                    size={15}
-                    color={isDark ? '#a3a3a3' : '#64748b'}
-                  />
+
+                {/* Due Date (Incl. Time) matching Portal HelpRequestForm */}
+                <View>
                   <Text
                     style={[
-                      styles.uploadText,
-                      { color: isDark ? '#d4d4d4' : '#475569' },
+                      styles.label,
+                      { color: isDark ? '#a3a3a3' : '#64748b' },
                     ]}
                   >
-                    Attach Screenshot or Document
+                    DUE DATE (INCL. TIME)
                   </Text>
-                </TouchableOpacity>
-              )}
-            </View>
+                  <View style={styles.presetRow}>
+                    {[
+                      { label: 'Tomorrow', val: addDaysDateStr(1) },
+                      { label: '+3 Days', val: addDaysDateStr(3) },
+                      { label: '+7 Days', val: addDaysDateStr(7) },
+                      { label: 'None', val: '' },
+                    ].map((preset) => {
+                      const active = dueDateStr === preset.val;
+                      return (
+                        <TouchableOpacity
+                          key={preset.label}
+                          style={[
+                            styles.presetBtn,
+                            {
+                              backgroundColor: active
+                                ? Brand.orange
+                                : isDark
+                                  ? '#1a1a1a'
+                                  : '#f8fafc',
+                              borderColor: active
+                                ? Brand.orange
+                                : isDark
+                                  ? '#2e2e2e'
+                                  : '#cbd5e1',
+                            },
+                          ]}
+                          onPress={() => {
+                            hapticFeedback.selection();
+                            setDueDateStr(preset.val);
+                          }}
+                        >
+                          <Text
+                            style={[
+                              styles.presetText,
+                              {
+                                color: active
+                                  ? '#ffffff'
+                                  : isDark
+                                    ? '#d4d4d4'
+                                    : '#475569',
+                              },
+                            ]}
+                          >
+                            {preset.label}
+                          </Text>
+                        </TouchableOpacity>
+                      );
+                    })}
+                  </View>
 
-            {/* Submit */}
-            <View style={styles.footerRow}>
-              <TouchableOpacity
-                style={[
-                  styles.cancelBtn,
-                  { borderColor: isDark ? '#333333' : '#cbd5e1' },
-                ]}
-                onPress={closeWithAnimation}
-                disabled={submitting}
-              >
-                <Text
-                  style={[
-                    styles.cancelBtnText,
-                    { color: isDark ? '#d4d4d4' : '#475569' },
-                  ]}
+                  <TouchableOpacity
+                    style={[
+                      styles.selectTrigger,
+                      {
+                        backgroundColor: isDark ? '#1a1a1a' : '#f8fafc',
+                        borderColor: dueDateStr
+                          ? Brand.orange
+                          : isDark
+                            ? '#2e2e2e'
+                            : '#cbd5e1',
+                      },
+                    ]}
+                    onPress={openDateTimePicker}
+                    activeOpacity={0.78}
+                  >
+                    <Feather
+                      name="calendar"
+                      size={15}
+                      color={
+                        dueDateStr
+                          ? Brand.orange
+                          : isDark
+                            ? '#737373'
+                            : '#94a3b8'
+                      }
+                    />
+                    <Text
+                      style={[
+                        styles.selectTriggerTitle,
+                        {
+                          flex: 1,
+                          color: dueDateStr
+                            ? isDark
+                              ? '#ffffff'
+                              : '#0f172a'
+                            : isDark
+                              ? '#737373'
+                              : '#94a3b8',
+                        },
+                      ]}
+                      numberOfLines={1}
+                    >
+                      {dueDateStr
+                        ? `${dueDateStr} ${dueHour}:${dueMinute} ${duePeriod}`
+                        : 'Select date & time...'}
+                    </Text>
+                    {dueDateStr ? (
+                      <TouchableOpacity
+                        onPress={() => {
+                          hapticFeedback.selection();
+                          setDueDateStr('');
+                        }}
+                        hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                      >
+                        <Feather
+                          name="x-circle"
+                          size={15}
+                          color={isDark ? '#737373' : '#94a3b8'}
+                        />
+                      </TouchableOpacity>
+                    ) : (
+                      <Feather
+                        name="chevron-right"
+                        size={15}
+                        color={isDark ? '#737373' : '#94a3b8'}
+                      />
+                    )}
+                  </TouchableOpacity>
+                </View>
+
+                {/* Description */}
+                <View
+                  onLayout={(e) =>
+                    registerFieldY('description', e.nativeEvent.layout.y)
+                  }
                 >
-                  Cancel
-                </Text>
-              </TouchableOpacity>
+                  <Text
+                    style={[
+                      styles.label,
+                      { color: isDark ? '#a3a3a3' : '#64748b' },
+                    ]}
+                  >
+                    DESCRIPTION *
+                  </Text>
+                  <TextInput
+                    style={[
+                      styles.input,
+                      styles.textArea,
+                      {
+                        backgroundColor: isDark ? '#1a1a1a' : '#f8fafc',
+                        borderColor: isDark ? '#2e2e2e' : '#cbd5e1',
+                        color: isDark ? '#ffffff' : '#0f172a',
+                      },
+                    ]}
+                    placeholder="Explain exact support required..."
+                    placeholderTextColor={isDark ? '#737373' : '#94a3b8'}
+                    value={description}
+                    onChangeText={setDescription}
+                    onFocus={() => handleFieldFocus('description')}
+                    multiline
+                  />
+                </View>
 
-              <TouchableOpacity
-                style={styles.submitBtn}
-                onPress={handleSubmit}
-                disabled={submitting}
-              >
-                {submitting ? (
-                  <ActivityIndicator size="small" color="#ffffff" />
-                ) : (
-                  <>
-                    <Feather name="send" size={14} color="#ffffff" />
-                    <Text style={styles.submitBtnText}>Raise Slip</Text>
-                  </>
-                )}
-              </TouchableOpacity>
-            </View>
-          </ScrollView>
+                {/* Attachment */}
+                <View>
+                  <Text
+                    style={[
+                      styles.label,
+                      { color: isDark ? '#a3a3a3' : '#64748b' },
+                    ]}
+                  >
+                    ATTACH PROOF / FILE (OPTIONAL)
+                  </Text>
+                  {attachment ? (
+                    <View
+                      style={[
+                        styles.fileCard,
+                        {
+                          backgroundColor: isDark ? '#1a1a1a' : '#f8fafc',
+                          borderColor: isDark ? '#2e2e2e' : '#cbd5e1',
+                        },
+                      ]}
+                    >
+                      {isImageAttachment ? (
+                        <Image
+                          source={{ uri: attachment.uri }}
+                          style={styles.fileThumb}
+                        />
+                      ) : (
+                        <Feather
+                          name="paperclip"
+                          size={15}
+                          color={Brand.orange}
+                        />
+                      )}
+                      <Text
+                        style={[
+                          styles.fileName,
+                          { color: isDark ? '#e5e5e5' : '#0f172a' },
+                        ]}
+                        numberOfLines={1}
+                      >
+                        {attachment.name}
+                      </Text>
+                      <TouchableOpacity
+                        onPress={() => setAttachment(null)}
+                        hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                      >
+                        <Feather name="x" size={16} color="#f43f5e" />
+                      </TouchableOpacity>
+                    </View>
+                  ) : (
+                    <TouchableOpacity
+                      style={[
+                        styles.uploadBtn,
+                        {
+                          backgroundColor: isDark ? '#1a1a1a' : '#f8fafc',
+                          borderColor: isDark ? '#2e2e2e' : '#cbd5e1',
+                        },
+                      ]}
+                      onPress={handleOpenAttachmentMenu}
+                    >
+                      <Feather
+                        name="upload"
+                        size={15}
+                        color={isDark ? '#a3a3a3' : '#64748b'}
+                      />
+                      <Text
+                        style={[
+                          styles.uploadText,
+                          { color: isDark ? '#d4d4d4' : '#475569' },
+                        ]}
+                      >
+                        Attach Photo, Screenshot, or Document
+                      </Text>
+                    </TouchableOpacity>
+                  )}
+                </View>
+
+                {/* Submit */}
+                <View style={styles.footerRow}>
+                  <TouchableOpacity
+                    style={[
+                      styles.cancelBtn,
+                      { borderColor: isDark ? '#333333' : '#cbd5e1' },
+                    ]}
+                    onPress={closeWithAnimation}
+                    disabled={submitting}
+                  >
+                    <Text
+                      style={[
+                        styles.cancelBtnText,
+                        { color: isDark ? '#d4d4d4' : '#475569' },
+                      ]}
+                    >
+                      Cancel
+                    </Text>
+                  </TouchableOpacity>
+
+                  <TouchableOpacity
+                    style={styles.submitBtn}
+                    onPress={handleSubmit}
+                    disabled={submitting}
+                  >
+                    {submitting ? (
+                      <ActivityIndicator size="small" color="#ffffff" />
+                    ) : (
+                      <>
+                        <Feather name="send" size={14} color="#ffffff" />
+                        <Text style={styles.submitBtnText}>Raise Slip</Text>
+                      </>
+                    )}
+                  </TouchableOpacity>
+                </View>
+              </ScrollView>
+            </>
+          )}
         </Animated.View>
       </KeyboardAvoidingView>
     </Modal>
@@ -985,6 +1657,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 8,
   },
+  pickerBackBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
   headerTitle: {
     fontSize: 16,
     fontWeight: '800',
@@ -995,6 +1672,28 @@ const styles = StyleSheet.create({
     borderRadius: 17,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  pickerContainer: {
+    flex: 1,
+  },
+  pickerSearchWrap: {
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+  },
+  pickerSearchBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    borderWidth: 1,
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    height: 42,
+  },
+  pickerSearchInput: {
+    flex: 1,
+    fontSize: 13,
+    fontWeight: '600',
+    paddingVertical: 0,
   },
   body: {
     padding: 18,
@@ -1015,6 +1714,7 @@ const styles = StyleSheet.create({
   templateNote: {
     fontSize: 11,
     fontWeight: '600',
+    lineHeight: 16,
   },
   label: {
     fontSize: 10,
@@ -1034,6 +1734,24 @@ const styles = StyleSheet.create({
     minHeight: 88,
     textAlignVertical: 'top',
   },
+  selectTrigger: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    borderWidth: 1,
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 11,
+  },
+  selectTriggerTitle: {
+    fontSize: 13,
+    fontWeight: '700',
+  },
+  selectTriggerSub: {
+    fontSize: 11,
+    fontWeight: '500',
+    marginTop: 1,
+  },
   chipStrip: {
     gap: 7,
   },
@@ -1050,6 +1768,89 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: '700',
   },
+  timeBarCard: {
+    borderRadius: 14,
+    borderWidth: 1,
+    padding: 12,
+    gap: 10,
+  },
+  timeBarTopRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  timeBarLabelRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  timeFormatPreview: {
+    fontSize: 11.5,
+    fontWeight: '800',
+    color: Brand.orange,
+  },
+  flatpickrTimeRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  spinnerBox: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    borderRadius: 11,
+    borderWidth: 1,
+    height: 44,
+    paddingHorizontal: 4,
+  },
+  spinnerBtn: {
+    width: 32,
+    height: 36,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 8,
+  },
+  spinnerInput: {
+    flex: 1,
+    textAlign: 'center',
+    fontSize: 16,
+    fontWeight: '800',
+    paddingVertical: 0,
+  },
+  timeColon: {
+    fontSize: 18,
+    fontWeight: '800',
+  },
+  ampmToggleBtn: {
+    height: 44,
+    paddingHorizontal: 16,
+    borderRadius: 11,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  ampmToggleText: {
+    color: '#ffffff',
+    fontSize: 14,
+    fontWeight: '800',
+    letterSpacing: 0.4,
+  },
+  quickMinRow: {
+    flexDirection: 'row',
+    gap: 8,
+  },
+  quickMinChip: {
+    flex: 1,
+    paddingVertical: 6,
+    borderRadius: 8,
+    borderWidth: 1,
+    alignItems: 'center',
+  },
+  quickMinText: {
+    fontSize: 11.5,
+    fontWeight: '800',
+  },
   priorityRow: {
     flexDirection: 'row',
     gap: 8,
@@ -1065,39 +1866,18 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: '700',
   },
-  selectedPersonPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    paddingHorizontal: 11,
-    paddingVertical: 8,
-    borderRadius: 10,
-    borderWidth: 1,
-    marginBottom: 8,
-  },
-  selectedPersonText: {
-    flex: 1,
-    fontSize: 12,
-    fontWeight: '700',
-  },
-  empListBox: {
-    maxHeight: 150,
-    marginTop: 8,
-    borderRadius: 11,
-    borderWidth: 1,
-  },
   empEmpty: {
     fontSize: 12,
     fontWeight: '500',
     textAlign: 'center',
-    padding: 14,
+    padding: 24,
   },
   empItem: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 12,
-    paddingVertical: 9,
+    paddingHorizontal: 18,
+    paddingVertical: 12,
     borderBottomWidth: 1,
   },
   empMeta: {
@@ -1106,11 +1886,11 @@ const styles = StyleSheet.create({
     paddingRight: 8,
   },
   empName: {
-    fontSize: 13,
+    fontSize: 13.5,
     fontWeight: '700',
   },
   empSub: {
-    fontSize: 11,
+    fontSize: 11.5,
     fontWeight: '500',
   },
   presetRow: {
@@ -1132,10 +1912,15 @@ const styles = StyleSheet.create({
   fileCard: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
-    padding: 12,
+    gap: 10,
+    padding: 10,
     borderRadius: 11,
     borderWidth: 1,
+  },
+  fileThumb: {
+    width: 36,
+    height: 36,
+    borderRadius: 7,
   },
   fileName: {
     flex: 1,
@@ -1189,4 +1974,3 @@ const styles = StyleSheet.create({
     color: '#ffffff',
   },
 });
-

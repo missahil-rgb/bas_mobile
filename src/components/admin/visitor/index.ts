@@ -7,3 +7,4 @@ export * from './AdminVisitorFilterBar';
 export * from './AdminVisitorCard';
 export * from './AdminVisitorDetailModal';
 export * from './AdminVisitorFormModal';
+export * from './AdminVisitorExportModal';

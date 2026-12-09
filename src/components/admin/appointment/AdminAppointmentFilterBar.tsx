@@ -25,9 +25,28 @@ export interface AdminAppointmentFilterBarProps {
   todayOnly: boolean;
   onToggleToday: () => void;
   todayCount: number;
+  startDate: string;
+  endDate: string;
+  onOpenDateFilter: () => void;
+  onClearDateFilter: () => void;
+  activeAdvancedCount: number;
+  onOpenAdvancedFilters: () => void;
+  onResetFilters: () => void;
+  isFiltered: boolean;
   sortLabel: string;
   onCycleSort: () => void;
 }
+
+const formatShortDate = (ymd: string): string => {
+  if (!ymd) return '';
+  const [y, m, d] = ymd.split('-').map(Number);
+  const dt = new Date(y, m - 1, d);
+  if (isNaN(dt.getTime())) return ymd;
+  return dt.toLocaleDateString('en-US', {
+    month: 'short',
+    day: 'numeric',
+  });
+};
 
 export const AdminAppointmentFilterBar: React.FC<AdminAppointmentFilterBarProps> = ({
   count,
@@ -39,60 +58,145 @@ export const AdminAppointmentFilterBar: React.FC<AdminAppointmentFilterBarProps>
   todayOnly,
   onToggleToday,
   todayCount,
+  startDate,
+  endDate,
+  onOpenDateFilter,
+  onClearDateFilter,
+  activeAdvancedCount,
+  onOpenAdvancedFilters,
+  onResetFilters,
+  isFiltered,
   sortLabel,
   onCycleSort,
 }) => {
   const { isDark } = useTheme();
+  const hasDateRange = Boolean(startDate || endDate);
+  const dateChipText = !hasDateRange
+    ? 'Date Range'
+    : startDate && endDate && startDate === endDate
+      ? formatShortDate(startDate)
+      : `${formatShortDate(startDate) || 'Start'} - ${formatShortDate(endDate) || 'End'}`;
 
   return (
     <View style={styles.container}>
-      {/* Search Bar Wrapper with Result Count matching Users, Office Docs & Department */}
-      <View
-        style={[
-          styles.searchBarWrapper,
-          {
-            backgroundColor: isDark ? '#141414' : '#ffffff',
-            borderColor: isDark ? '#262626' : '#e2e8f0',
-          },
-        ]}
-      >
-        <Feather
-          name="search"
-          size={16}
-          color={isDark ? '#737373' : '#94a3b8'}
-          style={styles.searchIcon}
-        />
-        <TextInput
-          style={[styles.searchInput, { color: isDark ? '#ffffff' : '#0f172a' }]}
-          placeholder="Search title, client, staff, ref..."
-          placeholderTextColor={isDark ? '#525252' : '#94a3b8'}
-          value={searchTerm}
-          onChangeText={onSearchChange}
-          autoCapitalize="none"
-          clearButtonMode="while-editing"
-        />
-        {searchTerm ? (
-          <TouchableOpacity
-            onPress={() => onSearchChange('')}
-            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-            style={styles.clearBtn}
-          >
-            <Feather name="x-circle" size={15} color={isDark ? '#737373' : '#94a3b8'} />
-          </TouchableOpacity>
-        ) : null}
-
+      {/* Search Bar + Filter Button + Reset Button (matching AdminMemoFilterBar) */}
+      <View style={styles.searchRow}>
         <View
           style={[
-            styles.countPill,
+            styles.searchBarWrapper,
             {
-              backgroundColor: isDark ? '#1f1f1f' : '#f1f5f9',
+              backgroundColor: isDark ? '#141414' : '#ffffff',
+              borderColor: isDark ? '#262626' : '#e2e8f0',
             },
           ]}
         >
-          <Text style={[styles.countPillText, { color: isDark ? '#a3a3a3' : '#64748b' }]}>
-            {count} Appts
-          </Text>
+          <Feather
+            name="search"
+            size={15}
+            color={isDark ? '#737373' : '#94a3b8'}
+            style={styles.searchIcon}
+          />
+          <TextInput
+            style={[styles.searchInput, { color: isDark ? '#ffffff' : '#0f172a' }]}
+            placeholder="Search title, client, staff, ref..."
+            placeholderTextColor={isDark ? '#525252' : '#94a3b8'}
+            value={searchTerm}
+            onChangeText={onSearchChange}
+            autoCapitalize="none"
+            clearButtonMode="while-editing"
+          />
+          {searchTerm ? (
+            <TouchableOpacity
+              onPress={() => onSearchChange('')}
+              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+              style={styles.clearBtn}
+            >
+              <Feather name="x-circle" size={14} color={isDark ? '#737373' : '#94a3b8'} />
+            </TouchableOpacity>
+          ) : null}
+
+          <View
+            style={[
+              styles.countPill,
+              {
+                backgroundColor: isDark ? '#1f1f1f' : '#f1f5f9',
+              },
+            ]}
+          >
+            <Text style={[styles.countPillText, { color: isDark ? '#a3a3a3' : '#64748b' }]}>
+              {count}
+            </Text>
+          </View>
         </View>
+
+        {/* Filter Button */}
+        <TouchableOpacity
+          style={[
+            styles.filterBtn,
+            {
+              backgroundColor:
+                activeAdvancedCount > 0
+                  ? isDark
+                    ? 'rgba(249, 115, 22, 0.16)'
+                    : '#fff7ed'
+                  : isDark
+                    ? '#141414'
+                    : '#ffffff',
+              borderColor:
+                activeAdvancedCount > 0
+                  ? Brand.orange
+                  : isDark
+                    ? '#262626'
+                    : '#e2e8f0',
+            },
+          ]}
+          onPress={() => {
+            hapticFeedback.selection();
+            onOpenAdvancedFilters();
+          }}
+          activeOpacity={0.78}
+          accessibilityLabel="Filter appointments"
+        >
+          <Feather
+            name="sliders"
+            size={15}
+            color={
+              activeAdvancedCount > 0
+                ? Brand.orange
+                : isDark
+                  ? '#d4d4d4'
+                  : '#475569'
+            }
+          />
+          {activeAdvancedCount > 0 ? (
+            <View style={styles.filterDot}>
+              <Text style={styles.filterDotText}>{activeAdvancedCount}</Text>
+            </View>
+          ) : null}
+        </TouchableOpacity>
+
+        {/* Reset Filter Button */}
+        {isFiltered ? (
+          <TouchableOpacity
+            style={[
+              styles.resetFilterBtn,
+              {
+                backgroundColor: isDark
+                  ? 'rgba(249, 115, 22, 0.16)'
+                  : '#fff7ed',
+                borderColor: Brand.orange,
+              },
+            ]}
+            onPress={() => {
+              hapticFeedback.medium();
+              onResetFilters();
+            }}
+            activeOpacity={0.78}
+            accessibilityLabel="Reset filters"
+          >
+            <Feather name="rotate-ccw" size={14} color={Brand.orange} />
+          </TouchableOpacity>
+        ) : null}
       </View>
 
       {/* Horizontal Filter Chips */}
@@ -131,6 +235,81 @@ export const AdminAppointmentFilterBar: React.FC<AdminAppointmentFilterBarProps>
             All ({statusCounts.ALL ?? 0})
           </Text>
         </TouchableOpacity>
+
+        {/* DATE RANGE Quick Filter Chip (matching Portal) */}
+        <View
+          style={[
+            styles.chip,
+            hasDateRange && [
+              styles.chipActive,
+              {
+                backgroundColor: isDark
+                  ? 'rgba(14, 165, 233, 0.2)'
+                  : '#e0f2fe',
+                borderColor: isDark
+                  ? 'rgba(14, 165, 233, 0.45)'
+                  : '#38bdf8',
+              },
+            ],
+            !hasDateRange && {
+              backgroundColor: isDark ? '#141414' : '#ffffff',
+              borderColor: isDark ? '#262626' : '#e2e8f0',
+            },
+          ]}
+        >
+          <TouchableOpacity
+            style={{ flexDirection: 'row', alignItems: 'center' }}
+            onPress={() => {
+              hapticFeedback.selection();
+              onOpenDateFilter();
+            }}
+            activeOpacity={0.7}
+          >
+            <Feather
+              name="calendar"
+              size={11}
+              color={
+                hasDateRange
+                  ? isDark
+                    ? '#38bdf8'
+                    : '#0284c7'
+                  : isDark
+                    ? '#a3a3a3'
+                    : '#64748b'
+              }
+              style={{ marginRight: 5 }}
+            />
+            <Text
+              style={[
+                styles.chipText,
+                hasDateRange
+                  ? {
+                      color: isDark ? '#38bdf8' : '#0284c7',
+                      fontWeight: '700',
+                    }
+                  : { color: isDark ? '#a3a3a3' : '#64748b' },
+              ]}
+            >
+              {dateChipText}
+            </Text>
+          </TouchableOpacity>
+          {hasDateRange ? (
+            <TouchableOpacity
+              onPress={() => {
+                hapticFeedback.selection();
+                onClearDateFilter();
+              }}
+              hitSlop={{ top: 8, bottom: 8, left: 6, right: 8 }}
+              style={{ marginLeft: 6 }}
+            >
+              <Feather
+                name="x"
+                size={12}
+                color={isDark ? '#38bdf8' : '#0284c7'}
+              />
+            </TouchableOpacity>
+          ) : null}
+        </View>
 
         {/* TODAY Toggle Chip */}
         <TouchableOpacity
@@ -331,13 +510,52 @@ const styles = StyleSheet.create({
     paddingBottom: 8,
     gap: 8,
   },
+  searchRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
   searchBarWrapper: {
+    flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     height: 42,
     borderRadius: 12,
     borderWidth: 1,
     paddingHorizontal: 12,
+  },
+  filterBtn: {
+    width: 42,
+    height: 42,
+    borderRadius: 12,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  filterDot: {
+    position: 'absolute',
+    top: -4,
+    right: -4,
+    minWidth: 17,
+    height: 17,
+    borderRadius: 8.5,
+    backgroundColor: Brand.orange,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 4,
+  },
+  filterDotText: {
+    color: '#ffffff',
+    fontSize: 9.5,
+    fontWeight: '800',
+  },
+  resetFilterBtn: {
+    width: 42,
+    height: 42,
+    borderRadius: 12,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   searchIcon: {
     marginRight: 8,

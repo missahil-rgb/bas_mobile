@@ -12,7 +12,6 @@ import {
   Platform,
   BackHandler,
   Alert,
-  Share,
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter, useFocusEffect } from 'expo-router';
@@ -39,6 +38,7 @@ import {
   AdminParcelFormModal,
   AdminParcelDetailModal,
   AdminParcelFiltersModal,
+  AdminParcelExportModal,
 } from '../../components/admin/parcel';
 
 const PAGE_SIZE = 20;
@@ -48,14 +48,14 @@ const SORT_CYCLE: {
   dir: 'asc' | 'desc';
   label: string;
 }[] = [
-  { key: 'date', dir: 'desc', label: 'Newest' },
-  { key: 'date', dir: 'asc', label: 'Oldest' },
-  { key: 'cost', dir: 'desc', label: 'Cost' },
-  { key: 'cost', dir: 'asc', label: 'Cost' },
-  { key: 'flow', dir: 'asc', label: 'Flow' },
-  { key: 'typeOfPost', dir: 'asc', label: 'Type' },
-  { key: 'senderName', dir: 'asc', label: 'Sender' },
-];
+    { key: 'date', dir: 'desc', label: 'Newest' },
+    { key: 'date', dir: 'asc', label: 'Oldest' },
+    { key: 'cost', dir: 'desc', label: 'Cost' },
+    { key: 'cost', dir: 'asc', label: 'Cost' },
+    { key: 'flow', dir: 'asc', label: 'Flow' },
+    { key: 'typeOfPost', dir: 'asc', label: 'Type' },
+    { key: 'senderName', dir: 'asc', label: 'Sender' },
+  ];
 
 export default function AdminParcelsScreen() {
   const insets = useSafeAreaInsets();
@@ -98,6 +98,7 @@ export default function AdminParcelsScreen() {
   const [showFormModal, setShowFormModal] = useState(false);
   const [showDetailModal, setShowDetailModal] = useState(false);
   const [showFiltersModal, setShowFiltersModal] = useState(false);
+  const [showExportModal, setShowExportModal] = useState(false);
 
   const currentSortIndex = Math.max(
     0,
@@ -289,25 +290,29 @@ export default function AdminParcelsScreen() {
   // Android hardware back handler
   useFocusEffect(
     useCallback(() => {
-    const onBackPress = () => {
-      if (showFiltersModal) {
-        setShowFiltersModal(false);
+      const onBackPress = () => {
+        if (showExportModal) {
+          setShowExportModal(false);
+          return true;
+        }
+        if (showFiltersModal) {
+          setShowFiltersModal(false);
+          return true;
+        }
+        if (showDetailModal) {
+          setShowDetailModal(false);
+          return true;
+        }
+        if (showFormModal) {
+          setShowFormModal(false);
+          return true;
+        }
+        handleBack();
         return true;
-      }
-      if (showDetailModal) {
-        setShowDetailModal(false);
-        return true;
-      }
-      if (showFormModal) {
-        setShowFormModal(false);
-        return true;
-      }
-      handleBack();
-      return true;
-    };
-    const sub = BackHandler.addEventListener('hardwareBackPress', onBackPress);
-    return () => sub.remove();
-  }, [showFiltersModal, showDetailModal, showFormModal, handleBack])
+      };
+      const sub = BackHandler.addEventListener('hardwareBackPress', onBackPress);
+      return () => sub.remove();
+    }, [showExportModal, showFiltersModal, showDetailModal, showFormModal, handleBack])
   );
 
   const handleDeleteInline = (item: Parcel) => {
@@ -344,50 +349,6 @@ export default function AdminParcelsScreen() {
           { text: 'Delete', style: 'destructive', onPress: performDelete },
         ]
       );
-    }
-  };
-
-  const handleExportCsv = async () => {
-    if (processedParcels.length === 0) {
-      Alert.alert('No Records', 'There are no matching parcels to export.');
-      return;
-    }
-
-    const headers = [
-      'S.No',
-      'Flow',
-      'Date',
-      'Type of Post',
-      'Tracking Number',
-      'Reason / Purpose',
-      'Sender',
-      'Receiver',
-      'Cost (INR)',
-      'Dispatch Address',
-      'Delivery Address',
-    ];
-    const rows = processedParcels.map((p, idx) => [
-      idx + 1,
-      `"${p.flow || ''}"`,
-      `"${p.date ? new Date(p.date).toLocaleDateString('en-IN') : '-'}"`,
-      `"${(p.typeOfPost || '').replace(/"/g, '""')}"`,
-      `"${p.trackingNumber ? `#${p.trackingNumber}` : 'No ID'}"`,
-      `"${(p.purpose || '-').replace(/"/g, '""')}"`,
-      `"${getSenderDisplayName(p).replace(/"/g, '""')}"`,
-      `"${getReceiverDisplayName(p).replace(/"/g, '""')}"`,
-      Number(p.cost || 0),
-      `"${(p.dispatchAddress || '-').replace(/"/g, '""')}"`,
-      `"${(p.deliveryAddress || '-').replace(/"/g, '""')}"`,
-    ]);
-
-    const csv = [headers.join(','), ...rows.map((r) => r.join(','))].join('\n');
-    try {
-      await Share.share({
-        title: `Parcel & Dispatch Report (${processedParcels.length})`,
-        message: csv,
-      });
-    } catch (err: any) {
-      Alert.alert('Export Error', err?.message || 'Failed to export parcels.');
     }
   };
 
@@ -559,7 +520,11 @@ export default function AdminParcelsScreen() {
           )}
           ListHeaderComponent={
             <>
-              <AdminParcelHeaderCard stats={stats} totalCount={parcels.length} />
+              <AdminParcelHeaderCard
+                stats={stats}
+                totalCount={parcels.length}
+                onOpenExportCsv={() => setShowExportModal(true)}
+              />
 
               <AdminParcelFilterBar
                 searchTerm={searchTerm}
@@ -687,6 +652,17 @@ export default function AdminParcelsScreen() {
           setStartDate('');
           setEndDate('');
         }}
+      />
+
+      {/* Export CSV Modal */}
+      <AdminParcelExportModal
+        visible={showExportModal}
+        onClose={() => setShowExportModal(false)}
+        allParcels={parcels}
+        filteredParcels={processedParcels}
+        activeFlow={flowFilter}
+        initialStartDate={startDate}
+        initialEndDate={endDate}
       />
     </SafeAreaView>
   );

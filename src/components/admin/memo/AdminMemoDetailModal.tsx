@@ -40,9 +40,11 @@ export interface AdminMemoDetailModalProps {
   canComplete?: boolean;
   canCancel?: boolean;
   canTransfer?: boolean;
+  downloadingReceipt?: boolean;
   onClose: () => void;
   onEdit: (memo: AdminMemoRecord) => void;
   onTransfer: (memo: AdminMemoRecord) => void;
+  onDownloadReceipt?: (memo: AdminMemoRecord) => void;
   onMutated: () => void;
 }
 
@@ -55,9 +57,11 @@ export const AdminMemoDetailModal: React.FC<AdminMemoDetailModalProps> = ({
   canComplete = true,
   canCancel = true,
   canTransfer = true,
+  downloadingReceipt = false,
   onClose,
   onEdit,
   onTransfer,
+  onDownloadReceipt,
   onMutated,
 }) => {
   const { isDark } = useTheme();
@@ -790,6 +794,51 @@ export const AdminMemoDetailModal: React.FC<AdminMemoDetailModalProps> = ({
                 <Feather name="edit-2" size={15} color="#ffffff" />
                 <Text style={styles.editPrimaryText}>Edit Memo</Text>
               </TouchableOpacity>
+            ) : stUpper === 'COMPLETED' && onDownloadReceipt ? (
+              <>
+                <TouchableOpacity
+                  style={[
+                    styles.secondaryCloseBtn,
+                    {
+                      backgroundColor: isDark ? '#1a1a1a' : '#f1f5f9',
+                      borderColor: isDark ? '#333333' : '#e2e8f0',
+                    },
+                  ]}
+                  onPress={closeWithAnimation}
+                >
+                  <Text
+                    style={[
+                      styles.secondaryCloseText,
+                      { color: isDark ? '#e5e5e5' : '#334155' },
+                    ]}
+                  >
+                    Close
+                  </Text>
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                  style={[
+                    styles.downloadReceiptBtn,
+                    downloadingReceipt && { opacity: 0.7 },
+                  ]}
+                  disabled={downloadingReceipt}
+                  onPress={() => {
+                    hapticFeedback.selection();
+                    onDownloadReceipt(memo);
+                  }}
+                >
+                  {downloadingReceipt ? (
+                    <ActivityIndicator size="small" color="#ffffff" />
+                  ) : (
+                    <>
+                      <Feather name="download" size={15} color="#ffffff" />
+                      <Text style={styles.editPrimaryText}>
+                        Download Receipt
+                      </Text>
+                    </>
+                  )}
+                </TouchableOpacity>
+              </>
             ) : (
               <TouchableOpacity
                 style={styles.editPrimaryBtn}
@@ -1119,6 +1168,28 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: '800',
     color: '#ffffff',
+  },
+  secondaryCloseBtn: {
+    height: 46,
+    paddingHorizontal: 18,
+    borderRadius: 12,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  secondaryCloseText: {
+    fontSize: 13.5,
+    fontWeight: '700',
+  },
+  downloadReceiptBtn: {
+    flex: 1,
+    height: 46,
+    borderRadius: 12,
+    backgroundColor: '#059669',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
   },
 });
 

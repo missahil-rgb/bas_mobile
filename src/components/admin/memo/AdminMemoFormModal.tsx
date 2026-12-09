@@ -14,13 +14,16 @@ import {
   KeyboardAvoidingView,
   Animated,
   FlatList,
+  Image,
 } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import * as DocumentPicker from 'expo-document-picker';
+import * as ImagePicker from 'expo-image-picker';
 import { useTheme } from '../../../hooks/useTheme';
 import { Brand } from '../../../constants/theme';
 import { useBottomSheetDismiss } from '../../../hooks/useBottomSheetDismiss';
 import { useKeyboardOffset } from '../../../hooks/useKeyboardOffset';
+import { Calendar } from '../../common';
 import { FileAttachment } from '../../../utils/uploadHelper';
 import { hapticFeedback } from '../../../utils/haptics';
 import {
@@ -136,6 +139,7 @@ export const AdminMemoFormModal: React.FC<AdminMemoFormModalProps> = ({
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [pickerKind, setPickerKind] = useState<PickerKind>(null);
   const [pickerSearch, setPickerSearch] = useState('');
+  const [showCalendar, setShowCalendar] = useState(false);
 
   // Form states matching MemoModal.tsx
   const [clientId, setClientId] = useState('');
@@ -165,6 +169,7 @@ export const AdminMemoFormModal: React.FC<AdminMemoFormModalProps> = ({
     setErrorMsg(null);
     setPickerKind(null);
     setPickerSearch('');
+    setShowCalendar(false);
     setSelectedFiles([]);
     setEditRemark('');
 
@@ -307,10 +312,25 @@ export const AdminMemoFormModal: React.FC<AdminMemoFormModalProps> = ({
     setPickerSearch('');
   };
 
+  const normalizeImageName = (rawName: string, uri: string): string => {
+    const clean = rawName.trim() || `photo_${Date.now()}.jpg`;
+    const dot = clean.lastIndexOf('.');
+    const stem = dot > 0 ? clean.slice(0, dot) : clean;
+    const ext = dot > 0 ? clean.slice(dot).toLowerCase() : '';
+    if (ext === '.heic' || ext === '.heif' || !ext) {
+      const uriClean = uri.split('?')[0].split('#')[0];
+      const uriDot = uriClean.lastIndexOf('.');
+      const uriExt = uriDot > 0 ? uriClean.slice(uriDot).toLowerCase() : '';
+      return `${stem}${uriExt === '.png' || uriExt === '.webp' ? uriExt : '.jpg'}`;
+    }
+    return clean;
+  };
+
   const handlePickFiles = async () => {
     hapticFeedback.selection();
     try {
       const result = await DocumentPicker.getDocumentAsync({
+        type: '*/*',
         multiple: true,
         copyToCacheDirectory: true,
       });
@@ -323,7 +343,45 @@ export const AdminMemoFormModal: React.FC<AdminMemoFormModalProps> = ({
       }));
       setSelectedFiles((prev) => [...prev, ...mapped]);
     } catch {
-      setErrorMsg('Unable to open file picker.');
+      setErrorMsg('Unable to open document picker.');
+    }
+  };
+
+  const handlePickPhotos = async () => {
+    hapticFeedback.selection();
+    try {
+      const result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ['images'],
+        allowsMultipleSelection: true,
+        selectionLimit: 10,
+        orderedSelection: true,
+        allowsEditing: false,
+        quality: 0.9,
+        preferredAssetRepresentationMode:
+          ImagePicker.UIImagePickerPreferredAssetRepresentationMode.Compatible,
+        shouldDownloadFromNetwork: true,
+      });
+      if (result.canceled || !result.assets) return;
+      const mapped: FileAttachment[] = result.assets.map((a) => {
+        const uriSeg = a.uri.split('?')[0].split('/').pop() || '';
+        const name = normalizeImageName(
+          a.fileName || uriSeg || `photo_${Date.now()}.jpg`,
+          a.uri
+        );
+        const safeMime =
+          a.mimeType && !/image\/(heic|heif)/i.test(a.mimeType)
+            ? a.mimeType
+            : 'image/jpeg';
+        return {
+          uri: a.uri,
+          name,
+          type: safeMime,
+          size: a.fileSize,
+        };
+      });
+      setSelectedFiles((prev) => [...prev, ...mapped]);
+    } catch {
+      setErrorMsg('Unable to open photo library.');
     }
   };
 
@@ -551,7 +609,9 @@ export const AdminMemoFormModal: React.FC<AdminMemoFormModalProps> = ({
       transparent
       animationType="fade"
       onRequestClose={() => {
-        if (pickerKind) {
+        if (showCalendar) {
+          setShowCalendar(false);
+        } else if (pickerKind) {
           setPickerKind(null);
         } else {
           closeWithAnimation();
@@ -750,21 +810,65 @@ export const AdminMemoFormModal: React.FC<AdminMemoFormModalProps> = ({
                 >
                   Target Date (YYYY-MM-DD)<Text style={styles.reqStar}> *</Text>
                 </Text>
-                <TextInput
-                  value={dueDate}
-                  onChangeText={setDueDate}
-                  onFocus={() => handleFieldFocus('dueDate')}
-                  placeholder="2026-12-05"
-                  placeholderTextColor={isDark ? '#525252' : '#94a3b8'}
+                <TouchableOpacity
+                  activeOpacity={0.78}
+                  onPress={() => {
+                    hapticFeedback.selection();
+                    setShowCalendar(true);
+                  }}
                   style={[
-                    styles.input,
+                    styles.selectBtn,
                     {
                       backgroundColor: isDark ? '#141414' : '#f8fafc',
                       borderColor: isDark ? '#262626' : '#e2e8f0',
-                      color: isDark ? '#ffffff' : '#0f172a',
                     },
                   ]}
-                />
+                >
+                  <Feather
+                    name="calendar"
+                    size={15}
+                    color={dueDate ? Brand.orange : isDark ? '#737373' : '#64748b'}
+                  />
+                  <Text
+                    style={[
+                      styles.selectBtnText,
+                      {
+                        color: dueDate
+                          ? isDark
+                            ? '#ffffff'
+                            : '#0f172a'
+                          : isDark
+                            ? '#525252'
+                            : '#94a3b8',
+                      },
+                    ]}
+                    numberOfLines={1}
+                  >
+                    {dueDate || 'Select Target Date (YYYY-MM-DD)'}
+                  </Text>
+                  {dueDate ? (
+                    <TouchableOpacity
+                      onPress={(e) => {
+                        e.stopPropagation();
+                        hapticFeedback.selection();
+                        setDueDate('');
+                      }}
+                      hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                    >
+                      <Feather
+                        name="x"
+                        size={14}
+                        color={isDark ? '#737373' : '#64748b'}
+                      />
+                    </TouchableOpacity>
+                  ) : (
+                    <Feather
+                      name="chevron-down"
+                      size={15}
+                      color={isDark ? '#737373' : '#64748b'}
+                    />
+                  )}
+                </TouchableOpacity>
               </View>
 
               <View
@@ -981,13 +1085,39 @@ export const AdminMemoFormModal: React.FC<AdminMemoFormModalProps> = ({
                   >
                     Attachments ({existingAttachments.length + selectedFiles.length})
                   </Text>
-                  <TouchableOpacity
-                    onPress={handlePickFiles}
-                    style={styles.addFileBtn}
-                  >
-                    <Feather name="paperclip" size={12} color="#ffffff" />
-                    <Text style={styles.addFileBtnText}>Add Files</Text>
-                  </TouchableOpacity>
+                  <View style={styles.attachActionsRow}>
+                    <TouchableOpacity
+                      onPress={handlePickPhotos}
+                      style={[
+                        styles.addPhotoBtn,
+                        {
+                          backgroundColor: isDark
+                            ? 'rgba(249, 115, 22, 0.14)'
+                            : '#fff7ed',
+                          borderColor: isDark
+                            ? 'rgba(249, 115, 22, 0.35)'
+                            : '#fed7aa',
+                        },
+                      ]}
+                      activeOpacity={0.8}
+                    >
+                      <Feather name="image" size={12} color={Brand.orange} />
+                      <Text
+                        style={[styles.addFileBtnText, { color: Brand.orange }]}
+                      >
+                        Photo
+                      </Text>
+                    </TouchableOpacity>
+
+                    <TouchableOpacity
+                      onPress={handlePickFiles}
+                      style={styles.addFileBtn}
+                      activeOpacity={0.8}
+                    >
+                      <Feather name="paperclip" size={12} color="#ffffff" />
+                      <Text style={styles.addFileBtnText}>Document</Text>
+                    </TouchableOpacity>
+                  </View>
                 </View>
 
                 {existingAttachments.map((att, idx) => (
@@ -1023,38 +1153,51 @@ export const AdminMemoFormModal: React.FC<AdminMemoFormModalProps> = ({
                   </View>
                 ))}
 
-                {selectedFiles.map((f, idx) => (
-                  <View
-                    key={`new-${idx}`}
-                    style={[
-                      styles.fileRow,
-                      {
-                        backgroundColor: isDark ? '#141414' : '#fff7ed',
-                        borderColor: isDark ? '#262626' : '#fed7aa',
-                      },
-                    ]}
-                  >
-                    <Feather name="upload" size={13} color={Brand.orange} />
-                    <Text
+                {selectedFiles.map((f, idx) => {
+                  const isImageFile =
+                    String(f.type || '').toLowerCase().startsWith('image/') ||
+                    /\.(jpg|jpeg|png|gif|webp|bmp|heic)$/i.test(f.name || f.uri);
+                  return (
+                    <View
+                      key={`new-${idx}`}
                       style={[
-                        styles.fileName,
-                        { color: isDark ? '#e5e5e5' : '#0f172a' },
+                        styles.fileRow,
+                        {
+                          backgroundColor: isDark ? '#141414' : '#fff7ed',
+                          borderColor: isDark ? '#262626' : '#fed7aa',
+                        },
                       ]}
-                      numberOfLines={1}
                     >
-                      {f.name}
-                    </Text>
-                    <TouchableOpacity
-                      onPress={() =>
-                        setSelectedFiles((prev) =>
-                          prev.filter((_, i) => i !== idx)
-                        )
-                      }
-                    >
-                      <Feather name="x" size={14} color="#ef4444" />
-                    </TouchableOpacity>
-                  </View>
-                ))}
+                      {isImageFile ? (
+                        <Image
+                          source={{ uri: f.uri }}
+                          style={styles.fileThumb}
+                          resizeMode="cover"
+                        />
+                      ) : (
+                        <Feather name="upload" size={13} color={Brand.orange} />
+                      )}
+                      <Text
+                        style={[
+                          styles.fileName,
+                          { color: isDark ? '#e5e5e5' : '#0f172a' },
+                        ]}
+                        numberOfLines={1}
+                      >
+                        {f.name}
+                      </Text>
+                      <TouchableOpacity
+                        onPress={() =>
+                          setSelectedFiles((prev) =>
+                            prev.filter((_, i) => i !== idx)
+                          )
+                        }
+                      >
+                        <Feather name="x" size={14} color="#ef4444" />
+                      </TouchableOpacity>
+                    </View>
+                  );
+                })}
               </View>
 
               {/* Mandatory Edit Remark matching MemoModal.tsx */}
@@ -1271,6 +1414,33 @@ export const AdminMemoFormModal: React.FC<AdminMemoFormModalProps> = ({
                 />
               </View>
             ) : null}
+
+            {/* Calendar Overlay for Target Date */}
+            {showCalendar ? (
+              <View style={styles.calOverlay}>
+                <TouchableOpacity
+                  style={styles.calBackdrop}
+                  activeOpacity={1}
+                  onPress={() => setShowCalendar(false)}
+                />
+                <View
+                  style={[
+                    styles.calCard,
+                    { backgroundColor: isDark ? '#141414' : '#ffffff' },
+                  ]}
+                >
+                  <Calendar
+                    title="Select Target Date"
+                    selectedDate={dueDate}
+                    onSelectDate={(dateStr) => {
+                      setDueDate(dateStr);
+                      setShowCalendar(false);
+                    }}
+                    onClose={() => setShowCalendar(false)}
+                  />
+                </View>
+              </View>
+            ) : null}
           </KeyboardAvoidingView>
         </Animated.View>
       </View>
@@ -1438,6 +1608,20 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     marginBottom: 8,
   },
+  attachActionsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  addPhotoBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 8,
+    borderWidth: 1,
+  },
   addFileBtn: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -1451,6 +1635,11 @@ const styles = StyleSheet.create({
     color: '#ffffff',
     fontSize: 11.5,
     fontWeight: '700',
+  },
+  fileThumb: {
+    width: 24,
+    height: 24,
+    borderRadius: 5,
   },
   fileRow: {
     flexDirection: 'row',
@@ -1571,6 +1760,29 @@ const styles = StyleSheet.create({
   pickerEmptyText: {
     fontSize: 13,
     fontWeight: '500',
+  },
+  calOverlay: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    zIndex: 60,
+    justifyContent: 'center',
+    paddingHorizontal: 16,
+  },
+  calBackdrop: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: 'rgba(0,0,0,0.52)',
+  },
+  calCard: {
+    borderRadius: 18,
+    padding: 12,
+    overflow: 'hidden',
   },
 });
 

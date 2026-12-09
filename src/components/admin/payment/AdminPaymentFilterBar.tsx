@@ -23,6 +23,8 @@ export interface AdminPaymentFilterBarProps {
   tabCounts: Record<AdminPaymentTab, number>;
   activeAdvancedCount: number;
   onOpenAdvancedFilters: () => void;
+  isFiltered: boolean;
+  onResetFilters: () => void;
   sortLabel?: string;
   sortDir?: 'asc' | 'desc';
   onCycleSort?: () => void;
@@ -45,6 +47,8 @@ export const AdminPaymentFilterBar: React.FC<AdminPaymentFilterBarProps> = ({
   tabCounts,
   activeAdvancedCount,
   onOpenAdvancedFilters,
+  isFiltered,
+  onResetFilters,
   sortLabel,
   sortDir,
   onCycleSort,
@@ -140,6 +144,28 @@ export const AdminPaymentFilterBar: React.FC<AdminPaymentFilterBarProps> = ({
             </View>
           )}
         </TouchableOpacity>
+
+        {isFiltered ? (
+          <TouchableOpacity
+            style={[
+              styles.resetFilterBtn,
+              {
+                backgroundColor: isDark
+                  ? 'rgba(249, 115, 22, 0.16)'
+                  : '#fff7ed',
+                borderColor: Brand.orange,
+              },
+            ]}
+            onPress={() => {
+              hapticFeedback.medium();
+              onResetFilters();
+            }}
+            activeOpacity={0.78}
+            accessibilityLabel="Reset filters"
+          >
+            <Feather name="rotate-ccw" size={15} color={Brand.orange} />
+          </TouchableOpacity>
+        ) : null}
       </View>
 
       {/* Horizontal Chips matching ReferralFilterBar */}
@@ -314,6 +340,14 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     position: 'relative',
+  },
+  resetFilterBtn: {
+    width: 42,
+    height: 42,
+    borderRadius: 14,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   filterDot: {
     position: 'absolute',

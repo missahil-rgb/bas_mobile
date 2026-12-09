@@ -8,12 +8,9 @@ import {
   StyleSheet,
   TouchableOpacity,
   ScrollView,
-  Alert,
   Platform,
-  ActivityIndicator,
   Animated,
   PanResponder,
-  Share,
 } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { useTheme } from '../../../hooks/useTheme';
@@ -38,9 +35,7 @@ export interface AdminAppointmentDetailModalProps {
   apiUrl: string;
   token: string;
   canEdit?: boolean;
-  canDelete?: boolean;
   onEdit: (appointment: Appointment) => void;
-  onDeleted: (id: string) => void;
 }
 
 export const AdminAppointmentDetailModal: React.FC<AdminAppointmentDetailModalProps> = ({
@@ -50,13 +45,10 @@ export const AdminAppointmentDetailModal: React.FC<AdminAppointmentDetailModalPr
   apiUrl,
   token,
   canEdit = true,
-  canDelete = true,
   onEdit,
-  onDeleted,
 }) => {
   const { isDark } = useTheme();
   const [detailed, setDetailed] = useState<Appointment | null>(appointment);
-  const [deleting, setDeleting] = useState(false);
 
   const {
     translateY,
@@ -71,9 +63,10 @@ export const AdminAppointmentDetailModal: React.FC<AdminAppointmentDetailModalPr
     () =>
       PanResponder.create({
         onStartShouldSetPanResponder: () => true,
-        onStartShouldSetPanResponderCapture: () => true,
-        onMoveShouldSetPanResponder: (_, gestureState) => gestureState.dy > 0,
-        onMoveShouldSetPanResponderCapture: (_, gestureState) => gestureState.dy > 0,
+        onStartShouldSetPanResponderCapture: () => false,
+        onMoveShouldSetPanResponder: (_, gestureState) =>
+          gestureState.dy > 4 && Math.abs(gestureState.dy) > Math.abs(gestureState.dx),
+        onMoveShouldSetPanResponderCapture: () => false,
         onPanResponderMove: (_, gestureState) => {
           if (gestureState.dy > 0) {
             translateY.setValue(gestureState.dy);
@@ -112,7 +105,7 @@ export const AdminAppointmentDetailModal: React.FC<AdminAppointmentDetailModalPr
       .then((fresh) => {
         if (active && fresh) setDetailed(fresh);
       })
-      .catch(() => {});
+      .catch(() => { });
     return () => {
       active = false;
     };
@@ -131,12 +124,12 @@ export const AdminAppointmentDetailModal: React.FC<AdminAppointmentDetailModalPr
     : 'Unassigned';
   const staffInitials = staffName
     ? staffName
-        .split(' ')
-        .filter(Boolean)
-        .map((n) => n[0])
-        .slice(0, 2)
-        .join('')
-        .toUpperCase()
+      .split(' ')
+      .filter(Boolean)
+      .map((n) => n[0])
+      .slice(0, 2)
+      .join('')
+      .toUpperCase()
     : 'U';
 
   const clientName = current.client?.companyName || null;
@@ -145,64 +138,6 @@ export const AdminAppointmentDetailModal: React.FC<AdminAppointmentDetailModalPr
   const dateStr = formatAppointmentDate(current.startTime);
   const timeRange = formatAppointmentTimeRange(current.startTime, current.endTime);
   const duration = getAppointmentDuration(current.startTime, current.endTime);
-
-  const handleShare = async () => {
-    try {
-      hapticFeedback.selection();
-      const content = [
-        `Appointment: ${current.title}`,
-        `Ref No: ${current.appointmentNo || 'N/A'}`,
-        `Status: ${(current.status || '').toUpperCase()}`,
-        `Type: ${typeTheme.label}`,
-        `Schedule: ${dateStr} • ${timeRange}`,
-        duration ? `Duration: ${duration}` : '',
-        clientName ? `Client: ${clientName}` : guestName ? `Guest: ${guestName}` : '',
-        `Staff: ${staffName}`,
-        current.location ? `Location: ${current.location}` : '',
-        current.meetingLink ? `Virtual Link: ${current.meetingLink}` : '',
-        current.description ? `Notes: ${current.description}` : '',
-      ]
-        .filter(Boolean)
-        .join('\n');
-
-      await Share.share({
-        title: current.title,
-        message: content,
-      });
-    } catch {}
-  };
-
-  const handleDelete = () => {
-    hapticFeedback.selection();
-    Alert.alert(
-      'Delete Appointment',
-      `Are you sure you want to permanently delete appointment "${current.title}"?`,
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Delete',
-          style: 'destructive',
-          onPress: async () => {
-            try {
-              setDeleting(true);
-              await adminAppointmentService.delete(apiUrl, token, current.id);
-              hapticFeedback.success();
-              onDeleted(current.id);
-              closeWithAnimation();
-            } catch (err: any) {
-              hapticFeedback.error();
-              Alert.alert(
-                'Delete Failed',
-                err?.message || 'Could not delete appointment. Please try again.'
-              );
-            } finally {
-              setDeleting(false);
-            }
-          },
-        },
-      ]
-    );
-  };
 
   return (
     <Modal
@@ -245,7 +180,6 @@ export const AdminAppointmentDetailModal: React.FC<AdminAppointmentDetailModalPr
               styles.headerRow,
               { borderBottomColor: isDark ? '#262626' : '#e2e8f0' },
             ]}
-            {...headerPanResponder.panHandlers}
           >
             <View style={{ flex: 1 }}>
               <View style={styles.headerRefRow}>
@@ -273,25 +207,11 @@ export const AdminAppointmentDetailModal: React.FC<AdminAppointmentDetailModalPr
                     borderColor: isDark ? '#2e2e2e' : '#e2e8f0',
                   },
                 ]}
-                onPress={handleShare}
-                activeOpacity={0.7}
-              >
-                <Feather
-                  name="share-2"
-                  size={15}
-                  color={isDark ? '#d4d4d4' : '#475569'}
-                />
-              </TouchableOpacity>
-
-              <TouchableOpacity
-                style={[
-                  styles.iconBtn,
-                  {
-                    backgroundColor: isDark ? '#1f1f1f' : '#f1f5f9',
-                    borderColor: isDark ? '#2e2e2e' : '#e2e8f0',
-                  },
-                ]}
-                onPress={closeWithAnimation}
+                onPress={() => {
+                  hapticFeedback.selection();
+                  closeWithAnimation();
+                }}
+                hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
                 activeOpacity={0.7}
               >
                 <Feather
@@ -681,17 +601,17 @@ export const AdminAppointmentDetailModal: React.FC<AdminAppointmentDetailModalPr
             )}
           </ScrollView>
 
-          {/* Bottom Actions Bar matching Users & Office Docs */}
-          <View
-            style={[
-              styles.footerActionsRow,
-              {
-                borderTopColor: isDark ? '#262626' : '#e2e8f0',
-                backgroundColor: isDark ? '#141414' : '#ffffff',
-              },
-            ]}
-          >
-            {canEdit && (
+          {/* Bottom Actions Bar: Edit only (matching Portal) */}
+          {canEdit ? (
+            <View
+              style={[
+                styles.footerActionsRow,
+                {
+                  borderTopColor: isDark ? '#262626' : '#e2e8f0',
+                  backgroundColor: isDark ? '#141414' : '#ffffff',
+                },
+              ]}
+            >
               <TouchableOpacity
                 style={[styles.primaryActionBtn, { backgroundColor: Brand.orange }]}
                 onPress={() => {
@@ -704,32 +624,8 @@ export const AdminAppointmentDetailModal: React.FC<AdminAppointmentDetailModalPr
                 <Feather name="edit-2" size={15} color="#ffffff" />
                 <Text style={styles.primaryActionBtnText}>Edit Appointment</Text>
               </TouchableOpacity>
-            )}
-
-            {canDelete && (
-              <TouchableOpacity
-                style={[
-                  styles.deleteActionBtn,
-                  {
-                    backgroundColor: isDark ? 'rgba(239, 68, 68, 0.12)' : '#fef2f2',
-                    borderColor: isDark ? 'rgba(239, 68, 68, 0.3)' : '#fecaca',
-                  },
-                ]}
-                onPress={handleDelete}
-                disabled={deleting}
-                activeOpacity={0.8}
-              >
-                {deleting ? (
-                  <ActivityIndicator size="small" color="#ef4444" />
-                ) : (
-                  <>
-                    <Feather name="trash-2" size={15} color="#ef4444" />
-                    <Text style={styles.deleteActionBtnText}>Delete</Text>
-                  </>
-                )}
-              </TouchableOpacity>
-            )}
-          </View>
+            </View>
+          ) : null}
         </Animated.View>
       </View>
     </Modal>
@@ -959,21 +855,6 @@ const styles = StyleSheet.create({
   primaryActionBtnText: {
     color: '#ffffff',
     fontSize: 13.5,
-    fontWeight: '700',
-  },
-  deleteActionBtn: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-    height: 44,
-    borderRadius: 11,
-    borderWidth: 1,
-  },
-  deleteActionBtnText: {
-    color: '#ef4444',
-    fontSize: 13,
     fontWeight: '700',
   },
 });

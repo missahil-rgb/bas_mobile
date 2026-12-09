@@ -14,7 +14,6 @@ import {
   Alert,
   ScrollView,
   TextInput,
-  Share,
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter, useFocusEffect } from 'expo-router';
@@ -32,8 +31,9 @@ import {
   UserFilterOption,
   adminHelpService,
   calculateHelpStats,
-  formatShortDate,
+  formatCategoryLabel,
   formatUserName,
+  getStatusTheme,
   AdminHelpHeaderCard,
   HelpStatFilterKey,
   AdminHelpCard,
@@ -41,6 +41,7 @@ import {
   AdminHelpTemplateModal,
   AdminHelpCreateModal,
   AdminHelpFiltersModal,
+  AdminHelpExportModal,
   HelpSortField,
 } from '../../components/admin/help';
 
@@ -84,12 +85,22 @@ const HorizontalChipStrip: React.FC<{
 export default function AdminHelpScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
-  const { apiUrl, token, user, hasCapability } = useAuth();
+  const { apiUrl, token, user, isAdministrator, hasCapability } = useAuth();
   const { theme, isDark } = useTheme();
 
-  const currentUserId = user?.id ? String(user.id) : undefined;
-  const canManageTemplates = hasCapability('manage_help_form_template');
-  const canCreateRequest = hasCapability('create_help_request');
+  const hasCap = useCallback(
+    (cap: string) => {
+      if (isAdministrator) return true;
+      if (!user?.capabilities || user.capabilities.length === 0) return true;
+      return hasCapability ? hasCapability(cap) : true;
+    },
+    [isAdministrator, user?.capabilities, hasCapability]
+  );
+
+  const rawUid = user?.id || (user as any)?.userId;
+  const currentUserId = rawUid ? String(rawUid) : undefined;
+  const canManageTemplates = hasCap('manage_help_form_template');
+  const canCreateRequest = hasCap('create_help_request');
 
   // Full dataset (matching bas_frontend HelpPage) + 20-row progressive render
   const [allRequests, setAllRequests] = useState<AdminHelpRequest[]>([]);
@@ -118,6 +129,7 @@ export default function AdminHelpScreen() {
   const [createVisible, setCreateVisible] = useState(false);
   const [templatesVisible, setTemplatesVisible] = useState(false);
   const [filtersVisible, setFiltersVisible] = useState(false);
+  const [exportVisible, setExportVisible] = useState(false);
 
   const [isChipScrolling, setIsChipScrolling] = useState(false);
 
@@ -145,6 +157,10 @@ export default function AdminHelpScreen() {
         setTemplatesVisible(false);
         return true;
       }
+      if (exportVisible) {
+        setExportVisible(false);
+        return true;
+      }
       if (filtersVisible) {
         setFiltersVisible(false);
         return true;
@@ -159,6 +175,7 @@ export default function AdminHelpScreen() {
     createVisible,
     templatesVisible,
     filtersVisible,
+    exportVisible,
   ])
   );
 
@@ -358,6 +375,42 @@ export default function AdminHelpScreen() {
     setActiveCardFilter(null);
     setDateFrom('');
     setDateTo('');
+    setSortField('createdAt');
+    setSortDirection('desc');
+  };
+
+  const SORT_CYCLE: {
+    field: HelpSortField;
+    dir: 'asc' | 'desc';
+    label: string;
+  }[] = [
+    { field: 'createdAt', dir: 'desc', label: 'Newest' },
+    { field: 'createdAt', dir: 'asc', label: 'Oldest' },
+    { field: 'ticketNumber', dir: 'desc', label: 'Ticket #' },
+    { field: 'status', dir: 'asc', label: 'Status' },
+  ];
+
+  const currentSortIndex = Math.max(
+    0,
+    SORT_CYCLE.findIndex(
+      (s) => s.field === sortField && s.dir === sortDirection
+    )
+  );
+  const currentSortLabel =
+    SORT_CYCLE.find((s) => s.field === sortField && s.dir === sortDirection)
+      ?.label ||
+    (sortField === 'ticketNumber'
+      ? 'Ticket #'
+      : sortField === 'status'
+        ? 'Status'
+        : sortDirection === 'asc'
+          ? 'Oldest'
+          : 'Newest');
+
+  const handleCycleSort = () => {
+    const next = SORT_CYCLE[(currentSortIndex + 1) % SORT_CYCLE.length];
+    setSortField(next.field);
+    setSortDirection(next.dir);
   };
 
   // Client-side filter + sort matching bas_frontend HelpPage.tsx lines 265-364
@@ -375,15 +428,21 @@ export default function AdminHelpScreen() {
       const resName = formatUserName(item.resolver).toLowerCase();
       const reqUser = (item.requester?.username || '').toLowerCase();
       const resUser = (item.resolver?.username || '').toLowerCase();
+      const statusNorm = (item.status || '').toLowerCase().replace(/_/g, ' ');
+      const statusLabel = getStatusTheme(item.status, isDark).label.toLowerCase();
+      const catNorm = (item.category || '').toLowerCase().replace(/_/g, ' ');
+      const catLabel = formatCategoryLabel(item.category).toLowerCase();
 
       const matchesSearch =
         !q ||
         (item.ticketNumber || '').toLowerCase().includes(q) ||
         (item.title || '').toLowerCase().includes(q) ||
         (item.description || '').toLowerCase().includes(q) ||
-        (item.category || '').toLowerCase().includes(q) ||
+        catNorm.includes(q) ||
+        catLabel.includes(q) ||
         (item.priority || '').toLowerCase().includes(q) ||
-        (item.status || '').toLowerCase().includes(q) ||
+        statusNorm.includes(q) ||
+        statusLabel.includes(q) ||
         reqName.includes(q) ||
         resName.includes(q) ||
         reqUser.includes(q) ||
@@ -470,49 +529,13 @@ export default function AdminHelpScreen() {
     (dateFrom.trim() ? 1 : 0) +
     (dateTo.trim() ? 1 : 0);
 
-  const handleExportCsv = async () => {
-    if (!filteredList.length) {
-      Alert.alert('No Records', 'There are no matching Help Slips to export.');
-      return;
-    }
-
-    const headers = [
-      'Ticket Number',
-      'Created Date',
-      'Priority',
-      'Status',
-      'Category',
-      'Raised By',
-      'Assigned To',
-      'Subject',
-      'Description',
-    ];
-    const rows = filteredList.map((item) => [
-      `"${item.ticketNumber || ''}"`,
-      `"${formatShortDate(item.createdAt)}"`,
-      `"${item.priority || ''}"`,
-      `"${item.status || ''}"`,
-      `"${item.category || ''}"`,
-      `"${formatUserName(item.requester).replace(/"/g, '""')}"`,
-      `"${formatUserName(item.resolver).replace(/"/g, '""')}"`,
-      `"${(item.title || '').replace(/"/g, '""')}"`,
-      `"${(item.description || '').replace(/"/g, '""')}"`,
-    ]);
-
-    const csvContent = [
-      headers.join(','),
-      ...rows.map((r) => r.join(',')),
-    ].join('\n');
-
-    try {
-      await Share.share({
-        title: `Help Slips (${filteredList.length})`,
-        message: csvContent,
-      });
-    } catch (err: any) {
-      Alert.alert('Export Error', err?.message || 'Unable to export slips.');
-    }
-  };
+  const isAnyFilterApplied = Boolean(
+    search.trim() ||
+      activeFilterCount > 0 ||
+      activeCardFilter !== null ||
+      sortField !== 'createdAt' ||
+      sortDirection !== 'desc'
+  );
 
   const quickStatusTabs: {
     key: HelpStatFilterKey;
@@ -716,7 +739,7 @@ export default function AdminHelpScreen() {
                 onCardClick={handleCardClick}
                 canManageTemplates={canManageTemplates}
                 onOpenTemplates={() => setTemplatesVisible(true)}
-                onExportCsv={handleExportCsv}
+                onExportCsv={() => setExportVisible(true)}
               />
 
               {/* Filter & Search Bar matching ReferralFilterBar */}
@@ -807,6 +830,32 @@ export default function AdminHelpScreen() {
                       </View>
                     )}
                   </TouchableOpacity>
+
+                  {isAnyFilterApplied ? (
+                    <TouchableOpacity
+                      style={[
+                        styles.resetFilterBtn,
+                        {
+                          backgroundColor: isDark
+                            ? 'rgba(249, 115, 22, 0.16)'
+                            : '#fff7ed',
+                          borderColor: Brand.orange,
+                        },
+                      ]}
+                      onPress={() => {
+                        hapticFeedback.medium();
+                        handleResetFilters();
+                      }}
+                      activeOpacity={0.78}
+                      accessibilityLabel="Reset filters"
+                    >
+                      <Feather
+                        name="rotate-ccw"
+                        size={15}
+                        color={Brand.orange}
+                      />
+                    </TouchableOpacity>
+                  ) : null}
                 </View>
 
                 <HorizontalChipStrip
@@ -819,7 +868,28 @@ export default function AdminHelpScreen() {
                       chip.key === 'TOTAL' &&
                       !activeCardFilter &&
                       statusFilter.length === 0;
-                    const isSelected = isAll || activeCardFilter === chip.key;
+                    const matchesFilterBucket =
+                      (chip.key === 'PENDING' &&
+                        statusFilter.length === 1 &&
+                        statusFilter[0] === 'PENDING') ||
+                      (chip.key === 'ACTIVE' &&
+                        statusFilter.length === 2 &&
+                        statusFilter.includes('IN_PROGRESS') &&
+                        statusFilter.includes('ACCEPTED')) ||
+                      (chip.key === 'VERIFICATION' &&
+                        statusFilter.length === 1 &&
+                        statusFilter[0] === 'COMPLETED_PENDING_VERIFICATION') ||
+                      (chip.key === 'DONE' &&
+                        statusFilter.length === 1 &&
+                        statusFilter[0] === 'COMPLETED') ||
+                      (chip.key === 'REJECTED' &&
+                        statusFilter.length === 2 &&
+                        statusFilter.includes('REJECTED') &&
+                        statusFilter.includes('CANCELLED'));
+                    const isSelected =
+                      isAll ||
+                      activeCardFilter === chip.key ||
+                      matchesFilterBucket;
 
                     return (
                       <TouchableOpacity
@@ -903,7 +973,7 @@ export default function AdminHelpScreen() {
                     ]}
                     onPress={() => {
                       hapticFeedback.selection();
-                      setSortDirection((d) => (d === 'desc' ? 'asc' : 'desc'));
+                      handleCycleSort();
                     }}
                     activeOpacity={0.75}
                   >
@@ -921,11 +991,7 @@ export default function AdminHelpScreen() {
                         },
                       ]}
                     >
-                      {sortField === 'ticketNumber'
-                        ? 'Ticket #'
-                        : sortField === 'status'
-                          ? 'Status'
-                          : 'Newest'}
+                      {currentSortLabel}
                     </Text>
                   </TouchableOpacity>
                 </HorizontalChipStrip>
@@ -979,6 +1045,7 @@ export default function AdminHelpScreen() {
         onClose={() => setCreateVisible(false)}
         apiUrl={apiUrl}
         token={token || ''}
+        currentUserId={currentUserId}
         employees={employees}
         templates={templates}
         onCreated={() => loadData({ isRefresh: true })}
@@ -1026,6 +1093,23 @@ export default function AdminHelpScreen() {
         resolverOptions={resolverOptions}
         statusCounts={statusCounts}
         onResetAll={handleResetFilters}
+      />
+
+      {/* Export CSV Modal */}
+      <AdminHelpExportModal
+        visible={exportVisible}
+        onClose={() => setExportVisible(false)}
+        allRequests={allRequests}
+        filteredRequests={filteredList}
+        activeStatusLabel={
+          activeCardFilter
+            ? quickStatusTabs.find((t) => t.key === activeCardFilter)?.label || 'All'
+            : statusFilter.length > 0
+              ? statusFilter.join(', ')
+              : 'All'
+        }
+        initialStartDate={dateFrom}
+        initialEndDate={dateTo}
       />
     </SafeAreaView>
   );
@@ -1116,6 +1200,14 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     position: 'relative',
+  },
+  resetFilterBtn: {
+    width: 42,
+    height: 42,
+    borderRadius: 14,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   filterBadgeDot: {
     position: 'absolute',

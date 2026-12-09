@@ -22,27 +22,18 @@ import {
   getMeetingStatusTheme,
   isMeetingPast,
   isMeetingToday,
-  isRejoinAvailable,
 } from './adminVideoService';
 
 export interface AdminVideoCardProps {
   meeting: VideoMeetingRecord;
-  canEdit?: boolean;
-  canDelete?: boolean;
   participantNameMap?: Record<string, string>;
   onPress: () => void;
-  onReschedule?: () => void;
-  onDelete?: () => void;
 }
 
 export const AdminVideoCard: React.FC<AdminVideoCardProps> = ({
   meeting,
-  canEdit = false,
-  canDelete = false,
   participantNameMap = {},
   onPress,
-  onReschedule,
-  onDelete,
 }) => {
   const { isDark } = useTheme();
   const [copied, setCopied] = useState(false);
@@ -102,7 +93,7 @@ export const AdminVideoCard: React.FC<AdminVideoCardProps> = ({
   const participantSummary = (() => {
     const names = resolvedParticipants.names;
     if (names.length === 0) {
-      return participantsCount > 0 ? `${participantsCount} Invited` : 'Open / Link Invite';
+      return participantsCount > 0 ? `${participantsCount} Invited` : '';
     }
     if (names.length <= 2) return names.join(', ');
     return `${names[0]}, ${names[1]} +${names.length - 2}`;
@@ -279,25 +270,27 @@ export const AdminVideoCard: React.FC<AdminVideoCardProps> = ({
           </Text>
         </View>
 
-        <View style={styles.metaInfoRow}>
-          <Feather
-            name="users"
-            size={12}
-            color="#6366f1"
-            style={{ marginRight: 6 }}
-          />
-          <Text
-            style={[
-              styles.metaInfoText,
-              { color: isDark ? '#a5b4fc' : '#4f46e5' },
-            ]}
-            numberOfLines={1}
-          >
-            {participantsCount > 0 && resolvedParticipants.names.length > 0
-              ? `${participantsCount} Guest${participantsCount > 1 ? 's' : ''}: ${participantSummary}`
-              : participantSummary}
-          </Text>
-        </View>
+        {participantSummary ? (
+          <View style={styles.metaInfoRow}>
+            <Feather
+              name="users"
+              size={12}
+              color="#6366f1"
+              style={{ marginRight: 6 }}
+            />
+            <Text
+              style={[
+                styles.metaInfoText,
+                { color: isDark ? '#a5b4fc' : '#4f46e5' },
+              ]}
+              numberOfLines={1}
+            >
+              {participantsCount > 0 && resolvedParticipants.names.length > 0
+                ? `${participantsCount} Guest${participantsCount > 1 ? 's' : ''}: ${participantSummary}`
+                : participantSummary}
+            </Text>
+          </View>
+        ) : null}
       </TouchableOpacity>
 
       {/* Bottom Action Strip */}
@@ -372,48 +365,6 @@ export const AdminVideoCard: React.FC<AdminVideoCardProps> = ({
         </View>
 
         <View style={styles.rightActions}>
-          {!past && !isCancelled && canEdit && onReschedule ? (
-            <TouchableOpacity
-              style={[
-                styles.iconActionBtn,
-                {
-                  backgroundColor: isDark ? '#1f1f1f' : '#f8fafc',
-                  borderColor: isDark ? '#2e2e2e' : '#e2e8f0',
-                },
-              ]}
-              onPress={() => {
-                hapticFeedback.selection();
-                onReschedule();
-              }}
-              hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
-            >
-              <Feather name="edit-2" size={13} color={Brand.orange} />
-            </TouchableOpacity>
-          ) : null}
-
-          {!past && !isCancelled && canDelete && onDelete ? (
-            <TouchableOpacity
-              style={[
-                styles.iconActionBtn,
-                {
-                  backgroundColor: isDark
-                    ? 'rgba(239, 68, 68, 0.12)'
-                    : '#fef2f2',
-                  borderColor: isDark
-                    ? 'rgba(239, 68, 68, 0.25)'
-                    : '#fecaca',
-                },
-              ]}
-              onPress={() => {
-                hapticFeedback.selection();
-                onDelete();
-              }}
-              hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
-            >
-              <Feather name="trash-2" size={13} color="#ef4444" />
-            </TouchableOpacity>
-          ) : null}
-
           <View
             style={[
               styles.statusActionBadge,
@@ -582,13 +533,5 @@ const styles = StyleSheet.create({
   secondaryActionText: {
     fontSize: 11.5,
     fontWeight: '700',
-  },
-  iconActionBtn: {
-    width: 30,
-    height: 30,
-    borderRadius: 8,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
   },
 });

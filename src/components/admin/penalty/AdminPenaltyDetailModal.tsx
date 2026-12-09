@@ -52,7 +52,7 @@ export const AdminPenaltyDetailModal: React.FC<AdminPenaltyDetailModalProps> = (
 
   const statusTheme = adminPenaltyService.getStatusTheme(penalty.status);
   const formattedDate = adminPenaltyService.formatDate(penalty.penaltyDate);
-  const createdDate = adminPenaltyService.formatDate(penalty.createdAt);
+  const createdDate = adminPenaltyService.formatDateTime(penalty.createdAt || penalty.penaltyDate);
   const isIssued = (penalty.status || '').toUpperCase() === 'ISSUED';
 
   const emp = penalty.employee;

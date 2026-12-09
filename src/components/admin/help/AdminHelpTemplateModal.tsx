@@ -156,6 +156,16 @@ export const AdminHelpTemplateModal: React.FC<AdminHelpTemplateModalProps> = ({
         );
         return;
       }
+      if (
+        (fields[i].type === 'DROPDOWN' || fields[i].type === 'CHECKLIST') &&
+        !String(fields[i].options || '').trim()
+      ) {
+        Alert.alert(
+          'Missing Options',
+          `Please enter comma-separated options for "${fields[i].label.trim()}".`
+        );
+        return;
+      }
     }
 
     setSaving(true);
@@ -217,7 +227,13 @@ export const AdminHelpTemplateModal: React.FC<AdminHelpTemplateModalProps> = ({
       visible={visible}
       animationType="slide"
       transparent
-      onRequestClose={closeWithAnimation}
+      onRequestClose={() => {
+        if (view === 'EDIT') {
+          setView('LIST');
+        } else {
+          closeWithAnimation();
+        }
+      }}
     >
       <KeyboardAvoidingView
         style={styles.overlay}

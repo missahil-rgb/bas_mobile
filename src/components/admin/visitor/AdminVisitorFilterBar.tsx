@@ -18,24 +18,45 @@ export interface AdminVisitorFilterBarProps {
   count: number;
   searchTerm: string;
   onSearchChange: (text: string) => void;
-  todayOnly: boolean;
-  onToggleToday: () => void;
-  todayCount: number;
+  startDate: string;
+  endDate: string;
+  onOpenDateFilter: () => void;
+  onClearDateFilter: () => void;
   sortLabel: string;
   onCycleSort: () => void;
 }
+
+const formatShortDate = (ymd: string): string => {
+  if (!ymd) return '';
+  const [y, m, d] = ymd.split('-').map(Number);
+  const dt = new Date(y, m - 1, d);
+  if (isNaN(dt.getTime())) return ymd;
+  return dt.toLocaleDateString('en-US', {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+  });
+};
 
 export const AdminVisitorFilterBar: React.FC<AdminVisitorFilterBarProps> = ({
   count,
   searchTerm,
   onSearchChange,
-  todayOnly,
-  onToggleToday,
-  todayCount,
+  startDate,
+  endDate,
+  onOpenDateFilter,
+  onClearDateFilter,
   sortLabel,
   onCycleSort,
 }) => {
   const { isDark } = useTheme();
+  const hasDateFilter = Boolean(startDate || endDate);
+
+  const dateChipLabel = !hasDateFilter
+    ? 'Date Filter'
+    : startDate && endDate && startDate === endDate
+      ? formatShortDate(startDate)
+      : `${formatShortDate(startDate) || 'Start'} - ${formatShortDate(endDate) || 'End'}`;
 
   return (
     <View style={styles.container}>
@@ -94,51 +115,78 @@ export const AdminVisitorFilterBar: React.FC<AdminVisitorFilterBarProps> = ({
         showsHorizontalScrollIndicator={false}
         contentContainerStyle={styles.chipsScroll}
       >
-        {/* Today Only Filter Chip */}
-        <TouchableOpacity
+        {/* Date Filter Chip (replaces Today option) */}
+        <View
           style={[
             styles.chip,
-            todayOnly
+            hasDateFilter
               ? {
-                backgroundColor: isDark ? 'rgba(14, 165, 233, 0.2)' : '#e0f2fe',
-                borderColor: isDark ? 'rgba(14, 165, 233, 0.4)' : '#38bdf8',
-              }
-              : {
-                backgroundColor: isDark ? '#141414' : '#ffffff',
-                borderColor: isDark ? '#262626' : '#e2e8f0',
-              },
-          ]}
-          onPress={onToggleToday}
-          activeOpacity={0.7}
-        >
-          <Feather
-            name="calendar"
-            size={12}
-            color={
-              todayOnly
-                ? isDark
-                  ? '#38bdf8'
-                  : '#0284c7'
-                : isDark
-                  ? '#a3a3a3'
-                  : '#64748b'
-            }
-            style={{ marginRight: 5 }}
-          />
-          <Text
-            style={[
-              styles.chipText,
-              todayOnly
-                ? {
-                  color: isDark ? '#38bdf8' : '#0284c7',
-                  fontWeight: '700',
+                  backgroundColor: isDark
+                    ? 'rgba(14, 165, 233, 0.2)'
+                    : '#e0f2fe',
+                  borderColor: isDark
+                    ? 'rgba(14, 165, 233, 0.4)'
+                    : '#38bdf8',
                 }
-                : { color: isDark ? '#a3a3a3' : '#64748b' },
-            ]}
+              : {
+                  backgroundColor: isDark ? '#141414' : '#ffffff',
+                  borderColor: isDark ? '#262626' : '#e2e8f0',
+                },
+          ]}
+        >
+          <TouchableOpacity
+            style={{ flexDirection: 'row', alignItems: 'center' }}
+            onPress={() => {
+              hapticFeedback.selection();
+              onOpenDateFilter();
+            }}
+            activeOpacity={0.7}
           >
-            Today ({todayCount})
-          </Text>
-        </TouchableOpacity>
+            <Feather
+              name="calendar"
+              size={12}
+              color={
+                hasDateFilter
+                  ? isDark
+                    ? '#38bdf8'
+                    : '#0284c7'
+                  : isDark
+                    ? '#a3a3a3'
+                    : '#64748b'
+              }
+              style={{ marginRight: 5 }}
+            />
+            <Text
+              style={[
+                styles.chipText,
+                hasDateFilter
+                  ? {
+                      color: isDark ? '#38bdf8' : '#0284c7',
+                      fontWeight: '700',
+                    }
+                  : { color: isDark ? '#a3a3a3' : '#64748b' },
+              ]}
+            >
+              {dateChipLabel}
+            </Text>
+          </TouchableOpacity>
+          {hasDateFilter ? (
+            <TouchableOpacity
+              onPress={() => {
+                hapticFeedback.selection();
+                onClearDateFilter();
+              }}
+              hitSlop={{ top: 8, bottom: 8, left: 6, right: 8 }}
+              style={{ marginLeft: 6 }}
+            >
+              <Feather
+                name="x"
+                size={12}
+                color={isDark ? '#38bdf8' : '#0284c7'}
+              />
+            </TouchableOpacity>
+          ) : null}
+        </View>
 
         {/* Sort Cycle Button */}
         <TouchableOpacity

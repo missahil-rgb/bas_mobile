@@ -44,6 +44,7 @@ import {
   AdminClientFormModal,
   AdminClientDetailModal,
   AdminClientFiltersModal,
+  AdminClientExportModal,
 } from '../../components/admin/clients';
 
 const PAGE_SIZE = 20;
@@ -116,6 +117,7 @@ export default function AdminClientsScreen() {
   const [showDetailModal, setShowDetailModal] = useState(false);
   const [showFormModal, setShowFormModal] = useState(false);
   const [showFiltersModal, setShowFiltersModal] = useState(false);
+  const [showExportModal, setShowExportModal] = useState(false);
 
   const fetchSeqRef = useRef(0);
 
@@ -234,6 +236,10 @@ export default function AdminClientsScreen() {
     useCallback(() => {
     if (Platform.OS === 'web') return;
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (showExportModal) {
+        setShowExportModal(false);
+        return true;
+      }
       if (showFiltersModal) {
         setShowFiltersModal(false);
         return true;
@@ -252,7 +258,7 @@ export default function AdminClientsScreen() {
       return true;
     });
     return () => sub.remove();
-  }, [showFiltersModal, showFormModal, showDetailModal, handleBack])
+  }, [showExportModal, showFiltersModal, showFormModal, showDetailModal, handleBack])
   );
 
   const currentSort = SORT_CYCLE[sortIndex] || SORT_CYCLE[0];
@@ -561,6 +567,7 @@ export default function AdminClientsScreen() {
               <AdminClientHeaderCard
                 meta={meta}
                 loadedCount={sortedClients.length}
+                onOpenExportCsv={() => setShowExportModal(true)}
               />
 
               <AdminClientFilterBar
@@ -699,6 +706,21 @@ export default function AdminClientsScreen() {
         endDate={endDate}
         setEndDate={setEndDate}
         onResetAll={handleResetFilters}
+      />
+
+      {/* Export CSV Modal */}
+      <AdminClientExportModal
+        visible={showExportModal}
+        onClose={() => setShowExportModal(false)}
+        apiUrl={apiUrl || ''}
+        token={token || ''}
+        meta={meta}
+        statusFilter={statusFilter}
+        searchTerm={debouncedSearch}
+        selectedTypes={selectedTypes}
+        selectedLevels={selectedLevels}
+        initialStartDate={startDate}
+        initialEndDate={endDate}
       />
     </SafeAreaView>
   );

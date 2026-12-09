@@ -19,19 +19,15 @@ import {
 export interface AdminAppointmentCardProps {
   appointment: Appointment;
   canEdit?: boolean;
-  canDelete?: boolean;
   onPress: () => void;
   onEdit?: () => void;
-  onDelete?: () => void;
 }
 
 export const AdminAppointmentCard: React.FC<AdminAppointmentCardProps> = ({
   appointment,
   canEdit = true,
-  canDelete = true,
   onPress,
   onEdit,
-  onDelete,
 }) => {
   const { isDark } = useTheme();
   const statusTheme = getAppointmentStatusTheme(appointment.status);
@@ -341,16 +337,16 @@ export const AdminAppointmentCard: React.FC<AdminAppointmentCardProps> = ({
         ) : null}
       </TouchableOpacity>
 
-      {/* Bottom Action Buttons Row: Edit and Delete only (matching AdminOfficeDocCard & AdminUserCard) */}
-      <View
-        style={[
-          styles.actionRow,
-          {
-            borderTopColor: isDark ? '#1f1f1f' : '#f1f5f9',
-          },
-        ]}
-      >
-        {canEdit && onEdit && (
+      {/* Bottom Action Row: Edit only (matching Portal) */}
+      {canEdit && onEdit ? (
+        <View
+          style={[
+            styles.actionRow,
+            {
+              borderTopColor: isDark ? '#1f1f1f' : '#f1f5f9',
+            },
+          ]}
+        >
           <TouchableOpacity
             style={styles.actionBtn}
             onPress={() => {
@@ -364,33 +360,8 @@ export const AdminAppointmentCard: React.FC<AdminAppointmentCardProps> = ({
               Edit
             </Text>
           </TouchableOpacity>
-        )}
-
-        {canEdit && onEdit && canDelete && onDelete && (
-          <View
-            style={[
-              styles.actionDivider,
-              { backgroundColor: isDark ? '#262626' : '#e2e8f0' },
-            ]}
-          />
-        )}
-
-        {canDelete && onDelete && (
-          <TouchableOpacity
-            style={styles.actionBtn}
-            onPress={() => {
-              hapticFeedback.selection();
-              onDelete();
-            }}
-            activeOpacity={0.7}
-          >
-            <Feather name="trash-2" size={13} color="#ef4444" />
-            <Text style={[styles.actionBtnText, { color: '#ef4444' }]}>
-              Delete
-            </Text>
-          </TouchableOpacity>
-        )}
-      </View>
+        </View>
+      ) : null}
     </View>
   );
 };

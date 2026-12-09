@@ -21,6 +21,7 @@ import { useKeyboardOffset } from '../../../hooks/useKeyboardOffset';
 import { hapticFeedback } from '../../../utils/haptics';
 import { DateRangeCalendar, DateRange } from '../../common/DateRangeCalendar';
 import {
+  AdminFmsTemplateOption,
   AdminMemoDepartmentOption,
   AdminMemoEmployeeOption,
   AdminWorkTypeOption,
@@ -34,6 +35,8 @@ export interface AdminMemoFiltersModalProps {
   onTogglePriority: (p: string) => void;
   selectedWorkTypes: string[];
   onToggleWorkType: (wt: string) => void;
+  selectedWorkflows: string[];
+  onToggleWorkflow: (id: string) => void;
   departmentFilter: string;
   setDepartmentFilter: (id: string) => void;
   primaryInChargeFilter: string;
@@ -43,6 +46,7 @@ export interface AdminMemoFiltersModalProps {
   endDate: string;
   setEndDate: (val: string) => void;
   workTypes: AdminWorkTypeOption[];
+  workflows: AdminFmsTemplateOption[];
   departments: AdminMemoDepartmentOption[];
   employees: AdminMemoEmployeeOption[];
   onResetAll: () => void;
@@ -57,6 +61,8 @@ export const AdminMemoFiltersModal: React.FC<AdminMemoFiltersModalProps> = ({
   onTogglePriority,
   selectedWorkTypes,
   onToggleWorkType,
+  selectedWorkflows,
+  onToggleWorkflow,
   departmentFilter,
   setDepartmentFilter,
   primaryInChargeFilter,
@@ -66,6 +72,7 @@ export const AdminMemoFiltersModal: React.FC<AdminMemoFiltersModalProps> = ({
   endDate,
   setEndDate,
   workTypes,
+  workflows,
   departments,
   employees,
   onResetAll,
@@ -162,7 +169,7 @@ export const AdminMemoFiltersModal: React.FC<AdminMemoFiltersModalProps> = ({
                   { color: isDark ? '#a3a3a3' : '#64748b' },
                 ]}
               >
-                Filter by priority, work type, department, staff & date
+                Filter by priority, work type, workflow, department, staff & date
               </Text>
             </View>
 
@@ -294,6 +301,60 @@ export const AdminMemoFiltersModal: React.FC<AdminMemoFiltersModalProps> = ({
                           </TouchableOpacity>
                         );
                       })}
+                  </View>
+                </>
+              ) : null}
+
+              {/* By Workflow */}
+              {workflows.length > 0 ? (
+                <>
+                  <Text style={[styles.sectionTitle, { marginTop: 16 }]}>
+                    BY WORKFLOW ({selectedWorkflows.length} selected)
+                  </Text>
+                  <View style={styles.chipsWrap}>
+                    {workflows.map((wf) => {
+                      const selected = selectedWorkflows.includes(wf.id);
+                      return (
+                        <TouchableOpacity
+                          key={wf.id}
+                          style={[
+                            styles.chip,
+                            {
+                              backgroundColor: selected
+                                ? Brand.orange
+                                : isDark
+                                  ? '#141414'
+                                  : '#f8fafc',
+                              borderColor: selected
+                                ? Brand.orange
+                                : isDark
+                                  ? '#262626'
+                                  : '#e2e8f0',
+                            },
+                          ]}
+                          onPress={() => {
+                            hapticFeedback.selection();
+                            onToggleWorkflow(wf.id);
+                          }}
+                        >
+                          <Text
+                            style={[
+                              styles.chipText,
+                              {
+                                color: selected
+                                  ? '#ffffff'
+                                  : isDark
+                                    ? '#d4d4d4'
+                                    : '#334155',
+                              },
+                            ]}
+                          >
+                            {wf.name}
+                            {wf.version ? ` v${wf.version}` : ''}
+                          </Text>
+                        </TouchableOpacity>
+                      );
+                    })}
                   </View>
                 </>
               ) : null}

@@ -21,6 +21,10 @@ import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../hooks/useTheme';
 import { Brand } from '../../constants/theme';
 import { SkeletonLoader } from '../../components/common';
+import {
+  DateRangeCalendar,
+  DateRange,
+} from '../../components/common/DateRangeCalendar';
 import { connectSocket } from '../../utils/socketClient';
 import { hapticFeedback } from '../../utils/haptics';
 import { AdminEmployee, AdminDepartment } from '../../services/adminEmployeeService';
@@ -36,6 +40,7 @@ import {
   isTodayAppointment,
   AdminAppointmentHeaderCard,
   AdminAppointmentFilterBar,
+  AdminAppointmentFiltersModal,
   AdminAppointmentCard,
   AdminAppointmentDetailModal,
   AdminAppointmentFormModal,
@@ -75,7 +80,6 @@ export default function AdminAppointmentsScreen() {
 
   const canCreate = hasCap('create_appointment');
   const canEdit = hasCap('edit_appointment');
-  const canDelete = hasCap('delete_appointment');
 
   // Tab State matching Website: Confirmed Appointments vs Client Requests
   const [activeTab, setActiveTab] = useState<AppointmentViewTab>('SCHEDULED');
@@ -95,6 +99,9 @@ export default function AdminAppointmentsScreen() {
   // Filter & Sort states
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState<AppointmentStatusFilter>('ALL');
+  const [employeeFilter, setEmployeeFilter] = useState<string>('ALL');
+  const [startDate, setStartDate] = useState('');
+  const [endDate, setEndDate] = useState('');
   const [todayOnly, setTodayOnly] = useState(false);
   const [sortKey, setSortKey] = useState<AppointmentSortKey>('date');
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('asc');
@@ -104,6 +111,8 @@ export default function AdminAppointmentsScreen() {
   const [editingAppointment, setEditingAppointment] = useState<Appointment | null>(null);
   const [detailModalVisible, setDetailModalVisible] = useState(false);
   const [formModalVisible, setFormModalVisible] = useState(false);
+  const [filtersModalVisible, setFiltersModalVisible] = useState(false);
+  const [dateCalendarVisible, setDateCalendarVisible] = useState(false);
 
   // Back Navigation Handler matching Users, Office Docs & Department
   const handleBack = useCallback(() => {
@@ -118,6 +127,14 @@ export default function AdminAppointmentsScreen() {
   useFocusEffect(
     useCallback(() => {
     const onBackPress = () => {
+      if (dateCalendarVisible) {
+        setDateCalendarVisible(false);
+        return true;
+      }
+      if (filtersModalVisible) {
+        setFiltersModalVisible(false);
+        return true;
+      }
       if (requestModalVisible) {
         setRequestModalVisible(false);
         setSelectedRequest(null);
@@ -138,7 +155,14 @@ export default function AdminAppointmentsScreen() {
     };
     const sub = BackHandler.addEventListener('hardwareBackPress', onBackPress);
     return () => sub.remove();
-  }, [requestModalVisible, detailModalVisible, formModalVisible, handleBack])
+  }, [
+    dateCalendarVisible,
+    filtersModalVisible,
+    requestModalVisible,
+    detailModalVisible,
+    formModalVisible,
+    handleBack,
+  ])
   );
 
   const currentSortIndex = Math.max(
@@ -223,7 +247,17 @@ export default function AdminAppointmentsScreen() {
   // Reset pagination window when filters change
   useEffect(() => {
     setVisibleCount(PAGE_SIZE);
-  }, [searchTerm, statusFilter, todayOnly, sortKey, sortDir, activeTab]);
+  }, [
+    searchTerm,
+    statusFilter,
+    employeeFilter,
+    startDate,
+    endDate,
+    todayOnly,
+    sortKey,
+    sortDir,
+    activeTab,
+  ]);
 
   // Overall Stats calculation
   const stats = useMemo(
@@ -285,6 +319,32 @@ export default function AdminAppointmentsScreen() {
         }
       }
 
+      // Employee Filter (Portal parity)
+      if (employeeFilter && employeeFilter !== 'ALL') {
+        if (
+          a.employeeId !== employeeFilter &&
+          a.employee?.id !== employeeFilter
+        ) {
+          return false;
+        }
+      }
+
+      // Date Range Filter (Portal parity, local calendar bounds)
+      if (startDate || endDate) {
+        const aptDate = a.startTime ? new Date(a.startTime) : null;
+        if (!aptDate || isNaN(aptDate.getTime())) return false;
+        if (startDate) {
+          const [sy, sm, sd] = startDate.split('-').map(Number);
+          const from = new Date(sy, sm - 1, sd, 0, 0, 0, 0);
+          if (aptDate < from) return false;
+        }
+        if (endDate) {
+          const [ey, em, ed] = endDate.split('-').map(Number);
+          const to = new Date(ey, em - 1, ed, 23, 59, 59, 999);
+          if (aptDate > to) return false;
+        }
+      }
+
       // Today Only Filter
       if (todayOnly && !isTodayAppointment(a.startTime)) {
         return false;
@@ -341,7 +401,17 @@ export default function AdminAppointmentsScreen() {
     });
 
     return filtered;
-  }, [appointments, searchTerm, statusFilter, todayOnly, sortKey, sortDir]);
+  }, [
+    appointments,
+    searchTerm,
+    statusFilter,
+    employeeFilter,
+    startDate,
+    endDate,
+    todayOnly,
+    sortKey,
+    sortDir,
+  ]);
 
   // Filtered requests for Client Requests tab
   const filteredRequests = useMemo(() => {
@@ -403,51 +473,6 @@ export default function AdminAppointmentsScreen() {
     }
   };
 
-  const handleAppointmentDeleted = (deletedId: string) => {
-    setAppointments((prev) => prev.filter((item) => item.id !== deletedId));
-    if (selectedAppointment && selectedAppointment.id === deletedId) {
-      setSelectedAppointment(null);
-      setDetailModalVisible(false);
-    }
-  };
-
-  const handleDeleteAppointment = (appointment: Appointment) => {
-    if (!apiUrl || !token) return;
-
-    const performDelete = async () => {
-      try {
-        await adminAppointmentService.delete(apiUrl, token, appointment.id);
-        hapticFeedback.success();
-        handleAppointmentDeleted(appointment.id);
-      } catch (err: any) {
-        hapticFeedback.error();
-        Alert.alert(
-          'Delete Failed',
-          err?.message || 'Unable to delete appointment.'
-        );
-      }
-    };
-
-    if (Platform.OS === 'web') {
-      if (
-        window.confirm(
-          `Are you sure you want to delete appointment "${appointment.title}"?`
-        )
-      ) {
-        performDelete();
-      }
-    } else {
-      Alert.alert(
-        'Delete Appointment',
-        `Are you sure you want to delete "${appointment.title}"? This action cannot be undone.`,
-        [
-          { text: 'Cancel', style: 'cancel' },
-          { text: 'Delete', style: 'destructive', onPress: performDelete },
-        ]
-      );
-    }
-  };
-
   const handleCardPress = (appointment: Appointment) => {
     setSelectedAppointment(appointment);
     setDetailModalVisible(true);
@@ -457,12 +482,23 @@ export default function AdminAppointmentsScreen() {
     hapticFeedback.selection();
     setSearchTerm('');
     setStatusFilter('ALL');
+    setEmployeeFilter('ALL');
+    setStartDate('');
+    setEndDate('');
     setTodayOnly(false);
   };
+
+  const activeAdvancedCount =
+    (statusFilter !== 'ALL' ? 1 : 0) +
+    (employeeFilter !== 'ALL' ? 1 : 0) +
+    (startDate || endDate ? 1 : 0);
 
   const hasFilters =
     searchTerm.trim().length > 0 ||
     statusFilter !== 'ALL' ||
+    employeeFilter !== 'ALL' ||
+    Boolean(startDate) ||
+    Boolean(endDate) ||
     todayOnly;
 
   return (
@@ -528,10 +564,8 @@ export default function AdminAppointmentsScreen() {
                   <AdminAppointmentCard
                     appointment={appointment}
                     canEdit={canEdit}
-                    canDelete={canDelete}
                     onPress={() => handleCardPress(appointment)}
                     onEdit={() => handleEditAppointment(appointment)}
-                    onDelete={() => handleDeleteAppointment(appointment)}
                   />
                 </View>
               );
@@ -601,6 +635,17 @@ export default function AdminAppointmentsScreen() {
                   todayOnly={todayOnly}
                   onToggleToday={() => setTodayOnly((prev) => !prev)}
                   todayCount={stats.today}
+                  startDate={startDate}
+                  endDate={endDate}
+                  onOpenDateFilter={() => setDateCalendarVisible(true)}
+                  onClearDateFilter={() => {
+                    setStartDate('');
+                    setEndDate('');
+                  }}
+                  activeAdvancedCount={activeAdvancedCount}
+                  onOpenAdvancedFilters={() => setFiltersModalVisible(true)}
+                  onResetFilters={handleResetFilters}
+                  isFiltered={hasFilters}
                   sortLabel={currentSortLabel}
                   onCycleSort={handleCycleSort}
                 />
@@ -810,9 +855,7 @@ export default function AdminAppointmentsScreen() {
         apiUrl={apiUrl || ''}
         token={token || ''}
         canEdit={canEdit}
-        canDelete={canDelete}
         onEdit={handleEditAppointment}
-        onDeleted={handleAppointmentDeleted}
       />
 
       {/* Appointment Form (Create / Edit) Modal */}
@@ -829,6 +872,35 @@ export default function AdminAppointmentsScreen() {
         clients={clients}
         departments={departments}
         onSaved={handleAppointmentSaved}
+      />
+
+      {/* Advanced Filters Bottom Sheet (Date Range, Status & Staff) */}
+      <AdminAppointmentFiltersModal
+        visible={filtersModalVisible}
+        onClose={() => setFiltersModalVisible(false)}
+        employees={employees}
+        statusFilter={statusFilter}
+        setStatusFilter={setStatusFilter}
+        employeeFilter={employeeFilter}
+        setEmployeeFilter={setEmployeeFilter}
+        startDate={startDate}
+        setStartDate={setStartDate}
+        endDate={endDate}
+        setEndDate={setEndDate}
+        onResetAll={handleResetFilters}
+      />
+
+      {/* Date Range Calendar Modal */}
+      <DateRangeCalendar
+        visible={dateCalendarVisible}
+        onClose={() => setDateCalendarVisible(false)}
+        startDate={startDate}
+        endDate={endDate}
+        onApply={(range: DateRange) => {
+          setStartDate(range.startDate);
+          setEndDate(range.endDate);
+        }}
+        title="Filter Appointments by Date Range"
       />
 
       {/* Client Request Management Modal */}

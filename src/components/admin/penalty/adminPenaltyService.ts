@@ -246,4 +246,25 @@ export const adminPenaltyService = {
       return dateStr;
     }
   },
+
+  // Format date with time for Detail modal
+  formatDateTime(dateStr?: string): string {
+    if (!dateStr) return 'N/A';
+    try {
+      const d = new Date(dateStr);
+      if (isNaN(d.getTime())) return dateStr;
+      const datePart = d.toLocaleDateString('en-IN', {
+        day: 'numeric',
+        month: 'short',
+        year: 'numeric',
+      });
+      const timePart = d.toLocaleTimeString([], {
+        hour: '2-digit',
+        minute: '2-digit',
+      });
+      return `${datePart} · ${timePart}`;
+    } catch {
+      return dateStr;
+    }
+  },
 };

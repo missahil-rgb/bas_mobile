@@ -19,7 +19,7 @@ import {
   NativeSyntheticEvent,
   NativeScrollEvent,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { Feather } from '@expo/vector-icons';
 import { useAuth } from '../../context/AuthContext';
@@ -55,6 +55,7 @@ const formatReadable = (dateStr: string): string => {
 };
 
 export default function AdminAttendanceScreen() {
+  const insets = useSafeAreaInsets();
   const router = useRouter();
   const { apiUrl, token } = useAuth();
   const { isDark } = useTheme();
@@ -127,14 +128,16 @@ export default function AdminAttendanceScreen() {
     }
   }, [router]);
 
-  useEffect(() => {
-    const onBackPress = () => {
-      handleBack();
-      return true;
-    };
-    const sub = BackHandler.addEventListener('hardwareBackPress', onBackPress);
-    return () => sub.remove();
-  }, [handleBack]);
+  useFocusEffect(
+    useCallback(() => {
+      const onBackPress = () => {
+        handleBack();
+        return true;
+      };
+      const sub = BackHandler.addEventListener('hardwareBackPress', onBackPress);
+      return () => sub.remove();
+    }, [handleBack])
+  );
 
   // Tab click handler
   const handleTabPress = useCallback(
@@ -546,8 +549,8 @@ export default function AdminAttendanceScreen() {
                 activeTab === 'today'
                   ? Brand.orange
                   : isDark
-                  ? '#737373'
-                  : '#94a3b8'
+                    ? '#737373'
+                    : '#94a3b8'
               }
               style={{ marginRight: 5 }}
             />
@@ -561,8 +564,8 @@ export default function AdminAttendanceScreen() {
                         ? '#ffffff'
                         : '#0f172a'
                       : isDark
-                      ? '#737373'
-                      : '#94a3b8',
+                        ? '#737373'
+                        : '#94a3b8',
                   fontWeight: activeTab === 'today' ? '800' : '600',
                 },
               ]}
@@ -579,8 +582,8 @@ export default function AdminAttendanceScreen() {
                         ? 'rgba(249, 115, 22, 0.18)'
                         : '#fff7ed'
                       : isDark
-                      ? '#222222'
-                      : '#f1f5f9',
+                        ? '#222222'
+                        : '#f1f5f9',
                 },
               ]}
             >
@@ -592,8 +595,8 @@ export default function AdminAttendanceScreen() {
                       activeTab === 'today'
                         ? Brand.orange
                         : isDark
-                        ? '#a3a3a3'
-                        : '#64748b',
+                          ? '#a3a3a3'
+                          : '#64748b',
                   },
                 ]}
               >
@@ -617,8 +620,8 @@ export default function AdminAttendanceScreen() {
                 activeTab === 'records'
                   ? Brand.orange
                   : isDark
-                  ? '#737373'
-                  : '#94a3b8'
+                    ? '#737373'
+                    : '#94a3b8'
               }
               style={{ marginRight: 5 }}
             />
@@ -632,8 +635,8 @@ export default function AdminAttendanceScreen() {
                         ? '#ffffff'
                         : '#0f172a'
                       : isDark
-                      ? '#737373'
-                      : '#94a3b8',
+                        ? '#737373'
+                        : '#94a3b8',
                   fontWeight: activeTab === 'records' ? '800' : '600',
                 },
               ]}
@@ -650,8 +653,8 @@ export default function AdminAttendanceScreen() {
                         ? 'rgba(249, 115, 22, 0.18)'
                         : '#fff7ed'
                       : isDark
-                      ? '#222222'
-                      : '#f1f5f9',
+                        ? '#222222'
+                        : '#f1f5f9',
                 },
               ]}
             >
@@ -663,8 +666,8 @@ export default function AdminAttendanceScreen() {
                       activeTab === 'records'
                         ? Brand.orange
                         : isDark
-                        ? '#a3a3a3'
-                        : '#64748b',
+                          ? '#a3a3a3'
+                          : '#64748b',
                   },
                 ]}
               >
@@ -688,8 +691,8 @@ export default function AdminAttendanceScreen() {
                 activeTab === 'config'
                   ? Brand.orange
                   : isDark
-                  ? '#737373'
-                  : '#94a3b8'
+                    ? '#737373'
+                    : '#94a3b8'
               }
               style={{ marginRight: 5 }}
             />
@@ -703,8 +706,8 @@ export default function AdminAttendanceScreen() {
                         ? '#ffffff'
                         : '#0f172a'
                       : isDark
-                      ? '#737373'
-                      : '#94a3b8',
+                        ? '#737373'
+                        : '#94a3b8',
                   fontWeight: activeTab === 'config' ? '800' : '600',
                 },
               ]}
@@ -964,14 +967,14 @@ export default function AdminAttendanceScreen() {
                             ? 'rgba(249, 115, 22, 0.18)'
                             : '#fff7ed'
                           : isDark
-                          ? '#141414'
-                          : '#ffffff',
+                            ? '#141414'
+                            : '#ffffff',
                       borderColor:
                         activePreset !== 'ALL'
                           ? Brand.orange
                           : isDark
-                          ? '#262626'
-                          : '#e2e8f0',
+                            ? '#262626'
+                            : '#e2e8f0',
                     },
                   ]}
                   onPress={() => {
@@ -987,8 +990,8 @@ export default function AdminAttendanceScreen() {
                       activePreset !== 'ALL'
                         ? Brand.orange
                         : isDark
-                        ? '#a3a3a3'
-                        : '#64748b'
+                          ? '#a3a3a3'
+                          : '#64748b'
                     }
                   />
                   <Text
@@ -999,8 +1002,8 @@ export default function AdminAttendanceScreen() {
                           activePreset !== 'ALL'
                             ? Brand.orange
                             : isDark
-                            ? '#ffffff'
-                            : '#0f172a',
+                              ? '#ffffff'
+                              : '#0f172a',
                         fontWeight: activePreset !== 'ALL' ? '700' : '600',
                       },
                     ]}
@@ -1014,8 +1017,8 @@ export default function AdminAttendanceScreen() {
                       activePreset !== 'ALL'
                         ? Brand.orange
                         : isDark
-                        ? '#737373'
-                        : '#94a3b8'
+                          ? '#737373'
+                          : '#94a3b8'
                     }
                   />
                 </TouchableOpacity>
@@ -1076,13 +1079,13 @@ export default function AdminAttendanceScreen() {
                           backgroundColor: isSelected
                             ? Brand.orange
                             : isDark
-                            ? '#141414'
-                            : '#ffffff',
+                              ? '#141414'
+                              : '#ffffff',
                           borderColor: isSelected
                             ? Brand.orange
                             : isDark
-                            ? '#262626'
-                            : '#e2e8f0',
+                              ? '#262626'
+                              : '#e2e8f0',
                         },
                       ]}
                       activeOpacity={0.7}
@@ -1094,8 +1097,8 @@ export default function AdminAttendanceScreen() {
                             color: isSelected
                               ? '#ffffff'
                               : isDark
-                              ? '#a3a3a3'
-                              : '#64748b',
+                                ? '#a3a3a3'
+                                : '#64748b',
                             fontWeight: isSelected ? '700' : '500',
                           },
                         ]}
@@ -1254,8 +1257,8 @@ export default function AdminAttendanceScreen() {
                     {recordsSearch
                       ? 'No attendance records match your search query.'
                       : activePreset !== 'ALL'
-                      ? `No attendance logs found for ${dateRangeLabel}. Try changing the date range.`
-                      : 'No attendance records logged in the system yet.'}
+                        ? `No attendance logs found for ${dateRangeLabel}. Try changing the date range.`
+                        : 'No attendance records logged in the system yet.'}
                   </Text>
 
                   <TouchableOpacity
@@ -1289,7 +1292,7 @@ export default function AdminAttendanceScreen() {
           hapticFeedback.medium();
           setMarkModalOpen(true);
         }}
-        style={[styles.fab, { backgroundColor: Brand.orange }]}
+        style={[styles.fab, { backgroundColor: Brand.orange, bottom: Math.max(insets.bottom + 14, 22) }]}
         activeOpacity={0.85}
       >
         <Feather name="plus" size={18} color="#ffffff" />

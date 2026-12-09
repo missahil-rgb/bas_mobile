@@ -31,7 +31,6 @@ export const AdminPenaltyCard: React.FC<AdminPenaltyCardProps> = ({
   const { isDark } = useTheme();
 
   const statusTheme = adminPenaltyService.getStatusTheme(penalty.status);
-  const relativeDate = adminPenaltyService.getRelativeTime(penalty.createdAt || penalty.penaltyDate);
   const formattedDate = adminPenaltyService.formatDate(penalty.penaltyDate);
 
   const emp = penalty.employee;
@@ -169,19 +168,6 @@ export const AdminPenaltyCard: React.FC<AdminPenaltyCardProps> = ({
         </View>
       </View>
 
-      {/* Reason Snippet */}
-      {penalty.reason ? (
-        <Text
-          style={[
-            styles.notesSnippet,
-            { color: isDark ? '#a3a3a3' : '#64748b' },
-          ]}
-          numberOfLines={2}
-        >
-          "{penalty.reason}"
-        </Text>
-      ) : null}
-
       {/* Bottom Meta Row: Amount in RED + Actions */}
       <View
         style={[
@@ -201,24 +187,6 @@ export const AdminPenaltyCard: React.FC<AdminPenaltyCardProps> = ({
               {Number(penalty.amount || 0).toLocaleString('en-IN')}
             </Text>
           </View>
-
-          {relativeDate ? (
-            <View style={styles.dateMeta}>
-              <Feather
-                name="clock"
-                size={10}
-                color={isDark ? '#737373' : '#94a3b8'}
-              />
-              <Text
-                style={[
-                  styles.dateText,
-                  { color: isDark ? '#737373' : '#94a3b8' },
-                ]}
-              >
-                {relativeDate}
-              </Text>
-            </View>
-          ) : null}
         </View>
 
         {/* Right: Actions */}
@@ -385,12 +353,6 @@ const styles = StyleSheet.create({
   referrerName: {
     fontWeight: '700',
   },
-  notesSnippet: {
-    fontSize: 11.5,
-    lineHeight: 15,
-    fontStyle: 'italic',
-    marginBottom: 6,
-  },
   bottomMetaRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -419,15 +381,6 @@ const styles = StyleSheet.create({
     fontWeight: '800',
     color: '#dc2626',
     letterSpacing: -0.2,
-  },
-  dateMeta: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 3,
-  },
-  dateText: {
-    fontSize: 10.5,
-    fontWeight: '500',
   },
   actionButtonGroup: {
     flexDirection: 'row',

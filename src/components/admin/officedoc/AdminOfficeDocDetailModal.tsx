@@ -12,7 +12,6 @@ import {
   Platform,
   ActivityIndicator,
   Animated,
-  Share,
 } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { useTheme } from '../../../hooks/useTheme';
@@ -23,7 +22,7 @@ import {
   OfficeDoc,
   adminOfficeDocService,
   getOfficeDocFlowTheme,
-  getOfficeDocRelativeTime,
+  formatOfficeDocDateTime,
 } from './adminOfficeDocService';
 
 export interface AdminOfficeDocDetailModalProps {
@@ -95,28 +94,7 @@ export const AdminOfficeDocDetailModal: React.FC<AdminOfficeDocDetailModalProps>
         .join('')
         .toUpperCase()
     : 'U';
-  const relativeTime = getOfficeDocRelativeTime(current.createdAt);
-
-  const handleShare = async () => {
-    try {
-      hapticFeedback.selection();
-      const content = [
-        `Document: ${current.title}`,
-        `Flow: ${(current.flow || '').toUpperCase()}`,
-        `${isInward ? 'Sender' : 'Recipient'}: ${current.otherParty}`,
-        staffName ? `Assigned To: ${staffName}` : '',
-        current.location ? `Storage: ${current.location}` : '',
-        current.isConfidential ? '[CONFIDENTIAL]' : '',
-      ]
-        .filter(Boolean)
-        .join('\n');
-
-      await Share.share({
-        title: current.title,
-        message: content,
-      });
-    } catch {}
-  };
+  const registeredDateTime = formatOfficeDocDateTime(current.createdAt);
 
   const handleDelete = () => {
     if (!apiUrl || !token) return;
@@ -495,7 +473,7 @@ export const AdminOfficeDocDetailModal: React.FC<AdminOfficeDocDetailModalProps>
                     { color: isDark ? '#d4d4d4' : '#334155' },
                   ]}
                 >
-                  {relativeTime}
+                  {registeredDateTime}
                 </Text>
               </View>
             </View>
@@ -511,26 +489,6 @@ export const AdminOfficeDocDetailModal: React.FC<AdminOfficeDocDetailModalProps>
               },
             ]}
           >
-            {/* Share / Copy Button */}
-            <TouchableOpacity
-              style={[
-                styles.actionBtn,
-                styles.shareBtn,
-                {
-                  backgroundColor: isDark ? '#1e293b' : '#f1f5f9',
-                  borderColor: isDark ? '#334155' : '#cbd5e1',
-                },
-              ]}
-              onPress={handleShare}
-              activeOpacity={0.7}
-            >
-              <Feather
-                name="share-2"
-                size={16}
-                color={isDark ? '#e2e8f0' : '#475569'}
-              />
-            </TouchableOpacity>
-
             {/* Edit Button */}
             {canEdit && (
               <TouchableOpacity
@@ -710,6 +668,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    gap: 12,
   },
   infoLabel: {
     fontSize: 13,
@@ -718,6 +677,8 @@ const styles = StyleSheet.create({
   infoValue: {
     fontSize: 13.5,
     fontWeight: '600',
+    flexShrink: 1,
+    textAlign: 'right',
   },
   staffRow: {
     flexDirection: 'row',
@@ -753,6 +714,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    gap: 12,
   },
   auditLabel: {
     fontSize: 12,
@@ -761,6 +723,8 @@ const styles = StyleSheet.create({
   auditValue: {
     fontSize: 12.5,
     fontWeight: '600',
+    flexShrink: 1,
+    textAlign: 'right',
   },
   footer: {
     flexDirection: 'row',
@@ -778,9 +742,6 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     borderWidth: 1,
     gap: 6,
-  },
-  shareBtn: {
-    width: 46,
   },
   editBtn: {
     flex: 2,

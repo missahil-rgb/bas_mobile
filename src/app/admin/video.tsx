@@ -90,7 +90,6 @@ export default function AdminVideoMeetingsScreen() {
   const canStartInstant = hasCap('start_meeting');
   const canSchedule = hasCap('schedule_meeting');
   const canEdit = hasCap('edit_meeting');
-  const canDelete = hasCap('edit_meeting') || hasCap('update_meeting_status');
   const canSyncZoom = hasCap('sync_zoom_portal') || hasCap('sync_zoom_account');
 
   const currentUserId = useMemo(() => {
@@ -508,41 +507,6 @@ export default function AdminVideoMeetingsScreen() {
     }
   };
 
-  const handleDeleteMeeting = (meeting: VideoMeetingRecord) => {
-    if (!apiUrl || !token) return;
-    hapticFeedback.selection();
-    Alert.alert(
-      'Delete / Cancel Meeting',
-      meeting.source === 'ZOOM_SYNC'
-        ? `Permanently delete "${meeting.title || 'this meeting'}" from Zoom Portal?`
-        : `Cancel and delete "${meeting.title || 'this meeting'}" across BAS and Zoom?`,
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Delete',
-          style: 'destructive',
-          onPress: async () => {
-            try {
-              await adminVideoService.deleteMeetingFully(
-                apiUrl,
-                token,
-                meeting.id
-              );
-              hapticFeedback.success();
-              loadData({ silent: true });
-            } catch (err: any) {
-              hapticFeedback.error();
-              Alert.alert(
-                'Delete Failed',
-                err?.message || 'Unable to delete meeting.'
-              );
-            }
-          },
-        },
-      ]
-    );
-  };
-
   const handleSavedMeeting = (saved: VideoMeetingRecord, isEdit: boolean) => {
     setMeetings((prev) => {
       if (isEdit) {
@@ -709,18 +673,11 @@ export default function AdminVideoMeetingsScreen() {
             <View style={styles.cardWrap}>
               <AdminVideoCard
                 meeting={item}
-                canEdit={canEdit}
-                canDelete={canDelete}
                 participantNameMap={participantNameMap}
                 onPress={() => {
                   setSelectedMeeting(item);
                   setShowDetailModal(true);
                 }}
-                onReschedule={() => {
-                  setEditingMeeting(item);
-                  setShowFormModal(true);
-                }}
-                onDelete={() => handleDeleteMeeting(item)}
               />
             </View>
           )}
@@ -856,19 +813,10 @@ export default function AdminVideoMeetingsScreen() {
         apiUrl={apiUrl || ''}
         token={token || ''}
         canEdit={canEdit}
-        canDelete={canDelete}
         participantNameMap={participantNameMap}
         onReschedule={(m) => {
           setEditingMeeting(m);
           setShowFormModal(true);
-        }}
-        onDeleted={(id) => {
-          setMeetings((prev) =>
-            prev.map((m) =>
-              m.id === id ? { ...m, status: 'CANCELLED' } : m
-            )
-          );
-          loadData({ silent: true });
         }}
         onUpdated={handleUpdatedMeeting}
       />

@@ -3,6 +3,7 @@
 export * from './adminAppointmentService';
 export * from './AdminAppointmentHeaderCard';
 export * from './AdminAppointmentFilterBar';
+export * from './AdminAppointmentFiltersModal';
 export * from './AdminAppointmentCard';
 export * from './AdminAppointmentDetailModal';
 export * from './AdminAppointmentFormModal';

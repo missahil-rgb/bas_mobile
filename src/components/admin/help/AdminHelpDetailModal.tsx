@@ -14,15 +14,19 @@ import {
   Platform,
   KeyboardAvoidingView,
   Animated,
-  Linking,
 } from 'react-native';
 import { Feather } from '@expo/vector-icons';
+import * as DocumentPicker from 'expo-document-picker';
+import * as ImagePicker from 'expo-image-picker';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../../../hooks/useTheme';
 import { Brand } from '../../../constants/theme';
 import { useBottomSheetDismiss } from '../../../hooks/useBottomSheetDismiss';
 import { useKeyboardOffset } from '../../../hooks/useKeyboardOffset';
-import { buildFileUrl } from '../../../utils/fileHelper';
+import { downloadFileToDevice } from '../../../utils/fileDownloadHelper';
+import { FileAttachment } from '../../../utils/uploadHelper';
 import { hapticFeedback } from '../../../utils/haptics';
+import { Calendar } from '../../common/Calendar';
 import {
   AdminHelpRequest,
   FEEDBACK_BADGES,
@@ -31,6 +35,7 @@ import {
   adminHelpService,
   formatCategoryLabel,
   formatDateTime,
+  formatShortDate,
   formatUserName,
   getPriorityTheme,
   getStatusTheme,
@@ -48,6 +53,15 @@ export interface AdminHelpDetailModalProps {
 
 type DetailTab = 'overview' | 'chat';
 
+const BADGE_CHOICES: { id: string; label: string; icon: string }[] = [
+  { id: 'NONE', label: 'No Badge', icon: '✨' },
+  { id: 'SPEEDY', label: 'Speedy', icon: '⚡' },
+  { id: 'LIFESAVER', label: 'Lifesaver', icon: '🛟' },
+  { id: 'MENTOR', label: 'Mentor', icon: '🧠' },
+  { id: 'TEAM_PLAYER', label: 'Team Player', icon: '🤝' },
+  { id: 'GENIUS', label: 'Genius', icon: '💡' },
+];
+
 export const AdminHelpDetailModal: React.FC<AdminHelpDetailModalProps> = ({
   visible,
   ticket,
@@ -58,17 +72,38 @@ export const AdminHelpDetailModal: React.FC<AdminHelpDetailModalProps> = ({
   onRefresh,
 }) => {
   const { isDark } = useTheme();
+  const insets = useSafeAreaInsets();
+  const bottomInset = Math.max(insets.bottom, Platform.OS === 'ios' ? 20 : 14);
+
   const [activeTab, setActiveTab] = useState<DetailTab>('overview');
   const [localMessages, setLocalMessages] = useState<HelpChatMessage[]>([]);
   const [messageText, setMessageText] = useState('');
   const [sending, setSending] = useState(false);
 
-  // Resolver quick action states (when current admin is assigned resolver on a PENDING slip)
+  // Resolver quick action states
   const [showRejectBox, setShowRejectBox] = useState(false);
   const [rejectReason, setRejectReason] = useState('');
   const [actionLoading, setActionLoading] = useState(false);
+  const [downloadingPath, setDownloadingPath] = useState<string | null>(null);
+
+  // Dynamic form submission states (when resolver marks IN_PROGRESS slip Done)
+  const [dynamicAnswers, setDynamicAnswers] = useState<Record<string, any>>({});
+  const [fileUploads, setFileUploads] = useState<Record<string, FileAttachment>>(
+    {}
+  );
+  const [activeDateFieldId, setActiveDateFieldId] = useState<string | null>(
+    null
+  );
+
+  // Requester verification & feedback states
+  const [showFeedbackForm, setShowFeedbackForm] = useState(false);
+  const [rating, setRating] = useState(5);
+  const [feedbackBadge, setFeedbackBadge] = useState('SPEEDY');
+  const [feedbackComment, setFeedbackComment] = useState('');
 
   const chatScrollRef = useRef<ComponentRef<typeof ScrollView> | null>(null);
+  const wasVisibleRef = useRef(false);
+  const prevTicketIdRef = useRef<string | null>(null);
 
   const {
     translateY,
@@ -87,15 +122,36 @@ export const AdminHelpDetailModal: React.FC<AdminHelpDetailModalProps> = ({
     handleFieldFocus,
   } = useKeyboardOffset(visible);
 
+  // Reset UI tabs & drafts ONLY when opening the modal or switching to a different ticket
   useEffect(() => {
-    if (visible && ticket) {
-      setLocalMessages(ticket.chatMessages || []);
+    const ticketId = ticket?.id || null;
+    const justOpened = visible && !wasVisibleRef.current;
+    const ticketChanged = visible && ticketId !== prevTicketIdRef.current;
+
+    if (justOpened || ticketChanged) {
       setActiveTab('overview');
       setShowRejectBox(false);
       setRejectReason('');
       setMessageText('');
+      setDynamicAnswers(ticket?.dynamicAnswers || {});
+      setFileUploads({});
+      setActiveDateFieldId(null);
+      setShowFeedbackForm(false);
+      setRating(5);
+      setFeedbackBadge('SPEEDY');
+      setFeedbackComment('');
     }
-  }, [visible, ticket]);
+
+    wasVisibleRef.current = visible;
+    prevTicketIdRef.current = ticketId;
+  }, [visible, ticket?.id]);
+
+  // Keep chat stream synced on refresh/socket updates without resetting tab or typed input
+  useEffect(() => {
+    if (visible && ticket) {
+      setLocalMessages(ticket.chatMessages || []);
+    }
+  }, [visible, ticket?.chatMessages]);
 
   useEffect(() => {
     if (activeTab === 'chat' && chatScrollRef.current) {
@@ -129,19 +185,42 @@ export const AdminHelpDetailModal: React.FC<AdminHelpDetailModalProps> = ({
     !!ticket.resolverId &&
     String(currentUserId) === String(ticket.resolverId);
 
+  const isRequester =
+    !!currentUserId &&
+    !!ticket.requesterId &&
+    String(currentUserId) === String(ticket.requesterId);
+
+  const canFillDynamicProofs =
+    isAssignedResolver && normalizedStatus === 'IN_PROGRESS';
+
   const handleOpenAttachment = async (rawPath?: string | null) => {
-    const url = buildFileUrl(rawPath, apiUrl);
-    if (!url) return;
+    if (!rawPath) return;
+    setDownloadingPath(rawPath);
     try {
-      const can = await Linking.canOpenURL(url);
-      if (can) {
-        await Linking.openURL(url);
-      } else {
-        Alert.alert('Cannot Open File', url);
-      }
-    } catch (err: any) {
-      Alert.alert('Error', err?.message || 'Unable to open attachment.');
+      await downloadFileToDevice({
+        urlOrPath: rawPath,
+        apiUrl,
+        token,
+      });
+    } finally {
+      setDownloadingPath(null);
     }
+  };
+
+  const resolveSenderName = (msg: HelpChatMessage): string => {
+    if (
+      ticket.requesterId &&
+      String(msg.senderId) === String(ticket.requesterId)
+    ) {
+      return formatUserName(ticket.requester);
+    }
+    if (
+      ticket.resolverId &&
+      String(msg.senderId) === String(ticket.resolverId)
+    ) {
+      return formatUserName(ticket.resolver);
+    }
+    return formatUserName(msg.sender);
   };
 
   const handleSendChat = async () => {
@@ -179,6 +258,7 @@ export const AdminHelpDetailModal: React.FC<AdminHelpDetailModalProps> = ({
     try {
       await adminHelpService.acceptRequest(apiUrl, token, ticket.id);
       hapticFeedback.success();
+      Alert.alert('Accepted', 'Help Slip accepted and moved to In Progress.');
       onRefresh();
       closeWithAnimation();
     } catch (err: any) {
@@ -202,6 +282,7 @@ export const AdminHelpDetailModal: React.FC<AdminHelpDetailModalProps> = ({
         rejectReason
       );
       hapticFeedback.success();
+      Alert.alert('Rejected', 'Help Slip has been rejected.');
       onRefresh();
       closeWithAnimation();
     } catch (err: any) {
@@ -211,10 +292,456 @@ export const AdminHelpDetailModal: React.FC<AdminHelpDetailModalProps> = ({
     }
   };
 
+  const handlePickProofFile = (fieldId: string) => {
+    hapticFeedback.selection();
+    Alert.alert('Attach Proof', 'Choose proof source:', [
+      {
+        text: 'Photo Library',
+        onPress: async () => {
+          try {
+            const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
+            if (!perm.granted) {
+              Alert.alert(
+                'Permission Needed',
+                'Please allow photo library access.'
+              );
+              return;
+            }
+            const res = await ImagePicker.launchImageLibraryAsync({
+              mediaTypes: ['images'],
+              quality: 0.85,
+            });
+            if (!res.canceled && res.assets && res.assets.length > 0) {
+              const asset = res.assets[0];
+              setFileUploads((prev) => ({
+                ...prev,
+                [fieldId]: {
+                  uri: asset.uri,
+                  name: asset.fileName || `proof_${Date.now()}.jpg`,
+                  type: asset.mimeType || 'image/jpeg',
+                  size: asset.fileSize,
+                },
+              }));
+            }
+          } catch (err: any) {
+            Alert.alert('Error', err?.message || 'Unable to select image.');
+          }
+        },
+      },
+      {
+        text: 'Browse Document',
+        onPress: async () => {
+          try {
+            const res = await DocumentPicker.getDocumentAsync({
+              type: ['*/*'],
+              copyToCacheDirectory: true,
+            });
+            if (!res.canceled && res.assets && res.assets.length > 0) {
+              const asset = res.assets[0];
+              setFileUploads((prev) => ({
+                ...prev,
+                [fieldId]: {
+                  uri: asset.uri,
+                  name: asset.name || 'proof',
+                  type: asset.mimeType || 'application/octet-stream',
+                  size: asset.size,
+                },
+              }));
+            }
+          } catch (err: any) {
+            Alert.alert('Error', err?.message || 'Unable to pick file.');
+          }
+        },
+      },
+      { text: 'Cancel', style: 'cancel' },
+    ]);
+  };
+
+  const handleMarkDone = async () => {
+    const fields = Array.isArray(ticket.dynamicFields)
+      ? ticket.dynamicFields
+      : [];
+
+    for (const field of fields) {
+      if (field.required) {
+        const val = dynamicAnswers[field.id];
+        const file = fileUploads[field.id];
+        let valid = true;
+
+        if (field.type === 'FILE') {
+          if (!file && !val) valid = false;
+        } else if (field.type === 'CHECKLIST' || field.type === 'QA') {
+          if (
+            !val ||
+            (Array.isArray(val) && val.length === 0) ||
+            (Array.isArray(val) && val.every((v) => !String(v).trim()))
+          ) {
+            valid = false;
+          }
+        } else if (!val || String(val).trim() === '') {
+          valid = false;
+        }
+
+        if (!valid) {
+          Alert.alert(
+            'Required Field Missing',
+            `Please complete "${field.label || 'Field'}" before marking as done.`
+          );
+          return;
+        }
+      }
+    }
+
+    setActionLoading(true);
+    try {
+      await adminHelpService.markDone(
+        apiUrl,
+        token,
+        ticket.id,
+        dynamicAnswers,
+        fileUploads
+      );
+      hapticFeedback.success();
+      Alert.alert(
+        'Marked as Done',
+        'Help Slip has been submitted for requester verification.'
+      );
+      onRefresh();
+      closeWithAnimation();
+    } catch (err: any) {
+      Alert.alert('Error', err?.message || 'Failed to mark help slip as done.');
+    } finally {
+      setActionLoading(false);
+    }
+  };
+
+  const handleSubmitFeedback = async () => {
+    setActionLoading(true);
+    try {
+      await adminHelpService.submitFeedback(apiUrl, token, ticket.id, {
+        rating,
+        badge: feedbackBadge,
+        comment: feedbackComment,
+      });
+      hapticFeedback.success();
+      Alert.alert('Verified & Closed', 'Feedback submitted successfully!');
+      onRefresh();
+      closeWithAnimation();
+    } catch (err: any) {
+      Alert.alert('Error', err?.message || 'Failed to submit feedback.');
+    } finally {
+      setActionLoading(false);
+    }
+  };
+
+  const renderDynamicInputField = (field: HelpTemplateField) => {
+    const val = dynamicAnswers[field.id];
+
+    if (field.type === 'FILE') {
+      const picked = fileUploads[field.id];
+      return (
+        <View style={{ gap: 8 }}>
+          {picked ? (
+            <View
+              style={[
+                styles.pickedProofCard,
+                {
+                  backgroundColor: isDark ? '#141414' : '#ffffff',
+                  borderColor: Brand.orange,
+                },
+              ]}
+            >
+              <Feather name="paperclip" size={14} color={Brand.orange} />
+              <Text
+                style={[
+                  styles.answerText,
+                  { flex: 1, color: isDark ? '#f5f5f5' : '#0f172a' },
+                ]}
+                numberOfLines={1}
+              >
+                {picked.name}
+              </Text>
+              <TouchableOpacity
+                onPress={() =>
+                  setFileUploads((prev) => {
+                    const next = { ...prev };
+                    delete next[field.id];
+                    return next;
+                  })
+                }
+              >
+                <Feather name="x" size={15} color="#f43f5e" />
+              </TouchableOpacity>
+            </View>
+          ) : (
+            <TouchableOpacity
+              style={[
+                styles.attachmentBtn,
+                {
+                  backgroundColor: isDark
+                    ? 'rgba(249, 115, 22, 0.14)'
+                    : '#fff7ed',
+                  borderColor: Brand.orange,
+                },
+              ]}
+              onPress={() => handlePickProofFile(field.id)}
+            >
+              <Feather name="upload" size={13} color={Brand.orange} />
+              <Text style={[styles.attachmentBtnText, { color: Brand.orange }]}>
+                Upload Proof File
+              </Text>
+            </TouchableOpacity>
+          )}
+        </View>
+      );
+    }
+
+    if (field.type === 'BOOLEAN' || field.type === 'DROPDOWN') {
+      const opts =
+        field.type === 'BOOLEAN'
+          ? ['Yes', 'No']
+          : String(field.options || '')
+            .split(',')
+            .map((s) => s.trim())
+            .filter(Boolean);
+      return (
+        <View style={styles.checklistWrap}>
+          {opts.map((opt) => {
+            const active = String(val || '') === opt;
+            return (
+              <TouchableOpacity
+                key={opt}
+                style={[
+                  styles.choiceChip,
+                  {
+                    backgroundColor: active
+                      ? Brand.orange
+                      : isDark
+                        ? '#141414'
+                        : '#ffffff',
+                    borderColor: active
+                      ? Brand.orange
+                      : isDark
+                        ? '#333333'
+                        : '#cbd5e1',
+                  },
+                ]}
+                onPress={() => {
+                  hapticFeedback.selection();
+                  setDynamicAnswers((prev) => ({ ...prev, [field.id]: opt }));
+                }}
+              >
+                <Text
+                  style={[
+                    styles.choiceChipText,
+                    {
+                      color: active
+                        ? '#ffffff'
+                        : isDark
+                          ? '#d4d4d4'
+                          : '#334155',
+                    },
+                  ]}
+                >
+                  {opt}
+                </Text>
+              </TouchableOpacity>
+            );
+          })}
+        </View>
+      );
+    }
+
+    if (field.type === 'CHECKLIST') {
+      const opts = String(field.options || '')
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean);
+      const selected: string[] = Array.isArray(val)
+        ? val
+        : typeof val === 'string' && val.trim()
+          ? val.split(',').map((s) => s.trim())
+          : [];
+
+      return (
+        <View style={styles.checklistWrap}>
+          {opts.map((opt) => {
+            const active = selected.includes(opt);
+            return (
+              <TouchableOpacity
+                key={opt}
+                style={[
+                  styles.choiceChip,
+                  {
+                    backgroundColor: active
+                      ? isDark
+                        ? 'rgba(16, 185, 129, 0.16)'
+                        : '#ecfdf5'
+                      : isDark
+                        ? '#141414'
+                        : '#ffffff',
+                    borderColor: active
+                      ? '#10b981'
+                      : isDark
+                        ? '#333333'
+                        : '#cbd5e1',
+                  },
+                ]}
+                onPress={() => {
+                  hapticFeedback.selection();
+                  const next = active
+                    ? selected.filter((item) => item !== opt)
+                    : [...selected, opt];
+                  setDynamicAnswers((prev) => ({ ...prev, [field.id]: next }));
+                }}
+              >
+                <Feather
+                  name={active ? 'check-square' : 'square'}
+                  size={12}
+                  color={active ? '#10b981' : isDark ? '#737373' : '#94a3b8'}
+                />
+                <Text
+                  style={[
+                    styles.choiceChipText,
+                    {
+                      color: active
+                        ? isDark
+                          ? '#34d399'
+                          : '#047857'
+                        : isDark
+                          ? '#d4d4d4'
+                          : '#334155',
+                    },
+                  ]}
+                >
+                  {opt}
+                </Text>
+              </TouchableOpacity>
+            );
+          })}
+        </View>
+      );
+    }
+
+    if (field.type === 'QA') {
+      const count = field.maxAnswers || 1;
+      const arr: string[] = Array.isArray(val)
+        ? [...val]
+        : Array(count).fill('');
+      return (
+        <View style={{ gap: 8 }}>
+          {Array.from({ length: count }).map((_, idx) => (
+            <TextInput
+              key={idx}
+              style={[
+                styles.proofInput,
+                {
+                  backgroundColor: isDark ? '#141414' : '#ffffff',
+                  borderColor: isDark ? '#333333' : '#cbd5e1',
+                  color: isDark ? '#ffffff' : '#0f172a',
+                },
+              ]}
+              placeholder={`Answer ${idx + 1}...`}
+              placeholderTextColor={isDark ? '#737373' : '#94a3b8'}
+              value={arr[idx] || ''}
+              onChangeText={(txt) => {
+                const updated = [...arr];
+                while (updated.length < count) updated.push('');
+                updated[idx] = txt;
+                setDynamicAnswers((prev) => ({ ...prev, [field.id]: updated }));
+              }}
+            />
+          ))}
+        </View>
+      );
+    }
+
+    if (field.type === 'DATE') {
+      const currentDateVal = typeof val === 'string' ? val.split('T')[0] : '';
+      const isExpanded = activeDateFieldId === field.id;
+      return (
+        <View style={{ gap: 8 }}>
+          <TouchableOpacity
+            style={[
+              styles.proofInput,
+              styles.dateTriggerRow,
+              {
+                backgroundColor: isDark ? '#141414' : '#ffffff',
+                borderColor: currentDateVal
+                  ? Brand.orange
+                  : isDark
+                    ? '#333333'
+                    : '#cbd5e1',
+              },
+            ]}
+            onPress={() =>
+              setActiveDateFieldId(isExpanded ? null : field.id)
+            }
+          >
+            <Feather
+              name="calendar"
+              size={14}
+              color={currentDateVal ? Brand.orange : '#94a3b8'}
+            />
+            <Text
+              style={{
+                fontSize: 12,
+                fontWeight: '600',
+                color: currentDateVal
+                  ? isDark
+                    ? '#ffffff'
+                    : '#0f172a'
+                  : '#94a3b8',
+              }}
+            >
+              {currentDateVal ? formatShortDate(currentDateVal) : 'Select date...'}
+            </Text>
+          </TouchableOpacity>
+          {isExpanded && (
+            <Calendar
+              selectedDate={currentDateVal || new Date().toISOString().slice(0, 10)}
+              onSelectDate={(dateStr) => {
+                setDynamicAnswers((prev) => ({
+                  ...prev,
+                  [field.id]: new Date(`${dateStr}T12:00:00`).toISOString(),
+                }));
+                setActiveDateFieldId(null);
+              }}
+            />
+          )}
+        </View>
+      );
+    }
+
+    return (
+      <TextInput
+        style={[
+          styles.proofInput,
+          {
+            backgroundColor: isDark ? '#141414' : '#ffffff',
+            borderColor: isDark ? '#333333' : '#cbd5e1',
+            color: isDark ? '#ffffff' : '#0f172a',
+          },
+        ]}
+        placeholder={
+          field.type === 'NUMBER' ? 'Enter number...' : 'Enter answer...'
+        }
+        placeholderTextColor={isDark ? '#737373' : '#94a3b8'}
+        keyboardType={field.type === 'NUMBER' ? 'numeric' : 'default'}
+        value={val !== undefined && val !== null ? String(val) : ''}
+        onChangeText={(txt) =>
+          setDynamicAnswers((prev) => ({ ...prev, [field.id]: txt }))
+        }
+      />
+    );
+  };
+
   const renderDynamicAnswerValue = (field: HelpTemplateField) => {
     const val = ticket.dynamicAnswers ? ticket.dynamicAnswers[field.id] : null;
 
     if (field.type === 'FILE' && val) {
+      const pathStr = String(val);
+      const isDownloading = downloadingPath === pathStr;
       return (
         <TouchableOpacity
           style={[
@@ -228,50 +755,71 @@ export const AdminHelpDetailModal: React.FC<AdminHelpDetailModalProps> = ({
                 : '#c7d2fe',
             },
           ]}
-          onPress={() => handleOpenAttachment(String(val))}
+          onPress={() => handleOpenAttachment(pathStr)}
+          disabled={isDownloading}
         >
-          <Feather name="eye" size={13} color="#6366f1" />
+          {isDownloading ? (
+            <ActivityIndicator size="small" color="#6366f1" />
+          ) : (
+            <Feather name="eye" size={13} color="#6366f1" />
+          )}
           <Text style={[styles.attachmentBtnText, { color: '#6366f1' }]}>
-            View Attached Proof
+            {isDownloading ? 'Opening Proof...' : 'View Attached Proof'}
           </Text>
         </TouchableOpacity>
       );
     }
 
-    if (field.type === 'QA' && Array.isArray(val) && val.length > 0) {
-      return (
-        <View style={styles.qaList}>
-          {val.map((ans: string, idx: number) => (
-            <View
-              key={idx}
-              style={[
-                styles.answerBox,
-                {
-                  backgroundColor: isDark ? '#1a1a1a' : '#ffffff',
-                  borderColor: isDark ? '#262626' : '#e2e8f0',
-                },
-              ]}
-            >
-              <Text
+    if (field.type === 'QA' && val) {
+      let qaList: string[] = [];
+      if (Array.isArray(val)) {
+        qaList = val.map(String);
+      } else if (typeof val === 'string' && val.trim().startsWith('[')) {
+        try {
+          const parsed = JSON.parse(val);
+          qaList = Array.isArray(parsed) ? parsed.map(String) : [val];
+        } catch {
+          qaList = [val];
+        }
+      } else if (val) {
+        qaList = [String(val)];
+      }
+
+      if (qaList.length > 0) {
+        return (
+          <View style={styles.qaList}>
+            {qaList.map((ans: string, idx: number) => (
+              <View
+                key={idx}
                 style={[
-                  styles.qaIndex,
-                  { color: isDark ? '#737373' : '#94a3b8' },
+                  styles.answerBox,
+                  {
+                    backgroundColor: isDark ? '#1a1a1a' : '#ffffff',
+                    borderColor: isDark ? '#262626' : '#e2e8f0',
+                  },
                 ]}
               >
-                Ans {idx + 1}:
-              </Text>
-              <Text
-                style={[
-                  styles.answerText,
-                  { color: isDark ? '#e5e5e5' : '#1e293b' },
-                ]}
-              >
-                {ans || 'No answer'}
-              </Text>
-            </View>
-          ))}
-        </View>
-      );
+                <Text
+                  style={[
+                    styles.qaIndex,
+                    { color: isDark ? '#737373' : '#94a3b8' },
+                  ]}
+                >
+                  Ans {idx + 1}:
+                </Text>
+                <Text
+                  style={[
+                    styles.answerText,
+                    { color: isDark ? '#e5e5e5' : '#1e293b' },
+                  ]}
+                >
+                  {ans || 'No answer'}
+                </Text>
+              </View>
+            ))}
+          </View>
+        );
+      }
     }
 
     if (field.type === 'CHECKLIST' && val) {
@@ -347,9 +895,16 @@ export const AdminHelpDetailModal: React.FC<AdminHelpDetailModalProps> = ({
       );
     }
 
-    if (field.type === 'BOOLEAN' && val !== null && val !== undefined && val !== '') {
+    if (
+      field.type === 'BOOLEAN' &&
+      val !== null &&
+      val !== undefined &&
+      val !== ''
+    ) {
       const truthy =
-        val === true || String(val).toLowerCase() === 'true' || String(val).toLowerCase() === 'yes';
+        val === true ||
+        String(val).toLowerCase() === 'true' ||
+        String(val).toLowerCase() === 'yes';
       return (
         <Text
           style={[
@@ -408,6 +963,7 @@ export const AdminHelpDetailModal: React.FC<AdminHelpDetailModalProps> = ({
         <Animated.View
           style={[
             styles.sheet,
+            activeTab === 'chat' && { height: '86%' },
             {
               backgroundColor: isDark ? '#141414' : '#ffffff',
               borderColor: isDark ? '#262626' : '#e2e8f0',
@@ -510,7 +1066,7 @@ export const AdminHelpDetailModal: React.FC<AdminHelpDetailModalProps> = ({
                   styles.tabBtn,
                   activeTab === 'overview' && {
                     backgroundColor: isDark
-                      ? 'rgba(232, 92, 35, 0.14)'
+                      ? 'rgba(249, 115, 22, 0.14)'
                       : '#fff7ed',
                     borderColor: Brand.orange,
                   },
@@ -603,7 +1159,7 @@ export const AdminHelpDetailModal: React.FC<AdminHelpDetailModalProps> = ({
               showsVerticalScrollIndicator={false}
               contentContainerStyle={[
                 styles.scrollBody,
-                { paddingBottom: Math.max(androidPaddingBottom, 28) },
+                { paddingBottom: bottomInset + androidPaddingBottom + 16 },
               ]}
             >
               {/* Meta Info Card */}
@@ -745,6 +1301,32 @@ export const AdminHelpDetailModal: React.FC<AdminHelpDetailModalProps> = ({
                   </View>
                 </View>
 
+                {!!ticket.acceptedAt && (
+                  <View
+                    style={[
+                      styles.metaDivider,
+                      { borderTopColor: isDark ? '#262626' : '#e2e8f0' },
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        styles.metaLabel,
+                        { color: isDark ? '#737373' : '#94a3b8' },
+                      ]}
+                    >
+                      ACCEPTED ON
+                    </Text>
+                    <Text
+                      style={[
+                        styles.metaValue,
+                        { color: isDark ? '#60a5fa' : '#2563eb' },
+                      ]}
+                    >
+                      {formatDateTime(ticket.acceptedAt)}
+                    </Text>
+                  </View>
+                )}
+
                 {(normalizedStatus === 'COMPLETED' ||
                   normalizedStatus === 'RESOLVED' ||
                   normalizedStatus === 'REJECTED') &&
@@ -824,16 +1406,23 @@ export const AdminHelpDetailModal: React.FC<AdminHelpDetailModalProps> = ({
                       },
                     ]}
                     onPress={() => handleOpenAttachment(ticket.attachmentUrl)}
+                    disabled={downloadingPath === ticket.attachmentUrl}
                   >
-                    <Feather name="paperclip" size={13} color="#6366f1" />
+                    {downloadingPath === ticket.attachmentUrl ? (
+                      <ActivityIndicator size="small" color="#6366f1" />
+                    ) : (
+                      <Feather name="paperclip" size={13} color="#6366f1" />
+                    )}
                     <Text style={[styles.attachmentBtnText, { color: '#6366f1' }]}>
-                      View Attached Document
+                      {downloadingPath === ticket.attachmentUrl
+                        ? 'Opening Document...'
+                        : 'View Attached Document'}
                     </Text>
                   </TouchableOpacity>
                 )}
               </View>
 
-              {/* Dynamic Form Fields & Answers */}
+              {/* Dynamic Form Fields: Interactive Proof Entry if Resolver & IN_PROGRESS, otherwise Read-Only */}
               {Array.isArray(ticket.dynamicFields) &&
                 ticket.dynamicFields.length > 0 && (
                   <View style={styles.dynamicSection}>
@@ -843,7 +1432,9 @@ export const AdminHelpDetailModal: React.FC<AdminHelpDetailModalProps> = ({
                         { color: isDark ? '#ffffff' : '#0f172a' },
                       ]}
                     >
-                      Requested Proofs & Form Responses
+                      {canFillDynamicProofs
+                        ? 'Provide Required Proof & Responses'
+                        : 'Requested Proofs & Form Responses'}
                     </Text>
 
                     {ticket.dynamicFields.map((field) => (
@@ -868,7 +1459,9 @@ export const AdminHelpDetailModal: React.FC<AdminHelpDetailModalProps> = ({
                             <Text style={{ color: '#f43f5e' }}>*</Text>
                           ) : null}
                         </Text>
-                        {renderDynamicAnswerValue(field)}
+                        {canFillDynamicProofs
+                          ? renderDynamicInputField(field)
+                          : renderDynamicAnswerValue(field)}
                       </View>
                     ))}
                   </View>
@@ -979,7 +1572,7 @@ export const AdminHelpDetailModal: React.FC<AdminHelpDetailModalProps> = ({
                 </View>
               )}
 
-              {/* Quick Resolver Actions if current admin is assigned resolver and status is PENDING */}
+              {/* Resolver Actions: PENDING -> Accept / Reject */}
               {isAssignedResolver && normalizedStatus === 'PENDING' && (
                 <View style={styles.resolverActionsBox}>
                   {showRejectBox ? (
@@ -1101,6 +1694,197 @@ export const AdminHelpDetailModal: React.FC<AdminHelpDetailModalProps> = ({
                   )}
                 </View>
               )}
+
+              {/* Resolver Action: IN_PROGRESS -> Mark as Done */}
+              {canFillDynamicProofs && (
+                <View style={styles.resolverActionsBox}>
+                  <TouchableOpacity
+                    style={[
+                      styles.primaryActionBtn,
+                      { backgroundColor: '#10b981' },
+                    ]}
+                    onPress={handleMarkDone}
+                    disabled={actionLoading}
+                  >
+                    {actionLoading ? (
+                      <ActivityIndicator size="small" color="#ffffff" />
+                    ) : (
+                      <>
+                        <Feather name="check-circle" size={15} color="#ffffff" />
+                        <Text style={styles.primaryActionText}>
+                          Mark as Done
+                        </Text>
+                      </>
+                    )}
+                  </TouchableOpacity>
+                </View>
+              )}
+
+              {/* Requester Action: COMPLETED_PENDING_VERIFICATION -> Verify & Rate */}
+              {isRequester &&
+                normalizedStatus === 'COMPLETED_PENDING_VERIFICATION' && (
+                  <View style={styles.resolverActionsBox}>
+                    {showFeedbackForm ? (
+                      <View
+                        style={[
+                          styles.rejectInputCard,
+                          {
+                            backgroundColor: isDark ? '#1a1a1a' : '#f8fafc',
+                            borderColor: Brand.orange,
+                          },
+                        ]}
+                        onLayout={(e) =>
+                          registerFieldY(
+                            'feedbackComment',
+                            e.nativeEvent.layout.y
+                          )
+                        }
+                      >
+                        <Text style={styles.feedbackLabel}>
+                          VERIFY RESOLUTION & RATE
+                        </Text>
+                        <View style={styles.ratingSelectRow}>
+                          {[1, 2, 3, 4, 5].map((star) => (
+                            <TouchableOpacity
+                              key={star}
+                              onPress={() => {
+                                hapticFeedback.selection();
+                                setRating(star);
+                              }}
+                              style={{ padding: 4 }}
+                            >
+                              <Feather
+                                name="star"
+                                size={24}
+                                color={
+                                  star <= rating
+                                    ? '#f59e0b'
+                                    : isDark
+                                      ? '#404040'
+                                      : '#cbd5e1'
+                                }
+                              />
+                            </TouchableOpacity>
+                          ))}
+                        </View>
+
+                        <View style={styles.checklistWrap}>
+                          {BADGE_CHOICES.map((b) => {
+                            const active = feedbackBadge === b.id;
+                            return (
+                              <TouchableOpacity
+                                key={b.id}
+                                style={[
+                                  styles.choiceChip,
+                                  {
+                                    backgroundColor: active
+                                      ? Brand.orange
+                                      : isDark
+                                        ? '#141414'
+                                        : '#ffffff',
+                                    borderColor: active
+                                      ? Brand.orange
+                                      : isDark
+                                        ? '#333333'
+                                        : '#cbd5e1',
+                                  },
+                                ]}
+                                onPress={() => {
+                                  hapticFeedback.selection();
+                                  setFeedbackBadge(b.id);
+                                }}
+                              >
+                                <Text
+                                  style={[
+                                    styles.choiceChipText,
+                                    {
+                                      color: active
+                                        ? '#ffffff'
+                                        : isDark
+                                          ? '#d4d4d4'
+                                          : '#334155',
+                                    },
+                                  ]}
+                                >
+                                  {b.icon} {b.label}
+                                </Text>
+                              </TouchableOpacity>
+                            );
+                          })}
+                        </View>
+
+                        <TextInput
+                          style={[
+                            styles.rejectInput,
+                            {
+                              backgroundColor: isDark ? '#141414' : '#ffffff',
+                              borderColor: isDark ? '#333333' : '#cbd5e1',
+                              color: isDark ? '#ffffff' : '#0f172a',
+                            },
+                          ]}
+                          placeholder="Optional review comment..."
+                          placeholderTextColor={isDark ? '#737373' : '#94a3b8'}
+                          value={feedbackComment}
+                          onChangeText={setFeedbackComment}
+                          onFocus={() => handleFieldFocus('feedbackComment')}
+                          multiline
+                        />
+
+                        <View style={styles.actionRow}>
+                          <TouchableOpacity
+                            style={[
+                              styles.secondaryActionBtn,
+                              { borderColor: isDark ? '#333333' : '#cbd5e1' },
+                            ]}
+                            onPress={() => setShowFeedbackForm(false)}
+                            disabled={actionLoading}
+                          >
+                            <Text
+                              style={[
+                                styles.secondaryActionText,
+                                { color: isDark ? '#d4d4d4' : '#475569' },
+                              ]}
+                            >
+                              Cancel
+                            </Text>
+                          </TouchableOpacity>
+                          <TouchableOpacity
+                            style={[
+                              styles.primaryActionBtn,
+                              { backgroundColor: Brand.orange },
+                            ]}
+                            onPress={handleSubmitFeedback}
+                            disabled={actionLoading}
+                          >
+                            {actionLoading ? (
+                              <ActivityIndicator size="small" color="#ffffff" />
+                            ) : (
+                              <Text style={styles.primaryActionText}>
+                                Verify & Close
+                              </Text>
+                            )}
+                          </TouchableOpacity>
+                        </View>
+                      </View>
+                    ) : (
+                      <TouchableOpacity
+                        style={[
+                          styles.primaryActionBtn,
+                          { backgroundColor: Brand.orange },
+                        ]}
+                        onPress={() => {
+                          hapticFeedback.selection();
+                          setShowFeedbackForm(true);
+                        }}
+                      >
+                        <Feather name="star" size={15} color="#ffffff" />
+                        <Text style={styles.primaryActionText}>
+                          Verify & Rate Resolution
+                        </Text>
+                      </TouchableOpacity>
+                    )}
+                  </View>
+                )}
             </ScrollView>
           ) : (
             <View style={styles.chatContainer}>
@@ -1145,6 +1929,7 @@ export const AdminHelpDetailModal: React.FC<AdminHelpDetailModalProps> = ({
                 ref={chatScrollRef}
                 style={styles.chatMessagesScroll}
                 contentContainerStyle={styles.chatMessagesContent}
+                keyboardShouldPersistTaps="handled"
                 showsVerticalScrollIndicator={false}
               >
                 {localMessages.length === 0 ? (
@@ -1168,7 +1953,7 @@ export const AdminHelpDetailModal: React.FC<AdminHelpDetailModalProps> = ({
                     const isMine =
                       !!currentUserId &&
                       String(msg.senderId) === String(currentUserId);
-                    const senderName = formatUserName(msg.sender);
+                    const senderName = resolveSenderName(msg);
                     return (
                       <View
                         key={msg.id}
@@ -1183,10 +1968,10 @@ export const AdminHelpDetailModal: React.FC<AdminHelpDetailModalProps> = ({
                             isMine
                               ? { backgroundColor: Brand.orange }
                               : {
-                                  backgroundColor: isDark
-                                    ? '#262626'
-                                    : '#f1f5f9',
-                                },
+                                backgroundColor: isDark
+                                  ? '#262626'
+                                  : '#f1f5f9',
+                              },
                           ]}
                         >
                           {!isMine && (
@@ -1243,7 +2028,7 @@ export const AdminHelpDetailModal: React.FC<AdminHelpDetailModalProps> = ({
                     styles.chatComposer,
                     {
                       borderTopColor: isDark ? '#262626' : '#e2e8f0',
-                      paddingBottom: Math.max(androidPaddingBottom, 16),
+                      paddingBottom: Math.max(androidPaddingBottom, bottomInset),
                     },
                   ]}
                 >
@@ -1260,6 +2045,11 @@ export const AdminHelpDetailModal: React.FC<AdminHelpDetailModalProps> = ({
                     placeholderTextColor={isDark ? '#737373' : '#94a3b8'}
                     value={messageText}
                     onChangeText={setMessageText}
+                    onFocus={() => {
+                      setTimeout(() => {
+                        chatScrollRef.current?.scrollToEnd({ animated: true });
+                      }, 150);
+                    }}
                     multiline
                   />
                   <TouchableOpacity
@@ -1300,6 +2090,7 @@ export const AdminHelpDetailModal: React.FC<AdminHelpDetailModalProps> = ({
                     {
                       borderTopColor: isDark ? '#262626' : '#e2e8f0',
                       backgroundColor: isDark ? '#1a1a1a' : '#f8fafc',
+                      paddingBottom: bottomInset + 6,
                     },
                   ]}
                 >
@@ -1503,6 +2294,15 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: '700',
   },
+  pickedProofCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    borderRadius: 10,
+    borderWidth: 1,
+  },
   dynamicSection: {
     gap: 10,
   },
@@ -1518,6 +2318,32 @@ const styles = StyleSheet.create({
   },
   dynamicLabel: {
     fontSize: 12,
+    fontWeight: '700',
+  },
+  proofInput: {
+    borderWidth: 1,
+    borderRadius: 10,
+    paddingHorizontal: 11,
+    paddingVertical: 9,
+    fontSize: 12.5,
+    fontWeight: '600',
+  },
+  dateTriggerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  choiceChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 9,
+    borderWidth: 1,
+  },
+  choiceChipText: {
+    fontSize: 11.5,
     fontWeight: '700',
   },
   qaList: {
@@ -1611,6 +2437,11 @@ const styles = StyleSheet.create({
     color: '#6366f1',
   },
   starsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+  },
+  ratingSelectRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
@@ -1789,4 +2620,3 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
 });
-

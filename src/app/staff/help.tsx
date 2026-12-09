@@ -17,15 +17,14 @@ import {
   Alert,
   Modal,
   TextInput,
-  KeyboardAvoidingView,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Feather } from '@expo/vector-icons';
-import { useRouter } from 'expo-router';
+import { useRouter, useFocusEffect } from 'expo-router';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../hooks/useTheme';
 import { Brand } from '../../constants/theme';
-import { SkeletonLoader } from '../../components/common';
+import { SkeletonLoader, AdaptiveKeyboardAvoidingView } from '../../components/common';
 import {
   HelpTicket,
   HelpBackendStats,
@@ -41,6 +40,7 @@ import {
 const PAGE_SIZE = 20;
 
 export default function StaffHelpScreen() {
+  const insets = useSafeAreaInsets();
   const router = useRouter();
   const { token, apiUrl, user, hasCapability } = useAuth();
   const { theme, isDark } = useTheme();
@@ -113,14 +113,16 @@ export default function StaffHelpScreen() {
     : true;
 
   // Android hardware back handler: always return to /staff/settings
-  useEffect(() => {
-    const onBackPress = () => {
-      router.replace('/staff/settings' as any);
-      return true;
-    };
-    const sub = BackHandler.addEventListener('hardwareBackPress', onBackPress);
-    return () => sub.remove();
-  }, [router]);
+  useFocusEffect(
+    useCallback(() => {
+      const onBackPress = () => {
+        router.replace('/staff/settings' as any);
+        return true;
+      };
+      const sub = BackHandler.addEventListener('hardwareBackPress', onBackPress);
+      return () => sub.remove();
+    }, [router])
+  );
 
   // Switch View Mode with Spring Animation
   const switchViewMode = useCallback(
@@ -603,7 +605,7 @@ export default function StaffHelpScreen() {
 
         {/* Floating Action Button (FAB) at Bottom Screen (Leave Apply Style) */}
         {canCreateTicket && (
-          <View style={styles.floatingActionContainer} pointerEvents="box-none">
+          <View style={[styles.floatingActionContainer, { bottom: Math.max(insets.bottom + 14, 22) }]} pointerEvents="box-none">
             <TouchableOpacity
               style={styles.floatingActionBtn}
               activeOpacity={0.88}
@@ -647,9 +649,8 @@ export default function StaffHelpScreen() {
         animationType="fade"
         onRequestClose={() => setRejectingTicket(null)}
       >
-        <KeyboardAvoidingView
+        <AdaptiveKeyboardAvoidingView
           style={styles.dialogBackdrop}
-          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         >
           <TouchableOpacity
             style={styles.dialogOverlay}
@@ -740,7 +741,7 @@ export default function StaffHelpScreen() {
               </TouchableOpacity>
             </View>
           </View>
-        </KeyboardAvoidingView>
+        </AdaptiveKeyboardAvoidingView>
       </Modal>
     </SafeAreaView>
   );

@@ -1,6 +1,6 @@
 // Breadcrumb: bas_mobile/src/components/admin/complaint/AdminComplaintDetailModal.tsx
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   Modal,
   View,
@@ -8,7 +8,6 @@ import {
   StyleSheet,
   TouchableOpacity,
   ScrollView,
-  Linking,
   Alert,
   Platform,
   ActivityIndicator,
@@ -20,7 +19,12 @@ import { Brand } from '../../../constants/theme';
 import { useBottomSheetDismiss } from '../../../hooks/useBottomSheetDismiss';
 import { downloadFileToDevice } from '../../../utils/fileDownloadHelper';
 import { hapticFeedback } from '../../../utils/haptics';
-import { AdminComplaint, adminComplaintService } from './adminComplaintService';
+import {
+  AdminComplaint,
+  AdminComplaintStatus,
+  adminComplaintService,
+  parseComplaintAttachments,
+} from './adminComplaintService';
 
 export interface AdminComplaintDetailModalProps {
   visible: boolean;
@@ -29,8 +33,19 @@ export interface AdminComplaintDetailModalProps {
   apiUrl: string;
   token: string | null;
   canEditStatus?: boolean;
-  onOpenStatusModal: () => void;
+  onOpenStatusModal?: () => void;
+  onStatusUpdated?: (updated: AdminComplaint) => void;
 }
+
+const WORKFLOW_STAGES: {
+  id: AdminComplaintStatus;
+  label: string;
+}[] = [
+  { id: 'OPEN', label: 'Open' },
+  { id: 'IN_PROGRESS', label: 'Progress' },
+  { id: 'RESOLVED', label: 'Resolved' },
+  { id: 'CLOSED', label: 'Closed' },
+];
 
 export const AdminComplaintDetailModal: React.FC<
   AdminComplaintDetailModalProps
@@ -41,10 +56,13 @@ export const AdminComplaintDetailModal: React.FC<
   apiUrl,
   token,
   canEditStatus = true,
-  onOpenStatusModal,
+  onStatusUpdated,
 }) => {
   const { isDark } = useTheme();
-  const [downloading, setDownloading] = useState(false);
+  const [downloadingIndex, setDownloadingIndex] = useState<number | null>(null);
+  const [currentStatus, setCurrentStatus] = useState<AdminComplaintStatus>('OPEN');
+  const [pendingStatus, setPendingStatus] = useState<AdminComplaintStatus | null>(null);
+  const [savingStatus, setSavingStatus] = useState(false);
 
   const {
     translateY,
@@ -58,41 +76,67 @@ export const AdminComplaintDetailModal: React.FC<
     onClose,
   });
 
+  useEffect(() => {
+    if (complaint) {
+      setCurrentStatus(
+        ((complaint.status || 'OPEN').toUpperCase() as AdminComplaintStatus) || 'OPEN'
+      );
+      setPendingStatus(null);
+    }
+  }, [complaint, visible]);
+
   if (!complaint) return null;
 
-  const statusTheme = adminComplaintService.getStatusTheme(complaint.status);
+  const statusTheme = adminComplaintService.getStatusTheme(currentStatus);
   const formattedDate = adminComplaintService.formatDate(complaint.createdAt);
-  const relativeDate = adminComplaintService.getRelativeTime(complaint.createdAt);
   const initial = adminComplaintService.getInitials(complaint.clientName);
   const targetLabel = adminComplaintService.getTargetLabel(complaint);
   const isDept = complaint.targetType === 'DEPARTMENT';
+  const attachments = parseComplaintAttachments(complaint.fileUrl);
 
-  const handleCall = () => {
-    if (complaint.phoneNumber) {
-      Linking.openURL(`tel:${complaint.phoneNumber}`).catch(() => {});
-    }
-  };
-
-  const handleWhatsApp = () => {
-    if (complaint.phoneNumber) {
-      const cleanPhone = complaint.phoneNumber.replace(/[^0-9]/g, '');
-      Linking.openURL(`https://wa.me/${cleanPhone}`).catch(() => {});
-    }
-  };
-
-  const handleDownloadAttachment = async () => {
-    if (!complaint.fileUrl || !apiUrl || !token) return;
-    setDownloading(true);
+  const handleConfirmStatusChange = async () => {
+    if (!pendingStatus || !apiUrl || !token) return;
+    setSavingStatus(true);
     try {
+      const updated = await adminComplaintService.updateStatus(
+        apiUrl,
+        token,
+        complaint.id,
+        pendingStatus
+      );
+      hapticFeedback.success();
+      const nextStatus = (updated?.status || pendingStatus) as AdminComplaintStatus;
+      setCurrentStatus(nextStatus);
+      setPendingStatus(null);
+      if (onStatusUpdated) {
+        onStatusUpdated({
+          ...complaint,
+          ...updated,
+          status: nextStatus,
+        });
+      }
+    } catch (err: any) {
+      hapticFeedback.error();
+      Alert.alert('Update Failed', err?.message || 'Could not update complaint status.');
+    } finally {
+      setSavingStatus(false);
+    }
+  };
+
+  const handleDownloadAttachment = async (fileUrl: string, idx: number) => {
+    if (!fileUrl || !apiUrl || !token) return;
+    setDownloadingIndex(idx);
+    try {
+      const cleanPath = fileUrl.split('?')[0];
       const filename =
-        complaint.fileUrl.split('/').pop() ||
-        `${complaint.ticketNo || 'Complaint'}_Evidence.pdf`;
+        cleanPath.split('/').pop() ||
+        `${complaint.ticketNo || 'Complaint'}_Evidence_${idx + 1}.pdf`;
       await downloadFileToDevice({
-        urlOrPath: complaint.fileUrl,
+        urlOrPath: fileUrl,
         fileName: filename,
         apiUrl,
         token,
-        mimeType: 'application/octet-stream',
+        openAfterDownload: true,
       });
     } catch (err: any) {
       Alert.alert(
@@ -100,7 +144,7 @@ export const AdminComplaintDetailModal: React.FC<
         err?.message || 'Could not download attachment.'
       );
     } finally {
-      setDownloading(false);
+      setDownloadingIndex(null);
     }
   };
 
@@ -126,10 +170,9 @@ export const AdminComplaintDetailModal: React.FC<
               transform: [{ translateY }],
             },
           ]}
-          {...panResponder.panHandlers}
         >
-          {/* Drag Handle */}
-          <View style={styles.grabberWrapper}>
+          {/* Drag Handle (drag target only so ScrollView scrolls smoothly) */}
+          <View style={styles.grabberWrapper} {...panResponder.panHandlers}>
             <View
               style={[
                 styles.grabber,
@@ -160,7 +203,7 @@ export const AdminComplaintDetailModal: React.FC<
                   { color: isDark ? '#8c8c8c' : '#64748b' },
                 ]}
               >
-                {complaint.ticketNo} • {formattedDate} ({relativeDate})
+                {complaint.ticketNo} • {formattedDate}
               </Text>
             </View>
             <TouchableOpacity
@@ -223,8 +266,7 @@ export const AdminComplaintDetailModal: React.FC<
                   >
                     {complaint.clientName || 'Client'}
                   </Text>
-                  {complaint.client?.companyName &&
-                  complaint.client.companyName !== complaint.clientName ? (
+                  {complaint.client?.companyName ? (
                     <View style={styles.inlineRow}>
                       <Feather
                         name="briefcase"
@@ -239,6 +281,24 @@ export const AdminComplaintDetailModal: React.FC<
                         ]}
                       >
                         {complaint.client.companyName}
+                      </Text>
+                    </View>
+                  ) : null}
+                  {complaint.phoneNumber ? (
+                    <View style={styles.inlineRow}>
+                      <Feather
+                        name="phone"
+                        size={11}
+                        color={Brand.orange}
+                        style={{ marginRight: 4 }}
+                      />
+                      <Text
+                        style={[
+                          styles.inlineText,
+                          { color: isDark ? '#8c8c8c' : '#64748b' },
+                        ]}
+                      >
+                        {complaint.phoneNumber}
                       </Text>
                     </View>
                   ) : null}
@@ -299,72 +359,20 @@ export const AdminComplaintDetailModal: React.FC<
                     ]}
                   >
                     {targetLabel}
-                    {complaint.loggedBy?.username
-                      ? `  (Logged by @${complaint.loggedBy.username})`
-                      : ''}
                   </Text>
+                  {complaint.loggedBy?.username ? (
+                    <Text
+                      style={[
+                        styles.loggedByText,
+                        { color: isDark ? '#8c8c8c' : '#64748b' },
+                      ]}
+                    >
+                      Logged by @{complaint.loggedBy.username}
+                    </Text>
+                  ) : null}
                 </View>
               </View>
             </View>
-
-            {/* Quick Contact Bar matching AdminReferralDetailModal */}
-            {complaint.phoneNumber ? (
-              <View style={styles.contactBar}>
-                <TouchableOpacity
-                  style={[
-                    styles.contactBtn,
-                    {
-                      backgroundColor: isDark ? '#1a1a1a' : '#f8fafc',
-                      borderColor: isDark ? '#262626' : '#e2e8f0',
-                    },
-                  ]}
-                  onPress={handleCall}
-                  activeOpacity={0.7}
-                >
-                  <Feather
-                    name="phone"
-                    size={14}
-                    color={Brand.orange}
-                    style={{ marginRight: 6 }}
-                  />
-                  <Text
-                    style={[
-                      styles.contactBtnText,
-                      { color: isDark ? '#ffffff' : '#0f172a' },
-                    ]}
-                  >
-                    Call ({complaint.phoneNumber})
-                  </Text>
-                </TouchableOpacity>
-
-                <TouchableOpacity
-                  style={[
-                    styles.contactBtn,
-                    {
-                      backgroundColor: isDark ? '#1a1a1a' : '#f8fafc',
-                      borderColor: isDark ? '#262626' : '#e2e8f0',
-                    },
-                  ]}
-                  onPress={handleWhatsApp}
-                  activeOpacity={0.7}
-                >
-                  <Feather
-                    name="message-circle"
-                    size={14}
-                    color="#10b981"
-                    style={{ marginRight: 6 }}
-                  />
-                  <Text
-                    style={[
-                      styles.contactBtnText,
-                      { color: isDark ? '#ffffff' : '#0f172a' },
-                    ]}
-                  >
-                    WhatsApp
-                  </Text>
-                </TouchableOpacity>
-              </View>
-            ) : null}
 
             {/* Description Block */}
             <View
@@ -403,96 +411,229 @@ export const AdminComplaintDetailModal: React.FC<
             </View>
 
             {/* Attached Evidence Block */}
-            {complaint.fileUrl ? (
-              <TouchableOpacity
-                style={[
-                  styles.attachmentCard,
-                  {
-                    backgroundColor: isDark ? '#1a1a1a' : '#f8fafc',
-                    borderColor: isDark ? '#262626' : '#e2e8f0',
-                  },
-                ]}
-                onPress={handleDownloadAttachment}
-                disabled={downloading}
-                activeOpacity={0.75}
-              >
-                <View style={styles.attachmentIcon}>
-                  <Feather name="file-text" size={18} color="#6366f1" />
-                </View>
-                <View style={{ flex: 1 }}>
-                  <Text
-                    style={[
-                      styles.attachmentTitle,
-                      { color: isDark ? '#ffffff' : '#0f172a' },
-                    ]}
-                  >
-                    Attached Evidence
-                  </Text>
-                  <Text
-                    style={[
-                      styles.attachmentSub,
-                      { color: isDark ? '#8c8c8c' : '#64748b' },
-                    ]}
-                    numberOfLines={1}
-                  >
-                    Tap to download / preview document
-                  </Text>
-                </View>
-                {downloading ? (
-                  <ActivityIndicator size="small" color={Brand.orange} />
-                ) : (
-                  <Feather name="download" size={17} color={Brand.orange} />
-                )}
-              </TouchableOpacity>
+            {attachments.length > 0 ? (
+              <View style={{ gap: 8, marginBottom: 18 }}>
+                {attachments.map((attUrl, idx) => {
+                  const cleanName =
+                    attUrl.split('?')[0].split('/').pop() ||
+                    `Attached Evidence ${idx + 1}`;
+                  const isBusy = downloadingIndex === idx;
+                  return (
+                    <TouchableOpacity
+                      key={`${attUrl}-${idx}`}
+                      style={[
+                        styles.attachmentCard,
+                        {
+                          marginBottom: 0,
+                          backgroundColor: isDark ? '#1a1a1a' : '#f8fafc',
+                          borderColor: isDark ? '#262626' : '#e2e8f0',
+                        },
+                      ]}
+                      onPress={() => handleDownloadAttachment(attUrl, idx)}
+                      disabled={isBusy}
+                      activeOpacity={0.75}
+                    >
+                      <View style={styles.attachmentIcon}>
+                        <Feather name="file-text" size={18} color="#6366f1" />
+                      </View>
+                      <View style={{ flex: 1 }}>
+                        <Text
+                          style={[
+                            styles.attachmentTitle,
+                            { color: isDark ? '#ffffff' : '#0f172a' },
+                          ]}
+                          numberOfLines={1}
+                        >
+                          {attachments.length > 1
+                            ? `Evidence ${idx + 1}: ${cleanName}`
+                            : 'Attached Evidence'}
+                        </Text>
+                        <Text
+                          style={[
+                            styles.attachmentSub,
+                            { color: isDark ? '#8c8c8c' : '#64748b' },
+                          ]}
+                          numberOfLines={1}
+                        >
+                          {attachments.length > 1
+                            ? 'Tap to download / open file'
+                            : cleanName}
+                        </Text>
+                      </View>
+                      {isBusy ? (
+                        <ActivityIndicator size="small" color={Brand.orange} />
+                      ) : (
+                        <Feather name="download" size={17} color={Brand.orange} />
+                      )}
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
             ) : null}
           </ScrollView>
 
-          {/* Footer Action Bar */}
+          {/* Footer: Update Workflow Status (matching Portal ComplaintModal) */}
           <View
             style={[
-              styles.footerBar,
+              styles.footerWrap,
               {
                 borderTopColor: isDark ? '#262626' : '#e2e8f0',
                 paddingBottom: Platform.OS === 'ios' ? 28 : 18,
               },
             ]}
           >
-            <TouchableOpacity
-              style={[
-                styles.secondaryBtn,
-                {
-                  backgroundColor: isDark ? '#1a1a1a' : '#f1f5f9',
-                  borderColor: isDark ? '#2e2e2e' : '#cbd5e1',
-                },
-              ]}
-              onPress={closeWithAnimation}
-            >
-              <Text
-                style={[
-                  styles.secondaryBtnText,
-                  { color: isDark ? '#d4d4d4' : '#475569' },
-                ]}
-              >
-                Close
-              </Text>
-            </TouchableOpacity>
+            {canEditStatus ? (
+              pendingStatus ? (
+                <View
+                  style={[
+                    styles.confirmBox,
+                    {
+                      backgroundColor: isDark ? '#1c1917' : '#fff7ed',
+                      borderColor: isDark ? 'rgba(249, 115, 22, 0.35)' : '#fed7aa',
+                    },
+                  ]}
+                >
+                  <View style={styles.confirmTop}>
+                    <Feather name="alert-triangle" size={16} color={Brand.orange} />
+                    <Text
+                      style={[
+                        styles.confirmText,
+                        { color: isDark ? '#ffffff' : '#0f172a' },
+                      ]}
+                    >
+                      Change status from{' '}
+                      <Text style={{ fontWeight: '800' }}>
+                        {currentStatus.replace('_', ' ')}
+                      </Text>{' '}
+                      to{' '}
+                      <Text style={{ fontWeight: '800', color: Brand.orange }}>
+                        {pendingStatus.replace('_', ' ')}
+                      </Text>
+                      ?
+                    </Text>
+                  </View>
 
-            {canEditStatus && (
+                  <View style={styles.confirmActions}>
+                    <TouchableOpacity
+                      style={[
+                        styles.secondaryBtn,
+                        {
+                          backgroundColor: isDark ? '#1a1a1a' : '#ffffff',
+                          borderColor: isDark ? '#2e2e2e' : '#cbd5e1',
+                          height: 40,
+                        },
+                      ]}
+                      onPress={() => setPendingStatus(null)}
+                      disabled={savingStatus}
+                    >
+                      <Text
+                        style={[
+                          styles.secondaryBtnText,
+                          { color: isDark ? '#d4d4d4' : '#475569' },
+                        ]}
+                      >
+                        Cancel
+                      </Text>
+                    </TouchableOpacity>
+
+                    <TouchableOpacity
+                      style={[styles.primaryBtn, { height: 40 }]}
+                      onPress={handleConfirmStatusChange}
+                      disabled={savingStatus}
+                    >
+                      {savingStatus ? (
+                        <ActivityIndicator size="small" color="#ffffff" />
+                      ) : (
+                        <Text style={styles.primaryBtnText}>Confirm Update</Text>
+                      )}
+                    </TouchableOpacity>
+                  </View>
+                </View>
+              ) : (
+                <>
+                  <Text
+                    style={[
+                      styles.workflowLabel,
+                      { color: isDark ? '#8c8c8c' : '#64748b' },
+                    ]}
+                  >
+                    UPDATE WORKFLOW STATUS
+                  </Text>
+                  <View style={styles.workflowGrid}>
+                    {WORKFLOW_STAGES.map((stage) => {
+                      const active = currentStatus === stage.id;
+                      const stageTheme = adminComplaintService.getStatusTheme(stage.id);
+                      return (
+                        <TouchableOpacity
+                          key={stage.id}
+                          style={[
+                            styles.workflowBtn,
+                            {
+                              backgroundColor: active
+                                ? stageTheme.color
+                                : isDark
+                                  ? '#1a1a1a'
+                                  : '#f8fafc',
+                              borderColor: active
+                                ? stageTheme.color
+                                : isDark
+                                  ? '#262626'
+                                  : '#e2e8f0',
+                            },
+                          ]}
+                          onPress={() => {
+                            if (stage.id === currentStatus) return;
+                            hapticFeedback.selection();
+                            setPendingStatus(stage.id);
+                          }}
+                          activeOpacity={0.78}
+                        >
+                          <Feather
+                            name={active ? 'check-circle' : stageTheme.icon}
+                            size={12}
+                            color={active ? '#ffffff' : stageTheme.color}
+                          />
+                          <Text
+                            style={[
+                              styles.workflowBtnText,
+                              {
+                                color: active
+                                  ? '#ffffff'
+                                  : isDark
+                                    ? '#d4d4d4'
+                                    : '#475569',
+                              },
+                            ]}
+                            numberOfLines={1}
+                          >
+                            {stage.label}
+                          </Text>
+                        </TouchableOpacity>
+                      );
+                    })}
+                  </View>
+                </>
+              )
+            ) : (
               <TouchableOpacity
-                style={styles.primaryBtn}
-                onPress={() => {
-                  hapticFeedback.selection();
-                  closeWithAnimation();
-                  onOpenStatusModal();
-                }}
+                style={[
+                  styles.secondaryBtn,
+                  {
+                    flex: undefined,
+                    backgroundColor: isDark ? '#1a1a1a' : '#f1f5f9',
+                    borderColor: isDark ? '#2e2e2e' : '#cbd5e1',
+                  },
+                ]}
+                onPress={closeWithAnimation}
               >
-                <Feather
-                  name="edit-2"
-                  size={15}
-                  color="#ffffff"
-                  style={{ marginRight: 6 }}
-                />
-                <Text style={styles.primaryBtnText}>Update Status</Text>
+                <Text
+                  style={[
+                    styles.secondaryBtnText,
+                    { color: isDark ? '#d4d4d4' : '#475569' },
+                  ]}
+                >
+                  Close
+                </Text>
               </TouchableOpacity>
             )}
           </View>
@@ -628,24 +769,10 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     marginTop: 1,
   },
-  contactBar: {
-    flexDirection: 'row',
-    gap: 8,
-    marginBottom: 12,
-  },
-  contactBtn: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: 11,
-    paddingHorizontal: 10,
-    borderRadius: 12,
-    borderWidth: 1,
-  },
-  contactBtnText: {
-    fontSize: 12,
-    fontWeight: '700',
+  loggedByText: {
+    fontSize: 11.5,
+    fontWeight: '600',
+    marginTop: 2,
   },
   sectionCard: {
     borderRadius: 14,
@@ -693,12 +820,55 @@ const styles = StyleSheet.create({
     fontSize: 11,
     marginTop: 1,
   },
-  footerBar: {
-    flexDirection: 'row',
-    gap: 10,
+  footerWrap: {
     paddingHorizontal: 18,
     paddingTop: 12,
     borderTopWidth: 1,
+    gap: 8,
+  },
+  workflowLabel: {
+    fontSize: 10,
+    fontWeight: '800',
+    letterSpacing: 0.6,
+  },
+  workflowGrid: {
+    flexDirection: 'row',
+    gap: 7,
+  },
+  workflowBtn: {
+    flex: 1,
+    paddingVertical: 10,
+    paddingHorizontal: 4,
+    borderRadius: 12,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 4,
+  },
+  workflowBtnText: {
+    fontSize: 10.5,
+    fontWeight: '700',
+  },
+  confirmBox: {
+    borderRadius: 14,
+    borderWidth: 1,
+    padding: 12,
+    gap: 10,
+  },
+  confirmTop: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  confirmText: {
+    flex: 1,
+    fontSize: 12.5,
+    lineHeight: 17,
+    fontWeight: '500',
+  },
+  confirmActions: {
+    flexDirection: 'row',
+    gap: 8,
   },
   secondaryBtn: {
     flex: 1,

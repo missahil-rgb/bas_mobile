@@ -8,4 +8,5 @@ export * from './AdminPaymentEditModal';
 export * from './AdminPaymentCancelModal';
 export * from './AdminBankAccountsModal';
 export * from './AdminPaymentFiltersModal';
+export * from './AdminPaymentExportModal';
 

@@ -3,11 +3,11 @@
 import React, { useEffect, useState } from 'react';
 import {
   View,
+  Text,
   Image,
   TouchableOpacity,
   StyleSheet,
   Platform,
-  UIManager,
   StyleProp,
   ViewStyle,
   ImageStyle,
@@ -39,16 +39,6 @@ let cachedBlurMod: typeof import('expo-blur') | null | undefined;
 function getLinearGradientModule(): typeof import('expo-linear-gradient') | null {
   if (cachedGradientMod !== undefined) return cachedGradientMod;
   try {
-    if (Platform.OS !== 'web') {
-      const hasView =
-        typeof UIManager?.hasViewManagerConfig === 'function'
-          ? UIManager.hasViewManagerConfig('ExpoLinearGradient')
-          : true;
-      if (!hasView) {
-        cachedGradientMod = null;
-        return null;
-      }
-    }
     // eslint-disable-next-line @typescript-eslint/no-require-imports
     cachedGradientMod = require('expo-linear-gradient') as typeof import('expo-linear-gradient');
     return cachedGradientMod;
@@ -61,16 +51,6 @@ function getLinearGradientModule(): typeof import('expo-linear-gradient') | null
 function getBlurModule(): typeof import('expo-blur') | null {
   if (cachedBlurMod !== undefined) return cachedBlurMod;
   try {
-    if (Platform.OS !== 'web') {
-      const hasView =
-        typeof UIManager?.hasViewManagerConfig === 'function'
-          ? UIManager.hasViewManagerConfig('ExpoBlurView')
-          : true;
-      if (!hasView) {
-        cachedBlurMod = null;
-        return null;
-      }
-    }
     // eslint-disable-next-line @typescript-eslint/no-require-imports
     cachedBlurMod = require('expo-blur') as typeof import('expo-blur');
     return cachedBlurMod;
@@ -109,6 +89,116 @@ export const GradientBubbleSurface: React.FC<GradientBubbleSurfaceProps> = ({
     </View>
   );
 };
+
+interface BottomDarkGradientScrimProps {
+  height?: number;
+  style?: StyleProp<ViewStyle>;
+}
+
+/**
+ * Smooth bottom dark gradient scrim so white timestamps, ticks, and
+ * duration/size labels remain crisp over bright image or video frames.
+ */
+export const BottomDarkGradientScrim: React.FC<BottomDarkGradientScrimProps> = React.memo(
+  ({ height = 46, style }) => {
+    const gradMod = getLinearGradientModule();
+    const scrimStyle: StyleProp<ViewStyle> = [
+      {
+        position: 'absolute',
+        left: 0,
+        right: 0,
+        bottom: 0,
+        height,
+      },
+      style,
+    ];
+
+    if (gradMod?.LinearGradient) {
+      const LinearGradientComp = gradMod.LinearGradient;
+      return (
+        <LinearGradientComp
+          colors={['rgba(0,0,0,0)', 'rgba(0,0,0,0.18)', 'rgba(0,0,0,0.46)']}
+          locations={[0, 0.5, 1]}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 0, y: 1 }}
+          pointerEvents="none"
+          style={scrimStyle}
+        />
+      );
+    }
+
+    return null;
+  }
+);
+
+BottomDarkGradientScrim.displayName = 'BottomDarkGradientScrim';
+
+interface FoldedFileIconProps {
+  ext: string;
+  badgeColor: string;
+  cornerCutColor?: string;
+  size?: 'sm' | 'lg';
+}
+
+/**
+ * WhatsApp-style folded-corner file icon with dynamic uppercase extension label.
+ */
+export const FoldedFileIcon: React.FC<FoldedFileIconProps> = React.memo(
+  ({ ext, badgeColor, cornerCutColor = '#C45D30', size = 'sm' }) => {
+    const isLarge = size === 'lg';
+    const w = isLarge ? 54 : 32;
+    const h = isLarge ? 66 : 38;
+    const fold = isLarge ? 14 : 9;
+    const label = (ext || 'FILE').toUpperCase().slice(0, 4);
+
+    return (
+      <View
+        style={{
+          width: w,
+          height: h,
+          borderRadius: isLarge ? 8 : 5,
+          backgroundColor: badgeColor,
+          alignItems: 'center',
+          justifyContent: 'center',
+          overflow: 'hidden',
+          flexShrink: 0,
+          position: 'relative',
+        }}
+      >
+        {/* Top-right folded corner */}
+        <View
+          pointerEvents="none"
+          style={{
+            position: 'absolute',
+            top: 0,
+            right: 0,
+            width: 0,
+            height: 0,
+            borderTopWidth: fold,
+            borderLeftWidth: fold,
+            borderTopColor: cornerCutColor,
+            borderLeftColor: 'rgba(255, 255, 255, 0.36)',
+          }}
+        />
+        <Text
+          style={{
+            color: '#FFFFFF',
+            fontSize: isLarge ? (label.length >= 4 ? 12 : 14) : label.length >= 4 ? 8.5 : 9.5,
+            fontWeight: '800',
+            letterSpacing: 0.3,
+            marginTop: isLarge ? 8 : 5,
+            includeFontPadding: false,
+          }}
+          numberOfLines={1}
+        >
+          {label}
+        </Text>
+      </View>
+    );
+  }
+);
+
+FoldedFileIcon.displayName = 'FoldedFileIcon';
 
 interface FrostedHeaderSurfaceProps {
   isDark: boolean;
@@ -423,12 +513,13 @@ export const DeliveryStatusIcon: React.FC<DeliveryStatusIconProps> = React.memo(
     return (
       <View
         style={{
-          width: size + 2,
-          height: size + 1,
+          width: size + 4,
+          height: size + 2,
           marginLeft: 2,
           position: 'relative',
           alignItems: 'center',
           justifyContent: 'center',
+          overflow: 'visible',
         }}
       >
         <Reanimated.View style={[StyleSheet.absoluteFill, statusIconStyles.center, pendingStyle]}>

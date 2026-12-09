@@ -74,7 +74,7 @@ export default function AdminChatScreen() {
 
   const processedUserId = useRef<string | null>(null);
 
-  // Resolve participant roles (Admin / Client / Staff) from existing chat directory
+  // Resolve participant roles (Admin / Client / Employee) from existing chat directory
   useEffect(() => {
     if (!apiUrl || !token) return;
     let active = true;
@@ -97,7 +97,7 @@ export default function AdminChatScreen() {
           } else if (roleStr.includes('ADMIN')) {
             map[String(u.id)] = 'Admin';
           } else {
-            map[String(u.id)] = 'Staff';
+            map[String(u.id)] = 'Employee';
           }
         }
         setUserRolesById(map);
@@ -482,7 +482,7 @@ export default function AdminChatScreen() {
           <View
             style={[
               styles.feedContainer,
-              { backgroundColor: isDark ? theme.background : '#F8FAFC' },
+              { backgroundColor: isDark ? theme.background : '#FFFFFF' },
             ]}
           >
             {loading ? (
@@ -536,10 +536,10 @@ export default function AdminChatScreen() {
                 scrollEventThrottle={16}
                 style={{
                   flex: 1,
-                  backgroundColor: isDark ? theme.background : '#F8FAFC',
+                  backgroundColor: isDark ? theme.background : '#FFFFFF',
                 }}
                 contentContainerStyle={{
-                  paddingTop: 8,
+                  paddingTop: 2,
                   paddingBottom: 140 + insets.bottom,
                 }}
                 renderItem={({ item, index }) => {

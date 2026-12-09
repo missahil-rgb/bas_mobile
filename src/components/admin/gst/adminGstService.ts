@@ -2,7 +2,7 @@
 
 import { authFetch } from '../../../utils/authFetch';
 
-export type GstStatusFilter = 'ALL' | 'ACTIVE' | 'INACTIVE';
+export type GstStatusFilter = 'ALL' | 'DELETED';
 export type GstSortKey = 'createdAt' | 'clientName' | 'gstin' | 'state';
 
 export const GSTIN_REGEX =
@@ -33,6 +33,7 @@ export interface GstProfileRecord {
   contactNumber?: string | null;
   contactEmail?: string | null;
   isActive: boolean;
+  deletedAt?: string;
   createdAt?: string;
   updatedAt?: string;
   client?: GstLinkedClient | null;
@@ -65,10 +66,7 @@ export interface GstUpsertPayload {
 
 export interface GstStats {
   total: number;
-  active: number;
-  inactive: number;
-  uniqueClients: number;
-  uniqueStates: number;
+  deleted: number;
 }
 
 export interface GstApiLogItem {
@@ -158,23 +156,17 @@ export const getGstClientOptionLabel = (c: GstClientOption): string => {
   return company || full || c.displayId || 'Unnamed Client';
 };
 
-export const getGstStatusTheme = (isActive?: boolean) => {
-  if (isActive !== false) {
+export const getGstStatusTheme = (isActive?: boolean, isDeleted?: boolean) => {
+  if (isDeleted || isActive === false) {
     return {
-      label: 'Active',
-      color: '#10b981',
-      bg: 'rgba(16, 185, 129, 0.12)',
-      border: 'rgba(16, 185, 129, 0.28)',
-      icon: 'check-circle' as const,
+      label: 'Deleted',
+      color: '#ef4444',
+      bg: 'rgba(239, 68, 68, 0.12)',
+      border: 'rgba(239, 68, 68, 0.28)',
+      icon: 'trash-2' as const,
     };
   }
-  return {
-    label: 'Inactive',
-    color: '#ef4444',
-    bg: 'rgba(239, 68, 68, 0.12)',
-    border: 'rgba(239, 68, 68, 0.28)',
-    icon: 'x-circle' as const,
-  };
+  return null;
 };
 
 export const formatGstDate = (dateString?: string | null): string => {
@@ -205,25 +197,15 @@ export const formatGstDateTime = (dateString?: string | null) => {
   };
 };
 
-export const calculateGstStats = (profiles: GstProfileRecord[]): GstStats => {
-  let active = 0;
-  let inactive = 0;
-  const clientIds = new Set<string>();
-  const states = new Set<string>();
-
-  for (const p of profiles) {
-    if (p.isActive !== false) active += 1;
-    else inactive += 1;
-    if (p.clientId) clientIds.add(p.clientId);
-    if (p.state?.trim()) states.add(p.state.trim().toLowerCase());
-  }
-
+export const calculateGstStats = (
+  profiles: GstProfileRecord[],
+  deletedList: GstProfileRecord[] = []
+): GstStats => {
+  const activeCount = profiles.filter((p) => p.isActive !== false).length;
+  const dbInactiveCount = profiles.filter((p) => p.isActive === false).length;
   return {
-    total: profiles.length,
-    active,
-    inactive,
-    uniqueClients: clientIds.size,
-    uniqueStates: states.size,
+    total: activeCount,
+    deleted: dbInactiveCount + deletedList.length,
   };
 };
 

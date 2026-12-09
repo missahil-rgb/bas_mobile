@@ -10,7 +10,10 @@ import { Feather, Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../../../hooks/useTheme';
 import { Conversation } from '../../../services/chatService';
 import { buildFileUrl, getProductionFileUrl } from '../../../utils/fileHelper';
-import { classifyChatAttachment } from './ChatMediaModals';
+import {
+  classifyChatAttachment,
+  resolveAttachmentDisplayName,
+} from './ChatMediaModals';
 import { ProfilePhotoPreviewData } from './ProfilePhotoPreviewModal';
 
 const AVATAR_PASTEL_PALETTES = [
@@ -20,7 +23,7 @@ const AVATAR_PASTEL_PALETTES = [
   { bg: '#E0F2FE', fg: '#075985', darkBg: '#082F49', darkFg: '#BAE6FD' }, // Sky Blue
 ];
 
-export type ConversationRoleLabel = 'Admin' | 'Client' | 'Staff';
+export type ConversationRoleLabel = 'Admin' | 'Client' | 'Employee';
 
 const ROLE_PILL_STYLES: Record<
   ConversationRoleLabel,
@@ -49,7 +52,7 @@ const ROLE_PILL_STYLES: Record<
     darkBorder: 'rgba(96, 165, 250, 0.45)',
     darkText: '#93C5FD',
   },
-  Staff: {
+  Employee: {
     bg: '#F1F5F9',
     border: '#CBD5E1',
     text: '#475569',
@@ -162,7 +165,7 @@ export const ChatConversationRow: React.FC<ChatConversationRowProps> = ({
       const upper = rawRole.toUpperCase();
       if (upper.includes('ADMIN')) return 'Admin';
       if (upper.includes('CLIENT')) return 'Client';
-      return 'Staff';
+      return 'Employee';
     }
     if (conversation.isExternal) return 'Client';
     return undefined;
@@ -225,7 +228,13 @@ export const ChatConversationRow: React.FC<ChatConversationRowProps> = ({
       if (kind === 'audio') return `${prefix}Voice message`;
       if (kind === 'image') return `${prefix}Photo`;
       if (kind === 'video') return `${prefix}Video`;
-      return `${prefix}${msg.fileName || 'Attachment'}`;
+      const readableDocName = resolveAttachmentDisplayName(
+        msg.fileName,
+        msg.filePath,
+        'Attachment',
+        msg.fileType
+      );
+      return `${prefix}${readableDocName}`;
     }
     return `${prefix}${msg.content || 'Attachment'}`;
   };
@@ -256,13 +265,12 @@ export const ChatConversationRow: React.FC<ChatConversationRowProps> = ({
   return (
     <TouchableOpacity
       style={[
-        styles.rowCard,
+        styles.rowItem,
         {
           backgroundColor: rowBg,
-          borderColor: isDark ? theme.cardBorder : '#E2E8F0',
         },
       ]}
-      activeOpacity={0.75}
+      activeOpacity={0.7}
       onPress={onPress}
     >
       {/* Avatar column (48x48px circle; tap triggers profile preview modal) */}
@@ -359,7 +367,7 @@ export const ChatConversationRow: React.FC<ChatConversationRowProps> = ({
                   ]}
                   maxFontSizeMultiplier={1.2}
                 >
-                  {resolvedRole}
+                  {resolvedRole[0].toUpperCase()}
                 </Text>
               </View>
             )}
@@ -435,20 +443,34 @@ export const ChatConversationRow: React.FC<ChatConversationRowProps> = ({
           </View>
         </View>
       </View>
+
+      {/* Thin bottom divider aligned with contact name text (16 + 48 + 12 = 76) */}
+      <View
+        pointerEvents="none"
+        style={[
+          styles.insetDivider,
+          { backgroundColor: isDark ? theme.cardBorder : '#F1F5F9' },
+        ]}
+      />
     </TouchableOpacity>
   );
 };
 
 const styles = StyleSheet.create({
-  rowCard: {
+  rowItem: {
+    position: 'relative',
     flexDirection: 'row',
     alignItems: 'center',
-    borderRadius: 14,
-    marginHorizontal: 12,
-    marginBottom: 8,
-    paddingHorizontal: 14,
+    minHeight: 72,
+    paddingHorizontal: 16,
     paddingVertical: 12,
-    borderWidth: 1,
+  },
+  insetDivider: {
+    position: 'absolute',
+    left: 76,
+    right: 0,
+    bottom: 0,
+    height: StyleSheet.hairlineWidth || 1,
   },
   avatarWrap: {
     width: 48,
@@ -513,17 +535,18 @@ const styles = StyleSheet.create({
   },
   rolePill: {
     flexShrink: 0,
-    borderRadius: 999,
-    paddingHorizontal: 8,
-    paddingVertical: 2,
+    minWidth: 20,
+    height: 20,
+    borderRadius: 10,
+    paddingHorizontal: 5,
     borderWidth: 1,
     marginLeft: 6,
     alignItems: 'center',
     justifyContent: 'center',
   },
   rolePillText: {
-    fontSize: 11,
-    fontWeight: '600',
+    fontSize: 10.5,
+    fontWeight: '700',
     includeFontPadding: false,
     textAlignVertical: 'center',
   },

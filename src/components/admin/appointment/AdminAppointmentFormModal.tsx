@@ -16,11 +16,13 @@ import {
   Alert,
   FlatList,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { Feather } from '@expo/vector-icons';
 import { useTheme } from '../../../hooks/useTheme';
 import { Brand } from '../../../constants/theme';
 import { useKeyboardOffset } from '../../../hooks/useKeyboardOffset';
 import { hapticFeedback } from '../../../utils/haptics';
+import { Calendar } from '../../common/Calendar';
 import { AdminEmployee, AdminDepartment } from '../../../services/adminEmployeeService';
 import {
   Appointment,
@@ -31,7 +33,7 @@ import {
   adminAppointmentService,
 } from './adminAppointmentService';
 
-type AppointmentPickerKind = 'staff' | 'client' | null;
+type AppointmentPickerKind = 'staff' | 'client' | 'department' | 'type' | null;
 
 export interface AdminAppointmentFormModalProps {
   visible: boolean;
@@ -62,64 +64,69 @@ const PRIORITIES: { priority: AppointmentPriority; label: string }[] = [
   { priority: 'CRITICAL', label: 'CRI' },
 ];
 
-const formatLocalDateStr = (d: Date): string => {
+const HOURS_12 = ['01', '02', '03', '04', '05', '06', '07', '08', '09', '10', '11', '12'];
+const MINUTES_STEP = ['00', '05', '10', '15', '20', '25', '30', '35', '40', '45', '50', '55'];
+
+interface DateTimeParts {
+  dateStr: string;
+  hour: string;
+  minute: string;
+  period: 'AM' | 'PM';
+}
+
+const dateToParts = (d: Date): DateTimeParts => {
   const y = d.getFullYear();
   const m = String(d.getMonth() + 1).padStart(2, '0');
   const day = String(d.getDate()).padStart(2, '0');
-  return `${y}-${m}-${day}`;
+  let h = d.getHours();
+  const period: 'AM' | 'PM' = h >= 12 ? 'PM' : 'AM';
+  h = h % 12;
+  if (h === 0) h = 12;
+  return {
+    dateStr: `${y}-${m}-${day}`,
+    hour: String(h).padStart(2, '0'),
+    minute: String(d.getMinutes()).padStart(2, '0'),
+    period,
+  };
 };
 
-const formatLocalTimeStr = (d: Date): string => {
-  const hh = String(d.getHours()).padStart(2, '0');
-  const mm = String(d.getMinutes()).padStart(2, '0');
-  return `${hh}:${mm}`;
-};
-
-const formatDateTimeInput = (d: Date): string => {
-  return `${formatLocalDateStr(d)} ${formatLocalTimeStr(d)}`;
-};
-
-const parseIsoString = (input: string): string | null => {
-  if (!input || !input.trim()) return null;
-  try {
-    const parts = input.trim().replace('T', ' ').split(/\s+/);
-    const datePart = parts[0];
-    const timePart = parts[1] || '10:00';
-
-    const [year, month, day] = datePart.split('-').map(Number);
-    const [hours, minutes] = timePart.split(':').map(Number);
-
-    if (
-      isNaN(year) ||
-      isNaN(month) ||
-      isNaN(day) ||
-      isNaN(hours) ||
-      isNaN(minutes) ||
-      year < 1900 ||
-      month < 1 ||
-      month > 12 ||
-      day < 1 ||
-      day > 31 ||
-      hours < 0 ||
-      hours > 23 ||
-      minutes < 0 ||
-      minutes > 59
-    ) {
-      return null;
-    }
-    const d = new Date(year, month - 1, day, hours, minutes, 0, 0);
-    if (
-      isNaN(d.getTime()) ||
-      d.getFullYear() !== year ||
-      d.getMonth() !== month - 1 ||
-      d.getDate() !== day
-    ) {
-      return null;
-    }
-    return d.toISOString();
-  } catch {
+const partsToIsoString = (
+  dateStr: string,
+  hourStr: string,
+  minStr: string,
+  periodStr: 'AM' | 'PM'
+): string | null => {
+  if (!dateStr || !dateStr.trim()) return null;
+  const [year, month, day] = dateStr.trim().split('-').map(Number);
+  let h = parseInt(hourStr, 10);
+  const min = parseInt(minStr, 10);
+  if (
+    isNaN(year) ||
+    isNaN(month) ||
+    isNaN(day) ||
+    isNaN(h) ||
+    isNaN(min)
+  ) {
     return null;
   }
+  if (periodStr === 'PM' && h !== 12) h += 12;
+  if (periodStr === 'AM' && h === 12) h = 0;
+
+  const d = new Date(year, month - 1, day, h, min, 0, 0);
+  if (isNaN(d.getTime())) return null;
+  return d.toISOString();
+};
+
+const formatDisplayDateStr = (ymd: string): string => {
+  if (!ymd) return 'Select Date';
+  const [y, m, d] = ymd.split('-').map(Number);
+  const dt = new Date(y, m - 1, d);
+  if (isNaN(dt.getTime())) return ymd;
+  return dt.toLocaleDateString('en-US', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+  });
 };
 
 export const AdminAppointmentFormModal: React.FC<AdminAppointmentFormModalProps> = ({
@@ -146,7 +153,7 @@ export const AdminAppointmentFormModal: React.FC<AdminAppointmentFormModalProps>
   const [attendeeType, setAttendeeType] = useState<'CLIENT' | 'GUEST'>('CLIENT');
   const [clientId, setClientId] = useState('');
 
-  // Full-sheet Overlay Picker State (Assign To / Attendee Client)
+  // Full-screen Searchable Picker Sheet State (Assign To / Attendee / Department / Type)
   const [pickerKind, setPickerKind] = useState<AppointmentPickerKind>(null);
   const [pickerSearch, setPickerSearch] = useState('');
 
@@ -158,16 +165,22 @@ export const AdminAppointmentFormModal: React.FC<AdminAppointmentFormModalProps>
 
   // Field 4: DEPARTMENT & TYPE
   const [departmentId, setDepartmentId] = useState('');
-  const [deptDropdownOpen, setDeptDropdownOpen] = useState(false);
   const [type, setType] = useState<AppointmentType>('INTERNAL');
-  const [typeDropdownOpen, setTypeDropdownOpen] = useState(false);
 
   // Field 5: PRIORITY
   const [priority, setPriority] = useState<AppointmentPriority>('MEDIUM');
 
-  // Field 6: SCHEDULE (Start, End & Availability)
-  const [startStr, setStartStr] = useState('');
-  const [endStr, setEndStr] = useState('');
+  // Field 6: SCHEDULE (Calendar Date & Time Pickers + Availability)
+  const [startDateStr, setStartDateStr] = useState('');
+  const [startHour, setStartHour] = useState('10');
+  const [startMinute, setStartMinute] = useState('00');
+  const [startPeriod, setStartPeriod] = useState<'AM' | 'PM'>('AM');
+  const [endDateStr, setEndDateStr] = useState('');
+  const [endHour, setEndHour] = useState('11');
+  const [endMinute, setEndMinute] = useState('00');
+  const [endPeriod, setEndPeriod] = useState<'AM' | 'PM'>('AM');
+  const [showDatePicker, setShowDatePicker] = useState<'START' | 'END' | null>(null);
+  const [showTimePicker, setShowTimePicker] = useState<'START' | 'END' | null>(null);
   const [availability, setAvailability] = useState<{
     status: 'unchecked' | 'checking' | 'available' | 'conflict';
     message?: string;
@@ -236,9 +249,22 @@ export const AdminAppointmentFormModal: React.FC<AdminAppointmentFormModalProps>
     if (visible) {
       setPickerKind(null);
       setPickerSearch('');
-      setDeptDropdownOpen(false);
-      setTypeDropdownOpen(false);
+      setShowDatePicker(null);
+      setShowTimePicker(null);
       setAvailability({ status: 'unchecked' });
+
+      const setScheduleFromDates = (s: Date, e: Date) => {
+        const sp = dateToParts(s);
+        const ep = dateToParts(e);
+        setStartDateStr(sp.dateStr);
+        setStartHour(sp.hour);
+        setStartMinute(sp.minute);
+        setStartPeriod(sp.period);
+        setEndDateStr(ep.dateStr);
+        setEndHour(ep.hour);
+        setEndMinute(ep.minute);
+        setEndPeriod(ep.period);
+      };
 
       if (initialData) {
         setSubject(initialData.title || '');
@@ -275,23 +301,16 @@ export const AdminAppointmentFormModal: React.FC<AdminAppointmentFormModalProps>
           setGuestEmail('');
         }
 
-        try {
-          const s = new Date(initialData.startTime);
-          const e = new Date(initialData.endTime);
-          if (!isNaN(s.getTime())) {
-            setStartStr(formatDateTimeInput(s));
-          }
-          if (!isNaN(e.getTime())) {
-            setEndStr(formatDateTimeInput(e));
-          }
-        } catch {
-          const now = new Date();
-          now.setMinutes(0, 0, 0);
-          now.setHours(now.getHours() + 1);
-          const end = new Date(now.getTime() + 60 * 60 * 1000);
-          setStartStr(formatDateTimeInput(now));
-          setEndStr(formatDateTimeInput(end));
-        }
+        const now = new Date();
+        now.setMinutes(0, 0, 0);
+        now.setHours(now.getHours() + 1);
+        const defaultEnd = new Date(now.getTime() + 60 * 60 * 1000);
+        const s = new Date(initialData.startTime);
+        const e = new Date(initialData.endTime);
+        setScheduleFromDates(
+          !isNaN(s.getTime()) ? s : now,
+          !isNaN(e.getTime()) ? e : defaultEnd
+        );
 
         if (initialData.meetingLink) {
           setLocationType('ONLINE');
@@ -321,8 +340,7 @@ export const AdminAppointmentFormModal: React.FC<AdminAppointmentFormModalProps>
         now.setMinutes(0, 0, 0);
         now.setHours(now.getHours() + 1);
         const end = new Date(now.getTime() + 60 * 60 * 1000);
-        setStartStr(formatDateTimeInput(now));
-        setEndStr(formatDateTimeInput(end));
+        setScheduleFromDates(now, end);
 
         setLocationType('OFFLINE');
         setLocation('');
@@ -350,6 +368,10 @@ export const AdminAppointmentFormModal: React.FC<AdminAppointmentFormModalProps>
   const selectedDept = useMemo(() => {
     return departments.find((d) => d.id === departmentId);
   }, [departments, departmentId]);
+
+  const selectedTypeLabel = useMemo(() => {
+    return APPOINTMENT_TYPES.find((t) => t.type === type)?.label || type;
+  }, [type]);
 
   const pickerItems = useMemo(() => {
     const q = pickerSearch.trim().toLowerCase();
@@ -384,8 +406,32 @@ export const AdminAppointmentFormModal: React.FC<AdminAppointmentFormModalProps>
       );
     }
 
+    if (pickerKind === 'department') {
+      const list = departments.map((d) => ({
+        id: d.id,
+        name: d.name,
+        subtitle: undefined,
+      }));
+      if (!q) return list;
+      return list.filter((item) => item.name.toLowerCase().includes(q));
+    }
+
+    if (pickerKind === 'type') {
+      const list = APPOINTMENT_TYPES.map((t) => ({
+        id: t.type,
+        name: t.label,
+        subtitle: t.type,
+      }));
+      if (!q) return list;
+      return list.filter(
+        (item) =>
+          item.name.toLowerCase().includes(q) ||
+          (item.subtitle || '').toLowerCase().includes(q)
+      );
+    }
+
     return [];
-  }, [pickerKind, pickerSearch, employees, employeeId, clients]);
+  }, [pickerKind, pickerSearch, employees, employeeId, clients, departments]);
 
   // Availability check
   const handleCheckAvailability = async () => {
@@ -394,13 +440,13 @@ export const AdminAppointmentFormModal: React.FC<AdminAppointmentFormModalProps>
       Alert.alert('Required', 'Please select an Assignee / Staff member first.');
       return;
     }
-    const startIso = parseIsoString(startStr);
-    const endIso = parseIsoString(endStr);
+    const startIso = partsToIsoString(startDateStr, startHour, startMinute, startPeriod);
+    const endIso = partsToIsoString(endDateStr, endHour, endMinute, endPeriod);
 
     if (!startIso || !endIso) {
       Alert.alert(
         'Invalid Schedule',
-        'Please enter valid Start & End times (YYYY-MM-DD HH:mm).'
+        'Please select valid Start & End dates and times.'
       );
       return;
     }
@@ -462,13 +508,13 @@ export const AdminAppointmentFormModal: React.FC<AdminAppointmentFormModalProps>
       return;
     }
 
-    const startIso = parseIsoString(startStr);
-    const endIso = parseIsoString(endStr);
+    const startIso = partsToIsoString(startDateStr, startHour, startMinute, startPeriod);
+    const endIso = partsToIsoString(endDateStr, endHour, endMinute, endPeriod);
     if (!startIso || !endIso) {
       hapticFeedback.error();
       Alert.alert(
         'Validation Error',
-        'Please provide valid Start and End times (YYYY-MM-DD HH:mm).'
+        'Please select valid Start and End dates and times.'
       );
       return;
     }
@@ -611,7 +657,11 @@ export const AdminAppointmentFormModal: React.FC<AdminAppointmentFormModalProps>
       transparent
       animationType="none"
       onRequestClose={() => {
-        if (pickerKind) {
+        if (showDatePicker) {
+          setShowDatePicker(null);
+        } else if (showTimePicker) {
+          setShowTimePicker(null);
+        } else if (pickerKind) {
           setPickerKind(null);
         } else {
           closeWithAnimation();
@@ -763,8 +813,6 @@ export const AdminAppointmentFormModal: React.FC<AdminAppointmentFormModalProps>
                 ]}
                 onPress={() => {
                   hapticFeedback.selection();
-                  setDeptDropdownOpen(false);
-                  setTypeDropdownOpen(false);
                   setPickerSearch('');
                   setPickerKind('staff');
                 }}
@@ -795,7 +843,7 @@ export const AdminAppointmentFormModal: React.FC<AdminAppointmentFormModalProps>
                     : 'Select Staff...'}
                 </Text>
                 <Feather
-                  name="chevron-down"
+                  name="chevron-right"
                   size={16}
                   color={isDark ? '#737373' : '#94a3b8'}
                 />
@@ -889,8 +937,6 @@ export const AdminAppointmentFormModal: React.FC<AdminAppointmentFormModalProps>
                     ]}
                     onPress={() => {
                       hapticFeedback.selection();
-                      setDeptDropdownOpen(false);
-                      setTypeDropdownOpen(false);
                       setPickerSearch('');
                       setPickerKind('client');
                     }}
@@ -918,7 +964,7 @@ export const AdminAppointmentFormModal: React.FC<AdminAppointmentFormModalProps>
                         : 'Select Client...'}
                     </Text>
                     <Feather
-                      name="chevron-down"
+                      name="chevron-right"
                       size={16}
                       color={isDark ? '#737373' : '#94a3b8'}
                     />
@@ -1012,7 +1058,7 @@ export const AdminAppointmentFormModal: React.FC<AdminAppointmentFormModalProps>
               )}
             </View>
 
-            {/* Field 4: DEPARTMENT & TYPE (Row) */}
+            {/* Field 4: DEPARTMENT & TYPE (Full-screen Picker Triggers) */}
             <View style={styles.rowTwoCols}>
               {/* Department */}
               <View style={{ flex: 1 }}>
@@ -1029,93 +1075,39 @@ export const AdminAppointmentFormModal: React.FC<AdminAppointmentFormModalProps>
                     styles.inputBox,
                     {
                       backgroundColor: isDark ? '#1a1a1a' : '#f8fafc',
-                      borderColor: deptDropdownOpen
-                        ? Brand.orange
-                        : isDark
-                          ? '#262626'
-                          : '#e2e8f0',
+                      borderColor: isDark ? '#262626' : '#e2e8f0',
                     },
                   ]}
                   onPress={() => {
                     hapticFeedback.selection();
-                    setDeptDropdownOpen((prev) => !prev);
-                    setTypeDropdownOpen(false);
-                    setPickerKind(null);
+                    setPickerSearch('');
+                    setPickerKind('department');
                   }}
+                  activeOpacity={0.8}
                 >
                   <Feather
                     name="grid"
                     size={14}
-                    color={isDark ? '#737373' : '#94a3b8'}
+                    color={selectedDept ? Brand.orange : isDark ? '#737373' : '#94a3b8'}
                     style={{ marginRight: 6 }}
                   />
                   <Text
                     style={[
                       styles.pickerText,
-                      { color: isDark ? '#ffffff' : '#0f172a' },
+                      selectedDept
+                        ? { color: isDark ? '#ffffff' : '#0f172a', fontWeight: '600' }
+                        : { color: isDark ? '#525252' : '#94a3b8' },
                     ]}
                     numberOfLines={1}
                   >
                     {selectedDept ? selectedDept.name : 'Select...'}
                   </Text>
                   <Feather
-                    name={deptDropdownOpen ? 'chevron-up' : 'chevron-down'}
+                    name="chevron-right"
                     size={14}
                     color={isDark ? '#737373' : '#94a3b8'}
                   />
                 </TouchableOpacity>
-
-                {deptDropdownOpen && (
-                  <View
-                    style={[
-                      styles.dropdownCard,
-                      {
-                        backgroundColor: isDark ? '#1a1a1a' : '#ffffff',
-                        borderColor: isDark ? '#2e2e2e' : '#e2e8f0',
-                      },
-                    ]}
-                  >
-                    <ScrollView nestedScrollEnabled style={styles.dropdownList}>
-                      {departments.map((d) => (
-                        <TouchableOpacity
-                          key={d.id}
-                          style={[
-                            styles.dropdownItem,
-                            d.id === departmentId && {
-                              backgroundColor: isDark
-                                ? 'rgba(249, 115, 22, 0.12)'
-                                : '#fff7ed',
-                            },
-                          ]}
-                          onPress={() => {
-                            hapticFeedback.selection();
-                            setDepartmentId(d.id);
-                            setDeptDropdownOpen(false);
-                          }}
-                        >
-                          <Text
-                            style={[
-                              styles.dropdownItemName,
-                              {
-                                color:
-                                  d.id === departmentId
-                                    ? Brand.orange
-                                    : isDark
-                                      ? '#ffffff'
-                                      : '#0f172a',
-                              },
-                            ]}
-                          >
-                            {d.name}
-                          </Text>
-                          {d.id === departmentId && (
-                            <Feather name="check" size={14} color={Brand.orange} />
-                          )}
-                        </TouchableOpacity>
-                      ))}
-                    </ScrollView>
-                  </View>
-                )}
               </View>
 
               {/* Type */}
@@ -1133,93 +1125,37 @@ export const AdminAppointmentFormModal: React.FC<AdminAppointmentFormModalProps>
                     styles.inputBox,
                     {
                       backgroundColor: isDark ? '#1a1a1a' : '#f8fafc',
-                      borderColor: typeDropdownOpen
-                        ? Brand.orange
-                        : isDark
-                          ? '#262626'
-                          : '#e2e8f0',
+                      borderColor: isDark ? '#262626' : '#e2e8f0',
                     },
                   ]}
                   onPress={() => {
                     hapticFeedback.selection();
-                    setTypeDropdownOpen((prev) => !prev);
-                    setDeptDropdownOpen(false);
-                    setPickerKind(null);
+                    setPickerSearch('');
+                    setPickerKind('type');
                   }}
+                  activeOpacity={0.8}
                 >
                   <Feather
                     name="tag"
                     size={14}
-                    color={isDark ? '#737373' : '#94a3b8'}
+                    color={Brand.orange}
                     style={{ marginRight: 6 }}
                   />
                   <Text
                     style={[
                       styles.pickerText,
-                      { color: isDark ? '#ffffff' : '#0f172a' },
+                      { color: isDark ? '#ffffff' : '#0f172a', fontWeight: '600' },
                     ]}
                     numberOfLines={1}
                   >
-                    {type}
+                    {selectedTypeLabel}
                   </Text>
                   <Feather
-                    name={typeDropdownOpen ? 'chevron-up' : 'chevron-down'}
+                    name="chevron-right"
                     size={14}
                     color={isDark ? '#737373' : '#94a3b8'}
                   />
                 </TouchableOpacity>
-
-                {typeDropdownOpen && (
-                  <View
-                    style={[
-                      styles.dropdownCard,
-                      {
-                        backgroundColor: isDark ? '#1a1a1a' : '#ffffff',
-                        borderColor: isDark ? '#2e2e2e' : '#e2e8f0',
-                      },
-                    ]}
-                  >
-                    <ScrollView nestedScrollEnabled style={styles.dropdownList}>
-                      {APPOINTMENT_TYPES.map((t) => (
-                        <TouchableOpacity
-                          key={t.type}
-                          style={[
-                            styles.dropdownItem,
-                            t.type === type && {
-                              backgroundColor: isDark
-                                ? 'rgba(249, 115, 22, 0.12)'
-                                : '#fff7ed',
-                            },
-                          ]}
-                          onPress={() => {
-                            hapticFeedback.selection();
-                            setType(t.type);
-                            setTypeDropdownOpen(false);
-                          }}
-                        >
-                          <Text
-                            style={[
-                              styles.dropdownItemName,
-                              {
-                                color:
-                                  t.type === type
-                                    ? Brand.orange
-                                    : isDark
-                                      ? '#ffffff'
-                                      : '#0f172a',
-                              },
-                            ]}
-                          >
-                            {t.label}
-                          </Text>
-                          {t.type === type && (
-                            <Feather name="check" size={14} color={Brand.orange} />
-                          )}
-                        </TouchableOpacity>
-                      ))}
-                    </ScrollView>
-                  </View>
-                )}
               </View>
             </View>
 
@@ -1317,69 +1253,127 @@ export const AdminAppointmentFormModal: React.FC<AdminAppointmentFormModalProps>
                 </View>
               </View>
 
-              <View style={styles.rowTwoCols}>
-                <View
-                  style={[
-                    styles.inputBox,
-                    {
-                      flex: 1,
-                      backgroundColor: isDark ? '#1a1a1a' : '#f8fafc',
-                      borderColor: isDark ? '#262626' : '#e2e8f0',
-                    },
-                  ]}
-                >
-                  <Feather
-                    name="calendar"
-                    size={14}
-                    color={isDark ? '#737373' : '#94a3b8'}
-                    style={{ marginRight: 6 }}
-                  />
-                  <TextInput
+              {/* Start Date & Time Picker Row */}
+              <View style={styles.scheduleSubRow}>
+                <Text style={[styles.scheduleSubLabel, { color: isDark ? '#737373' : '#64748b' }]}>
+                  START
+                </Text>
+                <View style={styles.scheduleControls}>
+                  <TouchableOpacity
                     style={[
-                      styles.textInput,
-                      { color: isDark ? '#ffffff' : '#0f172a' },
+                      styles.scheduleBtn,
+                      {
+                        flex: 1.2,
+                        backgroundColor: isDark ? '#1a1a1a' : '#f8fafc',
+                        borderColor: isDark ? '#262626' : '#e2e8f0',
+                      },
                     ]}
-                    placeholder="Start (YYYY-MM-DD HH:mm)"
-                    placeholderTextColor={isDark ? '#525252' : '#94a3b8'}
-                    value={startStr}
-                    onChangeText={(val) => {
-                      setStartStr(val);
-                      setAvailability({ status: 'unchecked' });
+                    onPress={() => {
+                      hapticFeedback.selection();
+                      setShowDatePicker('START');
                     }}
-                    onFocus={() => handleFieldFocus('schedule')}
-                  />
-                </View>
+                    activeOpacity={0.8}
+                  >
+                    <Feather name="calendar" size={14} color={Brand.orange} />
+                    <Text
+                      style={[
+                        styles.scheduleBtnText,
+                        { color: isDark ? '#ffffff' : '#0f172a' },
+                      ]}
+                      numberOfLines={1}
+                    >
+                      {formatDisplayDateStr(startDateStr)}
+                    </Text>
+                  </TouchableOpacity>
 
-                <View
-                  style={[
-                    styles.inputBox,
-                    {
-                      flex: 1,
-                      backgroundColor: isDark ? '#1a1a1a' : '#f8fafc',
-                      borderColor: isDark ? '#262626' : '#e2e8f0',
-                    },
-                  ]}
-                >
-                  <Feather
-                    name="clock"
-                    size={14}
-                    color={isDark ? '#737373' : '#94a3b8'}
-                    style={{ marginRight: 6 }}
-                  />
-                  <TextInput
+                  <TouchableOpacity
                     style={[
-                      styles.textInput,
-                      { color: isDark ? '#ffffff' : '#0f172a' },
+                      styles.scheduleBtn,
+                      {
+                        flex: 0.9,
+                        backgroundColor: isDark ? '#1a1a1a' : '#f8fafc',
+                        borderColor: isDark ? '#262626' : '#e2e8f0',
+                      },
                     ]}
-                    placeholder="End (YYYY-MM-DD HH:mm)"
-                    placeholderTextColor={isDark ? '#525252' : '#94a3b8'}
-                    value={endStr}
-                    onChangeText={(val) => {
-                      setEndStr(val);
-                      setAvailability({ status: 'unchecked' });
+                    onPress={() => {
+                      hapticFeedback.selection();
+                      setShowTimePicker('START');
                     }}
-                    onFocus={() => handleFieldFocus('schedule')}
-                  />
+                    activeOpacity={0.8}
+                  >
+                    <Feather name="clock" size={14} color="#3b82f6" />
+                    <Text
+                      style={[
+                        styles.scheduleBtnText,
+                        { color: isDark ? '#ffffff' : '#0f172a' },
+                      ]}
+                      numberOfLines={1}
+                    >
+                      {startHour}:{startMinute} {startPeriod}
+                    </Text>
+                  </TouchableOpacity>
+                </View>
+              </View>
+
+              {/* End Date & Time Picker Row */}
+              <View style={[styles.scheduleSubRow, { marginBottom: 10 }]}>
+                <Text style={[styles.scheduleSubLabel, { color: isDark ? '#737373' : '#64748b' }]}>
+                  END
+                </Text>
+                <View style={styles.scheduleControls}>
+                  <TouchableOpacity
+                    style={[
+                      styles.scheduleBtn,
+                      {
+                        flex: 1.2,
+                        backgroundColor: isDark ? '#1a1a1a' : '#f8fafc',
+                        borderColor: isDark ? '#262626' : '#e2e8f0',
+                      },
+                    ]}
+                    onPress={() => {
+                      hapticFeedback.selection();
+                      setShowDatePicker('END');
+                    }}
+                    activeOpacity={0.8}
+                  >
+                    <Feather name="calendar" size={14} color={Brand.orange} />
+                    <Text
+                      style={[
+                        styles.scheduleBtnText,
+                        { color: isDark ? '#ffffff' : '#0f172a' },
+                      ]}
+                      numberOfLines={1}
+                    >
+                      {formatDisplayDateStr(endDateStr)}
+                    </Text>
+                  </TouchableOpacity>
+
+                  <TouchableOpacity
+                    style={[
+                      styles.scheduleBtn,
+                      {
+                        flex: 0.9,
+                        backgroundColor: isDark ? '#1a1a1a' : '#f8fafc',
+                        borderColor: isDark ? '#262626' : '#e2e8f0',
+                      },
+                    ]}
+                    onPress={() => {
+                      hapticFeedback.selection();
+                      setShowTimePicker('END');
+                    }}
+                    activeOpacity={0.8}
+                  >
+                    <Feather name="clock" size={14} color="#3b82f6" />
+                    <Text
+                      style={[
+                        styles.scheduleBtnText,
+                        { color: isDark ? '#ffffff' : '#0f172a' },
+                      ]}
+                      numberOfLines={1}
+                    >
+                      {endHour}:{endMinute} {endPeriod}
+                    </Text>
+                  </TouchableOpacity>
                 </View>
               </View>
 
@@ -1646,165 +1640,405 @@ export const AdminAppointmentFormModal: React.FC<AdminAppointmentFormModalProps>
             </TouchableOpacity>
           </View>
 
-          {/* In-modal Full-Sheet Searchable Selector Overlay (Assign To / Attendee) */}
-          {pickerKind ? (
-            <View
-              style={[
-                styles.pickerOverlay,
-                { backgroundColor: isDark ? '#141414' : '#ffffff' },
-              ]}
-            >
-              <View
-                style={[
-                  styles.pickerHeader,
-                  { borderBottomColor: isDark ? '#262626' : '#e2e8f0' },
-                ]}
-              >
-                <TouchableOpacity
-                  onPress={() => setPickerKind(null)}
-                  style={[
-                    styles.pickerBackBtn,
-                    { backgroundColor: isDark ? '#1f1f1f' : '#f1f5f9' },
-                  ]}
-                  hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                >
-                  <Feather
-                    name="arrow-left"
-                    size={17}
-                    color={isDark ? '#e5e5e5' : '#334155'}
-                  />
-                </TouchableOpacity>
-                <Text style={[styles.pickerTitle, { color: isDark ? '#ffffff' : '#0f172a' }]}>
-                  {pickerKind === 'staff' ? 'Assign To Staff' : 'Select Attendee (Client)'}
-                </Text>
-              </View>
-
-              <View style={styles.pickerSearchWrap}>
-                <View
-                  style={[
-                    styles.pickerSearchBox,
-                    {
-                      backgroundColor: isDark ? '#1a1a1a' : '#f8fafc',
-                      borderColor: isDark ? '#262626' : '#e2e8f0',
-                    },
-                  ]}
-                >
-                  <Feather
-                    name="search"
-                    size={15}
-                    color={isDark ? '#737373' : '#94a3b8'}
-                  />
-                  <TextInput
-                    value={pickerSearch}
-                    onChangeText={setPickerSearch}
-                    placeholder={
-                      pickerKind === 'staff'
-                        ? 'Search staff by name or role...'
-                        : 'Search clients by name or code...'
-                    }
-                    placeholderTextColor={isDark ? '#525252' : '#94a3b8'}
-                    style={[
-                      styles.pickerSearchInput,
-                      { color: isDark ? '#ffffff' : '#0f172a' },
-                    ]}
-                    autoCapitalize="none"
-                  />
-                  {pickerSearch ? (
-                    <TouchableOpacity onPress={() => setPickerSearch('')}>
-                      <Feather
-                        name="x"
-                        size={15}
-                        color={isDark ? '#737373' : '#64748b'}
-                      />
-                    </TouchableOpacity>
-                  ) : null}
-                </View>
-              </View>
-
-              <FlatList
-                data={pickerItems}
-                keyExtractor={(item) => `${pickerKind}-${item.id}`}
-                keyboardShouldPersistTaps="handled"
-                renderItem={({ item }) => {
-                  const isSelected =
-                    pickerKind === 'staff' ? item.id === employeeId : item.id === clientId;
-
-                  return (
-                    <TouchableOpacity
-                      style={[
-                        styles.pickerOptionRow,
-                        {
-                          borderBottomColor: isDark ? '#1f1f1f' : '#f1f5f9',
-                          backgroundColor: isSelected
-                            ? isDark
-                              ? 'rgba(249, 115, 22, 0.12)'
-                              : '#fff7ed'
-                            : 'transparent',
-                        },
-                      ]}
-                      onPress={() => {
-                        hapticFeedback.selection();
-                        if (pickerKind === 'staff') {
-                          setEmployeeId(item.id);
-                          setAvailability({ status: 'unchecked' });
-                        } else {
-                          setClientId(item.id);
-                        }
-                        setPickerKind(null);
-                      }}
-                    >
-                      <View style={styles.pickerOptionCol}>
-                        <Text
-                          style={[
-                            styles.pickerOptionLabel,
-                            {
-                              color: isSelected
-                                ? Brand.orange
-                                : isDark
-                                  ? '#f5f5f5'
-                                  : '#0f172a',
-                              fontWeight: isSelected ? '700' : '600',
-                            },
-                          ]}
-                        >
-                          {item.name}
-                        </Text>
-                        {item.subtitle ? (
-                          <Text
-                            style={[
-                              styles.pickerOptionSub,
-                              { color: isDark ? '#a3a3a3' : '#64748b' },
-                            ]}
-                          >
-                            {item.subtitle}
-                          </Text>
-                        ) : null}
-                      </View>
-                      {isSelected ? (
-                        <Feather name="check" size={17} color={Brand.orange} />
-                      ) : null}
-                    </TouchableOpacity>
-                  );
-                }}
-                ListEmptyComponent={
-                  <View style={styles.pickerEmpty}>
-                    <Text
-                      style={[
-                        styles.pickerEmptyText,
-                        { color: isDark ? '#737373' : '#64748b' },
-                      ]}
-                    >
-                      {pickerKind === 'staff'
-                        ? 'No matching staff found'
-                        : 'No matching clients found'}
-                    </Text>
-                  </View>
-                }
-              />
-            </View>
-          ) : null}
         </Animated.View>
       </View>
+
+      {/* Full-Screen Searchable Picker Sheet (Assign To / Attendee / Department / Type) */}
+      <Modal
+        visible={Boolean(pickerKind)}
+        animationType="slide"
+        presentationStyle="fullScreen"
+        onRequestClose={() => setPickerKind(null)}
+      >
+        <SafeAreaView
+          style={[
+            styles.fullPickerContainer,
+            { backgroundColor: isDark ? '#0a0a0a' : '#ffffff' },
+          ]}
+          edges={['top', 'bottom', 'left', 'right']}
+        >
+          <View
+            style={[
+              styles.pickerHeader,
+              { borderBottomColor: isDark ? '#262626' : '#e2e8f0' },
+            ]}
+          >
+            <TouchableOpacity
+              onPress={() => setPickerKind(null)}
+              style={[
+                styles.pickerBackBtn,
+                { backgroundColor: isDark ? '#1a1a1a' : '#f1f5f9' },
+              ]}
+              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+            >
+              <Feather
+                name="arrow-left"
+                size={18}
+                color={isDark ? '#e5e5e5' : '#334155'}
+              />
+            </TouchableOpacity>
+            <View style={{ flex: 1 }}>
+              <Text style={[styles.pickerTitle, { color: isDark ? '#ffffff' : '#0f172a' }]}>
+                {pickerKind === 'staff'
+                  ? 'Assign To Staff'
+                  : pickerKind === 'client'
+                    ? 'Select Attendee (Client)'
+                    : pickerKind === 'department'
+                      ? 'Select Department'
+                      : 'Select Appointment Type'}
+              </Text>
+              <Text style={[styles.pickerSub, { color: isDark ? '#a3a3a3' : '#64748b' }]}>
+                {pickerItems.length} options available
+              </Text>
+            </View>
+          </View>
+
+          <View style={styles.pickerSearchWrap}>
+            <View
+              style={[
+                styles.pickerSearchBox,
+                {
+                  backgroundColor: isDark ? '#141414' : '#f8fafc',
+                  borderColor: isDark ? '#262626' : '#e2e8f0',
+                },
+              ]}
+            >
+              <Feather
+                name="search"
+                size={15}
+                color={isDark ? '#737373' : '#94a3b8'}
+              />
+              <TextInput
+                value={pickerSearch}
+                onChangeText={setPickerSearch}
+                placeholder={
+                  pickerKind === 'staff'
+                    ? 'Search staff by name or role...'
+                    : pickerKind === 'client'
+                      ? 'Search clients by name or code...'
+                      : pickerKind === 'department'
+                        ? 'Search departments...'
+                        : 'Search appointment type...'
+                }
+                placeholderTextColor={isDark ? '#525252' : '#94a3b8'}
+                style={[
+                  styles.pickerSearchInput,
+                  { color: isDark ? '#ffffff' : '#0f172a' },
+                ]}
+                autoCapitalize="none"
+              />
+              {pickerSearch ? (
+                <TouchableOpacity onPress={() => setPickerSearch('')}>
+                  <Feather
+                    name="x-circle"
+                    size={16}
+                    color={isDark ? '#737373' : '#64748b'}
+                  />
+                </TouchableOpacity>
+              ) : null}
+            </View>
+          </View>
+
+          <FlatList
+            data={pickerItems}
+            keyExtractor={(item) => `${pickerKind}-${item.id}`}
+            keyboardShouldPersistTaps="handled"
+            contentContainerStyle={{ paddingBottom: 24 }}
+            renderItem={({ item }) => {
+              const isSelected =
+                pickerKind === 'staff'
+                  ? item.id === employeeId
+                  : pickerKind === 'client'
+                    ? item.id === clientId
+                    : pickerKind === 'department'
+                      ? item.id === departmentId
+                      : item.id === type;
+
+              return (
+                <TouchableOpacity
+                  style={[
+                    styles.pickerOptionRow,
+                    {
+                      borderBottomColor: isDark ? '#1a1a1a' : '#f1f5f9',
+                      backgroundColor: isSelected
+                        ? isDark
+                          ? 'rgba(249, 115, 22, 0.12)'
+                          : '#fff7ed'
+                        : 'transparent',
+                    },
+                  ]}
+                  onPress={() => {
+                    hapticFeedback.selection();
+                    if (pickerKind === 'staff') {
+                      setEmployeeId(item.id);
+                      setAvailability({ status: 'unchecked' });
+                    } else if (pickerKind === 'client') {
+                      setClientId(item.id);
+                    } else if (pickerKind === 'department') {
+                      setDepartmentId(item.id);
+                    } else if (pickerKind === 'type') {
+                      setType(item.id as AppointmentType);
+                    }
+                    setPickerKind(null);
+                  }}
+                >
+                  <View style={styles.pickerOptionCol}>
+                    <Text
+                      style={[
+                        styles.pickerOptionLabel,
+                        {
+                          color: isSelected
+                            ? Brand.orange
+                            : isDark
+                              ? '#f5f5f5'
+                              : '#0f172a',
+                          fontWeight: isSelected ? '700' : '600',
+                        },
+                      ]}
+                    >
+                      {item.name}
+                    </Text>
+                    {item.subtitle ? (
+                      <Text
+                        style={[
+                          styles.pickerOptionSub,
+                          { color: isDark ? '#a3a3a3' : '#64748b' },
+                        ]}
+                      >
+                        {item.subtitle}
+                      </Text>
+                    ) : null}
+                  </View>
+                  {isSelected ? (
+                    <View style={styles.fullPickerCheckBadge}>
+                      <Feather name="check" size={14} color="#ffffff" />
+                    </View>
+                  ) : null}
+                </TouchableOpacity>
+              );
+            }}
+            ListEmptyComponent={
+              <View style={styles.pickerEmpty}>
+                <Text
+                  style={[
+                    styles.pickerEmptyText,
+                    { color: isDark ? '#737373' : '#64748b' },
+                  ]}
+                >
+                  No matching options found
+                </Text>
+              </View>
+            }
+          />
+        </SafeAreaView>
+      </Modal>
+
+      {/* Schedule Date Calendar Modal */}
+      <Modal
+        transparent
+        animationType="fade"
+        visible={Boolean(showDatePicker)}
+        onRequestClose={() => setShowDatePicker(null)}
+        statusBarTranslucent
+      >
+        <View style={styles.subModalBackdrop}>
+          <TouchableOpacity
+            style={StyleSheet.absoluteFill}
+            activeOpacity={1}
+            onPress={() => setShowDatePicker(null)}
+          />
+          <View
+            style={[
+              styles.calendarCardWrap,
+              { backgroundColor: isDark ? '#1c1c1c' : '#ffffff' },
+            ]}
+          >
+            <Calendar
+              selectedDate={showDatePicker === 'START' ? startDateStr : endDateStr}
+              minDate={showDatePicker === 'END' && startDateStr ? startDateStr : undefined}
+              onSelectDate={(dt) => {
+                hapticFeedback.selection();
+                if (showDatePicker === 'START') {
+                  setStartDateStr(dt);
+                  if (!endDateStr || endDateStr < dt) {
+                    setEndDateStr(dt);
+                  }
+                } else {
+                  setEndDateStr(dt);
+                }
+                setAvailability({ status: 'unchecked' });
+                setShowDatePicker(null);
+              }}
+              onClose={() => setShowDatePicker(null)}
+              title={showDatePicker === 'START' ? 'Select Start Date' : 'Select End Date'}
+            />
+          </View>
+        </View>
+      </Modal>
+
+      {/* Schedule Time Picker Modal */}
+      <Modal
+        transparent
+        animationType="fade"
+        visible={Boolean(showTimePicker)}
+        onRequestClose={() => setShowTimePicker(null)}
+        statusBarTranslucent
+      >
+        <View style={styles.subModalBackdrop}>
+          <TouchableOpacity
+            style={StyleSheet.absoluteFill}
+            activeOpacity={1}
+            onPress={() => setShowTimePicker(null)}
+          />
+          <View
+            style={[
+              styles.timePickerCard,
+              {
+                backgroundColor: isDark ? '#1a1a1a' : '#ffffff',
+                borderColor: isDark ? '#2e2e2e' : '#e2e8f0',
+              },
+            ]}
+          >
+            <View style={styles.timePickerHeader}>
+              <Text style={[styles.timePickerTitle, { color: isDark ? '#ffffff' : '#0f172a' }]}>
+                {showTimePicker === 'START' ? 'Select Start Time' : 'Select End Time'}
+              </Text>
+              <TouchableOpacity onPress={() => setShowTimePicker(null)}>
+                <Feather name="x" size={18} color={isDark ? '#a3a3a3' : '#64748b'} />
+              </TouchableOpacity>
+            </View>
+
+            <Text style={[styles.timeSectionLabel, { color: isDark ? '#a3a3a3' : '#64748b' }]}>
+              HOUR
+            </Text>
+            <View style={styles.timeGrid}>
+              {HOURS_12.map((h) => {
+                const currentHour = showTimePicker === 'START' ? startHour : endHour;
+                const isSel = currentHour === h;
+                return (
+                  <TouchableOpacity
+                    key={h}
+                    style={[
+                      styles.timeSlotBtn,
+                      {
+                        backgroundColor: isSel
+                          ? Brand.orange
+                          : isDark
+                            ? '#262626'
+                            : '#f1f5f9',
+                      },
+                    ]}
+                    onPress={() => {
+                      hapticFeedback.selection();
+                      if (showTimePicker === 'START') setStartHour(h);
+                      else setEndHour(h);
+                      setAvailability({ status: 'unchecked' });
+                    }}
+                  >
+                    <Text
+                      style={[
+                        styles.timeSlotText,
+                        { color: isSel ? '#ffffff' : isDark ? '#e5e5e5' : '#0f172a' },
+                      ]}
+                    >
+                      {h}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+
+            <Text
+              style={[
+                styles.timeSectionLabel,
+                { color: isDark ? '#a3a3a3' : '#64748b', marginTop: 12 },
+              ]}
+            >
+              MINUTE
+            </Text>
+            <View style={styles.timeGrid}>
+              {MINUTES_STEP.map((m) => {
+                const currentMin = showTimePicker === 'START' ? startMinute : endMinute;
+                const isSel = currentMin === m;
+                return (
+                  <TouchableOpacity
+                    key={m}
+                    style={[
+                      styles.timeSlotBtn,
+                      {
+                        backgroundColor: isSel
+                          ? Brand.orange
+                          : isDark
+                            ? '#262626'
+                            : '#f1f5f9',
+                      },
+                    ]}
+                    onPress={() => {
+                      hapticFeedback.selection();
+                      if (showTimePicker === 'START') setStartMinute(m);
+                      else setEndMinute(m);
+                      setAvailability({ status: 'unchecked' });
+                    }}
+                  >
+                    <Text
+                      style={[
+                        styles.timeSlotText,
+                        { color: isSel ? '#ffffff' : isDark ? '#e5e5e5' : '#0f172a' },
+                      ]}
+                    >
+                      {m}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+
+            <View style={styles.periodRow}>
+              {(['AM', 'PM'] as const).map((p) => {
+                const currentPeriod = showTimePicker === 'START' ? startPeriod : endPeriod;
+                const isSel = currentPeriod === p;
+                return (
+                  <TouchableOpacity
+                    key={p}
+                    style={[
+                      styles.periodBtn,
+                      {
+                        backgroundColor: isSel
+                          ? Brand.orange
+                          : isDark
+                            ? '#262626'
+                            : '#f1f5f9',
+                      },
+                    ]}
+                    onPress={() => {
+                      hapticFeedback.selection();
+                      if (showTimePicker === 'START') setStartPeriod(p);
+                      else setEndPeriod(p);
+                      setAvailability({ status: 'unchecked' });
+                    }}
+                  >
+                    <Text
+                      style={[
+                        styles.timeSlotText,
+                        { color: isSel ? '#ffffff' : isDark ? '#e5e5e5' : '#0f172a' },
+                      ]}
+                    >
+                      {p}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+
+              <TouchableOpacity
+                style={[styles.periodBtn, { backgroundColor: '#10b981', flex: 1.5 }]}
+                onPress={() => setShowTimePicker(null)}
+              >
+                <Text style={[styles.timeSlotText, { color: '#ffffff' }]}>Done</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
     </Modal>
   );
 };
@@ -2042,13 +2276,43 @@ const styles = StyleSheet.create({
     fontSize: 10,
     fontWeight: '700',
   },
+  scheduleSubRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginBottom: 8,
+  },
+  scheduleSubLabel: {
+    width: 44,
+    fontSize: 10.5,
+    fontWeight: '800',
+    letterSpacing: 0.4,
+  },
+  scheduleControls: {
+    flex: 1,
+    flexDirection: 'row',
+    gap: 8,
+  },
+  scheduleBtn: {
+    height: 42,
+    borderRadius: 11,
+    borderWidth: 1,
+    paddingHorizontal: 10,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 7,
+  },
+  scheduleBtnText: {
+    fontSize: 12.5,
+    fontWeight: '600',
+    flex: 1,
+  },
   checkAvailBtn: {
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 9,
+    paddingVertical: 10,
     borderRadius: 10,
     borderWidth: 1,
-    marginTop: -4,
   },
   checkAvailBtnText: {
     fontSize: 11.5,
@@ -2088,37 +2352,104 @@ const styles = StyleSheet.create({
     fontSize: 13.5,
     fontWeight: '800',
   },
-  pickerOverlay: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
-    zIndex: 50,
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
-    overflow: 'hidden',
+  fullPickerContainer: {
+    flex: 1,
   },
   pickerHeader: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
+    gap: 12,
     paddingHorizontal: 16,
-    paddingTop: 18,
-    paddingBottom: 12,
+    paddingVertical: 14,
     borderBottomWidth: 1,
   },
   pickerBackBtn: {
-    width: 34,
-    height: 34,
+    width: 36,
+    height: 36,
     borderRadius: 10,
     alignItems: 'center',
     justifyContent: 'center',
   },
   pickerTitle: {
+    fontSize: 16.5,
+    fontWeight: '800',
+  },
+  pickerSub: {
+    fontSize: 11.5,
+    fontWeight: '500',
+    marginTop: 1,
+  },
+  fullPickerCheckBadge: {
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    backgroundColor: Brand.orange,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  subModalBackdrop: {
     flex: 1,
+    backgroundColor: 'rgba(0, 0, 0, 0.55)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    paddingHorizontal: 16,
+  },
+  calendarCardWrap: {
+    width: '100%',
+    maxWidth: 400,
+    borderRadius: 18,
+    overflow: 'hidden',
+  },
+  timePickerCard: {
+    width: '100%',
+    maxWidth: 380,
+    borderRadius: 18,
+    borderWidth: 1,
+    padding: 16,
+  },
+  timePickerHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 12,
+  },
+  timePickerTitle: {
     fontSize: 16,
     fontWeight: '800',
+  },
+  timeSectionLabel: {
+    fontSize: 10.5,
+    fontWeight: '800',
+    letterSpacing: 0.5,
+    marginBottom: 6,
+  },
+  timeGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 6,
+  },
+  timeSlotBtn: {
+    width: '23%',
+    paddingVertical: 9,
+    borderRadius: 9,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  timeSlotText: {
+    fontSize: 13,
+    fontWeight: '700',
+  },
+  periodRow: {
+    flexDirection: 'row',
+    gap: 8,
+    marginTop: 14,
+  },
+  periodBtn: {
+    flex: 1,
+    paddingVertical: 11,
+    borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   pickerSearchWrap: {
     paddingHorizontal: 16,

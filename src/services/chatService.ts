@@ -14,10 +14,36 @@ export interface ChatUser {
 
 export interface Participant {
   userId: string;
+  employeeId?: string;
   username: string;
+  email?: string;
   firstName?: string;
   lastName?: string;
   profilePicture?: string;
+  phone?: string;
+  phoneNumber?: string;
+  mobile?: string;
+  contactNumber?: string;
+  employee?: {
+    id?: string;
+    firstName?: string;
+    lastName?: string;
+    email?: string;
+    phone?: string;
+    phoneNumber?: string;
+    mobile?: string;
+    contactNumber?: string;
+  };
+  client?: {
+    id?: string;
+    firstName?: string;
+    lastName?: string;
+    email?: string;
+    phone?: string;
+    phoneNumber?: string;
+    mobile?: string;
+    contactNumber?: string;
+  };
   isAdmin?: boolean;
   lastSeen?: string | Date;
   lastReadSequence?: number;
@@ -71,6 +97,7 @@ export interface SelectedFile {
   name: string;
   type?: string;
   size?: number;
+  sendAsDocument?: boolean;
 }
 
 const getHeaders = (token: string, contentType = 'application/json') => {
