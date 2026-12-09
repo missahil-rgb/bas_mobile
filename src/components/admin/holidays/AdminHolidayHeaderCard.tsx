@@ -48,21 +48,8 @@ export const AdminHolidayHeaderCard: React.FC<AdminHolidayHeaderCardProps> = ({
         },
       ]}
     >
-      {/* Top Row: Tag Pill & Year Switcher */}
-      <View style={styles.topRow}>
-        <View
-          style={[
-            styles.tagPill,
-            {
-              backgroundColor: isDark ? 'rgba(99, 102, 241, 0.12)' : '#eef2ff',
-              borderColor: isDark ? 'rgba(99, 102, 241, 0.3)' : '#c7d2fe',
-            },
-          ]}
-        >
-          <Feather name="sun" size={11} color="#6366f1" />
-          <Text style={styles.tagText}>HOLIDAY CALENDAR</Text>
-        </View>
-
+      {/* Year Switcher */}
+      <View style={[styles.topRow, { justifyContent: 'flex-end' }]}>
         <View
           style={[
             styles.yearPill,

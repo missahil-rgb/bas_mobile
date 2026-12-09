@@ -67,15 +67,7 @@ export default function AdminTabLayout() {
           ),
         }}
       />
-      <Tabs.Screen
-        name="leaves"
-        options={{
-          title: 'Leaves',
-          tabBarIcon: ({ color, size }) => (
-            <Feather name="calendar" size={size || 18} color={color as string} />
-          ),
-        }}
-      />
+      <Tabs.Screen name="leaves" options={HIDDEN_TAB_OPTIONS} />
       <Tabs.Screen
         name="crm"
         options={{

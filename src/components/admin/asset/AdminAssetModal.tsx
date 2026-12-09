@@ -11,10 +11,12 @@ import {
   TextInput,
   ActivityIndicator,
   Platform,
+  Animated,
 } from 'react-native';
 import { Feather, FontAwesome5 } from '@expo/vector-icons';
 import { useTheme } from '../../../hooks/useTheme';
 import { Brand } from '../../../constants/theme';
+import { useBottomSheetDismiss } from '../../../hooks/useBottomSheetDismiss';
 import {
   Asset,
   CreateAssetDTO,
@@ -22,6 +24,7 @@ import {
 } from './adminAssetService';
 import { hapticFeedback } from '../../../utils/haptics';
 import { AdaptiveKeyboardAvoidingView } from '../../common';
+import { Calendar } from '../../common/Calendar';
 
 export interface AdminAssetModalProps {
   visible: boolean;
@@ -63,6 +66,19 @@ export const AdminAssetModal: React.FC<AdminAssetModalProps> = ({
 
   const [saving, setSaving] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
+  const [calendarTarget, setCalendarTarget] = useState<'purchase' | 'warranty' | null>(null);
+
+  const {
+    translateY,
+    panResponder,
+    closeWithAnimation,
+    handleBackdropPress,
+    handleScroll,
+    handleScrollEndDrag,
+  } = useBottomSheetDismiss({
+    visible,
+    onClose,
+  });
 
   // Reset or populate fields
   useEffect(() => {
@@ -194,22 +210,39 @@ export const AdminAssetModal: React.FC<AdminAssetModalProps> = ({
   return (
     <Modal
       visible={visible}
-      animationType="slide"
+      animationType="fade"
       transparent
-      onRequestClose={onClose}
+      onRequestClose={closeWithAnimation}
+      statusBarTranslucent
     >
       <AdaptiveKeyboardAvoidingView
         style={styles.modalOverlay}
       >
-        <View
+        <TouchableOpacity
+          style={styles.backdropDismiss}
+          activeOpacity={1}
+          onPress={handleBackdropPress}
+        />
+
+        <Animated.View
           style={[
             styles.modalContainer,
             {
               backgroundColor: isDark ? '#121212' : '#ffffff',
               borderColor: isDark ? '#262626' : '#e2e8f0',
+              transform: [{ translateY }],
             },
           ]}
         >
+          <View {...panResponder.panHandlers} style={styles.handleZone}>
+            <View
+              style={[
+                styles.handleBar,
+                { backgroundColor: isDark ? '#333333' : '#cbd5e1' },
+              ]}
+            />
+          </View>
+
           {/* Header */}
           <View
             style={[
@@ -239,7 +272,7 @@ export const AdminAssetModal: React.FC<AdminAssetModalProps> = ({
             </View>
 
             <TouchableOpacity
-              onPress={onClose}
+              onPress={closeWithAnimation}
               style={[
                 styles.closeBtn,
                 { backgroundColor: isDark ? '#1f1f1f' : '#f1f5f9' },
@@ -259,6 +292,9 @@ export const AdminAssetModal: React.FC<AdminAssetModalProps> = ({
             showsVerticalScrollIndicator={false}
             contentContainerStyle={styles.scrollContent}
             keyboardShouldPersistTaps="handled"
+            onScroll={handleScroll}
+            onScrollEndDrag={handleScrollEndDrag}
+            scrollEventThrottle={16}
           >
             {errorMsg ? (
               <View style={styles.errorAlert}>
@@ -552,20 +588,35 @@ export const AdminAssetModal: React.FC<AdminAssetModalProps> = ({
                 >
                   Purchase Date <Text style={{ color: '#ef4444' }}>*</Text>
                 </Text>
-                <TextInput
-                  value={purchaseDate}
-                  onChangeText={setPurchaseDate}
-                  placeholder="YYYY-MM-DD"
-                  placeholderTextColor={isDark ? '#666666' : '#94a3b8'}
+                <View
                   style={[
-                    styles.textInput,
+                    styles.dateInputRow,
                     {
                       backgroundColor: isDark ? '#1a1a1a' : '#f8fafc',
                       borderColor: isDark ? '#2e2e2e' : '#cbd5e1',
-                      color: isDark ? '#ffffff' : '#0f172a',
                     },
                   ]}
-                />
+                >
+                  <TouchableOpacity
+                    onPress={() => {
+                      hapticFeedback.selection();
+                      setCalendarTarget('purchase');
+                    }}
+                    hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                  >
+                    <Feather name="calendar" size={16} color={Brand.orange} />
+                  </TouchableOpacity>
+                  <TextInput
+                    value={purchaseDate}
+                    onChangeText={setPurchaseDate}
+                    placeholder="YYYY-MM-DD"
+                    placeholderTextColor={isDark ? '#666666' : '#94a3b8'}
+                    style={[
+                      styles.dateInputInner,
+                      { color: isDark ? '#ffffff' : '#0f172a' },
+                    ]}
+                  />
+                </View>
               </View>
 
               <View style={[styles.inputGroup, { flex: 1 }]}>
@@ -644,20 +695,35 @@ export const AdminAssetModal: React.FC<AdminAssetModalProps> = ({
               >
                 Warranty Expiry Date
               </Text>
-              <TextInput
-                value={warrantyExpiry}
-                onChangeText={setWarrantyExpiry}
-                placeholder="YYYY-MM-DD"
-                placeholderTextColor={isDark ? '#666666' : '#94a3b8'}
+              <View
                 style={[
-                  styles.textInput,
+                  styles.dateInputRow,
                   {
                     backgroundColor: isDark ? '#1a1a1a' : '#f8fafc',
                     borderColor: isDark ? '#2e2e2e' : '#cbd5e1',
-                    color: isDark ? '#ffffff' : '#0f172a',
                   },
                 ]}
-              />
+              >
+                <TouchableOpacity
+                  onPress={() => {
+                    hapticFeedback.selection();
+                    setCalendarTarget('warranty');
+                  }}
+                  hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                >
+                  <Feather name="calendar" size={16} color={Brand.orange} />
+                </TouchableOpacity>
+                <TextInput
+                  value={warrantyExpiry}
+                  onChangeText={setWarrantyExpiry}
+                  placeholder="YYYY-MM-DD"
+                  placeholderTextColor={isDark ? '#666666' : '#94a3b8'}
+                  style={[
+                    styles.dateInputInner,
+                    { color: isDark ? '#ffffff' : '#0f172a' },
+                  ]}
+                />
+              </View>
             </View>
 
             {/* Support Contact */}
@@ -731,7 +797,7 @@ export const AdminAssetModal: React.FC<AdminAssetModalProps> = ({
                   borderColor: isDark ? '#333333' : '#e2e8f0',
                 },
               ]}
-              onPress={onClose}
+              onPress={closeWithAnimation}
               disabled={saving}
               activeOpacity={0.7}
             >
@@ -773,8 +839,42 @@ export const AdminAssetModal: React.FC<AdminAssetModalProps> = ({
               </Text>
             </TouchableOpacity>
           </View>
-        </View>
+        </Animated.View>
       </AdaptiveKeyboardAvoidingView>
+
+      <Modal
+        visible={calendarTarget !== null}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setCalendarTarget(null)}
+        statusBarTranslucent
+      >
+        <View style={styles.calBackdrop}>
+          <TouchableOpacity
+            style={styles.calBackdropDismiss}
+            activeOpacity={1}
+            onPress={() => setCalendarTarget(null)}
+          />
+          <View style={styles.calCardWrap}>
+            <Calendar
+              selectedDate={
+                calendarTarget === 'purchase' ? purchaseDate : warrantyExpiry
+              }
+              onSelectDate={(dateStr) => {
+                if (calendarTarget === 'purchase') setPurchaseDate(dateStr);
+                else if (calendarTarget === 'warranty') setWarrantyExpiry(dateStr);
+                setCalendarTarget(null);
+              }}
+              onClose={() => setCalendarTarget(null)}
+              title={
+                calendarTarget === 'purchase'
+                  ? 'Select Purchase Date'
+                  : 'Select Warranty Expiry Date'
+              }
+            />
+          </View>
+        </View>
+      </Modal>
     </Modal>
   );
 };
@@ -784,6 +884,22 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: 'rgba(0, 0, 0, 0.65)',
     justifyContent: 'flex-end',
+  },
+  backdropDismiss: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+  },
+  handleZone: {
+    alignItems: 'center',
+    paddingVertical: 10,
+  },
+  handleBar: {
+    width: 38,
+    height: 4,
+    borderRadius: 2,
   },
   modalContainer: {
     maxHeight: '92%',
@@ -925,5 +1041,37 @@ const styles = StyleSheet.create({
     color: '#ffffff',
     fontSize: 13.5,
     fontWeight: '700',
+  },
+  dateInputRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    borderWidth: 1,
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    height: 42,
+  },
+  dateInputInner: {
+    flex: 1,
+    fontSize: 13,
+    paddingVertical: 0,
+  },
+  calBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(0, 0, 0, 0.55)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 16,
+  },
+  calBackdropDismiss: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+  },
+  calCardWrap: {
+    width: '100%',
+    maxWidth: 360,
   },
 });

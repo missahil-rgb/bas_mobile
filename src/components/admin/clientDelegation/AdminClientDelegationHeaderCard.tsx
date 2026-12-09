@@ -48,14 +48,6 @@ export const AdminClientDelegationHeaderCard: React.FC<
           >
             Client Delegation
           </Text>
-          <Text
-            style={[
-              styles.subTitle,
-              { color: isDark ? '#a3a3a3' : '#64748b' },
-            ]}
-          >
-            Task & Form Management
-          </Text>
         </View>
 
         <View

@@ -26,21 +26,8 @@ export const AdminTallyHeaderCard: React.FC<AdminTallyHeaderCardProps> = ({
         },
       ]}
     >
-      {/* Top Tag & Count Hint matching AdminReferralHeaderCard */}
-      <View style={styles.topRow}>
-        <View
-          style={[
-            styles.tagPill,
-            {
-              backgroundColor: isDark ? 'rgba(99, 102, 241, 0.12)' : '#eef2ff',
-              borderColor: isDark ? 'rgba(99, 102, 241, 0.3)' : '#c7d2fe',
-            },
-          ]}
-        >
-          <Feather name="server" size={11} color="#6366f1" />
-          <Text style={styles.tagText}>TALLY SYNC BRIDGE</Text>
-        </View>
-
+      {/* Count Hint */}
+      <View style={[styles.topRow, { justifyContent: 'flex-end' }]}>
         <View style={styles.hintRow}>
           <Feather name="link" size={12} color={Brand.orange} />
           <Text style={styles.hintText}>

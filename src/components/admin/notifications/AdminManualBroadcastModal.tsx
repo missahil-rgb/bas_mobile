@@ -14,6 +14,7 @@ import {
   Animated,
   KeyboardAvoidingView,
   Share,
+  FlatList,
 } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import * as DocumentPicker from 'expo-document-picker';
@@ -68,6 +69,7 @@ export const AdminManualBroadcastModal: React.FC<
   const [targetId, setTargetId] = useState('');
   const [targetIds, setTargetIds] = useState<string[]>([]);
   const [recipientSearch, setRecipientSearch] = useState('');
+  const [recipientPickerOpen, setRecipientPickerOpen] = useState(false);
 
   const [extractedContacts, setExtractedContacts] = useState<
     ExtractedContact[]
@@ -123,6 +125,7 @@ export const AdminManualBroadcastModal: React.FC<
       setReportDetails(null);
       setProgress(null);
       setAudiencePickerOpen(false);
+      setRecipientPickerOpen(false);
       setWaPickerOpen(false);
     }
   }, [visible]);
@@ -199,9 +202,53 @@ export const AdminManualBroadcastModal: React.FC<
   const filteredRecipients = useMemo(() => {
     const q = recipientSearch.trim().toLowerCase();
     return recipientOptions.filter(
-      (o) => !targetIds.includes(o.value) && (!q || o.label.toLowerCase().includes(q))
+      (o) => !q || o.label.toLowerCase().includes(q)
     );
-  }, [recipientOptions, targetIds, recipientSearch]);
+  }, [recipientOptions, recipientSearch]);
+
+  const toggleRecipientId = (id: string) => {
+    hapticFeedback.selection();
+    setTargetIds((prev) =>
+      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
+    );
+  };
+
+  const handleMediaUpload = async () => {
+    if (!apiUrl || !token || uploading) return;
+    try {
+      const res = await DocumentPicker.getDocumentAsync({
+        multiple: true,
+        copyToCacheDirectory: true,
+      });
+      if (res.canceled || !res.assets?.length) return;
+      setUploading(true);
+      const uploadedItems: TemplateAttachment[] = [];
+      for (const asset of res.assets) {
+        const uploaded = await adminNotificationControlService.uploadFile(
+          apiUrl,
+          token,
+          {
+            uri: asset.uri,
+            name: asset.name,
+            type: asset.mimeType || 'application/octet-stream',
+          }
+        );
+        uploadedItems.push({
+          name: uploaded.name,
+          url: uploaded.url,
+          type: uploaded.type,
+          size: uploaded.size,
+        });
+      }
+      setAttachments((prev) => [...prev, ...uploadedItems]);
+      hapticFeedback.success();
+    } catch (err: any) {
+      hapticFeedback.error();
+      setError(err?.message || 'Media upload failed.');
+    } finally {
+      setUploading(false);
+    }
+  };
 
   const handleBulkFilePick = async () => {
     try {
@@ -504,7 +551,13 @@ export const AdminManualBroadcastModal: React.FC<
       transparent
       animationType="fade"
       statusBarTranslucent
-      onRequestClose={closeWithAnimation}
+      onRequestClose={() => {
+        if (recipientPickerOpen) {
+          setRecipientPickerOpen(false);
+        } else {
+          closeWithAnimation();
+        }
+      }}
     >
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
@@ -822,8 +875,65 @@ export const AdminManualBroadcastModal: React.FC<
                   SELECT RECIPIENTS ({targetIds.length} SELECTED)
                 </Text>
 
+                <TouchableOpacity
+                  style={[
+                    styles.selectTrigger,
+                    {
+                      backgroundColor: isDark ? '#1a1a1a' : '#f8fafc',
+                      borderColor:
+                        targetIds.length > 0
+                          ? Brand.orange
+                          : isDark
+                            ? '#262626'
+                            : '#e2e8f0',
+                    },
+                  ]}
+                  onPress={() => {
+                    hapticFeedback.selection();
+                    setRecipientSearch('');
+                    setRecipientPickerOpen(true);
+                  }}
+                >
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1 }}>
+                    <Feather
+                      name="users"
+                      size={15}
+                      color={targetIds.length > 0 ? Brand.orange : isDark ? '#737373' : '#94a3b8'}
+                    />
+                    <Text
+                      style={[
+                        styles.selectText,
+                        {
+                          color:
+                            targetIds.length > 0
+                              ? isDark
+                                ? '#ffffff'
+                                : '#0f172a'
+                              : isDark
+                                ? '#737373'
+                                : '#94a3b8',
+                        },
+                      ]}
+                      numberOfLines={1}
+                    >
+                      {targetIds.length > 0
+                        ? `${targetIds.length} ${
+                            targetType === 'EMPLOYEE' ? 'Employee(s)' : 'Client(s)'
+                          } Selected`
+                        : `Select ${
+                            targetType === 'EMPLOYEE' ? 'Employees' : 'Clients'
+                          }...`}
+                    </Text>
+                  </View>
+                  <Feather
+                    name="chevron-right"
+                    size={16}
+                    color={isDark ? '#737373' : '#94a3b8'}
+                  />
+                </TouchableOpacity>
+
                 {targetIds.length > 0 ? (
-                  <View style={styles.selectedChipsWrap}>
+                  <View style={[styles.selectedChipsWrap, { marginTop: 8, marginBottom: 0 }]}>
                     {targetIds.map((id) => {
                       const label =
                         recipientOptions.find((o) => o.value === id)?.label ||
@@ -832,9 +942,7 @@ export const AdminManualBroadcastModal: React.FC<
                         <TouchableOpacity
                           key={id}
                           style={styles.selectedChip}
-                          onPress={() =>
-                            setTargetIds((prev) => prev.filter((x) => x !== id))
-                          }
+                          onPress={() => toggleRecipientId(id)}
                         >
                           <Text style={styles.selectedChipText}>{label}</Text>
                           <Feather name="x" size={11} color={Brand.orange} />
@@ -843,61 +951,6 @@ export const AdminManualBroadcastModal: React.FC<
                     })}
                   </View>
                 ) : null}
-
-                <View
-                  style={[
-                    styles.inputBox,
-                    {
-                      backgroundColor: isDark ? '#1a1a1a' : '#f8fafc',
-                      borderColor: isDark ? '#262626' : '#e2e8f0',
-                    },
-                  ]}
-                >
-                  <TextInput
-                    style={[
-                      styles.textInput,
-                      { color: isDark ? '#ffffff' : '#0f172a' },
-                    ]}
-                    placeholder={`Search ${targetType.toLowerCase()} to add...`}
-                    placeholderTextColor={isDark ? '#525252' : '#94a3b8'}
-                    value={recipientSearch}
-                    onChangeText={setRecipientSearch}
-                    onFocus={() => handleFieldFocus('recips')}
-                  />
-                </View>
-
-                <View
-                  style={[
-                    styles.dropdownBox,
-                    {
-                      backgroundColor: isDark ? '#1a1a1a' : '#f8fafc',
-                      borderColor: isDark ? '#262626' : '#e2e8f0',
-                    },
-                  ]}
-                >
-                  <ScrollView style={{ maxHeight: 135 }} nestedScrollEnabled>
-                    {filteredRecipients.slice(0, 25).map((opt) => (
-                      <TouchableOpacity
-                        key={opt.value}
-                        style={styles.dropdownItem}
-                        onPress={() => {
-                          hapticFeedback.selection();
-                          setTargetIds((prev) => [...prev, opt.value]);
-                          setRecipientSearch('');
-                        }}
-                      >
-                        <Text
-                          style={[
-                            styles.dropdownItemText,
-                            { color: isDark ? '#e5e5e5' : '#1e293b' },
-                          ]}
-                        >
-                          + {opt.label}
-                        </Text>
-                      </TouchableOpacity>
-                    ))}
-                  </ScrollView>
-                </View>
               </View>
             ) : targetType === 'BULK_CUSTOM_NUMBERS' ? (
               <View style={{ marginTop: 14 }}>
@@ -1402,6 +1455,89 @@ export const AdminManualBroadcastModal: React.FC<
                 </ScrollView>
               </View>
             ) : null}
+
+            {/* Media Upload Section */}
+            <View style={{ marginTop: 16 }}>
+              <Text
+                style={[
+                  styles.fieldLabel,
+                  { color: isDark ? '#a3a3a3' : '#64748b' },
+                ]}
+              >
+                MEDIA UPLOAD ({attachments.length})
+              </Text>
+              <TouchableOpacity
+                style={[
+                  styles.bulkUploadBtn,
+                  {
+                    backgroundColor: isDark ? '#1a1a1a' : '#f8fafc',
+                    borderColor:
+                      attachments.length > 0
+                        ? Brand.orange
+                        : isDark
+                          ? '#333333'
+                          : '#cbd5e1',
+                  },
+                ]}
+                onPress={handleMediaUpload}
+                disabled={uploading}
+              >
+                {uploading ? (
+                  <ActivityIndicator size="small" color={Brand.orange} />
+                ) : (
+                  <Feather name="upload-cloud" size={16} color={Brand.orange} />
+                )}
+                <Text
+                  style={[
+                    styles.bulkUploadText,
+                    { color: isDark ? '#d4d4d4' : '#475569' },
+                  ]}
+                >
+                  {uploading
+                    ? 'Uploading media...'
+                    : 'Upload Image, Video, or Document'}
+                </Text>
+              </TouchableOpacity>
+
+              {attachments.length > 0 ? (
+                <View style={styles.mediaListWrap}>
+                  {attachments.map((att, idx) => (
+                    <View
+                      key={`${att.url || att.name}_${idx}`}
+                      style={[
+                        styles.mediaItemRow,
+                        {
+                          backgroundColor: isDark ? '#1a1a1a' : '#f8fafc',
+                          borderColor: isDark ? '#262626' : '#e2e8f0',
+                        },
+                      ]}
+                    >
+                      <Feather name="paperclip" size={13} color={Brand.orange} />
+                      <Text
+                        style={[
+                          styles.mediaItemName,
+                          { color: isDark ? '#e5e5e5' : '#1e293b' },
+                        ]}
+                        numberOfLines={1}
+                      >
+                        {att.name || 'Uploaded file'}
+                      </Text>
+                      <TouchableOpacity
+                        onPress={() => {
+                          hapticFeedback.selection();
+                          setAttachments((prev) =>
+                            prev.filter((_, i) => i !== idx)
+                          );
+                        }}
+                        hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                      >
+                        <Feather name="x" size={14} color="#ef4444" />
+                      </TouchableOpacity>
+                    </View>
+                  ))}
+                </View>
+              ) : null}
+            </View>
           </ScrollView>
 
           {/* Pinned Footer */}
@@ -1458,6 +1594,187 @@ export const AdminManualBroadcastModal: React.FC<
               </Text>
             </TouchableOpacity>
           </View>
+
+          {/* Full-Sheet Multi-Select Recipients Picker Overlay */}
+          {recipientPickerOpen ? (
+            <View
+              style={[
+                styles.pickerOverlay,
+                { backgroundColor: isDark ? '#141414' : '#ffffff' },
+              ]}
+            >
+              <View
+                style={[
+                  styles.pickerHeader,
+                  { borderBottomColor: isDark ? '#262626' : '#e2e8f0' },
+                ]}
+              >
+                <TouchableOpacity
+                  onPress={() => setRecipientPickerOpen(false)}
+                  style={[
+                    styles.pickerBackBtn,
+                    { backgroundColor: isDark ? '#1e1e1e' : '#f1f5f9' },
+                  ]}
+                >
+                  <Feather
+                    name="arrow-left"
+                    size={17}
+                    color={isDark ? '#e5e5e5' : '#334155'}
+                  />
+                </TouchableOpacity>
+                <Text
+                  style={[
+                    styles.pickerTitle,
+                    { color: isDark ? '#ffffff' : '#0f172a' },
+                  ]}
+                  numberOfLines={1}
+                >
+                  Select {targetType === 'EMPLOYEE' ? 'Employees' : 'Clients'}
+                </Text>
+                <TouchableOpacity
+                  onPress={() => {
+                    hapticFeedback.selection();
+                    if (
+                      recipientOptions.length > 0 &&
+                      targetIds.length === recipientOptions.length
+                    ) {
+                      setTargetIds([]);
+                    } else {
+                      setTargetIds(recipientOptions.map((o) => o.value));
+                    }
+                  }}
+                >
+                  <Text style={styles.pickerSelectAllText}>
+                    {recipientOptions.length > 0 &&
+                    targetIds.length === recipientOptions.length
+                      ? 'Clear'
+                      : 'Select All'}
+                  </Text>
+                </TouchableOpacity>
+              </View>
+
+              <View style={styles.pickerSearchWrap}>
+                <View
+                  style={[
+                    styles.pickerSearchBox,
+                    {
+                      backgroundColor: isDark ? '#1a1a1a' : '#f8fafc',
+                      borderColor: isDark ? '#262626' : '#e2e8f0',
+                    },
+                  ]}
+                >
+                  <Feather
+                    name="search"
+                    size={15}
+                    color={isDark ? '#737373' : '#94a3b8'}
+                  />
+                  <TextInput
+                    style={[
+                      styles.pickerSearchInput,
+                      { color: isDark ? '#ffffff' : '#0f172a' },
+                    ]}
+                    placeholder={`Search ${
+                      targetType === 'EMPLOYEE' ? 'employees' : 'clients'
+                    }...`}
+                    placeholderTextColor={isDark ? '#737373' : '#94a3b8'}
+                    value={recipientSearch}
+                    onChangeText={setRecipientSearch}
+                    autoCapitalize="none"
+                  />
+                  {recipientSearch ? (
+                    <TouchableOpacity onPress={() => setRecipientSearch('')}>
+                      <Feather
+                        name="x"
+                        size={15}
+                        color={isDark ? '#737373' : '#64748b'}
+                      />
+                    </TouchableOpacity>
+                  ) : null}
+                </View>
+              </View>
+
+              <FlatList
+                data={filteredRecipients}
+                keyExtractor={(item) => item.value}
+                keyboardShouldPersistTaps="handled"
+                contentContainerStyle={{
+                  paddingHorizontal: 16,
+                  paddingBottom: 20,
+                }}
+                renderItem={({ item }) => {
+                  const selected = targetIds.includes(item.value);
+                  return (
+                    <TouchableOpacity
+                      style={[
+                        styles.pickerItem,
+                        {
+                          backgroundColor: selected
+                            ? isDark
+                              ? 'rgba(249,115,22,0.14)'
+                              : '#fff7ed'
+                            : isDark
+                              ? '#1a1a1a'
+                              : '#ffffff',
+                          borderColor: selected
+                            ? Brand.orange
+                            : isDark
+                              ? '#262626'
+                              : '#e2e8f0',
+                        },
+                      ]}
+                      onPress={() => toggleRecipientId(item.value)}
+                    >
+                      <Text
+                        style={[
+                          styles.pickerItemTitle,
+                          {
+                            color: selected
+                              ? Brand.orange
+                              : isDark
+                                ? '#ffffff'
+                                : '#0f172a',
+                          },
+                        ]}
+                        numberOfLines={1}
+                      >
+                        {item.label}
+                      </Text>
+                      <Feather
+                        name={selected ? 'check-square' : 'square'}
+                        size={17}
+                        color={
+                          selected
+                            ? Brand.orange
+                            : isDark
+                              ? '#525252'
+                              : '#94a3b8'
+                        }
+                      />
+                    </TouchableOpacity>
+                  );
+                }}
+              />
+
+              <View
+                style={[
+                  styles.pickerFooter,
+                  {
+                    backgroundColor: isDark ? '#141414' : '#ffffff',
+                    borderTopColor: isDark ? '#262626' : '#e2e8f0',
+                  },
+                ]}
+              >
+                <TouchableOpacity
+                  style={styles.pickerDoneBtn}
+                  onPress={() => setRecipientPickerOpen(false)}
+                >
+                  <Text style={styles.pickerDoneBtnText}>
+                    Done ({targetIds.length} Selected)
+                  </Text>
+                </TouchableOpacity>
+              </View>
+            </View>
+          ) : null}
         </Animated.View>
       </KeyboardAvoidingView>
     </Modal>
@@ -1784,6 +2101,110 @@ const styles = StyleSheet.create({
     borderRadius: 12,
   },
   primaryBtnText: {
+    color: '#ffffff',
+    fontSize: 13,
+    fontWeight: '800',
+  },
+  mediaListWrap: {
+    marginTop: 8,
+    gap: 6,
+  },
+  mediaItemRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 9,
+    borderRadius: 10,
+    borderWidth: 1,
+  },
+  mediaItemName: {
+    flex: 1,
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  pickerOverlay: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    zIndex: 20,
+    flexDirection: 'column',
+  },
+  pickerHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+    borderBottomWidth: 1,
+    gap: 10,
+  },
+  pickerBackBtn: {
+    width: 34,
+    height: 34,
+    borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  pickerTitle: {
+    flex: 1,
+    fontSize: 15,
+    fontWeight: '800',
+    textAlign: 'center',
+  },
+  pickerSelectAllText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: Brand.orange,
+  },
+  pickerSearchWrap: {
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+  },
+  pickerSearchBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingHorizontal: 12,
+    height: 42,
+    borderRadius: 12,
+    borderWidth: 1,
+  },
+  pickerSearchInput: {
+    flex: 1,
+    fontSize: 13,
+    fontWeight: '500',
+  },
+  pickerItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 10,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    borderRadius: 12,
+    borderWidth: 1,
+    marginBottom: 8,
+  },
+  pickerItemTitle: {
+    flex: 1,
+    fontSize: 13,
+    fontWeight: '700',
+  },
+  pickerFooter: {
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    borderTopWidth: 1,
+  },
+  pickerDoneBtn: {
+    backgroundColor: Brand.orange,
+    borderRadius: 12,
+    paddingVertical: 12,
+    alignItems: 'center',
+  },
+  pickerDoneBtnText: {
     color: '#ffffff',
     fontSize: 13,
     fontWeight: '800',

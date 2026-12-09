@@ -29,6 +29,10 @@ export interface AdminGrievanceFilterBarProps {
   };
   selectedCategory: string;
   onSelectCategory: (cat: string) => void;
+  activeFilterCount?: number;
+  onOpenFilters?: () => void;
+  onResetFilters?: () => void;
+  isFiltered?: boolean;
 }
 
 const STATUS_TABS = [
@@ -58,6 +62,10 @@ export const AdminGrievanceFilterBar: React.FC<AdminGrievanceFilterBarProps> = (
   statusCounts,
   selectedCategory,
   onSelectCategory,
+  activeFilterCount = 0,
+  onOpenFilters,
+  onResetFilters,
+  isFiltered,
 }) => {
   const { isDark } = useTheme();
 
@@ -107,6 +115,81 @@ export const AdminGrievanceFilterBar: React.FC<AdminGrievanceFilterBarProps> = (
             </TouchableOpacity>
           )}
         </View>
+
+        {onOpenFilters && (
+          <TouchableOpacity
+            style={[
+              styles.filterBtn,
+              {
+                backgroundColor:
+                  activeFilterCount > 0
+                    ? isDark
+                      ? 'rgba(249, 115, 22, 0.16)'
+                      : '#fff7ed'
+                    : isDark
+                      ? '#141414'
+                      : '#ffffff',
+                borderColor:
+                  activeFilterCount > 0
+                    ? Brand.orange
+                    : isDark
+                      ? '#262626'
+                      : '#e2e8f0',
+              },
+            ]}
+            onPress={() => {
+              hapticFeedback.selection();
+              onOpenFilters();
+            }}
+            activeOpacity={0.75}
+          >
+            <Feather
+              name="sliders"
+              size={15}
+              color={
+                activeFilterCount > 0
+                  ? Brand.orange
+                  : isDark
+                    ? '#a3a3a3'
+                    : '#475569'
+              }
+            />
+            {activeFilterCount > 0 && (
+              <View style={styles.filterBadge}>
+                <Text style={styles.filterBadgeText}>{activeFilterCount}</Text>
+              </View>
+            )}
+          </TouchableOpacity>
+        )}
+
+        {onResetFilters &&
+          Boolean(
+            isFiltered ||
+              activeFilterCount > 0 ||
+              Boolean(searchTerm.trim()) ||
+              selectedStatus !== 'ALL' ||
+              selectedCategory !== 'ALL'
+          ) ? (
+          <TouchableOpacity
+            style={[
+              styles.resetBtn,
+              {
+                backgroundColor: isDark
+                  ? 'rgba(249, 115, 22, 0.16)'
+                  : '#fff7ed',
+                borderColor: Brand.orange,
+              },
+            ]}
+            onPress={() => {
+              hapticFeedback.medium();
+              onResetFilters();
+            }}
+            activeOpacity={0.75}
+            accessibilityLabel="Reset all filters"
+          >
+            <Feather name="rotate-ccw" size={14} color={Brand.orange} />
+          </TouchableOpacity>
+        ) : null}
       </View>
 
       {/* Horizontal Status Chips */}
@@ -129,13 +212,13 @@ export const AdminGrievanceFilterBar: React.FC<AdminGrievanceFilterBarProps> = (
                   backgroundColor: isSelected
                     ? Brand.orange
                     : isDark
-                    ? '#1a1a1a'
-                    : '#ffffff',
+                      ? '#1a1a1a'
+                      : '#ffffff',
                   borderColor: isSelected
                     ? Brand.orange
                     : isDark
-                    ? '#262626'
-                    : '#e2e8f0',
+                      ? '#262626'
+                      : '#e2e8f0',
                 },
               ]}
               onPress={() => {
@@ -151,8 +234,8 @@ export const AdminGrievanceFilterBar: React.FC<AdminGrievanceFilterBarProps> = (
                     color: isSelected
                       ? '#ffffff'
                       : isDark
-                      ? '#a3a3a3'
-                      : '#64748b',
+                        ? '#a3a3a3'
+                        : '#64748b',
                     fontWeight: isSelected ? '700' : '600',
                   },
                 ]}
@@ -167,8 +250,8 @@ export const AdminGrievanceFilterBar: React.FC<AdminGrievanceFilterBarProps> = (
                       backgroundColor: isSelected
                         ? 'rgba(255, 255, 255, 0.25)'
                         : isDark
-                        ? '#262626'
-                        : '#f1f5f9',
+                          ? '#262626'
+                          : '#f1f5f9',
                     },
                   ]}
                 >
@@ -179,8 +262,8 @@ export const AdminGrievanceFilterBar: React.FC<AdminGrievanceFilterBarProps> = (
                         color: isSelected
                           ? '#ffffff'
                           : isDark
-                          ? '#a3a3a3'
-                          : '#64748b',
+                            ? '#a3a3a3'
+                            : '#64748b',
                       },
                     ]}
                   >
@@ -212,13 +295,13 @@ export const AdminGrievanceFilterBar: React.FC<AdminGrievanceFilterBarProps> = (
                       ? 'rgba(99, 102, 241, 0.2)'
                       : '#eef2ff'
                     : isDark
-                    ? '#1a1a1a'
-                    : '#f8fafc',
+                      ? '#1a1a1a'
+                      : '#f8fafc',
                   borderColor: isCatSelected
                     ? '#6366f1'
                     : isDark
-                    ? '#2a2a2a'
-                    : '#e2e8f0',
+                      ? '#2a2a2a'
+                      : '#e2e8f0',
                 },
               ]}
               onPress={() => {
@@ -234,8 +317,8 @@ export const AdminGrievanceFilterBar: React.FC<AdminGrievanceFilterBarProps> = (
                   isCatSelected
                     ? '#6366f1'
                     : isDark
-                    ? '#737373'
-                    : '#94a3b8'
+                      ? '#737373'
+                      : '#94a3b8'
                 }
               />
               <Text
@@ -247,8 +330,8 @@ export const AdminGrievanceFilterBar: React.FC<AdminGrievanceFilterBarProps> = (
                         ? '#ffffff'
                         : '#4f46e5'
                       : isDark
-                      ? '#a3a3a3'
-                      : '#64748b',
+                        ? '#a3a3a3'
+                        : '#64748b',
                     fontWeight: isCatSelected ? '700' : '500',
                   },
                 ]}
@@ -268,16 +351,54 @@ const styles = StyleSheet.create({
     marginBottom: 6,
   },
   searchRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
     paddingHorizontal: 16,
     marginBottom: 8,
   },
   searchBar: {
+    flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     height: 42,
     borderWidth: 1,
     borderRadius: 12,
     paddingHorizontal: 12,
+  },
+  filterBtn: {
+    width: 42,
+    height: 42,
+    borderRadius: 12,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    position: 'relative',
+  },
+  filterBadge: {
+    position: 'absolute',
+    top: -4,
+    right: -4,
+    minWidth: 16,
+    height: 16,
+    borderRadius: 8,
+    backgroundColor: Brand.orange,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 3,
+  },
+  filterBadgeText: {
+    fontSize: 9.5,
+    fontWeight: '800',
+    color: '#ffffff',
+  },
+  resetBtn: {
+    width: 42,
+    height: 42,
+    borderRadius: 12,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   searchIcon: {
     marginRight: 8,

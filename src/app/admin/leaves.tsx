@@ -37,6 +37,7 @@ import {
   AdminLeaveHeaderCard,
   AdminLeaveCard,
   AdminLeaveFilterBar,
+  AdminLeaveFiltersModal,
   AdminLeaveStatusModal,
   AdminLeaveDetailModal,
   AdminLeavePolicyHeaderCard,
@@ -51,14 +52,7 @@ export default function AdminLeavesScreen() {
   const router = useRouter();
   const { onScroll: onTabBarScroll, resetTabBar } = useTabBarScroll();
   const insets = useSafeAreaInsets();
-  const dockBottomInset =
-    Platform.OS === 'web'
-      ? insets.bottom > 0
-        ? insets.bottom + 6
-        : 14
-      : Math.max(insets.bottom, 12);
-  // Keep bottom FAB comfortably above the 66px LiquidGlassTabBar pill
-  const fabBottomOffset = dockBottomInset + 78;
+  const fabBottomOffset = Math.max(insets.bottom + 14, 22);
   const { apiUrl, token, user } = useAuth();
   const { theme, isDark } = useTheme();
 
@@ -89,10 +83,18 @@ export default function AdminLeavesScreen() {
   // Request filter states
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState('ALL');
+  const [employeeFilter, setEmployeeFilter] = useState('');
+  const [startDate, setStartDate] = useState('');
+  const [endDate, setEndDate] = useState('');
+  const [showFiltersModal, setShowFiltersModal] = useState(false);
 
   // Policy filter states
   const [policySearchTerm, setPolicySearchTerm] = useState('');
   const [policyFilter, setPolicyFilter] = useState<'ALL' | 'PAID' | 'UNPAID' | 'ACTIVE'>('ALL');
+  const [policyEmployeeFilter, setPolicyEmployeeFilter] = useState('');
+  const [policyStartDate, setPolicyStartDate] = useState('');
+  const [policyEndDate, setPolicyEndDate] = useState('');
+  const [showPolicyFiltersModal, setShowPolicyFiltersModal] = useState(false);
 
   // Modal states
   const [selectedLeave, setSelectedLeave] = useState<LeaveRequest | null>(null);
@@ -214,8 +216,32 @@ export default function AdminLeavesScreen() {
     return counts;
   }, [leaves]);
 
+  // Unique employees derived from loaded leave requests
+  const employeeOptions = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const l of leaves) {
+      if (!l.employeeId) continue;
+      const fullName = l.employee
+        ? `${l.employee.firstName || ''} ${l.employee.lastName || ''}`.trim()
+        : '';
+      if (!map.has(l.employeeId)) {
+        map.set(l.employeeId, fullName || l.employee?.username || 'Employee');
+      }
+    }
+    return Array.from(map.entries())
+      .map(([id, name]) => ({ id, name }))
+      .sort((a, b) => a.name.localeCompare(b.name));
+  }, [leaves]);
+
   // Filtered leaves list
   const filteredLeaves = useMemo(() => {
+    const toYMD = (raw?: string) => {
+      if (!raw) return '';
+      const dt = new Date(raw);
+      if (isNaN(dt.getTime())) return '';
+      return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
+    };
+
     return leaves.filter((item) => {
       const q = searchTerm.toLowerCase().trim();
 
@@ -239,12 +265,37 @@ export default function AdminLeavesScreen() {
         statusFilter === 'ALL' ||
         (item.status || '').toUpperCase() === statusFilter;
 
-      return matchesSearch && matchesStatus;
+      const matchesEmployee =
+        !employeeFilter || item.employeeId === employeeFilter;
+
+      let matchesDate = true;
+      if (startDate || endDate) {
+        const leaveStart = toYMD(item.startDate || item.createdAt);
+        const leaveEnd = toYMD(item.endDate || item.startDate || item.createdAt);
+        if (!leaveStart) {
+          matchesDate = false;
+        } else {
+          if (startDate && leaveEnd < startDate) matchesDate = false;
+          if (endDate && leaveStart > endDate) matchesDate = false;
+        }
+      }
+
+      return matchesSearch && matchesStatus && matchesEmployee && matchesDate;
     });
-  }, [leaves, searchTerm, statusFilter]);
+  }, [leaves, searchTerm, statusFilter, employeeFilter, startDate, endDate]);
+
+  const activeFilterCount =
+    (employeeFilter ? 1 : 0) + (startDate || endDate ? 1 : 0);
 
   // Filtered policies list
   const filteredPolicies = useMemo(() => {
+    const toYMD = (raw?: string) => {
+      if (!raw) return '';
+      const dt = new Date(raw);
+      if (isNaN(dt.getTime())) return '';
+      return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
+    };
+
     return leaveTypes.filter((type) => {
       const q = policySearchTerm.toLowerCase().trim();
       const matchesSearch =
@@ -259,18 +310,54 @@ export default function AdminLeavesScreen() {
         (policyFilter === 'UNPAID' && !type.isPaid) ||
         (policyFilter === 'ACTIVE' && type.isActive);
 
-      return matchesSearch && matchesFilter;
+      const matchesEmployee =
+        !policyEmployeeFilter ||
+        balances.some(
+          (b) => b.employeeId === policyEmployeeFilter && b.leaveTypeId === type.id
+        );
+
+      let matchesDate = true;
+      if (policyStartDate || policyEndDate) {
+        const rawDate = (type as any).createdAt || (type as any).updatedAt;
+        const itemDate = toYMD(rawDate);
+        if (!itemDate) {
+          matchesDate = false;
+        } else {
+          if (policyStartDate && itemDate < policyStartDate) matchesDate = false;
+          if (policyEndDate && itemDate > policyEndDate) matchesDate = false;
+        }
+      }
+
+      return matchesSearch && matchesFilter && matchesEmployee && matchesDate;
     });
-  }, [leaveTypes, policySearchTerm, policyFilter]);
+  }, [
+    leaveTypes,
+    balances,
+    policySearchTerm,
+    policyFilter,
+    policyEmployeeFilter,
+    policyStartDate,
+    policyEndDate,
+  ]);
+
+  const activePolicyFilterCount =
+    (policyEmployeeFilter ? 1 : 0) +
+    (policyStartDate || policyEndDate ? 1 : 0);
 
   const handleResetFilters = () => {
     setSearchTerm('');
     setStatusFilter('ALL');
+    setEmployeeFilter('');
+    setStartDate('');
+    setEndDate('');
   };
 
   const handleResetPolicyFilters = () => {
     setPolicySearchTerm('');
     setPolicyFilter('ALL');
+    setPolicyEmployeeFilter('');
+    setPolicyStartDate('');
+    setPolicyEndDate('');
   };
 
   const handleBack = useCallback(() => {
@@ -429,7 +516,7 @@ export default function AdminLeavesScreen() {
             { color: isDark ? '#ffffff' : '#0f172a' },
           ]}
         >
-          {searchTerm || statusFilter !== 'ALL'
+          {searchTerm || statusFilter !== 'ALL' || employeeFilter || startDate || endDate
             ? 'No Leave Requests Found'
             : 'No Leave Requests Yet'}
         </Text>
@@ -440,12 +527,12 @@ export default function AdminLeavesScreen() {
             { color: isDark ? '#8c8c8c' : '#64748b' },
           ]}
         >
-          {searchTerm || statusFilter !== 'ALL'
-            ? 'No leave requests match your search query or status filter.'
+          {searchTerm || statusFilter !== 'ALL' || employeeFilter || startDate || endDate
+            ? 'No leave requests match your search query or filter criteria.'
             : 'Staff leave submissions and day-off requests will appear here.'}
         </Text>
 
-        {searchTerm || statusFilter !== 'ALL' ? (
+        {searchTerm || statusFilter !== 'ALL' || employeeFilter || startDate || endDate ? (
           <TouchableOpacity
             style={styles.emptyActionBtn}
             onPress={handleResetFilters}
@@ -827,6 +914,14 @@ export default function AdminLeavesScreen() {
                     selectedStatus={statusFilter}
                     onSelectStatus={setStatusFilter}
                     statusCounts={statusCounts}
+                    activeFilterCount={activeFilterCount}
+                    onOpenFilters={() => setShowFiltersModal(true)}
+                    onResetFilters={handleResetFilters}
+                    isFiltered={
+                      Boolean(searchTerm.trim()) ||
+                      statusFilter !== 'ALL' ||
+                      activeFilterCount > 0
+                    }
                     onInteractionStart={() => setOuterScrollEnabled(false)}
                     onInteractionEnd={() => setOuterScrollEnabled(true)}
                   />
@@ -873,44 +968,122 @@ export default function AdminLeavesScreen() {
 
                   {/* Policy Search & Filter Bar */}
                   <View style={styles.policyFilterContainer}>
-                    <View
-                      style={[
-                        styles.policySearchWrapper,
-                        {
-                          backgroundColor: isDark ? '#141414' : '#ffffff',
-                          borderColor: isDark ? '#262626' : '#e2e8f0',
-                        },
-                      ]}
-                    >
-                      <Feather
-                        name="search"
-                        size={14}
-                        color={isDark ? '#737373' : '#94a3b8'}
-                        style={{ marginRight: 8 }}
-                      />
-                      <TextInput
+                    <View style={styles.policySearchRow}>
+                      <View
                         style={[
-                          styles.policySearchInput,
-                          { color: isDark ? '#ffffff' : '#0f172a' },
+                          styles.policySearchWrapper,
+                          {
+                            backgroundColor: isDark ? '#141414' : '#ffffff',
+                            borderColor: isDark ? '#262626' : '#e2e8f0',
+                          },
                         ]}
-                        placeholder="Search policy name or code..."
-                        placeholderTextColor={isDark ? '#666666' : '#94a3b8'}
-                        value={policySearchTerm}
-                        onChangeText={setPolicySearchTerm}
-                        returnKeyType="search"
-                      />
-                      {policySearchTerm.length > 0 && (
+                      >
+                        <Feather
+                          name="search"
+                          size={14}
+                          color={isDark ? '#737373' : '#94a3b8'}
+                          style={{ marginRight: 8 }}
+                        />
+                        <TextInput
+                          style={[
+                            styles.policySearchInput,
+                            { color: isDark ? '#ffffff' : '#0f172a' },
+                          ]}
+                          placeholder="Search policy name or code..."
+                          placeholderTextColor={isDark ? '#666666' : '#94a3b8'}
+                          value={policySearchTerm}
+                          onChangeText={setPolicySearchTerm}
+                          returnKeyType="search"
+                        />
+                        {policySearchTerm.length > 0 && (
+                          <TouchableOpacity
+                            onPress={() => setPolicySearchTerm('')}
+                            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                          >
+                            <Feather
+                              name="x"
+                              size={14}
+                              color={isDark ? '#a3a3a3' : '#64748b'}
+                            />
+                          </TouchableOpacity>
+                        )}
+                      </View>
+
+                      <TouchableOpacity
+                        style={[
+                          styles.policyFilterBtn,
+                          {
+                            backgroundColor:
+                              activePolicyFilterCount > 0
+                                ? isDark
+                                  ? 'rgba(249, 115, 22, 0.16)'
+                                  : '#fff7ed'
+                                : isDark
+                                ? '#141414'
+                                : '#ffffff',
+                            borderColor:
+                              activePolicyFilterCount > 0
+                                ? Brand.orange
+                                : isDark
+                                ? '#262626'
+                                : '#e2e8f0',
+                          },
+                        ]}
+                        onPress={() => {
+                          hapticFeedback.selection();
+                          setShowPolicyFiltersModal(true);
+                        }}
+                        activeOpacity={0.78}
+                      >
+                        <Feather
+                          name="sliders"
+                          size={15}
+                          color={
+                            activePolicyFilterCount > 0
+                              ? Brand.orange
+                              : isDark
+                              ? '#d4d4d4'
+                              : '#475569'
+                          }
+                        />
+                        {activePolicyFilterCount > 0 && (
+                          <View style={styles.policyFilterBadge}>
+                            <Text style={styles.policyFilterBadgeText}>
+                              {activePolicyFilterCount}
+                            </Text>
+                          </View>
+                        )}
+                      </TouchableOpacity>
+
+                      {Boolean(
+                        policySearchTerm.trim() ||
+                          policyFilter !== 'ALL' ||
+                          activePolicyFilterCount > 0
+                      ) ? (
                         <TouchableOpacity
-                          onPress={() => setPolicySearchTerm('')}
-                          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                          style={[
+                            styles.policyResetBtn,
+                            {
+                              backgroundColor: isDark
+                                ? 'rgba(249, 115, 22, 0.16)'
+                                : '#fff7ed',
+                              borderColor: Brand.orange,
+                            },
+                          ]}
+                          onPress={() => {
+                            hapticFeedback.medium();
+                            handleResetPolicyFilters();
+                          }}
+                          activeOpacity={0.75}
+                          accessibilityLabel="Reset policy filters"
                         >
                           <Feather
-                            name="x"
+                            name="rotate-ccw"
                             size={14}
-                            color={isDark ? '#a3a3a3' : '#64748b'}
+                            color={Brand.orange}
                           />
                         </TouchableOpacity>
-                      )}
+                      ) : null}
                     </View>
 
                     <View
@@ -1115,6 +1288,42 @@ export default function AdminLeavesScreen() {
         onClose={() => setShowPolicyModal(false)}
         onSave={handleSavePolicy}
       />
+
+      {/* Advanced Filters Modal (All Employee + Date Range) */}
+      <AdminLeaveFiltersModal
+        visible={showFiltersModal}
+        onClose={() => setShowFiltersModal(false)}
+        employeeFilter={employeeFilter}
+        setEmployeeFilter={setEmployeeFilter}
+        employees={employeeOptions}
+        startDate={startDate}
+        setStartDate={setStartDate}
+        endDate={endDate}
+        setEndDate={setEndDate}
+        onResetAll={() => {
+          setEmployeeFilter('');
+          setStartDate('');
+          setEndDate('');
+        }}
+      />
+
+      {/* Policy Advanced Filters Modal (Select Employee + Date Range) */}
+      <AdminLeaveFiltersModal
+        visible={showPolicyFiltersModal}
+        onClose={() => setShowPolicyFiltersModal(false)}
+        employeeFilter={policyEmployeeFilter}
+        setEmployeeFilter={setPolicyEmployeeFilter}
+        employees={employeeOptions}
+        startDate={policyStartDate}
+        setStartDate={setPolicyStartDate}
+        endDate={policyEndDate}
+        setEndDate={setPolicyEndDate}
+        onResetAll={() => {
+          setPolicyEmployeeFilter('');
+          setPolicyStartDate('');
+          setPolicyEndDate('');
+        }}
+      />
     </SafeAreaView>
   );
 }
@@ -1217,14 +1426,54 @@ const styles = StyleSheet.create({
     marginHorizontal: 16,
     marginBottom: 6,
   },
+  policySearchRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginBottom: 8,
+  },
   policySearchWrapper: {
+    flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     height: 40,
     borderRadius: 10,
     borderWidth: 1,
     paddingHorizontal: 12,
-    marginBottom: 8,
+  },
+  policyFilterBtn: {
+    width: 40,
+    height: 40,
+    borderRadius: 10,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    position: 'relative',
+  },
+  policyFilterBadge: {
+    position: 'absolute',
+    top: -4,
+    right: -4,
+    minWidth: 16,
+    height: 16,
+    borderRadius: 8,
+    backgroundColor: Brand.orange,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 3,
+  },
+  policyFilterBadgeText: {
+    fontSize: 9.5,
+    fontWeight: '800',
+    color: '#ffffff',
+  },
+  policyResetBtn: {
+    width: 40,
+    height: 40,
+    borderRadius: 10,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   policySearchInput: {
     flex: 1,

@@ -14,10 +14,12 @@ import {
   ActivityIndicator,
   Alert,
   Animated,
+  FlatList,
 } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { useTheme } from '../../../hooks/useTheme';
 import { Brand } from '../../../constants/theme';
+import { Calendar } from '../../common/Calendar';
 import { useBottomSheetDismiss } from '../../../hooks/useBottomSheetDismiss';
 import { useKeyboardOffset } from '../../../hooks/useKeyboardOffset';
 import { hapticFeedback } from '../../../utils/haptics';
@@ -86,6 +88,7 @@ export const AdminParcelFormModal: React.FC<AdminParcelFormModalProps> = ({
   const [courierSearch, setCourierSearch] = useState('');
   const [showStaffPicker, setShowStaffPicker] = useState(false);
   const [staffSearch, setStaffSearch] = useState('');
+  const [showDateCalendar, setShowDateCalendar] = useState(false);
   const [saving, setSaving] = useState(false);
 
   const {
@@ -109,6 +112,7 @@ export const AdminParcelFormModal: React.FC<AdminParcelFormModalProps> = ({
     if (!visible) return;
     setShowCourierPicker(false);
     setShowStaffPicker(false);
+    setShowDateCalendar(false);
     setCourierSearch('');
     setStaffSearch('');
 
@@ -312,7 +316,13 @@ export const AdminParcelFormModal: React.FC<AdminParcelFormModalProps> = ({
       visible={visible}
       transparent
       animationType="fade"
-      onRequestClose={closeWithAnimation}
+      onRequestClose={() => {
+        if (showStaffPicker) {
+          setShowStaffPicker(false);
+        } else {
+          closeWithAnimation();
+        }
+      }}
     >
       <KeyboardAvoidingView
         style={styles.overlay}
@@ -651,12 +661,13 @@ export const AdminParcelFormModal: React.FC<AdminParcelFormModalProps> = ({
                       styles.selectTrigger,
                       {
                         backgroundColor: inputBg,
-                        borderColor: showStaffPicker ? Brand.orange : inputBorder,
+                        borderColor: selectedStaffId ? Brand.orange : inputBorder,
                       },
                     ]}
                     onPress={() => {
                       hapticFeedback.selection();
-                      setShowStaffPicker((v) => !v);
+                      setStaffSearch('');
+                      setShowStaffPicker(true);
                       setShowCourierPicker(false);
                     }}
                     activeOpacity={0.8}
@@ -679,98 +690,11 @@ export const AdminParcelFormModal: React.FC<AdminParcelFormModalProps> = ({
                       </Text>
                     </View>
                     <Feather
-                      name={showStaffPicker ? 'chevron-up' : 'chevron-down'}
+                      name="chevron-right"
                       size={16}
                       color={labelColor}
                     />
                   </TouchableOpacity>
-
-                  {showStaffPicker && (
-                    <View
-                      style={[
-                        styles.dropdownBox,
-                        { backgroundColor: inputBg, borderColor: inputBorder },
-                      ]}
-                    >
-                      <TextInput
-                        style={[
-                          styles.dropdownSearch,
-                          {
-                            color: textColor,
-                            borderBottomColor: inputBorder,
-                          },
-                        ]}
-                        placeholder="Search staff..."
-                        placeholderTextColor={isDark ? '#666666' : '#94a3b8'}
-                        value={staffSearch}
-                        onChangeText={setStaffSearch}
-                        onFocus={() => handleFieldFocus('staffPicker')}
-                      />
-                      <ScrollView
-                        nestedScrollEnabled={true}
-                        style={styles.dropdownScroll}
-                        keyboardShouldPersistTaps="handled"
-                      >
-                        {filteredStaff.length === 0 ? (
-                          <Text
-                            style={[styles.emptyDropText, { color: labelColor }]}
-                          >
-                            No staff found.
-                          </Text>
-                        ) : (
-                          filteredStaff.map((emp) => {
-                            const fullName = `${emp.firstName || ''} ${emp.lastName || ''}`.trim();
-                            const active = selectedStaffId === emp.id;
-                            return (
-                              <TouchableOpacity
-                                key={emp.id}
-                                style={[
-                                  styles.dropdownItem,
-                                  { borderBottomColor: inputBorder },
-                                  active && {
-                                    backgroundColor: isDark
-                                      ? 'rgba(249, 115, 22, 0.14)'
-                                      : '#fff7ed',
-                                  },
-                                ]}
-                                onPress={() => {
-                                  hapticFeedback.selection();
-                                  setReceiverId(emp.id);
-                                  setReceiverName(fullName);
-                                  setShowStaffPicker(false);
-                                  setStaffSearch('');
-                                }}
-                              >
-                                <View style={{ flex: 1 }}>
-                                  <Text
-                                    style={[
-                                      styles.dropdownItemText,
-                                      { color: active ? Brand.orange : textColor },
-                                    ]}
-                                  >
-                                    {fullName}
-                                  </Text>
-                                  {emp.designation ? (
-                                    <Text
-                                      style={[
-                                        styles.dropdownSubText,
-                                        { color: labelColor },
-                                      ]}
-                                    >
-                                      {emp.designation}
-                                    </Text>
-                                  ) : null}
-                                </View>
-                                {active && (
-                                  <Feather name="check" size={14} color={Brand.orange} />
-                                )}
-                              </TouchableOpacity>
-                            );
-                          })
-                        )}
-                      </ScrollView>
-                    </View>
-                  )}
                 </View>
               </>
             ) : (
@@ -787,12 +711,13 @@ export const AdminParcelFormModal: React.FC<AdminParcelFormModalProps> = ({
                       styles.selectTrigger,
                       {
                         backgroundColor: inputBg,
-                        borderColor: showStaffPicker ? Brand.orange : inputBorder,
+                        borderColor: selectedStaffId ? Brand.orange : inputBorder,
                       },
                     ]}
                     onPress={() => {
                       hapticFeedback.selection();
-                      setShowStaffPicker((v) => !v);
+                      setStaffSearch('');
+                      setShowStaffPicker(true);
                       setShowCourierPicker(false);
                     }}
                     activeOpacity={0.8}
@@ -815,98 +740,11 @@ export const AdminParcelFormModal: React.FC<AdminParcelFormModalProps> = ({
                       </Text>
                     </View>
                     <Feather
-                      name={showStaffPicker ? 'chevron-up' : 'chevron-down'}
+                      name="chevron-right"
                       size={16}
                       color={labelColor}
                     />
                   </TouchableOpacity>
-
-                  {showStaffPicker && (
-                    <View
-                      style={[
-                        styles.dropdownBox,
-                        { backgroundColor: inputBg, borderColor: inputBorder },
-                      ]}
-                    >
-                      <TextInput
-                        style={[
-                          styles.dropdownSearch,
-                          {
-                            color: textColor,
-                            borderBottomColor: inputBorder,
-                          },
-                        ]}
-                        placeholder="Search staff..."
-                        placeholderTextColor={isDark ? '#666666' : '#94a3b8'}
-                        value={staffSearch}
-                        onChangeText={setStaffSearch}
-                        onFocus={() => handleFieldFocus('staffPicker')}
-                      />
-                      <ScrollView
-                        nestedScrollEnabled={true}
-                        style={styles.dropdownScroll}
-                        keyboardShouldPersistTaps="handled"
-                      >
-                        {filteredStaff.length === 0 ? (
-                          <Text
-                            style={[styles.emptyDropText, { color: labelColor }]}
-                          >
-                            No staff found.
-                          </Text>
-                        ) : (
-                          filteredStaff.map((emp) => {
-                            const fullName = `${emp.firstName || ''} ${emp.lastName || ''}`.trim();
-                            const active = selectedStaffId === emp.id;
-                            return (
-                              <TouchableOpacity
-                                key={emp.id}
-                                style={[
-                                  styles.dropdownItem,
-                                  { borderBottomColor: inputBorder },
-                                  active && {
-                                    backgroundColor: isDark
-                                      ? 'rgba(249, 115, 22, 0.14)'
-                                      : '#fff7ed',
-                                  },
-                                ]}
-                                onPress={() => {
-                                  hapticFeedback.selection();
-                                  setSenderId(emp.id);
-                                  setSenderName(fullName);
-                                  setShowStaffPicker(false);
-                                  setStaffSearch('');
-                                }}
-                              >
-                                <View style={{ flex: 1 }}>
-                                  <Text
-                                    style={[
-                                      styles.dropdownItemText,
-                                      { color: active ? Brand.orange : textColor },
-                                    ]}
-                                  >
-                                    {fullName}
-                                  </Text>
-                                  {emp.designation ? (
-                                    <Text
-                                      style={[
-                                        styles.dropdownSubText,
-                                        { color: labelColor },
-                                      ]}
-                                    >
-                                      {emp.designation}
-                                    </Text>
-                                  ) : null}
-                                </View>
-                                {active && (
-                                  <Feather name="check" size={14} color={Brand.orange} />
-                                )}
-                              </TouchableOpacity>
-                            );
-                          })
-                        )}
-                      </ScrollView>
-                    </View>
-                  )}
                 </View>
 
                 <View
@@ -1061,29 +899,57 @@ export const AdminParcelFormModal: React.FC<AdminParcelFormModalProps> = ({
                   <Text style={styles.nowPillText}>Use Current Time</Text>
                 </TouchableOpacity>
               </View>
-              <View style={styles.twoColRow}>
-                <View
-                  style={[
-                    styles.iconInputWrap,
-                    styles.halfCol,
-                    { backgroundColor: inputBg, borderColor: inputBorder },
-                  ]}
-                >
-                  <Feather name="calendar" size={13} color={labelColor} />
-                  <TextInput
-                    style={[styles.innerInput, { color: textColor }]}
-                    placeholder="YYYY-MM-DD"
-                    placeholderTextColor={isDark ? '#666666' : '#94a3b8'}
-                    value={dateStr}
-                    onChangeText={setDateStr}
-                    onFocus={() => {
-                      handleFieldFocus('datetime');
-                      setTimeout(() => {
-                        scrollViewRef.current?.scrollToEnd({ animated: true });
-                      }, 120);
+              {showDateCalendar ? (
+                <View style={{ marginBottom: 10 }}>
+                  <Calendar
+                    selectedDate={dateStr || toDateInput()}
+                    onSelectDate={(ymd) => {
+                      hapticFeedback.selection();
+                      setDateStr(ymd);
+                      setShowDateCalendar(false);
                     }}
                   />
                 </View>
+              ) : null}
+              <View style={styles.twoColRow}>
+                <TouchableOpacity
+                  style={[
+                    styles.iconInputWrap,
+                    styles.halfCol,
+                    {
+                      backgroundColor: inputBg,
+                      borderColor: showDateCalendar ? Brand.orange : inputBorder,
+                    },
+                  ]}
+                  onPress={() => {
+                    hapticFeedback.selection();
+                    setShowDateCalendar((prev) => !prev);
+                  }}
+                  activeOpacity={0.8}
+                >
+                  <Feather name="calendar" size={14} color={Brand.orange} />
+                  <Text
+                    style={[
+                      styles.innerInput,
+                      {
+                        color: dateStr
+                          ? textColor
+                          : isDark
+                            ? '#666666'
+                            : '#94a3b8',
+                        paddingVertical: 11,
+                      },
+                    ]}
+                    numberOfLines={1}
+                  >
+                    {dateStr || 'Select date'}
+                  </Text>
+                  <Feather
+                    name={showDateCalendar ? 'chevron-down' : 'chevron-up'}
+                    size={14}
+                    color={labelColor}
+                  />
+                </TouchableOpacity>
 
                 <View
                   style={[
@@ -1147,6 +1013,133 @@ export const AdminParcelFormModal: React.FC<AdminParcelFormModalProps> = ({
               </TouchableOpacity>
             </View>
           </ScrollView>
+
+          {/* Full-Sheet Staff List Overlay (Receiver / Sender) */}
+          {showStaffPicker ? (
+            <View
+              style={[
+                styles.pickerOverlay,
+                { backgroundColor: isDark ? '#141414' : '#ffffff' },
+              ]}
+            >
+              <View
+                style={[
+                  styles.pickerHeader,
+                  { borderBottomColor: inputBorder },
+                ]}
+              >
+                <TouchableOpacity
+                  onPress={() => setShowStaffPicker(false)}
+                  style={[
+                    styles.pickerBackBtn,
+                    { backgroundColor: isDark ? '#1e1e1e' : '#f1f5f9' },
+                  ]}
+                >
+                  <Feather name="arrow-left" size={17} color={textColor} />
+                </TouchableOpacity>
+                <Text style={[styles.pickerTitle, { color: textColor }]}>
+                  {flow === 'OUTWARD'
+                    ? 'Select Sender (Staff)'
+                    : 'Select Receiver (Staff)'}
+                </Text>
+                <View style={{ width: 34 }} />
+              </View>
+
+              <View style={styles.pickerSearchWrap}>
+                <View
+                  style={[
+                    styles.pickerSearchBox,
+                    { backgroundColor: inputBg, borderColor: inputBorder },
+                  ]}
+                >
+                  <Feather name="search" size={15} color={labelColor} />
+                  <TextInput
+                    style={[styles.pickerSearchInput, { color: textColor }]}
+                    placeholder="Search staff..."
+                    placeholderTextColor={isDark ? '#666666' : '#94a3b8'}
+                    value={staffSearch}
+                    onChangeText={setStaffSearch}
+                    autoCapitalize="none"
+                  />
+                  {staffSearch ? (
+                    <TouchableOpacity onPress={() => setStaffSearch('')}>
+                      <Feather name="x" size={15} color={labelColor} />
+                    </TouchableOpacity>
+                  ) : null}
+                </View>
+              </View>
+
+              <FlatList
+                data={filteredStaff}
+                keyExtractor={(item) => item.id}
+                keyboardShouldPersistTaps="handled"
+                contentContainerStyle={{
+                  paddingHorizontal: 16,
+                  paddingBottom: 24,
+                }}
+                renderItem={({ item: emp }) => {
+                  const fullName = `${emp.firstName || ''} ${emp.lastName || ''}`.trim();
+                  const active = selectedStaffId === emp.id;
+                  return (
+                    <TouchableOpacity
+                      style={[
+                        styles.pickerItem,
+                        {
+                          backgroundColor: active
+                            ? isDark
+                              ? 'rgba(249,115,22,0.14)'
+                              : '#fff7ed'
+                            : inputBg,
+                          borderColor: active ? Brand.orange : inputBorder,
+                        },
+                      ]}
+                      onPress={() => {
+                        hapticFeedback.selection();
+                        if (flow === 'OUTWARD') {
+                          setSenderId(emp.id);
+                          setSenderName(fullName);
+                        } else {
+                          setReceiverId(emp.id);
+                          setReceiverName(fullName);
+                        }
+                        setShowStaffPicker(false);
+                        setStaffSearch('');
+                      }}
+                    >
+                      <View style={{ flex: 1 }}>
+                        <Text
+                          style={[
+                            styles.pickerItemText,
+                            { color: active ? Brand.orange : textColor },
+                          ]}
+                        >
+                          {fullName}
+                        </Text>
+                        {emp.designation ? (
+                          <Text
+                            style={[
+                              styles.pickerItemSub,
+                              { color: labelColor },
+                            ]}
+                          >
+                            {emp.designation}
+                          </Text>
+                        ) : null}
+                      </View>
+                      {active ? (
+                        <Feather name="check" size={16} color={Brand.orange} />
+                      ) : null}
+                    </TouchableOpacity>
+                  );
+                }}
+                ListEmptyComponent={
+                  <Text style={[styles.emptyDropText, { color: labelColor }]}>
+                    No staff found.
+                  </Text>
+                }
+              />
+            </View>
+          ) : null}
         </Animated.View>
       </KeyboardAvoidingView>
     </Modal>
@@ -1403,6 +1396,74 @@ const styles = StyleSheet.create({
     color: '#ffffff',
     fontSize: 13.5,
     fontWeight: '800',
+  },
+  pickerOverlay: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    zIndex: 20,
+    flexDirection: 'column',
+  },
+  pickerHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+    borderBottomWidth: 1,
+    gap: 10,
+  },
+  pickerBackBtn: {
+    width: 34,
+    height: 34,
+    borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  pickerTitle: {
+    flex: 1,
+    fontSize: 15,
+    fontWeight: '800',
+    textAlign: 'center',
+  },
+  pickerSearchWrap: {
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+  },
+  pickerSearchBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingHorizontal: 12,
+    height: 42,
+    borderRadius: 12,
+    borderWidth: 1,
+  },
+  pickerSearchInput: {
+    flex: 1,
+    fontSize: 13,
+    fontWeight: '500',
+  },
+  pickerItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 10,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    borderRadius: 12,
+    borderWidth: 1,
+    marginBottom: 8,
+  },
+  pickerItemText: {
+    fontSize: 13,
+    fontWeight: '700',
+  },
+  pickerItemSub: {
+    fontSize: 11,
+    marginTop: 2,
   },
 });
 

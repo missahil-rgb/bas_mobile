@@ -2,9 +2,7 @@
 
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
-import { Feather, FontAwesome5 } from '@expo/vector-icons';
 import { useTheme } from '../../../hooks/useTheme';
-import { Brand } from '../../../constants/theme';
 
 export interface AdminLeavePolicyHeaderCardProps {
   totalCount: number;
@@ -31,29 +29,6 @@ export const AdminLeavePolicyHeaderCard: React.FC<AdminLeavePolicyHeaderCardProp
         },
       ]}
     >
-      {/* Top Tag & Hint */}
-      <View style={styles.topRow}>
-        <View
-          style={[
-            styles.tagPill,
-            {
-              backgroundColor: isDark ? 'rgba(16, 185, 129, 0.12)' : '#ecfdf5',
-              borderColor: isDark ? 'rgba(16, 185, 129, 0.3)' : '#a7f3d0',
-            },
-          ]}
-        >
-          <Feather name="layers" size={11} color="#10b981" />
-          <Text style={styles.tagText}>LEAVE POLICIES</Text>
-        </View>
-
-        <View style={styles.rewardHint}>
-          <FontAwesome5 name="check-circle" size={11} color={Brand.orange} />
-          <Text style={styles.rewardHintText}>
-            {activeCount} Active Rules
-          </Text>
-        </View>
-      </View>
-
       {/* Main Title */}
       <Text
         style={[
@@ -138,37 +113,6 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.05,
     shadowRadius: 6,
     elevation: 2,
-  },
-  topRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: 8,
-  },
-  tagPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 6,
-    borderWidth: 1,
-  },
-  tagText: {
-    fontSize: 9.5,
-    fontWeight: '800',
-    color: '#10b981',
-    letterSpacing: 0.6,
-    marginLeft: 5,
-  },
-  rewardHint: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  rewardHintText: {
-    fontSize: 10.5,
-    fontWeight: '700',
-    color: Brand.orange,
-    marginLeft: 5,
   },
   mainTitle: {
     fontSize: 17,

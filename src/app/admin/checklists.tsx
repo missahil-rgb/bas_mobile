@@ -753,23 +753,7 @@ export default function AdminChecklistsScreen() {
           </Text>
         </View>
 
-        <TouchableOpacity
-          style={[
-            styles.navRightBtn,
-            { backgroundColor: isDark ? '#1a1a1a' : '#f1f5f9' },
-          ]}
-          onPress={() => {
-            hapticFeedback.selection();
-            loadData({ refresh: true });
-          }}
-          hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-        >
-          <Feather
-            name="refresh-cw"
-            size={16}
-            color={isDark ? '#d4d4d4' : '#475569'}
-          />
-        </TouchableOpacity>
+        <View style={styles.navRightBtn} />
       </View>
 
       {/* Main Body */}
@@ -820,6 +804,8 @@ export default function AdminChecklistsScreen() {
                 canEditGroup={canEditGroup}
                 activeAdvancedCount={activeAdvancedCount}
                 onOpenAdvancedFilters={() => setFiltersOpen(true)}
+                isFiltered={isFiltered}
+                onResetFilters={handleResetFilters}
                 historyStatusFilter={historyStatusFilter}
                 onHistoryStatusChange={setHistoryStatusFilter}
                 masterCountsByGroup={masterCountsByGroup}
@@ -1095,8 +1081,11 @@ const styles = StyleSheet.create({
   },
   floatingActionContainer: {
     position: 'absolute',
-    right: 16,
+    left: 0,
+    right: 0,
     bottom: 24,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   floatingActionBtn: {
     flexDirection: 'row',

@@ -1,6 +1,6 @@
 // Breadcrumb: bas_mobile/src/components/admin/parcel/AdminParcelFiltersModal.tsx
 
-import React from 'react';
+import React, { useState } from 'react';
 import {
   Modal,
   View,
@@ -8,7 +8,6 @@ import {
   StyleSheet,
   TouchableOpacity,
   ScrollView,
-  TextInput,
   Platform,
   KeyboardAvoidingView,
   Animated,
@@ -19,6 +18,7 @@ import { Brand } from '../../../constants/theme';
 import { useBottomSheetDismiss } from '../../../hooks/useBottomSheetDismiss';
 import { useKeyboardOffset } from '../../../hooks/useKeyboardOffset';
 import { hapticFeedback } from '../../../utils/haptics';
+import { DateRangeCalendar, DateRange } from '../../common/DateRangeCalendar';
 import { COURIER_FILTER_OPTIONS } from './adminParcelService';
 
 export interface AdminParcelFiltersModalProps {
@@ -47,6 +47,7 @@ export const AdminParcelFiltersModal: React.FC<
   onResetAll,
 }) => {
   const { isDark } = useTheme();
+  const [calendarOpen, setCalendarOpen] = useState(false);
 
   const {
     translateY,
@@ -62,7 +63,6 @@ export const AdminParcelFiltersModal: React.FC<
     scrollViewRef,
     handleContainerLayout,
     registerFieldY,
-    handleFieldFocus,
   } = useKeyboardOffset(visible);
 
   const applyDatePreset = (daysBack: number | null) => {
@@ -262,51 +262,80 @@ export const AdminParcelFiltersModal: React.FC<
               </View>
             </View>
 
-            {/* Custom From / To Dates */}
+            {/* Date Range Filter */}
             <View
               style={styles.section}
               onLayout={(e) => registerFieldY('dates', e.nativeEvent.layout.y)}
             >
-              <Text
-                style={[
-                  styles.sectionLabel,
-                  { color: isDark ? '#a3a3a3' : '#64748b' },
-                ]}
-              >
-                CUSTOM DATE RANGE (YYYY-MM-DD)
-              </Text>
-              <View style={styles.dateRow}>
-                <TextInput
+              <View style={styles.dateHeaderRow}>
+                <Text
                   style={[
-                    styles.dateInput,
-                    {
-                      backgroundColor: isDark ? '#1a1a1a' : '#f8fafc',
-                      borderColor: isDark ? '#262626' : '#e2e8f0',
-                      color: isDark ? '#ffffff' : '#0f172a',
-                    },
+                    styles.sectionLabel,
+                    { color: isDark ? '#a3a3a3' : '#64748b', marginBottom: 0 },
                   ]}
-                  placeholder="From YYYY-MM-DD"
-                  placeholderTextColor={isDark ? '#666666' : '#94a3b8'}
-                  value={startDate}
-                  onChangeText={setStartDate}
-                  onFocus={() => handleFieldFocus('dates')}
-                />
-                <TextInput
-                  style={[
-                    styles.dateInput,
-                    {
-                      backgroundColor: isDark ? '#1a1a1a' : '#f8fafc',
-                      borderColor: isDark ? '#262626' : '#e2e8f0',
-                      color: isDark ? '#ffffff' : '#0f172a',
-                    },
-                  ]}
-                  placeholder="To YYYY-MM-DD"
-                  placeholderTextColor={isDark ? '#666666' : '#94a3b8'}
-                  value={endDate}
-                  onChangeText={setEndDate}
-                  onFocus={() => handleFieldFocus('dates')}
-                />
+                >
+                  DATE RANGE
+                </Text>
+                {(startDate || endDate) ? (
+                  <TouchableOpacity
+                    onPress={() => {
+                      hapticFeedback.selection();
+                      setStartDate('');
+                      setEndDate('');
+                    }}
+                    hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                  >
+                    <Text style={{ fontSize: 11, fontWeight: '700', color: Brand.orange }}>
+                      Clear Date
+                    </Text>
+                  </TouchableOpacity>
+                ) : null}
               </View>
+              <TouchableOpacity
+                style={[
+                  styles.dateRangeBtn,
+                  {
+                    backgroundColor: isDark ? '#1a1a1a' : '#f8fafc',
+                    borderColor:
+                      startDate || endDate
+                        ? Brand.orange
+                        : isDark
+                          ? '#262626'
+                          : '#e2e8f0',
+                  },
+                ]}
+                onPress={() => {
+                  hapticFeedback.selection();
+                  setCalendarOpen(true);
+                }}
+              >
+                <Feather name="calendar" size={15} color={Brand.orange} />
+                <Text
+                  style={{
+                    flex: 1,
+                    fontSize: 13,
+                    fontWeight: '600',
+                    color:
+                      startDate || endDate
+                        ? isDark
+                          ? '#ffffff'
+                          : '#0f172a'
+                        : isDark
+                          ? '#737373'
+                          : '#94a3b8',
+                  }}
+                  numberOfLines={1}
+                >
+                  {startDate || endDate
+                    ? `${startDate || 'Any'} → ${endDate || 'Any'}`
+                    : 'Select date range...'}
+                </Text>
+                <Feather
+                  name="chevron-right"
+                  size={16}
+                  color={isDark ? '#737373' : '#94a3b8'}
+                />
+              </TouchableOpacity>
             </View>
 
             <View style={styles.footerRow}>
@@ -348,6 +377,18 @@ export const AdminParcelFiltersModal: React.FC<
           </ScrollView>
         </Animated.View>
       </KeyboardAvoidingView>
+
+      <DateRangeCalendar
+        visible={calendarOpen}
+        onClose={() => setCalendarOpen(false)}
+        startDate={startDate}
+        endDate={endDate}
+        title="Filter Parcels by Date Range"
+        onApply={(range: DateRange) => {
+          setStartDate(range.startDate);
+          setEndDate(range.endDate);
+        }}
+      />
     </Modal>
   );
 };
@@ -378,6 +419,21 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingTop: 10,
     paddingBottom: 4,
+  },
+  dateHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 8,
+  },
+  dateRangeBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingHorizontal: 13,
+    paddingVertical: 12,
+    borderRadius: 12,
+    borderWidth: 1,
   },
   grabber: {
     width: 40,

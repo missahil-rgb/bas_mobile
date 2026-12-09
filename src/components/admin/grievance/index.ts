@@ -7,3 +7,4 @@ export * from './AdminGrievanceCard';
 export * from './AdminGrievanceActionModal';
 export * from './AdminGrievanceDetailModal';
 export * from './AdminCreateGrievanceModal';
+export * from './AdminGrievanceFiltersModal';

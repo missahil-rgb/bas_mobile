@@ -24,21 +24,8 @@ export const AdminOfficeDocHeaderCard: React.FC<AdminOfficeDocHeaderCardProps> =
         },
       ]}
     >
-      {/* Top Tag & Hint Row matching Users & Department */}
-      <View style={styles.topRow}>
-        <View
-          style={[
-            styles.tagPill,
-            {
-              backgroundColor: isDark ? 'rgba(99, 102, 241, 0.12)' : '#eef2ff',
-              borderColor: isDark ? 'rgba(99, 102, 241, 0.3)' : '#c7d2fe',
-            },
-          ]}
-        >
-          <Feather name="folder" size={10} color="#6366f1" />
-          <Text style={styles.tagText}>OFFICE FILES & ARCHIVES</Text>
-        </View>
-
+      {/* Hint Row */}
+      <View style={[styles.topRow, { justifyContent: 'flex-end' }]}>
         <View style={styles.hintBox}>
           <Feather name="shield" size={11} color={Brand.orange} />
           <Text style={styles.hintText}>{stats.confidential} Confidential</Text>

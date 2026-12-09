@@ -46,6 +46,8 @@ export default function ReimbursementScreen() {
   // Filter States
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedStatus, setSelectedStatus] = useState('ALL');
+  const [startDate, setStartDate] = useState('');
+  const [endDate, setEndDate] = useState('');
 
   // Modal States
   const [selectedClaim, setSelectedClaim] = useState<ReimbursementClaim | null>(null);
@@ -174,9 +176,22 @@ export default function ReimbursementScreen() {
         matchesStatus = s === 'REJECTED';
       }
 
-      return matchesSearch && matchesStatus;
+      let matchesDate = true;
+      if (startDate || endDate) {
+        const rawDate = item.submissionDate || item.createdAt;
+        const dt = rawDate ? new Date(rawDate) : null;
+        if (!dt || isNaN(dt.getTime())) {
+          matchesDate = false;
+        } else {
+          const itemDate = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
+          if (startDate && itemDate < startDate) matchesDate = false;
+          if (endDate && itemDate > endDate) matchesDate = false;
+        }
+      }
+
+      return matchesSearch && matchesStatus && matchesDate;
     });
-  }, [claims, searchTerm, selectedStatus]);
+  }, [claims, searchTerm, selectedStatus, startDate, endDate]);
 
   // Empty State Render
   const renderEmptyComponent = () => {
@@ -213,7 +228,7 @@ export default function ReimbursementScreen() {
             { color: isDark ? '#ffffff' : '#0f172a' },
           ]}
         >
-          {searchTerm || selectedStatus !== 'ALL'
+          {searchTerm || selectedStatus !== 'ALL' || startDate || endDate
             ? 'No Matching Claims'
             : 'No Reimbursements Found'}
         </Text>
@@ -224,17 +239,19 @@ export default function ReimbursementScreen() {
             { color: isDark ? '#8c8c8c' : '#64748b' },
           ]}
         >
-          {searchTerm || selectedStatus !== 'ALL'
-            ? 'Try adjusting your search keywords or resetting the active status filter.'
+          {searchTerm || selectedStatus !== 'ALL' || startDate || endDate
+            ? 'Try adjusting your search keywords or resetting the active filters.'
             : 'Operational expenses, travel costs, and meal claims submitted for review will appear here.'}
         </Text>
 
-        {searchTerm || selectedStatus !== 'ALL' ? (
+        {searchTerm || selectedStatus !== 'ALL' || startDate || endDate ? (
           <TouchableOpacity
             style={styles.emptyResetBtn}
             onPress={() => {
               setSearchTerm('');
               setSelectedStatus('ALL');
+              setStartDate('');
+              setEndDate('');
             }}
             activeOpacity={0.8}
           >
@@ -391,9 +408,17 @@ export default function ReimbursementScreen() {
                   selectedStatus={selectedStatus}
                   onSelectStatus={setSelectedStatus}
                   statusCounts={statusCounts}
+                  startDate={startDate}
+                  endDate={endDate}
+                  onDateRangeChange={({ startDate: s, endDate: e }) => {
+                    setStartDate(s);
+                    setEndDate(e);
+                  }}
                   onReset={() => {
                     setSearchTerm('');
                     setSelectedStatus('ALL');
+                    setStartDate('');
+                    setEndDate('');
                   }}
                 />
               </>

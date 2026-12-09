@@ -534,6 +534,8 @@ export default function AdminParcelsScreen() {
                 flowCounts={flowCounts}
                 activeAdvancedCount={activeAdvancedCount}
                 onOpenAdvancedFilters={() => setShowFiltersModal(true)}
+                isFiltered={isFiltered}
+                onResetFilters={handleResetFilters}
                 sortLabel={currentSortLabel}
                 sortDir={sortDir}
                 onCycleSort={handleCycleSort}

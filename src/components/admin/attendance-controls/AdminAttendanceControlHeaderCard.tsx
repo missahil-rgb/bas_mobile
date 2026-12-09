@@ -34,26 +34,7 @@ export const AdminAttendanceControlHeaderCard: React.FC<
       ]}
     >
       {/* Top Row */}
-      <View style={styles.topRow}>
-        <View
-          style={[
-            styles.tagPill,
-            {
-              backgroundColor: isDark ? 'rgba(99, 102, 241, 0.12)' : '#eef2ff',
-              borderColor: isDark ? 'rgba(99, 102, 241, 0.3)' : '#c7d2fe',
-            },
-          ]}
-        >
-          <Feather
-            name={mode === 'ip' ? 'wifi' : 'map-pin'}
-            size={11}
-            color="#6366f1"
-          />
-          <Text style={styles.tagText}>
-            {mode === 'ip' ? 'NETWORK SECURITY' : 'GEOFENCE ZONES'}
-          </Text>
-        </View>
-
+      <View style={[styles.topRow, { justifyContent: 'flex-end' }]}>
         <View style={styles.hintRow}>
           <Feather name="shield" size={12} color={Brand.orange} />
           <Text style={styles.hintText}>

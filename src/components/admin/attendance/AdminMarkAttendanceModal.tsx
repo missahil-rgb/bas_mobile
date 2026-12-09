@@ -11,10 +11,13 @@ import {
   TextInput,
   ActivityIndicator,
   Platform,
+  Animated,
 } from 'react-native';
 import { Feather, FontAwesome5 } from '@expo/vector-icons';
 import { useTheme } from '../../../hooks/useTheme';
 import { Brand } from '../../../constants/theme';
+import { useBottomSheetDismiss } from '../../../hooks/useBottomSheetDismiss';
+import { DateRangeCalendar, DateRange } from '../../common/DateRangeCalendar';
 import {
   AttendanceEmployee,
   AttendanceStatus,
@@ -76,8 +79,28 @@ export const AdminMarkAttendanceModal: React.FC<AdminMarkAttendanceModalProps> =
 
   const [employeePickerOpen, setEmployeePickerOpen] = useState(false);
   const [employeeSearch, setEmployeeSearch] = useState('');
+  const [datePickerOpen, setDatePickerOpen] = useState(false);
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
+
+  const {
+    translateY,
+    panResponder,
+    closeWithAnimation,
+    handleBackdropPress,
+    handleScroll,
+    handleScrollEndDrag,
+  } = useBottomSheetDismiss({
+    visible: isOpen,
+    onClose,
+  });
+
+  const selectedDateYMD = useMemo(() => {
+    const y = selectedDate.getFullYear();
+    const m = String(selectedDate.getMonth() + 1).padStart(2, '0');
+    const d = String(selectedDate.getDate()).padStart(2, '0');
+    return `${y}-${m}-${d}`;
+  }, [selectedDate]);
 
   const isNonPunch = NON_PUNCH_STATUSES.includes(status);
 
@@ -93,6 +116,7 @@ export const AdminMarkAttendanceModal: React.FC<AdminMarkAttendanceModalProps> =
       setLoading(false);
       setEmployeePickerOpen(false);
       setEmployeeSearch('');
+      setDatePickerOpen(false);
     }
   }, [isOpen, defaultDate]);
 
@@ -216,21 +240,38 @@ export const AdminMarkAttendanceModal: React.FC<AdminMarkAttendanceModalProps> =
     <Modal
       visible={isOpen}
       transparent
-      animationType="slide"
-      onRequestClose={onClose}
+      animationType="fade"
+      onRequestClose={closeWithAnimation}
+      statusBarTranslucent
     >
       <AdaptiveKeyboardAvoidingView
         style={styles.backdrop}
       >
-        <View
+        <TouchableOpacity
+          style={styles.backdropDismiss}
+          activeOpacity={1}
+          onPress={handleBackdropPress}
+        />
+
+        <Animated.View
           style={[
             styles.modalContainer,
             {
               backgroundColor: isDark ? '#141414' : '#ffffff',
               borderColor: isDark ? '#262626' : '#e2e8f0',
+              transform: [{ translateY }],
             },
           ]}
         >
+          <View {...panResponder.panHandlers} style={styles.handleZone}>
+            <View
+              style={[
+                styles.handleBar,
+                { backgroundColor: isDark ? '#333333' : '#cbd5e1' },
+              ]}
+            />
+          </View>
+
           {/* Header */}
           <View
             style={[
@@ -272,7 +313,7 @@ export const AdminMarkAttendanceModal: React.FC<AdminMarkAttendanceModalProps> =
             </View>
 
             <TouchableOpacity
-              onPress={onClose}
+              onPress={closeWithAnimation}
               disabled={loading}
               style={[
                 styles.closeBtn,
@@ -291,6 +332,10 @@ export const AdminMarkAttendanceModal: React.FC<AdminMarkAttendanceModalProps> =
           <ScrollView
             contentContainerStyle={styles.scrollContent}
             showsVerticalScrollIndicator={false}
+            onScroll={handleScroll}
+            onScrollEndDrag={handleScrollEndDrag}
+            scrollEventThrottle={16}
+            keyboardShouldPersistTaps="handled"
           >
             {/* Error Banner */}
             {errorMsg ? (
@@ -407,15 +452,30 @@ export const AdminMarkAttendanceModal: React.FC<AdminMarkAttendanceModalProps> =
                   />
                 </TouchableOpacity>
 
-                <View style={styles.dateDisplayCol}>
-                  <Text
-                    style={[
-                      styles.dateDisplayText,
-                      { color: isDark ? '#ffffff' : '#0f172a' },
-                    ]}
-                  >
-                    {adminAttendanceService.formatDisplayDate(selectedDate)}
-                  </Text>
+                <TouchableOpacity
+                  style={styles.dateDisplayCol}
+                  onPress={() => {
+                    hapticFeedback.selection();
+                    setDatePickerOpen(true);
+                  }}
+                  activeOpacity={0.75}
+                >
+                  <View style={styles.dateValueRow}>
+                    <Feather
+                      name="calendar"
+                      size={14}
+                      color={Brand.orange}
+                      style={{ marginRight: 6 }}
+                    />
+                    <Text
+                      style={[
+                        styles.dateDisplayText,
+                        { color: isDark ? '#ffffff' : '#0f172a' },
+                      ]}
+                    >
+                      {adminAttendanceService.formatDisplayDate(selectedDate)}
+                    </Text>
+                  </View>
                   <Text
                     style={[
                       styles.dateDayText,
@@ -426,7 +486,7 @@ export const AdminMarkAttendanceModal: React.FC<AdminMarkAttendanceModalProps> =
                       weekday: 'short',
                     })}
                   </Text>
-                </View>
+                </TouchableOpacity>
 
                 <TouchableOpacity
                   onPress={() => handleStepDate(1)}
@@ -668,7 +728,7 @@ export const AdminMarkAttendanceModal: React.FC<AdminMarkAttendanceModalProps> =
             ]}
           >
             <TouchableOpacity
-              onPress={onClose}
+              onPress={closeWithAnimation}
               disabled={loading}
               style={[
                 styles.cancelBtn,
@@ -707,7 +767,25 @@ export const AdminMarkAttendanceModal: React.FC<AdminMarkAttendanceModalProps> =
               )}
             </TouchableOpacity>
           </View>
-        </View>
+        </Animated.View>
+
+        <DateRangeCalendar
+          visible={datePickerOpen}
+          onClose={() => setDatePickerOpen(false)}
+          startDate={selectedDateYMD}
+          endDate={selectedDateYMD}
+          onApply={(range: DateRange) => {
+            const target = range.startDate || range.endDate;
+            if (target) {
+              const [y, m, d] = target.split('-').map(Number);
+              if (y && m && d) {
+                setSelectedDate(new Date(y, m - 1, d));
+              }
+            }
+            setDatePickerOpen(false);
+          }}
+          title="Select Attendance Date"
+        />
 
         {/* Embedded Employee Search Picker Modal */}
         {employeePickerOpen && (
@@ -851,6 +929,22 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(0, 0, 0, 0.65)',
     justifyContent: 'flex-end',
   },
+  backdropDismiss: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+  },
+  handleZone: {
+    alignItems: 'center',
+    paddingVertical: 10,
+  },
+  handleBar: {
+    width: 38,
+    height: 4,
+    borderRadius: 2,
+  },
   modalContainer: {
     maxHeight: '90%',
     borderTopLeftRadius: 24,
@@ -957,6 +1051,10 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   dateDisplayCol: {
+    alignItems: 'center',
+  },
+  dateValueRow: {
+    flexDirection: 'row',
     alignItems: 'center',
   },
   dateDisplayText: {

@@ -2,10 +2,8 @@
 
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
-import { Feather, FontAwesome5 } from '@expo/vector-icons';
 import { useTheme } from '../../../hooks/useTheme';
-import { Brand } from '../../../constants/theme';
-import { AdminAssetStats, adminAssetService } from './adminAssetService';
+import { AdminAssetStats } from './adminAssetService';
 
 export interface AdminAssetHeaderCardProps {
   stats: AdminAssetStats;
@@ -14,7 +12,6 @@ export interface AdminAssetHeaderCardProps {
 
 export const AdminAssetHeaderCard: React.FC<AdminAssetHeaderCardProps> = ({
   stats,
-  totalCount,
 }) => {
   const { isDark } = useTheme();
 
@@ -28,29 +25,6 @@ export const AdminAssetHeaderCard: React.FC<AdminAssetHeaderCardProps> = ({
         },
       ]}
     >
-      {/* Top Tag & Valuation */}
-      <View style={styles.topRow}>
-        <View
-          style={[
-            styles.tagPill,
-            {
-              backgroundColor: isDark ? 'rgba(99, 102, 241, 0.12)' : '#eef2ff',
-              borderColor: isDark ? 'rgba(99, 102, 241, 0.3)' : '#c7d2fe',
-            },
-          ]}
-        >
-          <Feather name="shield" size={11} color="#6366f1" />
-          <Text style={styles.tagText}>EXECUTIVE ASSETS</Text>
-        </View>
-
-        <View style={styles.rewardHint}>
-          <FontAwesome5 name="rupee-sign" size={11} color={Brand.orange} />
-          <Text style={styles.rewardHintText}>
-            {totalCount} Assets ({adminAssetService.formatInr(stats.totalValue)})
-          </Text>
-        </View>
-      </View>
-
       {/* Main Title */}
       <Text
         style={[
@@ -136,37 +110,6 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.05,
     shadowRadius: 5,
     elevation: 2,
-  },
-  topRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: 6,
-  },
-  tagPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 7,
-    paddingVertical: 2.5,
-    borderRadius: 6,
-    borderWidth: 0.5,
-    gap: 4,
-  },
-  tagText: {
-    fontSize: 9.5,
-    fontWeight: '800',
-    letterSpacing: 0.6,
-    color: '#6366f1',
-  },
-  rewardHint: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-  },
-  rewardHintText: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: Brand.orange,
   },
   mainTitle: {
     fontSize: 17,

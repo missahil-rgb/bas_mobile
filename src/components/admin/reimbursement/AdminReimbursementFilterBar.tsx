@@ -1,6 +1,6 @@
 // Breadcrumb: bas_mobile/src/components/admin/reimbursement/AdminReimbursementFilterBar.tsx
 
-import React from 'react';
+import React, { useState } from 'react';
 import {
   View,
   Text,
@@ -13,6 +13,7 @@ import { Feather } from '@expo/vector-icons';
 import { useTheme } from '../../../hooks/useTheme';
 import { Brand } from '../../../constants/theme';
 import { hapticFeedback } from '../../../utils/haptics';
+import { DateRangeCalendar, DateRange } from '../../common/DateRangeCalendar';
 
 export interface AdminReimbursementFilterBarProps {
   searchTerm: string;
@@ -25,7 +26,18 @@ export interface AdminReimbursementFilterBarProps {
     APPROVED: number;
     REJECTED: number;
   };
+  startDate?: string;
+  endDate?: string;
+  onDateRangeChange?: (range: DateRange) => void;
 }
+
+const formatShortDate = (dateStr: string): string => {
+  if (!dateStr) return '';
+  const [y, m, d] = dateStr.split('-').map(Number);
+  const dt = new Date(y, m - 1, d);
+  if (isNaN(dt.getTime())) return dateStr;
+  return dt.toLocaleDateString('en-US', { day: 'numeric', month: 'short' });
+};
 
 const STATUS_TABS = [
   { key: 'ALL', label: 'All' },
@@ -40,8 +52,19 @@ export const AdminReimbursementFilterBar: React.FC<AdminReimbursementFilterBarPr
   selectedStatus,
   onSelectStatus,
   statusCounts,
+  startDate = '',
+  endDate = '',
+  onDateRangeChange,
 }) => {
   const { isDark } = useTheme();
+  const [calendarVisible, setCalendarVisible] = useState(false);
+
+  const hasDateFilter = Boolean(startDate || endDate);
+  const dateLabel = hasDateFilter
+    ? startDate && endDate && startDate !== endDate
+      ? `${formatShortDate(startDate)} - ${formatShortDate(endDate)}`
+      : formatShortDate(startDate || endDate)
+    : 'Date';
 
   return (
     <View style={styles.container}>
@@ -89,7 +112,80 @@ export const AdminReimbursementFilterBar: React.FC<AdminReimbursementFilterBarPr
             </TouchableOpacity>
           )}
         </View>
+
+        {onDateRangeChange && (
+          <TouchableOpacity
+            style={[
+              styles.calendarBtn,
+              {
+                backgroundColor: hasDateFilter
+                  ? isDark
+                    ? 'rgba(249, 115, 22, 0.15)'
+                    : '#fff7ed'
+                  : isDark
+                    ? '#141414'
+                    : '#ffffff',
+                borderColor: hasDateFilter
+                  ? Brand.orange
+                  : isDark
+                    ? '#262626'
+                    : '#e2e8f0',
+              },
+            ]}
+            onPress={() => {
+              hapticFeedback.selection();
+              setCalendarVisible(true);
+            }}
+            activeOpacity={0.7}
+            hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+          >
+            <Feather
+              name="calendar"
+              size={16}
+              color={
+                hasDateFilter
+                  ? Brand.orange
+                  : isDark
+                    ? '#a3a3a3'
+                    : '#64748b'
+              }
+            />
+            {hasDateFilter ? <View style={styles.activeDot} /> : null}
+          </TouchableOpacity>
+        )}
       </View>
+
+      {hasDateFilter && onDateRangeChange ? (
+        <View style={styles.activeDateRow}>
+          <View
+            style={[
+              styles.activeDatePill,
+              {
+                backgroundColor: isDark
+                  ? 'rgba(249, 115, 22, 0.12)'
+                  : '#fff7ed',
+                borderColor: isDark
+                  ? 'rgba(249, 115, 22, 0.25)'
+                  : '#fed7aa',
+              },
+            ]}
+          >
+            <Feather name="calendar" size={11} color={Brand.orange} />
+            <Text style={[styles.activeDateText, { color: Brand.orange }]}>
+              {dateLabel}
+            </Text>
+            <TouchableOpacity
+              onPress={() => {
+                hapticFeedback.selection();
+                onDateRangeChange({ startDate: '', endDate: '' });
+              }}
+              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+            >
+              <Feather name="x" size={13} color={Brand.orange} />
+            </TouchableOpacity>
+          </View>
+        </View>
+      ) : null}
 
       {/* Horizontal Status Chips (All, In Review, Approved, Rejected) */}
       <ScrollView
@@ -173,6 +269,20 @@ export const AdminReimbursementFilterBar: React.FC<AdminReimbursementFilterBarPr
           );
         })}
       </ScrollView>
+
+      {onDateRangeChange && (
+        <DateRangeCalendar
+          visible={calendarVisible}
+          onClose={() => setCalendarVisible(false)}
+          startDate={startDate}
+          endDate={endDate}
+          onApply={(range) => {
+            setCalendarVisible(false);
+            onDateRangeChange(range);
+          }}
+          title="Filter Claims by Date"
+        />
+      )}
     </View>
   );
 };
@@ -204,6 +314,42 @@ const styles = StyleSheet.create({
     flex: 1,
     fontSize: 13,
     paddingVertical: 0,
+  },
+  calendarBtn: {
+    width: 38,
+    height: 38,
+    borderRadius: 12,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    position: 'relative',
+  },
+  activeDot: {
+    position: 'absolute',
+    top: 6,
+    right: 6,
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: Brand.orange,
+  },
+  activeDateRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 8,
+  },
+  activeDatePill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 8,
+    borderWidth: 1,
+  },
+  activeDateText: {
+    fontSize: 11,
+    fontWeight: '700',
   },
   chipsScroll: {
     flexDirection: 'row',

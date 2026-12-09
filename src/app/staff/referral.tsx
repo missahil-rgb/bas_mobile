@@ -45,6 +45,8 @@ export default function ReferralScreen() {
   // Filter States
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState('ALL');
+  const [startDate, setStartDate] = useState('');
+  const [endDate, setEndDate] = useState('');
 
   // Modal States
   const [selectedReferral, setSelectedReferral] = useState<ReferralCandidate | null>(null);
@@ -122,13 +124,28 @@ export default function ReferralScreen() {
         statusFilter === 'ALL' ||
         (item.currentStatus || '').toUpperCase() === statusFilter;
 
-      return matchesSearch && matchesStatus;
+      // Date range matches
+      let matchesDate = true;
+      if (startDate || endDate) {
+        const dt = item.createdAt ? new Date(item.createdAt) : null;
+        if (!dt || isNaN(dt.getTime())) {
+          matchesDate = false;
+        } else {
+          const itemDate = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
+          if (startDate && itemDate < startDate) matchesDate = false;
+          if (endDate && itemDate > endDate) matchesDate = false;
+        }
+      }
+
+      return matchesSearch && matchesStatus && matchesDate;
     });
-  }, [referrals, searchTerm, statusFilter]);
+  }, [referrals, searchTerm, statusFilter, startDate, endDate]);
 
   const handleResetFilters = () => {
     setSearchTerm('');
     setStatusFilter('ALL');
+    setStartDate('');
+    setEndDate('');
   };
 
   const handleBack = useCallback(() => {
@@ -182,7 +199,7 @@ export default function ReferralScreen() {
             { color: isDark ? '#ffffff' : '#0f172a' },
           ]}
         >
-          {searchTerm || statusFilter !== 'ALL'
+          {searchTerm || statusFilter !== 'ALL' || startDate || endDate
             ? 'No Referrals Found'
             : 'No Referrals Yet'}
         </Text>
@@ -193,12 +210,12 @@ export default function ReferralScreen() {
             { color: isDark ? '#8c8c8c' : '#64748b' },
           ]}
         >
-          {searchTerm || statusFilter !== 'ALL'
+          {searchTerm || statusFilter !== 'ALL' || startDate || endDate
             ? 'No candidates match your current search and filter criteria.'
             : 'Recommend talented candidates to open positions and track their hiring journey here.'}
         </Text>
 
-        {searchTerm || statusFilter !== 'ALL' ? (
+        {searchTerm || statusFilter !== 'ALL' || startDate || endDate ? (
           <TouchableOpacity
             style={styles.emptyActionBtn}
             onPress={handleResetFilters}
@@ -317,6 +334,12 @@ export default function ReferralScreen() {
                 selectedStatus={statusFilter}
                 onSelectStatus={setStatusFilter}
                 statusCounts={statusCounts}
+                startDate={startDate}
+                endDate={endDate}
+                onDateRangeChange={({ startDate: s, endDate: e }) => {
+                  setStartDate(s);
+                  setEndDate(e);
+                }}
                 onReset={handleResetFilters}
               />
             </>

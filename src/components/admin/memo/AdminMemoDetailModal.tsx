@@ -68,6 +68,7 @@ export const AdminMemoDetailModal: React.FC<AdminMemoDetailModalProps> = ({
   const [updating, setUpdating] = useState(false);
   const [showCancelForm, setShowCancelForm] = useState(false);
   const [cancelReason, setCancelReason] = useState('');
+  const [downloadingIdx, setDownloadingIdx] = useState<number | null>(null);
 
   const {
     translateY,
@@ -588,9 +589,11 @@ export const AdminMemoDetailModal: React.FC<AdminMemoDetailModalProps> = ({
                 </Text>
                 {memo.attachments.map((att, idx) => {
                   const name = att.split('/').pop() || `Document ${idx + 1}`;
+                  const isDownloading = downloadingIdx === idx;
                   return (
                     <TouchableOpacity
                       key={idx}
+                      disabled={downloadingIdx !== null}
                       style={[
                         styles.attachBtn,
                         {
@@ -598,12 +601,21 @@ export const AdminMemoDetailModal: React.FC<AdminMemoDetailModalProps> = ({
                           borderColor: isDark ? '#2a2a2a' : '#e2e8f0',
                         },
                       ]}
-                      onPress={() => {
+                      onPress={async () => {
                         hapticFeedback.selection();
-                        downloadMemoAttachment(att, apiUrl, token, name);
+                        setDownloadingIdx(idx);
+                        try {
+                          await downloadMemoAttachment(att, apiUrl, token, name);
+                        } finally {
+                          setDownloadingIdx(null);
+                        }
                       }}
                     >
-                      <Feather name="download" size={14} color={Brand.orange} />
+                      {isDownloading ? (
+                        <ActivityIndicator size="small" color={Brand.orange} />
+                      ) : (
+                        <Feather name="download" size={14} color={Brand.orange} />
+                      )}
                       <Text
                         style={[
                           styles.attachName,
