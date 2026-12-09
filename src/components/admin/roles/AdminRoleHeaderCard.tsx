@@ -32,23 +32,8 @@ export const AdminRoleHeaderCard: React.FC<AdminRoleHeaderCardProps> = ({
         },
       ]}
     >
-      {/* Top Tag & Right Count Hint */}
-      <View style={styles.topRow}>
-        <View
-          style={[
-            styles.tagPill,
-            {
-              backgroundColor: isDark ? 'rgba(99, 102, 241, 0.12)' : '#eef2ff',
-              borderColor: isDark ? 'rgba(99, 102, 241, 0.3)' : '#c7d2fe',
-            },
-          ]}
-        >
-          <Feather name="shield" size={11} color="#6366f1" />
-          <Text style={styles.tagText}>
-            {mode === 'roles' ? 'RBAC SECURITY HUB' : 'USER ACCESS MATRIX'}
-          </Text>
-        </View>
-
+      {/* Right Count Hint */}
+      <View style={[styles.topRow, { justifyContent: 'flex-end' }]}>
         <View style={styles.hintRow}>
           <Feather
             name={mode === 'roles' ? 'key' : 'users'}

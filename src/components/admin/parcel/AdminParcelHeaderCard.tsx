@@ -2,9 +2,7 @@
 
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
-import { Feather } from '@expo/vector-icons';
 import { useTheme } from '../../../hooks/useTheme';
-import { Brand } from '../../../constants/theme';
 import { ParcelStats, formatParcelCompactInr } from './adminParcelService';
 
 export interface AdminParcelHeaderCardProps {
@@ -28,31 +26,6 @@ export const AdminParcelHeaderCard: React.FC<AdminParcelHeaderCardProps> = ({
         },
       ]}
     >
-      {/* Top Tag & Total Pill matching AdminReferralHeaderCard */}
-      <View style={styles.topRow}>
-        <View
-          style={[
-            styles.tagPill,
-            {
-              backgroundColor: isDark
-                ? 'rgba(99, 102, 241, 0.12)'
-                : '#eef2ff',
-              borderColor: isDark
-                ? 'rgba(99, 102, 241, 0.3)'
-                : '#c7d2fe',
-            },
-          ]}
-        >
-          <Feather name="package" size={11} color="#6366f1" />
-          <Text style={styles.tagText}>LOGISTICS & DISPATCH</Text>
-        </View>
-
-        <View style={styles.countHint}>
-          <Feather name="layers" size={12} color={Brand.orange} />
-          <Text style={styles.countHintText}>{totalCount} Entries</Text>
-        </View>
-      </View>
-
       {/* Main Title */}
       <Text
         style={[
@@ -160,37 +133,6 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.04,
     shadowRadius: 8,
     elevation: 2,
-  },
-  topRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: 8,
-  },
-  tagPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 8,
-    borderWidth: 1,
-  },
-  tagText: {
-    fontSize: 10,
-    fontWeight: '800',
-    letterSpacing: 0.5,
-    color: '#6366f1',
-  },
-  countHint: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-  },
-  countHintText: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: Brand.orange,
   },
   mainTitle: {
     fontSize: 18,

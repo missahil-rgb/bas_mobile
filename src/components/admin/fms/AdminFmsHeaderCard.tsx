@@ -52,14 +52,6 @@ export const AdminFmsHeaderCard: React.FC<AdminFmsHeaderCardProps> = ({
           >
             FMS Overview
           </Text>
-          <Text
-            style={[
-              styles.subCaption,
-              { color: isDark ? '#8c8c8c' : '#64748b' },
-            ]}
-          >
-            Process workflows & live cases
-          </Text>
         </View>
 
         <View

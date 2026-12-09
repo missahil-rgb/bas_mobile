@@ -92,13 +92,13 @@ export default function AdminPaymentsScreen() {
     dir: 'asc' | 'desc';
     label: string;
   }[] = [
-    { key: 'date', dir: 'desc', label: 'Date' },
-    { key: 'date', dir: 'asc', label: 'Date' },
-    { key: 'amount', dir: 'desc', label: 'Amount' },
-    { key: 'amount', dir: 'asc', label: 'Amount' },
-    { key: 'client', dir: 'asc', label: 'Client' },
-    { key: 'receiptNo', dir: 'desc', label: 'Receipt #' },
-  ];
+      { key: 'date', dir: 'desc', label: 'Date' },
+      { key: 'date', dir: 'asc', label: 'Date' },
+      { key: 'amount', dir: 'desc', label: 'Amount' },
+      { key: 'amount', dir: 'asc', label: 'Amount' },
+      { key: 'client', dir: 'asc', label: 'Client' },
+      { key: 'receiptNo', dir: 'desc', label: 'Receipt #' },
+    ];
 
   const currentSortIndex = Math.max(
     0,
@@ -397,44 +397,44 @@ export default function AdminPaymentsScreen() {
 
   useFocusEffect(
     useCallback(() => {
-    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
-      if (showReceiptModal) {
-        setShowReceiptModal(false);
+      const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+        if (showReceiptModal) {
+          setShowReceiptModal(false);
+          return true;
+        }
+        if (showRecordModal) {
+          setShowRecordModal(false);
+          return true;
+        }
+        if (showEditModal) {
+          setShowEditModal(false);
+          return true;
+        }
+        if (showCancelModal) {
+          setShowCancelModal(false);
+          return true;
+        }
+        if (showBankModal) {
+          setShowBankModal(false);
+          return true;
+        }
+        if (showFiltersModal) {
+          setShowFiltersModal(false);
+          return true;
+        }
+        handleBack();
         return true;
-      }
-      if (showRecordModal) {
-        setShowRecordModal(false);
-        return true;
-      }
-      if (showEditModal) {
-        setShowEditModal(false);
-        return true;
-      }
-      if (showCancelModal) {
-        setShowCancelModal(false);
-        return true;
-      }
-      if (showBankModal) {
-        setShowBankModal(false);
-        return true;
-      }
-      if (showFiltersModal) {
-        setShowFiltersModal(false);
-        return true;
-      }
-      handleBack();
-      return true;
-    });
-    return () => sub.remove();
-  }, [
-    handleBack,
-    showReceiptModal,
-    showRecordModal,
-    showEditModal,
-    showCancelModal,
-    showBankModal,
-    showFiltersModal,
-  ])
+      });
+      return () => sub.remove();
+    }, [
+      handleBack,
+      showReceiptModal,
+      showRecordModal,
+      showEditModal,
+      showCancelModal,
+      showBankModal,
+      showFiltersModal,
+    ])
   );
 
   const handleExportCsv = async () => {

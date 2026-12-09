@@ -51,6 +51,22 @@ export const AdminAssetDetailModal: React.FC<AdminAssetDetailModalProps> = ({
     ? `${asset.currentHolder.firstName || ''} ${asset.currentHolder.lastName || ''}`.trim()
     : null;
 
+  const formatDateTime = (raw?: string) => {
+    if (!raw) return '—';
+    const d = new Date(raw);
+    if (isNaN(d.getTime())) return '—';
+    const datePart = d.toLocaleDateString('en-IN', {
+      day: '2-digit',
+      month: 'short',
+      year: 'numeric',
+    });
+    const timePart = d.toLocaleTimeString([], {
+      hour: '2-digit',
+      minute: '2-digit',
+    });
+    return `${datePart}, ${timePart}`;
+  };
+
   // Check if warranty is expired
   const isWarrantyExpired = asset.warrantyExpiry
     ? new Date(asset.warrantyExpiry).getTime() < Date.now()
@@ -501,6 +517,24 @@ export const AdminAssetDetailModal: React.FC<AdminAssetDetailModalProps> = ({
                     </Text>
                   </View>
                 ) : null}
+
+                <View style={styles.infoRow}>
+                  <Text style={[styles.infoLabel, { color: isDark ? '#8c8c8c' : '#64748b' }]}>
+                    Registered On
+                  </Text>
+                  <Text style={[styles.infoVal, { color: isDark ? '#ffffff' : '#0f172a' }]}>
+                    {formatDateTime(asset.createdAt)}
+                  </Text>
+                </View>
+
+                <View style={styles.infoRow}>
+                  <Text style={[styles.infoLabel, { color: isDark ? '#8c8c8c' : '#64748b' }]}>
+                    Last Updated
+                  </Text>
+                  <Text style={[styles.infoVal, { color: isDark ? '#ffffff' : '#0f172a' }]}>
+                    {formatDateTime(asset.updatedAt)}
+                  </Text>
+                </View>
               </View>
             </View>
           </ScrollView>

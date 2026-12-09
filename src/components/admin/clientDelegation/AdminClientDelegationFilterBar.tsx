@@ -29,6 +29,8 @@ interface AdminClientDelegationFilterBarProps {
   statusCounts: Record<string, number>;
   activeAdvancedCount: number;
   onOpenAdvancedFilters: () => void;
+  onResetFilters?: () => void;
+  isFiltered?: boolean;
   onChipsTouchStart?: () => void;
   onChipsTouchEnd?: () => void;
 }
@@ -58,6 +60,8 @@ export const AdminClientDelegationFilterBar: React.FC<
   statusCounts,
   activeAdvancedCount,
   onOpenAdvancedFilters,
+  onResetFilters,
+  isFiltered,
   onChipsTouchStart,
   onChipsTouchEnd,
 }) => {
@@ -155,6 +159,35 @@ export const AdminClientDelegationFilterBar: React.FC<
                 <Text style={styles.advBadgeText}>{activeAdvancedCount}</Text>
               </View>
             ) : null}
+          </TouchableOpacity>
+        ) : null}
+
+        {activeTab === 'TASKS' &&
+        onResetFilters &&
+        Boolean(
+          isFiltered ||
+            activeAdvancedCount > 0 ||
+            Boolean(searchTerm.trim()) ||
+            selectedStatus !== 'ALL'
+        ) ? (
+          <TouchableOpacity
+            style={[
+              styles.resetBtn,
+              {
+                backgroundColor: isDark
+                  ? 'rgba(249, 115, 22, 0.16)'
+                  : '#fff7ed',
+                borderColor: Brand.orange,
+              },
+            ]}
+            onPress={() => {
+              hapticFeedback.medium();
+              onResetFilters();
+            }}
+            activeOpacity={0.75}
+            accessibilityLabel="Reset all filters"
+          >
+            <Feather name="rotate-ccw" size={14} color={Brand.orange} />
           </TouchableOpacity>
         ) : null}
       </View>
@@ -458,6 +491,14 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     position: 'relative',
+  },
+  resetBtn: {
+    width: 44,
+    height: 44,
+    borderRadius: 12,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   advBadge: {
     position: 'absolute',

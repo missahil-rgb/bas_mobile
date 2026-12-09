@@ -137,6 +137,9 @@ export default function AdminDelegationScreen() {
   const [selectedStatus, setSelectedStatus] = useState('ALL');
   const [priorityFilter, setPriorityFilter] = useState('ALL');
   const [assigneeFilter, setAssigneeFilter] = useState('ALL');
+  const [assignorFilter, setAssignorFilter] = useState('ALL');
+  const [startDate, setStartDate] = useState('');
+  const [endDate, setEndDate] = useState('');
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
 
   // Modals
@@ -252,6 +255,9 @@ export default function AdminDelegationScreen() {
     selectedStatus,
     priorityFilter,
     assigneeFilter,
+    assignorFilter,
+    startDate,
+    endDate,
     searchTerm,
   ]);
 
@@ -307,6 +313,18 @@ export default function AdminDelegationScreen() {
       }
       if (assigneeFilter !== 'ALL' && t.assigneeId !== assigneeFilter) {
         return false;
+      }
+      if (assignorFilter !== 'ALL') {
+        const tAssignorId = t.assignorId || t.assignor?.id || '';
+        if (String(tAssignorId) !== String(assignorFilter)) return false;
+      }
+      if (startDate || endDate) {
+        const raw = getEffectiveDueDate(t) || t.startDate || t.createdAt;
+        const dt = raw ? new Date(raw) : null;
+        if (!dt || isNaN(dt.getTime())) return false;
+        const itemDate = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
+        if (startDate && itemDate < startDate) return false;
+        if (endDate && itemDate > endDate) return false;
       }
       if (selectedStatus === 'OVERDUE') {
         if (!isTaskOverdue(t)) return false;
@@ -364,7 +382,10 @@ export default function AdminDelegationScreen() {
     tasks,
     selectedSheetId,
     priorityFilter,
+    assignorFilter,
     assigneeFilter,
+    startDate,
+    endDate,
     selectedStatus,
     searchTerm,
     canReviewTask,
@@ -376,7 +397,11 @@ export default function AdminDelegationScreen() {
   );
 
   const activeAdvancedCount =
-    (priorityFilter !== 'ALL' ? 1 : 0) + (assigneeFilter !== 'ALL' ? 1 : 0);
+    (selectedStatus !== 'ALL' ? 1 : 0) +
+    (priorityFilter !== 'ALL' ? 1 : 0) +
+    (assigneeFilter !== 'ALL' ? 1 : 0) +
+    (assignorFilter !== 'ALL' ? 1 : 0) +
+    (startDate || endDate ? 1 : 0);
 
   const isFiltered =
     Boolean(searchTerm.trim()) ||
@@ -390,6 +415,9 @@ export default function AdminDelegationScreen() {
     setSelectedStatus('ALL');
     setPriorityFilter('ALL');
     setAssigneeFilter('ALL');
+    setAssignorFilter('ALL');
+    setStartDate('');
+    setEndDate('');
   };
 
   const handleLoadMore = () => {
@@ -690,24 +718,7 @@ export default function AdminDelegationScreen() {
           </Text>
         </View>
 
-        <TouchableOpacity
-          style={[
-            styles.navRightBtn,
-            { backgroundColor: isDark ? '#1a1a1a' : '#f1f5f9' },
-          ]}
-          onPress={() => {
-            hapticFeedback.selection();
-            loadMeta();
-            loadTasks({ refresh: true });
-          }}
-          hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-        >
-          <Feather
-            name="refresh-cw"
-            size={16}
-            color={isDark ? '#d4d4d4' : '#475569'}
-          />
-        </TouchableOpacity>
+        <View style={styles.navRightBtn} />
       </View>
 
       <View style={styles.body}>
@@ -755,6 +766,8 @@ export default function AdminDelegationScreen() {
                 statusCounts={statusCounts}
                 activeAdvancedCount={activeAdvancedCount}
                 onOpenAdvancedFilters={() => setFiltersOpen(true)}
+                isFiltered={isFiltered}
+                onResetFilters={handleResetFilters}
                 onChipsTouchStart={() => setIsChipsScrolling(true)}
                 onChipsTouchEnd={() => setIsChipsScrolling(false)}
               />
@@ -943,15 +956,27 @@ export default function AdminDelegationScreen() {
       <AdminDelegationFiltersModal
         visible={filtersOpen}
         onClose={() => setFiltersOpen(false)}
+        statusFilter={selectedStatus}
+        onStatusChange={setSelectedStatus}
         priorities={config.priorities}
         priorityFilter={priorityFilter}
         onPriorityChange={setPriorityFilter}
         employees={employees}
         assigneeFilter={assigneeFilter}
         onAssigneeChange={setAssigneeFilter}
+        assignorFilter={assignorFilter}
+        onAssignorChange={setAssignorFilter}
+        startDate={startDate}
+        setStartDate={setStartDate}
+        endDate={endDate}
+        setEndDate={setEndDate}
         onReset={() => {
+          setSelectedStatus('ALL');
           setPriorityFilter('ALL');
           setAssigneeFilter('ALL');
+          setAssignorFilter('ALL');
+          setStartDate('');
+          setEndDate('');
         }}
       />
     </SafeAreaView>
@@ -1058,8 +1083,11 @@ const styles = StyleSheet.create({
   },
   floatingActionContainer: {
     position: 'absolute',
-    right: 16,
+    left: 0,
+    right: 0,
     bottom: 24,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   floatingActionBtn: {
     flexDirection: 'row',

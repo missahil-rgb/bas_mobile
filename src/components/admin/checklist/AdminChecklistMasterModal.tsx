@@ -11,10 +11,12 @@ import {
   ScrollView,
   Switch,
   ActivityIndicator,
+  Animated,
 } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { useTheme } from '../../../hooks/useTheme';
 import { Brand } from '../../../constants/theme';
+import { useBottomSheetDismiss } from '../../../hooks/useBottomSheetDismiss';
 import { Calendar } from '../../common/Calendar';
 import {
   ChecklistConfig,
@@ -74,6 +76,18 @@ export const AdminChecklistMasterModal: React.FC<AdminChecklistMasterModalProps>
   const [datePickerTarget, setDatePickerTarget] = useState<
     'validFrom' | 'validTo' | null
   >(null);
+
+  const {
+    translateY,
+    panResponder,
+    closeWithAnimation,
+    handleBackdropPress,
+    handleScroll,
+    handleScrollEndDrag,
+  } = useBottomSheetDismiss({
+    visible,
+    onClose,
+  });
 
   // Form states matching bas_frontend ChecklistMasterModal 1:1
   const [groupId, setGroupId] = useState('');
@@ -362,17 +376,37 @@ export const AdminChecklistMasterModal: React.FC<AdminChecklistMasterModalProps>
   return (
     <Modal
       visible={visible}
-      animationType="slide"
+      animationType="fade"
       transparent
-      onRequestClose={onClose}
+      onRequestClose={closeWithAnimation}
+      statusBarTranslucent
     >
       <View style={styles.backdrop}>
-        <View
+        <TouchableOpacity
+          style={styles.backdropDismiss}
+          activeOpacity={1}
+          onPress={handleBackdropPress}
+        />
+
+        <Animated.View
           style={[
             styles.sheet,
-            { backgroundColor: theme.card, borderColor: theme.cardBorder },
+            {
+              backgroundColor: theme.card,
+              borderColor: theme.cardBorder,
+              transform: [{ translateY }],
+            },
           ]}
         >
+          <View {...panResponder.panHandlers} style={styles.handleZone}>
+            <View
+              style={[
+                styles.handleBar,
+                { backgroundColor: isDark ? '#333333' : '#cbd5e1' },
+              ]}
+            />
+          </View>
+
           {/* Header */}
           <View style={[styles.header, { borderBottomColor: theme.border }]}>
             <View>
@@ -383,7 +417,7 @@ export const AdminChecklistMasterModal: React.FC<AdminChecklistMasterModalProps>
                 5-step workflow matching Admin Checklist Master
               </Text>
             </View>
-            <TouchableOpacity onPress={onClose} style={styles.closeBtn}>
+            <TouchableOpacity onPress={closeWithAnimation} style={styles.closeBtn}>
               <Feather name="x" size={20} color={theme.textSecondary} />
             </TouchableOpacity>
           </View>
@@ -429,6 +463,10 @@ export const AdminChecklistMasterModal: React.FC<AdminChecklistMasterModalProps>
             style={styles.scrollBody}
             contentContainerStyle={{ padding: 18, paddingBottom: 28 }}
             showsVerticalScrollIndicator={false}
+            onScroll={handleScroll}
+            onScrollEndDrag={handleScrollEndDrag}
+            scrollEventThrottle={16}
+            keyboardShouldPersistTaps="handled"
           >
             {errorMsg ? (
               <View
@@ -1246,7 +1284,7 @@ export const AdminChecklistMasterModal: React.FC<AdminChecklistMasterModalProps>
               </TouchableOpacity>
             )}
           </View>
-        </View>
+        </Animated.View>
       </View>
 
       {/* Nested Calendar Picker Modal with Holiday Blocking */}
@@ -1299,6 +1337,22 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: 'rgba(15, 23, 42, 0.58)',
     justifyContent: 'flex-end',
+  },
+  backdropDismiss: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+  },
+  handleZone: {
+    alignItems: 'center',
+    paddingVertical: 10,
+  },
+  handleBar: {
+    width: 38,
+    height: 4,
+    borderRadius: 2,
   },
   sheet: {
     borderTopLeftRadius: 24,

@@ -245,12 +245,26 @@ export default function AdminClientDelegationScreen() {
 
   const activeAdvancedCount = useMemo(() => {
     let n = 0;
+    if (selectedStatus !== 'ALL') n++;
     if (priorityFilter !== 'ALL') n++;
     if (assignorFilter !== 'ALL') n++;
     if (selectedSheetId !== 'all') n++;
     if (dueDateFrom || dueDateTo) n++;
     return n;
-  }, [priorityFilter, assignorFilter, selectedSheetId, dueDateFrom, dueDateTo]);
+  }, [
+    selectedStatus,
+    priorityFilter,
+    assignorFilter,
+    selectedSheetId,
+    dueDateFrom,
+    dueDateTo,
+  ]);
+
+  const isFiltered =
+    Boolean(searchTerm.trim()) ||
+    selectedSheetId !== 'all' ||
+    selectedStatus !== 'ALL' ||
+    activeAdvancedCount > 0;
 
   const filteredDelegations = useMemo(() => {
     const q = searchTerm.trim().toLowerCase();
@@ -617,23 +631,7 @@ export default function AdminClientDelegationScreen() {
           </Text>
         </View>
 
-        <TouchableOpacity
-          style={[
-            styles.navRightBtn,
-            { backgroundColor: isDark ? '#1a1a1a' : '#f1f5f9' },
-          ]}
-          onPress={() => {
-            hapticFeedback.selection();
-            loadData({ refresh: true });
-          }}
-          hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-        >
-          <Feather
-            name="refresh-cw"
-            size={16}
-            color={isDark ? '#d4d4d4' : '#475569'}
-          />
-        </TouchableOpacity>
+        <View style={styles.navRightBtn} />
       </View>
 
       {/* Main Content */}
@@ -668,6 +666,8 @@ export default function AdminClientDelegationScreen() {
                 statusCounts={statusCounts}
                 activeAdvancedCount={activeAdvancedCount}
                 onOpenAdvancedFilters={() => setFiltersOpen(true)}
+                isFiltered={isFiltered}
+                onResetFilters={handleResetFilters}
                 onChipsTouchStart={() => setIsChipsScrolling(true)}
                 onChipsTouchEnd={() => setIsChipsScrolling(false)}
               />
@@ -804,6 +804,7 @@ export default function AdminClientDelegationScreen() {
       {/* Filter Tasks Modal matching portal DelegationTable filters */}
       <AdminClientDelegationFiltersModal
         visible={filtersOpen}
+        statusFilter={selectedStatus}
         priorityFilter={priorityFilter}
         assignorFilter={assignorFilter}
         sheetFilter={selectedSheetId}
@@ -812,7 +813,15 @@ export default function AdminClientDelegationScreen() {
         assignors={assignorsList}
         sheets={sheets}
         onClose={() => setFiltersOpen(false)}
-        onApply={({ priority, assignorId, sheetId, dueDateFrom: fromD, dueDateTo: toD }) => {
+        onApply={({
+          status,
+          priority,
+          assignorId,
+          sheetId,
+          dueDateFrom: fromD,
+          dueDateTo: toD,
+        }) => {
+          setSelectedStatus(status);
           setPriorityFilter(priority);
           setAssignorFilter(assignorId);
           setSelectedSheetId(sheetId);

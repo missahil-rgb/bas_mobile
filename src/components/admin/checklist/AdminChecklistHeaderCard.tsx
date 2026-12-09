@@ -60,35 +60,6 @@ export const AdminChecklistHeaderCard: React.FC<AdminChecklistHeaderCardProps> =
         },
       ]}
     >
-      {/* Top Tag & Count matching AdminGstHeaderCard / AdminPaymentHeaderCard */}
-      <View style={styles.topRow}>
-        <View
-          style={[
-            styles.tagPill,
-            {
-              backgroundColor: isDark
-                ? 'rgba(16, 185, 129, 0.12)'
-                : '#ecfdf5',
-              borderColor: isDark
-                ? 'rgba(16, 185, 129, 0.3)'
-                : '#a7f3d0',
-            },
-          ]}
-        >
-          <Feather name="check-square" size={11} color="#10b981" />
-          <Text style={styles.tagText}>OPERATIONS • CHECKLISTS</Text>
-        </View>
-
-        <View style={styles.hintRow}>
-          <Feather name="layers" size={12} color={Brand.orange} />
-          <Text style={styles.hintText}>
-            {mode === 'MASTERS'
-              ? `${totalMasters} Rules`
-              : `${historyStats.total} Runs`}
-          </Text>
-        </View>
-      </View>
-
       {/* Main Title + Inline Mode Pill Toggle */}
       <View style={styles.titleRow}>
         <Text
@@ -229,58 +200,6 @@ export const AdminChecklistHeaderCard: React.FC<AdminChecklistHeaderCardProps> =
               numberOfLines={1}
             >
               Run Scheduler
-            </Text>
-          </TouchableOpacity>
-        ) : null}
-
-        {mode === 'MASTERS' && canEditMaster ? (
-          <TouchableOpacity
-            style={[
-              styles.quickBtn,
-              {
-                backgroundColor: bulkMode
-                  ? Brand.orange
-                  : isDark
-                    ? '#1e1e1e'
-                    : '#f8fafc',
-                borderColor: bulkMode
-                  ? Brand.orange
-                  : isDark
-                    ? '#2e2e2e'
-                    : '#e2e8f0',
-              },
-            ]}
-            onPress={() => {
-              hapticFeedback.selection();
-              onToggleBulkMode();
-            }}
-            activeOpacity={0.78}
-          >
-            <Feather
-              name="check-square"
-              size={12}
-              color={
-                bulkMode
-                  ? '#ffffff'
-                  : isDark
-                    ? '#d4d4d4'
-                    : '#475569'
-              }
-            />
-            <Text
-              style={[
-                styles.quickBtnText,
-                {
-                  color: bulkMode
-                    ? '#ffffff'
-                    : isDark
-                      ? '#d4d4d4'
-                      : '#334155',
-                },
-              ]}
-              numberOfLines={1}
-            >
-              {bulkMode ? 'Exit Bulk' : 'Bulk'}
             </Text>
           </TouchableOpacity>
         ) : null}
@@ -461,37 +380,6 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.04,
     shadowRadius: 8,
     elevation: 2,
-  },
-  topRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: 8,
-  },
-  tagPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    paddingHorizontal: 9,
-    paddingVertical: 4,
-    borderRadius: 99,
-    borderWidth: 1,
-  },
-  tagText: {
-    fontSize: 10,
-    fontWeight: '800',
-    color: '#059669',
-    letterSpacing: 0.4,
-  },
-  hintRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-  },
-  hintText: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: Brand.orange,
   },
   titleRow: {
     flexDirection: 'row',

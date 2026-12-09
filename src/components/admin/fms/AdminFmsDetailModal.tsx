@@ -13,8 +13,10 @@ import {
   Alert,
   Share,
   Linking,
+  Platform,
+  StatusBar,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Feather } from '@expo/vector-icons';
 import { useTheme } from '../../../hooks/useTheme';
 import { Brand } from '../../../constants/theme';
@@ -203,6 +205,12 @@ export const AdminFmsDetailModal: React.FC<AdminFmsDetailModalProps> = ({
   onRefreshParent,
 }) => {
   const { isDark } = useTheme();
+  const insets = useSafeAreaInsets();
+  const modalTopInset =
+    Platform.OS === 'android'
+      ? Math.max(insets.top, StatusBar.currentHeight || 24)
+      : insets.top;
+  const modalBottomInset = insets.bottom;
   const [activeTab, setActiveTab] = useState<'DATA' | 'SCHEMA'>('DATA');
   const [entriesLimit, setEntriesLimit] = useState<number | 'ALL'>(100);
   const [searchQuery, setSearchQuery] = useState('');
@@ -413,12 +421,20 @@ export const AdminFmsDetailModal: React.FC<AdminFmsDetailModalProps> = ({
     (activeTemplate.name || 'F').trim().charAt(0).toUpperCase() || 'F';
 
   return (
-    <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
-      <SafeAreaView
-        edges={['top', 'bottom']}
+    <Modal
+      visible={visible}
+      animationType="slide"
+      onRequestClose={onClose}
+      statusBarTranslucent
+    >
+      <View
         style={[
           styles.safeArea,
-          { backgroundColor: isDark ? '#0a0a0a' : '#f8fafc' },
+          {
+            backgroundColor: isDark ? '#0a0a0a' : '#f8fafc',
+            paddingTop: modalTopInset,
+            paddingBottom: modalBottomInset,
+          },
         ]}
       >
         {/* Native BAS Top Header */}
@@ -1313,12 +1329,16 @@ export const AdminFmsDetailModal: React.FC<AdminFmsDetailModalProps> = ({
             visible={Boolean(selectedDetailEntry)}
             animationType="slide"
             onRequestClose={() => setSelectedDetailEntry(null)}
+            statusBarTranslucent
           >
-            <SafeAreaView
-              edges={['top', 'bottom']}
+            <View
               style={[
                 styles.safeArea,
-                { backgroundColor: isDark ? '#0a0a0a' : '#f8fafc' },
+                {
+                  backgroundColor: isDark ? '#0a0a0a' : '#f8fafc',
+                  paddingTop: modalTopInset,
+                  paddingBottom: modalBottomInset,
+                },
               ]}
             >
               <View
@@ -1633,7 +1653,7 @@ export const AdminFmsDetailModal: React.FC<AdminFmsDetailModalProps> = ({
                   <Text style={styles.fullFooterPrimaryTxt}>View Timeline</Text>
                 </TouchableOpacity>
               </View>
-            </SafeAreaView>
+            </View>
           </Modal>
         ) : null}
 
@@ -1646,7 +1666,7 @@ export const AdminFmsDetailModal: React.FC<AdminFmsDetailModalProps> = ({
           token={token}
           onClose={() => setTimelineInstanceId(null)}
         />
-      </SafeAreaView>
+      </View>
     </Modal>
   );
 };

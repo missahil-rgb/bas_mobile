@@ -3,6 +3,7 @@
 export { AdminLeaveHeaderCard } from './AdminLeaveHeaderCard';
 export { AdminLeaveCard } from './AdminLeaveCard';
 export { AdminLeaveFilterBar } from './AdminLeaveFilterBar';
+export { AdminLeaveFiltersModal } from './AdminLeaveFiltersModal';
 export { AdminLeaveStatusModal } from './AdminLeaveStatusModal';
 export { AdminLeaveDetailModal } from './AdminLeaveDetailModal';
 export { AdminLeavePolicyHeaderCard } from './AdminLeavePolicyHeaderCard';

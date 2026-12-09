@@ -34,6 +34,7 @@ import {
   adminAssetService,
   AdminAssetHeaderCard,
   AdminAssetFilterBar,
+  AdminAssetFiltersModal,
   AdminAssetCard,
   AdminAssetDetailModal,
   AdminAssetModal,
@@ -76,6 +77,9 @@ export default function AdminAssetScreen() {
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState('ALL');
   const [categoryFilter, setCategoryFilter] = useState('ALL');
+  const [startDate, setStartDate] = useState('');
+  const [endDate, setEndDate] = useState('');
+  const [showFiltersModal, setShowFiltersModal] = useState(false);
 
   // Request filter states
   const [requestSearch, setRequestSearch] = useState('');
@@ -193,6 +197,13 @@ export default function AdminAssetScreen() {
 
   // Filtered Assets
   const filteredAssets = useMemo(() => {
+    const toYMD = (raw?: string) => {
+      if (!raw) return '';
+      const dt = new Date(raw);
+      if (isNaN(dt.getTime())) return '';
+      return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
+    };
+
     return assets.filter((item) => {
       // Status filter
       if (statusFilter !== 'ALL') {
@@ -204,6 +215,14 @@ export default function AdminAssetScreen() {
       if (categoryFilter !== 'ALL') {
         const cat = (item.category || '').toUpperCase();
         if (cat !== categoryFilter) return false;
+      }
+
+      // Date range filter (purchaseDate / createdAt)
+      if (startDate || endDate) {
+        const itemDate = toYMD(item.purchaseDate || item.createdAt);
+        if (!itemDate) return false;
+        if (startDate && itemDate < startDate) return false;
+        if (endDate && itemDate > endDate) return false;
       }
 
       // Search term
@@ -226,7 +245,12 @@ export default function AdminAssetScreen() {
 
       return true;
     });
-  }, [assets, statusFilter, categoryFilter, searchTerm]);
+  }, [assets, statusFilter, categoryFilter, startDate, endDate, searchTerm]);
+
+  const activeFilterCount =
+    (statusFilter !== 'ALL' ? 1 : 0) +
+    (categoryFilter !== 'ALL' ? 1 : 0) +
+    (startDate || endDate ? 1 : 0);
 
   // Filtered Requests
   const filteredRequests = useMemo(() => {
@@ -398,6 +422,8 @@ export default function AdminAssetScreen() {
     setSearchTerm('');
     setStatusFilter('ALL');
     setCategoryFilter('ALL');
+    setStartDate('');
+    setEndDate('');
   };
 
   // Clear request filters
@@ -446,7 +472,7 @@ export default function AdminAssetScreen() {
             { color: isDark ? '#ffffff' : '#0f172a' },
           ]}
         >
-          {searchTerm || statusFilter !== 'ALL' || categoryFilter !== 'ALL'
+          {searchTerm || statusFilter !== 'ALL' || categoryFilter !== 'ALL' || startDate || endDate
             ? 'No Assets Match Criteria'
             : 'Asset Register is Empty'}
         </Text>
@@ -457,12 +483,12 @@ export default function AdminAssetScreen() {
             { color: isDark ? '#8c8c8c' : '#64748b' },
           ]}
         >
-          {searchTerm || statusFilter !== 'ALL' || categoryFilter !== 'ALL'
-            ? 'Try searching with different keywords or clearing your status filters.'
+          {searchTerm || statusFilter !== 'ALL' || categoryFilter !== 'ALL' || startDate || endDate
+            ? 'Try searching with different keywords or clearing your active filters.'
             : 'Start by adding your first enterprise equipment or device.'}
         </Text>
 
-        {searchTerm || statusFilter !== 'ALL' || categoryFilter !== 'ALL' ? (
+        {searchTerm || statusFilter !== 'ALL' || categoryFilter !== 'ALL' || startDate || endDate ? (
           <TouchableOpacity
             style={styles.emptyActionBtn}
             onPress={handleResetFilters}
@@ -824,6 +850,12 @@ export default function AdminAssetScreen() {
                     categoryFilter={categoryFilter}
                     onCategoryChange={setCategoryFilter}
                     counts={filterCounts}
+                    activeFilterCount={activeFilterCount}
+                    onOpenFilters={() => setShowFiltersModal(true)}
+                    onResetFilters={handleResetFilters}
+                    isFiltered={
+                      Boolean(searchTerm.trim()) || activeFilterCount > 0
+                    }
                     onInteractionStart={() => setOuterScrollEnabled(false)}
                     onInteractionEnd={() => setOuterScrollEnabled(true)}
                   />
@@ -847,19 +879,27 @@ export default function AdminAssetScreen() {
               contentContainerStyle={styles.listContent}
             />
 
-            {/* Floating Action Button (FAB): + New Asset (Single Asset Only, NO bulk upload) */}
-            <TouchableOpacity
-              style={[styles.fab, { bottom: Math.max(insets.bottom + 14, 22) }]}
-              onPress={() => {
-                hapticFeedback.selection();
-                setEditingAsset(null);
-                setShowAssetModal(true);
-              }}
-              activeOpacity={0.85}
+            {/* Floating Action Button (FAB): + New Asset (Centered) */}
+            <View
+              style={[
+                styles.floatingActionContainer,
+                { bottom: Math.max(insets.bottom + 14, 22) },
+              ]}
+              pointerEvents="box-none"
             >
-              <Feather name="plus" size={18} color="#ffffff" style={{ marginRight: 6 }} />
-              <Text style={styles.fabText}>New Asset</Text>
-            </TouchableOpacity>
+              <TouchableOpacity
+                style={styles.fab}
+                onPress={() => {
+                  hapticFeedback.selection();
+                  setEditingAsset(null);
+                  setShowAssetModal(true);
+                }}
+                activeOpacity={0.85}
+              >
+                <Feather name="plus" size={18} color="#ffffff" style={{ marginRight: 6 }} />
+                <Text style={styles.fabText}>New Asset</Text>
+              </TouchableOpacity>
+            </View>
           </View>
 
           {/* ================= PAGE 2: STAFF REQUESTS ================= */}
@@ -1041,6 +1081,21 @@ export default function AdminAssetScreen() {
         onAssignConfirm={handleAssignConfirm}
         onReturnConfirm={handleReturnConfirm}
       />
+
+      {/* Advanced Filters Modal (Status + Category + Date Range) */}
+      <AdminAssetFiltersModal
+        visible={showFiltersModal}
+        onClose={() => setShowFiltersModal(false)}
+        statusFilter={statusFilter}
+        onStatusChange={setStatusFilter}
+        categoryFilter={categoryFilter}
+        onCategoryChange={setCategoryFilter}
+        startDate={startDate}
+        setStartDate={setStartDate}
+        endDate={endDate}
+        setEndDate={setEndDate}
+        onResetAll={handleResetFilters}
+      />
     </SafeAreaView>
   );
 }
@@ -1133,15 +1188,21 @@ const styles = StyleSheet.create({
   listContent: {
     paddingBottom: 90,
   },
-  fab: {
+  floatingActionContainer: {
     position: 'absolute',
     bottom: 24,
-    right: 20,
+    left: 0,
+    right: 0,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  fab: {
     backgroundColor: Brand.orange,
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 16,
-    paddingVertical: 11,
+    justifyContent: 'center',
+    paddingHorizontal: 22,
+    paddingVertical: 12,
     borderRadius: 25,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 3 },

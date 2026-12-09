@@ -642,24 +642,9 @@ export default function AdminHolidaysScreen() {
             >
               <Feather name="sliders" size={15} color="#6366f1" />
             </TouchableOpacity>
-          ) : null}
-
-          <TouchableOpacity
-            style={[
-              styles.navRightBtn,
-              { backgroundColor: isDark ? '#1a1a1a' : '#f1f5f9' },
-            ]}
-            onPress={() => {
-              hapticFeedback.selection();
-              loadHolidays(true);
-            }}
-          >
-            <Feather
-              name="refresh-cw"
-              size={15}
-              color={isDark ? '#d4d4d4' : '#475569'}
-            />
-          </TouchableOpacity>
+          ) : (
+            <View style={styles.navRightBtn} />
+          )}
         </View>
       </View>
 

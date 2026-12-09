@@ -308,17 +308,6 @@ export const AdminParcelCard: React.FC<AdminParcelCardProps> = ({
               <Feather name="trash-2" size={12} color="#ef4444" />
             </TouchableOpacity>
           ) : null}
-
-          <TouchableOpacity
-            style={[styles.detailsBtn, { backgroundColor: Brand.orange }]}
-            onPress={() => {
-              hapticFeedback.selection();
-              onPress();
-            }}
-            activeOpacity={0.82}
-          >
-            <Text style={styles.detailsBtnText}>Details</Text>
-          </TouchableOpacity>
         </View>
       </View>
     </TouchableOpacity>

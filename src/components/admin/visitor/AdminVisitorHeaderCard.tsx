@@ -24,21 +24,8 @@ export const AdminVisitorHeaderCard: React.FC<AdminVisitorHeaderCardProps> = ({ 
         },
       ]}
     >
-      {/* Top Tag & Hint Row matching Users, Department & Appointments */}
-      <View style={styles.topRow}>
-        <View
-          style={[
-            styles.tagPill,
-            {
-              backgroundColor: isDark ? 'rgba(139, 92, 246, 0.12)' : '#f5f3ff',
-              borderColor: isDark ? 'rgba(139, 92, 246, 0.3)' : '#ddd6fe',
-            },
-          ]}
-        >
-          <Feather name="user-check" size={10} color="#8b5cf6" />
-          <Text style={styles.tagText}>GUEST & VISITOR LOG</Text>
-        </View>
-
+      {/* Hint Row */}
+      <View style={[styles.topRow, { justifyContent: 'flex-end' }]}>
         <View style={styles.hintBox}>
           <View style={[styles.pulseDot, { backgroundColor: '#10b981' }]} />
           <Text style={styles.hintText}>{stats.active} On-Site Now</Text>

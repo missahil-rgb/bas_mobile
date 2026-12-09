@@ -29,6 +29,7 @@ import {
   AdminGrievanceDetailModal,
   AdminGrievanceActionModal,
   AdminCreateGrievanceModal,
+  AdminGrievanceFiltersModal,
 } from '../../components/admin/grievance';
 import { hapticFeedback } from '../../utils/haptics';
 
@@ -47,12 +48,16 @@ export default function AdminGrievancesScreen() {
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState('ALL');
   const [categoryFilter, setCategoryFilter] = useState('ALL');
+  const [selectedPriorities, setSelectedPriorities] = useState<string[]>([]);
+  const [startDate, setStartDate] = useState('');
+  const [endDate, setEndDate] = useState('');
 
   // Modal states
   const [selectedGrievance, setSelectedGrievance] = useState<AdminGrievance | null>(null);
   const [showDetailModal, setShowDetailModal] = useState(false);
   const [showActionModal, setShowActionModal] = useState(false);
   const [showCreateModal, setShowCreateModal] = useState(false);
+  const [showFiltersModal, setShowFiltersModal] = useState(false);
 
   // Load all grievances
   const loadGrievances = useCallback(
@@ -141,14 +146,44 @@ export default function AdminGrievancesScreen() {
         categoryFilter === 'ALL' ||
         (item.category || '').toUpperCase() === categoryFilter;
 
-      return matchesSearch && matchesStatus && matchesCategory;
+      const matchesPriority =
+        selectedPriorities.length === 0 ||
+        selectedPriorities.includes((item.priority || 'MEDIUM').toUpperCase());
+
+      let matchesDate = true;
+      if (startDate || endDate) {
+        const dt = item.createdAt ? new Date(item.createdAt) : null;
+        if (!dt || isNaN(dt.getTime())) {
+          matchesDate = false;
+        } else {
+          const itemDate = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
+          if (startDate && itemDate < startDate) matchesDate = false;
+          if (endDate && itemDate > endDate) matchesDate = false;
+        }
+      }
+
+      return matchesSearch && matchesStatus && matchesCategory && matchesPriority && matchesDate;
     });
-  }, [grievances, searchTerm, statusFilter, categoryFilter]);
+  }, [grievances, searchTerm, statusFilter, categoryFilter, selectedPriorities, startDate, endDate]);
+
+  const activeFilterCount =
+    (selectedPriorities.length > 0 ? 1 : 0) + (startDate || endDate ? 1 : 0);
+
+  const togglePriority = (priority: string) => {
+    setSelectedPriorities((prev) =>
+      prev.includes(priority)
+        ? prev.filter((p) => p !== priority)
+        : [...prev, priority]
+    );
+  };
 
   const handleResetFilters = () => {
     setSearchTerm('');
     setStatusFilter('ALL');
     setCategoryFilter('ALL');
+    setSelectedPriorities([]);
+    setStartDate('');
+    setEndDate('');
   };
 
   const handleBack = useCallback(() => {
@@ -163,13 +198,13 @@ export default function AdminGrievancesScreen() {
   // Android hardware back handler: return to settings page
   useFocusEffect(
     useCallback(() => {
-    const onBackPress = () => {
-      handleBack();
-      return true;
-    };
-    const sub = BackHandler.addEventListener('hardwareBackPress', onBackPress);
-    return () => sub.remove();
-  }, [handleBack])
+      const onBackPress = () => {
+        handleBack();
+        return true;
+      };
+      const sub = BackHandler.addEventListener('hardwareBackPress', onBackPress);
+      return () => sub.remove();
+    }, [handleBack])
   );
 
   const handleGrievanceUpdated = (updated: AdminGrievance) => {
@@ -199,7 +234,13 @@ export default function AdminGrievancesScreen() {
       return <SkeletonLoader type="list" count={4} />;
     }
 
-    const hasFilters = searchTerm || statusFilter !== 'ALL' || categoryFilter !== 'ALL';
+    const hasFilters =
+      Boolean(searchTerm) ||
+      statusFilter !== 'ALL' ||
+      categoryFilter !== 'ALL' ||
+      selectedPriorities.length > 0 ||
+      Boolean(startDate) ||
+      Boolean(endDate);
 
     return (
       <View
@@ -319,7 +360,7 @@ export default function AdminGrievancesScreen() {
               { color: isDark ? '#ffffff' : '#0f172a' },
             ]}
           >
-            Staff Grievances
+            Grievances
           </Text>
         </View>
 
@@ -357,6 +398,15 @@ export default function AdminGrievancesScreen() {
                 statusCounts={statusCounts}
                 selectedCategory={categoryFilter}
                 onSelectCategory={setCategoryFilter}
+                activeFilterCount={activeFilterCount}
+                onOpenFilters={() => setShowFiltersModal(true)}
+                onResetFilters={handleResetFilters}
+                isFiltered={
+                  Boolean(searchTerm.trim()) ||
+                  statusFilter !== 'ALL' ||
+                  categoryFilter !== 'ALL' ||
+                  activeFilterCount > 0
+                }
               />
             </>
           }
@@ -422,6 +472,24 @@ export default function AdminGrievancesScreen() {
         apiUrl={apiUrl || ''}
         token={token}
         onSuccess={() => loadGrievances(true)}
+      />
+
+      {/* Advanced Filters Modal (Priority + Date Range) */}
+      <AdminGrievanceFiltersModal
+        visible={showFiltersModal}
+        onClose={() => setShowFiltersModal(false)}
+        selectedPriorities={selectedPriorities}
+        onTogglePriority={togglePriority}
+        onClearPriorities={() => setSelectedPriorities([])}
+        startDate={startDate}
+        setStartDate={setStartDate}
+        endDate={endDate}
+        setEndDate={setEndDate}
+        onResetAll={() => {
+          setSelectedPriorities([]);
+          setStartDate('');
+          setEndDate('');
+        }}
       />
     </SafeAreaView>
   );

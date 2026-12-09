@@ -2,9 +2,7 @@
 
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
-import { Feather } from '@expo/vector-icons';
 import { useTheme } from '../../../hooks/useTheme';
-import { Brand } from '../../../constants/theme';
 import { AdminGrievanceStats } from './adminGrievanceService';
 
 export interface AdminGrievanceHeaderCardProps {
@@ -14,7 +12,6 @@ export interface AdminGrievanceHeaderCardProps {
 
 export const AdminGrievanceHeaderCard: React.FC<AdminGrievanceHeaderCardProps> = ({
   stats,
-  totalCount,
 }) => {
   const { isDark } = useTheme();
 
@@ -28,38 +25,6 @@ export const AdminGrievanceHeaderCard: React.FC<AdminGrievanceHeaderCardProps> =
         },
       ]}
     >
-      {/* Top Tag & Count */}
-      <View style={styles.topRow}>
-        <View
-          style={[
-            styles.tagPill,
-            {
-              backgroundColor: isDark ? 'rgba(99, 102, 241, 0.12)' : '#eef2ff',
-              borderColor: isDark ? 'rgba(99, 102, 241, 0.3)' : '#c7d2fe',
-            },
-          ]}
-        >
-          <Feather name="shield" size={11} color="#6366f1" />
-          <Text style={styles.tagText}>EXECUTIVE RESOLUTION DESK</Text>
-        </View>
-
-        <View style={styles.rewardHint}>
-          <Feather
-            name={stats.open > 0 ? 'alert-circle' : 'check-circle'}
-            size={12}
-            color={stats.open > 0 ? Brand.orange : '#10b981'}
-          />
-          <Text
-            style={[
-              styles.rewardHintText,
-              { color: stats.open > 0 ? Brand.orange : '#10b981' },
-            ]}
-          >
-            {stats.open > 0 ? `${stats.open} Needs Review` : `${totalCount} Total`}
-          </Text>
-        </View>
-      </View>
-
       {/* Main Title */}
       <Text
         style={[
@@ -67,7 +32,7 @@ export const AdminGrievanceHeaderCard: React.FC<AdminGrievanceHeaderCardProps> =
           { color: isDark ? '#ffffff' : '#0f172a' },
         ]}
       >
-        Staff Grievances
+        Grievances
       </Text>
 
       {/* 2x3 Stats Grid matching Referral Style */}

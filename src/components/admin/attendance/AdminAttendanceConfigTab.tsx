@@ -120,25 +120,6 @@ export const AdminAttendanceConfigTab: React.FC<AdminAttendanceConfigTabProps> =
           },
         ]}
       >
-        <View style={styles.headerTagRow}>
-          <View
-            style={[
-              styles.tagPill,
-              {
-                backgroundColor: isDark
-                  ? 'rgba(99, 102, 241, 0.12)'
-                  : '#eef2ff',
-                borderColor: isDark
-                  ? 'rgba(99, 102, 241, 0.3)'
-                  : '#c7d2fe',
-              },
-            ]}
-          >
-            <Feather name="shield" size={11} color="#6366f1" />
-            <Text style={styles.tagText}>ATTENDANCE CONFIGURATION</Text>
-          </View>
-        </View>
-
         <Text
           style={[
             styles.headerTitle,

@@ -9,6 +9,7 @@ import {
   TouchableOpacity,
   ScrollView,
   TextInput,
+  FlatList,
   Switch,
   ActivityIndicator,
   Platform,
@@ -234,9 +235,8 @@ export const AdminRunPayrollModal: React.FC<AdminRunPayrollModalProps> = ({
               transform: [{ translateY }],
             },
           ]}
-          {...panResponder.panHandlers}
         >
-          <View style={styles.grabberWrapper}>
+          <View style={styles.grabberWrapper} {...panResponder.panHandlers}>
             <View
               style={[
                 styles.grabber,
@@ -489,14 +489,13 @@ export const AdminRunPayrollModal: React.FC<AdminRunPayrollModalProps> = ({
                     styles.scopeSelector,
                     {
                       backgroundColor: isDark ? '#1a1a1a' : '#f8fafc',
-                      borderColor: isScopeExpanded
-                        ? Brand.orange
-                        : isDark
-                        ? '#262626'
-                        : '#e2e8f0',
+                      borderColor: isDark ? '#262626' : '#e2e8f0',
                     },
                   ]}
-                  onPress={() => setIsScopeExpanded((v) => !v)}
+                  onPress={() => {
+                    setEmpSearch('');
+                    setIsScopeExpanded(true);
+                  }}
                   disabled={fetchingEmployees || employees.length === 0}
                   activeOpacity={0.75}
                 >
@@ -517,144 +516,11 @@ export const AdminRunPayrollModal: React.FC<AdminRunPayrollModalProps> = ({
                       : `${selectedIds.length} Employee(s) Selected`}
                   </Text>
                   <Feather
-                    name={isScopeExpanded ? 'chevron-up' : 'chevron-down'}
+                    name="chevron-right"
                     size={16}
                     color={isDark ? '#8c8c8c' : '#64748b'}
                   />
                 </TouchableOpacity>
-
-                {isScopeExpanded && !fetchingEmployees && employees.length > 0 ? (
-                  <View
-                    style={[
-                      styles.scopeDropdown,
-                      {
-                        backgroundColor: isDark ? '#1a1a1a' : '#ffffff',
-                        borderColor: isDark ? '#262626' : '#e2e8f0',
-                      },
-                    ]}
-                  >
-                    {/* Search & Select All */}
-                    <View
-                      style={[
-                        styles.scopeSearchRow,
-                        { borderBottomColor: isDark ? '#262626' : '#e2e8f0' },
-                      ]}
-                    >
-                      <Feather
-                        name="search"
-                        size={13}
-                        color={isDark ? '#737373' : '#94a3b8'}
-                      />
-                      <TextInput
-                        style={[
-                          styles.scopeSearchInput,
-                          { color: isDark ? '#ffffff' : '#0f172a' },
-                        ]}
-                        placeholder="Filter employee..."
-                        placeholderTextColor={isDark ? '#666666' : '#94a3b8'}
-                        value={empSearch}
-                        onChangeText={setEmpSearch}
-                      />
-                    </View>
-
-                    <TouchableOpacity
-                      style={[
-                        styles.empCheckRow,
-                        {
-                          borderBottomWidth: 1,
-                          borderBottomColor: isDark ? '#262626' : '#f1f5f9',
-                        },
-                      ]}
-                      onPress={handleToggleAll}
-                    >
-                      <View
-                        style={[
-                          styles.checkbox,
-                          {
-                            borderColor: isAllSelected
-                              ? Brand.orange
-                              : isDark
-                              ? '#525252'
-                              : '#cbd5e1',
-                            backgroundColor: isAllSelected
-                              ? Brand.orange
-                              : 'transparent',
-                          },
-                        ]}
-                      >
-                        {isAllSelected ? (
-                          <Feather name="check" size={11} color="#ffffff" />
-                        ) : null}
-                      </View>
-                      <Text
-                        style={[
-                          styles.empNameText,
-                          {
-                            fontWeight: '800',
-                            color: isDark ? '#ffffff' : '#0f172a',
-                          },
-                        ]}
-                      >
-                        {isAllSelected ? 'Deselect All' : 'Select All'}
-                      </Text>
-                    </TouchableOpacity>
-
-                    <ScrollView
-                      nestedScrollEnabled
-                      style={{ maxHeight: 200 }}
-                      showsVerticalScrollIndicator
-                    >
-                      {filteredEmployees.map((emp) => {
-                        const checked = selectedIds.includes(emp.id);
-                        return (
-                          <TouchableOpacity
-                            key={emp.id}
-                            style={styles.empCheckRow}
-                            onPress={() => handleToggleEmployee(emp.id)}
-                          >
-                            <View
-                              style={[
-                                styles.checkbox,
-                                {
-                                  borderColor: checked
-                                    ? Brand.orange
-                                    : isDark
-                                    ? '#525252'
-                                    : '#cbd5e1',
-                                  backgroundColor: checked
-                                    ? Brand.orange
-                                    : 'transparent',
-                                },
-                              ]}
-                            >
-                              {checked ? (
-                                <Feather name="check" size={11} color="#ffffff" />
-                              ) : null}
-                            </View>
-                            <View style={{ flex: 1 }}>
-                              <Text
-                                style={[
-                                  styles.empNameText,
-                                  { color: isDark ? '#e5e5e5' : '#0f172a' },
-                                ]}
-                              >
-                                {emp.firstName} {emp.lastName}
-                              </Text>
-                              <Text
-                                style={[
-                                  styles.empIdSub,
-                                  { color: isDark ? '#737373' : '#94a3b8' },
-                                ]}
-                              >
-                                ID: {emp.id.slice(-6).toUpperCase()}
-                              </Text>
-                            </View>
-                          </TouchableOpacity>
-                        );
-                      })}
-                    </ScrollView>
-                  </View>
-                ) : null}
 
                 {/* Custom Date Range Toggle */}
                 <View
@@ -834,6 +700,211 @@ export const AdminRunPayrollModal: React.FC<AdminRunPayrollModalProps> = ({
 
             <View style={{ height: 34 }} />
           </ScrollView>
+
+          {/* In-modal Searchable Employee List Overlay (matching Work Memos) */}
+          {isScopeExpanded && !fetchingEmployees && employees.length > 0 ? (
+            <View
+              style={[
+                styles.pickerOverlay,
+                { backgroundColor: isDark ? '#0f0f0f' : '#ffffff' },
+              ]}
+            >
+              <View
+                style={[
+                  styles.pickerHeader,
+                  { borderBottomColor: isDark ? '#262626' : '#e2e8f0' },
+                ]}
+              >
+                <TouchableOpacity
+                  onPress={() => setIsScopeExpanded(false)}
+                  style={[
+                    styles.pickerBackBtn,
+                    { backgroundColor: isDark ? '#1a1a1a' : '#f1f5f9' },
+                  ]}
+                >
+                  <Feather
+                    name="arrow-left"
+                    size={17}
+                    color={isDark ? '#e5e5e5' : '#334155'}
+                  />
+                </TouchableOpacity>
+                <Text
+                  style={[
+                    styles.pickerTitle,
+                    { color: isDark ? '#ffffff' : '#0f172a' },
+                  ]}
+                >
+                  Select Employees
+                </Text>
+              </View>
+
+              <View style={styles.pickerSearchWrap}>
+                <View
+                  style={[
+                    styles.pickerSearchBox,
+                    {
+                      backgroundColor: isDark ? '#1a1a1a' : '#f8fafc',
+                      borderColor: isDark ? '#262626' : '#e2e8f0',
+                    },
+                  ]}
+                >
+                  <Feather
+                    name="search"
+                    size={15}
+                    color={isDark ? '#737373' : '#94a3b8'}
+                  />
+                  <TextInput
+                    value={empSearch}
+                    onChangeText={setEmpSearch}
+                    placeholder="Filter employee..."
+                    placeholderTextColor={isDark ? '#525252' : '#94a3b8'}
+                    style={[
+                      styles.pickerSearchInput,
+                      { color: isDark ? '#ffffff' : '#0f172a' },
+                    ]}
+                  />
+                  {empSearch ? (
+                    <TouchableOpacity onPress={() => setEmpSearch('')}>
+                      <Feather
+                        name="x"
+                        size={15}
+                        color={isDark ? '#737373' : '#64748b'}
+                      />
+                    </TouchableOpacity>
+                  ) : null}
+                </View>
+              </View>
+
+              <TouchableOpacity
+                style={[
+                  styles.pickerOptionRow,
+                  {
+                    borderBottomColor: isDark ? '#262626' : '#e2e8f0',
+                    backgroundColor: isDark ? '#141414' : '#f8fafc',
+                  },
+                ]}
+                onPress={handleToggleAll}
+              >
+                <View
+                  style={[
+                    styles.checkbox,
+                    {
+                      borderColor: isAllSelected
+                        ? Brand.orange
+                        : isDark
+                        ? '#525252'
+                        : '#cbd5e1',
+                      backgroundColor: isAllSelected
+                        ? Brand.orange
+                        : 'transparent',
+                    },
+                  ]}
+                >
+                  {isAllSelected ? (
+                    <Feather name="check" size={11} color="#ffffff" />
+                  ) : null}
+                </View>
+                <Text
+                  style={[
+                    styles.pickerOptionLabel,
+                    {
+                      fontWeight: '800',
+                      color: isDark ? '#ffffff' : '#0f172a',
+                    },
+                  ]}
+                >
+                  {isAllSelected ? 'Deselect All' : 'Select All'} ({employees.length})
+                </Text>
+              </TouchableOpacity>
+
+              <FlatList
+                data={filteredEmployees}
+                keyExtractor={(item) => item.id}
+                keyboardShouldPersistTaps="handled"
+                renderItem={({ item: emp }) => {
+                  const checked = selectedIds.includes(emp.id);
+                  return (
+                    <TouchableOpacity
+                      style={[
+                        styles.pickerOptionRow,
+                        { borderBottomColor: isDark ? '#1f1f1f' : '#f1f5f9' },
+                      ]}
+                      onPress={() => handleToggleEmployee(emp.id)}
+                    >
+                      <View
+                        style={[
+                          styles.checkbox,
+                          {
+                            borderColor: checked
+                              ? Brand.orange
+                              : isDark
+                              ? '#525252'
+                              : '#cbd5e1',
+                            backgroundColor: checked
+                              ? Brand.orange
+                              : 'transparent',
+                          },
+                        ]}
+                      >
+                        {checked ? (
+                          <Feather name="check" size={11} color="#ffffff" />
+                        ) : null}
+                      </View>
+                      <View style={styles.pickerOptionCol}>
+                        <Text
+                          style={[
+                            styles.pickerOptionLabel,
+                            { color: isDark ? '#f5f5f5' : '#0f172a' },
+                          ]}
+                        >
+                          {emp.firstName} {emp.lastName}
+                        </Text>
+                        <Text
+                          style={[
+                            styles.pickerOptionSub,
+                            { color: isDark ? '#a3a3a3' : '#64748b' },
+                          ]}
+                        >
+                          ID: {emp.id.slice(-6).toUpperCase()}
+                        </Text>
+                      </View>
+                    </TouchableOpacity>
+                  );
+                }}
+                ListEmptyComponent={
+                  <View style={styles.pickerEmpty}>
+                    <Text
+                      style={[
+                        styles.pickerEmptyText,
+                        { color: isDark ? '#737373' : '#64748b' },
+                      ]}
+                    >
+                      No employees found.
+                    </Text>
+                  </View>
+                }
+              />
+
+              <View
+                style={[
+                  styles.pickerFooter,
+                  {
+                    backgroundColor: isDark ? '#0f0f0f' : '#ffffff',
+                    borderTopColor: isDark ? '#262626' : '#e2e8f0',
+                  },
+                ]}
+              >
+                <TouchableOpacity
+                  style={styles.pickerDoneBtn}
+                  onPress={() => setIsScopeExpanded(false)}
+                >
+                  <Text style={styles.pickerDoneBtnText}>
+                    Done ({selectedIds.length} Selected)
+                  </Text>
+                </TouchableOpacity>
+              </View>
+            </View>
+          ) : null}
         </Animated.View>
       </AdaptiveKeyboardAvoidingView>
     </Modal>
@@ -853,6 +924,7 @@ const styles = StyleSheet.create({
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
     maxHeight: '90%',
+    overflow: 'hidden',
     paddingBottom: Platform.OS === 'ios' ? 24 : 12,
   },
   grabberWrapper: {
@@ -1102,6 +1174,97 @@ const styles = StyleSheet.create({
     color: '#ffffff',
     fontSize: 14,
     fontWeight: '800',
+  },
+  pickerOverlay: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    zIndex: 50,
+  },
+  pickerHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingHorizontal: 16,
+    paddingTop: 18,
+    paddingBottom: 12,
+    borderBottomWidth: 1,
+  },
+  pickerBackBtn: {
+    width: 34,
+    height: 34,
+    borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  pickerTitle: {
+    fontSize: 16,
+    fontWeight: '800',
+  },
+  pickerSearchWrap: {
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+  },
+  pickerSearchBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    borderWidth: 1,
+    borderRadius: 11,
+    height: 42,
+    paddingHorizontal: 12,
+  },
+  pickerSearchInput: {
+    flex: 1,
+    fontSize: 13.5,
+    fontWeight: '500',
+  },
+  pickerOptionRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    paddingHorizontal: 18,
+    paddingVertical: 13,
+    borderBottomWidth: 1,
+  },
+  pickerOptionCol: {
+    flex: 1,
+  },
+  pickerOptionLabel: {
+    fontSize: 14,
+    fontWeight: '600',
+  },
+  pickerOptionSub: {
+    fontSize: 11.5,
+    fontWeight: '500',
+    marginTop: 2,
+  },
+  pickerEmpty: {
+    padding: 30,
+    alignItems: 'center',
+  },
+  pickerEmptyText: {
+    fontSize: 13,
+    fontWeight: '500',
+  },
+  pickerFooter: {
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    borderTopWidth: 1,
+  },
+  pickerDoneBtn: {
+    height: 44,
+    borderRadius: 12,
+    backgroundColor: Brand.orange,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  pickerDoneBtnText: {
+    fontSize: 14,
+    fontWeight: '800',
+    color: '#ffffff',
   },
 });
 

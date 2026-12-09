@@ -24,21 +24,8 @@ export const AdminDepartmentHeaderCard: React.FC<AdminDepartmentHeaderCardProps>
         },
       ]}
     >
-      {/* Top Tag */}
-      <View style={styles.topRow}>
-        <View
-          style={[
-            styles.tagPill,
-            {
-              backgroundColor: isDark ? 'rgba(99, 102, 241, 0.12)' : '#eef2ff',
-              borderColor: isDark ? 'rgba(99, 102, 241, 0.3)' : '#c7d2fe',
-            },
-          ]}
-        >
-          <Feather name="layers" size={10} color="#6366f1" />
-          <Text style={styles.tagText}>ORGANIZATIONAL UNITS</Text>
-        </View>
-
+      {/* Total Members Hint */}
+      <View style={[styles.topRow, { justifyContent: 'flex-end' }]}>
         <View style={styles.hintBox}>
           <Feather name="users" size={11} color={Brand.orange} />
           <Text style={styles.hintText}>{stats.totalMembers} Total Members</Text>

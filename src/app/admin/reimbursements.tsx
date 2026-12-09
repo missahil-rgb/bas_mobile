@@ -49,6 +49,8 @@ export default function AdminReimbursementsScreen() {
   // Filter states
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState('ALL');
+  const [startDate, setStartDate] = useState('');
+  const [endDate, setEndDate] = useState('');
 
   // Modal states
   const [selectedClaim, setSelectedClaim] = useState<ReimbursementClaim | null>(null);
@@ -136,13 +138,28 @@ export default function AdminReimbursementsScreen() {
         statusFilter === 'ALL' ||
         (item.status || '').toUpperCase() === statusFilter;
 
-      return matchesSearch && matchesStatus;
+      let matchesDate = true;
+      if (startDate || endDate) {
+        const rawDate = item.submissionDate || item.createdAt;
+        const dt = rawDate ? new Date(rawDate) : null;
+        if (!dt || isNaN(dt.getTime())) {
+          matchesDate = false;
+        } else {
+          const itemDate = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
+          if (startDate && itemDate < startDate) matchesDate = false;
+          if (endDate && itemDate > endDate) matchesDate = false;
+        }
+      }
+
+      return matchesSearch && matchesStatus && matchesDate;
     });
-  }, [claims, searchTerm, statusFilter]);
+  }, [claims, searchTerm, statusFilter, startDate, endDate]);
 
   const handleResetFilters = () => {
     setSearchTerm('');
     setStatusFilter('ALL');
+    setStartDate('');
+    setEndDate('');
   };
 
   const handleBack = useCallback(() => {
@@ -251,7 +268,7 @@ export default function AdminReimbursementsScreen() {
             { color: isDark ? '#ffffff' : '#0f172a' },
           ]}
         >
-          {searchTerm || statusFilter !== 'ALL'
+          {searchTerm || statusFilter !== 'ALL' || startDate || endDate
             ? 'No Claims Found'
             : 'No Reimbursement Claims Yet'}
         </Text>
@@ -262,12 +279,12 @@ export default function AdminReimbursementsScreen() {
             { color: isDark ? '#8c8c8c' : '#64748b' },
           ]}
         >
-          {searchTerm || statusFilter !== 'ALL'
-            ? 'No claims match your current search query or status filter.'
+          {searchTerm || statusFilter !== 'ALL' || startDate || endDate
+            ? 'No claims match your current search query or filter criteria.'
             : 'Staff travel, meal, and expense reimbursement claims will appear here.'}
         </Text>
 
-        {searchTerm || statusFilter !== 'ALL' ? (
+        {searchTerm || statusFilter !== 'ALL' || startDate || endDate ? (
           <TouchableOpacity
             style={styles.emptyActionBtn}
             onPress={handleResetFilters}
@@ -386,6 +403,12 @@ export default function AdminReimbursementsScreen() {
                 selectedStatus={statusFilter}
                 onSelectStatus={setStatusFilter}
                 statusCounts={statusCounts}
+                startDate={startDate}
+                endDate={endDate}
+                onDateRangeChange={({ startDate: s, endDate: e }) => {
+                  setStartDate(s);
+                  setEndDate(e);
+                }}
               />
             </>
           }

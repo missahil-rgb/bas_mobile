@@ -28,6 +28,10 @@ export interface AdminAssetFilterBarProps {
     repair: number;
     scrapped: number;
   };
+  activeFilterCount?: number;
+  onOpenFilters?: () => void;
+  onResetFilters?: () => void;
+  isFiltered?: boolean;
   onInteractionStart?: () => void;
   onInteractionEnd?: () => void;
 }
@@ -59,6 +63,10 @@ export const AdminAssetFilterBar: React.FC<AdminAssetFilterBarProps> = ({
   categoryFilter,
   onCategoryChange,
   counts,
+  activeFilterCount = 0,
+  onOpenFilters,
+  onResetFilters,
+  isFiltered,
   onInteractionStart,
   onInteractionEnd,
 }) => {
@@ -84,48 +92,125 @@ export const AdminAssetFilterBar: React.FC<AdminAssetFilterBarProps> = ({
 
   return (
     <View style={styles.container}>
-      {/* Search Input Box */}
-      <View
-        style={[
-          styles.searchBox,
-          {
-            backgroundColor: isDark ? '#141414' : '#ffffff',
-            borderColor: isDark ? '#262626' : '#e2e8f0',
-          },
-        ]}
-      >
-        <Feather
-          name="search"
-          size={16}
-          color={isDark ? '#737373' : '#94a3b8'}
-          style={styles.searchIcon}
-        />
-        <TextInput
-          value={searchTerm}
-          onChangeText={onSearchChange}
-          placeholder="Search name, code, serial, holder..."
-          placeholderTextColor={isDark ? '#666666' : '#94a3b8'}
+      {/* Search Input Row + Filter & Reset */}
+      <View style={styles.searchRow}>
+        <View
           style={[
-            styles.input,
-            { color: isDark ? '#ffffff' : '#0f172a' },
+            styles.searchBox,
+            {
+              backgroundColor: isDark ? '#141414' : '#ffffff',
+              borderColor: isDark ? '#262626' : '#e2e8f0',
+            },
           ]}
-          returnKeyType="search"
-          clearButtonMode="while-editing"
-        />
-        {searchTerm.length > 0 ? (
+        >
+          <Feather
+            name="search"
+            size={16}
+            color={isDark ? '#737373' : '#94a3b8'}
+            style={styles.searchIcon}
+          />
+          <TextInput
+            value={searchTerm}
+            onChangeText={onSearchChange}
+            placeholder="Search name, code, serial, holder..."
+            placeholderTextColor={isDark ? '#666666' : '#94a3b8'}
+            style={[
+              styles.input,
+              { color: isDark ? '#ffffff' : '#0f172a' },
+            ]}
+            returnKeyType="search"
+            clearButtonMode="while-editing"
+          />
+          {searchTerm.length > 0 ? (
+            <TouchableOpacity
+              onPress={() => {
+                hapticFeedback.selection();
+                onSearchChange('');
+              }}
+              hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+              style={styles.clearBtn}
+            >
+              <Feather
+                name="x-circle"
+                size={15}
+                color={isDark ? '#888888' : '#94a3b8'}
+              />
+            </TouchableOpacity>
+          ) : null}
+        </View>
+
+        {onOpenFilters && (
           <TouchableOpacity
+            style={[
+              styles.filterBtn,
+              {
+                backgroundColor:
+                  activeFilterCount > 0
+                    ? isDark
+                      ? 'rgba(249, 115, 22, 0.16)'
+                      : '#fff7ed'
+                    : isDark
+                    ? '#141414'
+                    : '#ffffff',
+                borderColor:
+                  activeFilterCount > 0
+                    ? Brand.orange
+                    : isDark
+                    ? '#262626'
+                    : '#e2e8f0',
+              },
+            ]}
             onPress={() => {
               hapticFeedback.selection();
-              onSearchChange('');
+              onOpenFilters();
             }}
-            hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-            style={styles.clearBtn}
+            activeOpacity={0.78}
           >
             <Feather
-              name="x-circle"
+              name="sliders"
               size={15}
-              color={isDark ? '#888888' : '#94a3b8'}
+              color={
+                activeFilterCount > 0
+                  ? Brand.orange
+                  : isDark
+                  ? '#d4d4d4'
+                  : '#475569'
+              }
             />
+            {activeFilterCount > 0 && (
+              <View style={styles.filterBadge}>
+                <Text style={styles.filterBadgeText}>{activeFilterCount}</Text>
+              </View>
+            )}
+          </TouchableOpacity>
+        )}
+
+        {onResetFilters &&
+          Boolean(
+            isFiltered ||
+              activeFilterCount > 0 ||
+              Boolean(searchTerm.trim()) ||
+              statusFilter !== 'ALL' ||
+              categoryFilter !== 'ALL'
+          ) ? (
+          <TouchableOpacity
+            style={[
+              styles.resetBtn,
+              {
+                backgroundColor: isDark
+                  ? 'rgba(249, 115, 22, 0.16)'
+                  : '#fff7ed',
+                borderColor: Brand.orange,
+              },
+            ]}
+            onPress={() => {
+              hapticFeedback.medium();
+              onResetFilters();
+            }}
+            activeOpacity={0.75}
+            accessibilityLabel="Reset all filters"
+          >
+            <Feather name="rotate-ccw" size={14} color={Brand.orange} />
           </TouchableOpacity>
         ) : null}
       </View>
@@ -299,14 +384,54 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     marginBottom: 8,
   },
+  searchRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginBottom: 8,
+  },
   searchBox: {
+    flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     height: 40,
     borderRadius: 10,
     borderWidth: 1,
     paddingHorizontal: 12,
-    marginBottom: 8,
+  },
+  filterBtn: {
+    width: 40,
+    height: 40,
+    borderRadius: 10,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    position: 'relative',
+  },
+  filterBadge: {
+    position: 'absolute',
+    top: -4,
+    right: -4,
+    minWidth: 16,
+    height: 16,
+    borderRadius: 8,
+    backgroundColor: Brand.orange,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 3,
+  },
+  filterBadgeText: {
+    fontSize: 9.5,
+    fontWeight: '800',
+    color: '#ffffff',
+  },
+  resetBtn: {
+    width: 40,
+    height: 40,
+    borderRadius: 10,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   searchIcon: {
     marginRight: 8,
