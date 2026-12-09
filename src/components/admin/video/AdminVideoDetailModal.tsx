@@ -41,10 +41,8 @@ export interface AdminVideoDetailModalProps {
   apiUrl: string;
   token: string;
   canEdit?: boolean;
-  canDelete?: boolean;
   participantNameMap?: Record<string, string>;
   onReschedule: (meeting: VideoMeetingRecord) => void;
-  onDeleted: (id: string) => void;
   onUpdated?: (meeting: VideoMeetingRecord) => void;
 }
 
@@ -55,17 +53,14 @@ export const AdminVideoDetailModal: React.FC<AdminVideoDetailModalProps> = ({
   apiUrl,
   token,
   canEdit = false,
-  canDelete = false,
   participantNameMap = {},
   onReschedule,
-  onDeleted,
   onUpdated,
 }) => {
   const { isDark } = useTheme();
   const [detailed, setDetailed] = useState<VideoMeetingRecord | null>(meeting);
   const [refreshingInsights, setRefreshingInsights] = useState(false);
   const [insightsError, setInsightsError] = useState('');
-  const [deleting, setDeleting] = useState(false);
   const [deletingRecording, setDeletingRecording] = useState(false);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
 
@@ -182,7 +177,12 @@ export const AdminVideoDetailModal: React.FC<AdminVideoDetailModalProps> = ({
   const statusTheme = getMeetingStatusTheme(current);
   const sourceTheme = getMeetingSourceTheme(current.source);
   const past = isMeetingPast(current);
-  const isCancelled = (current.status || '').toUpperCase() === 'CANCELLED';
+  const statusUpper = (current.status || '').toUpperCase();
+  const isCancelled = statusUpper === 'CANCELLED';
+  const isCompleted =
+    statusUpper !== 'LIVE' &&
+    !isCancelled &&
+    (statusUpper === 'DONE' || statusUpper === 'COMPLETED' || past);
   const showJoin =
     Boolean(current.startUrl || current.joinUrl) && !past && !isCancelled;
 
@@ -283,37 +283,6 @@ export const AdminVideoDetailModal: React.FC<AdminVideoDetailModalProps> = ({
     } catch {
       Alert.alert('Error', `Could not open ${label}.`);
     }
-  };
-
-  const handleDeleteMeeting = () => {
-    hapticFeedback.selection();
-    Alert.alert(
-      'Delete / Cancel Meeting',
-      current.source === 'ZOOM_SYNC'
-        ? 'Deleting this record removes it permanently from the Zoom Portal. Proceed?'
-        : 'Cancel and remove this scheduled meeting from BAS and Zoom?',
-      [
-        { text: 'Keep', style: 'cancel' },
-        {
-          text: 'Delete',
-          style: 'destructive',
-          onPress: async () => {
-            setDeleting(true);
-            try {
-              await adminVideoService.deleteMeetingFully(apiUrl, token, current.id);
-              hapticFeedback.success();
-              onDeleted(current.id);
-              closeWithAnimation();
-            } catch (err: any) {
-              hapticFeedback.error();
-              Alert.alert('Failed', err?.message || 'Unable to delete meeting.');
-            } finally {
-              setDeleting(false);
-            }
-          },
-        },
-      ]
-    );
   };
 
   const handleDeleteRecording = () => {
@@ -648,9 +617,9 @@ export const AdminVideoDetailModal: React.FC<AdminVideoDetailModalProps> = ({
               ) : null}
 
               {/* Copy Links Row */}
-              {Boolean(current.joinUrl || current.startUrl) && (
+              {Boolean((current.joinUrl && !isCompleted) || current.startUrl) && (
                 <View style={styles.linksRow}>
-                  {Boolean(current.joinUrl) && (
+                  {Boolean(current.joinUrl) && !isCompleted && (
                     <TouchableOpacity
                       style={[
                         styles.linkCopyBtn,
@@ -1073,60 +1042,31 @@ export const AdminVideoDetailModal: React.FC<AdminVideoDetailModalProps> = ({
               </View>
             )}
 
-            {/* Edit / Delete Actions for upcoming meetings */}
-            {!past && !isCancelled && (canEdit || canDelete) ? (
+            {/* Reschedule action for upcoming meetings (Delete removed to match Portal) */}
+            {!past && !isCancelled && canEdit ? (
               <View style={styles.manageFooter}>
-                {canEdit && (
-                  <TouchableOpacity
-                    style={[
-                      styles.manageBtn,
-                      {
-                        backgroundColor: isDark
-                          ? 'rgba(249, 115, 22, 0.14)'
-                          : '#fff7ed',
-                        borderColor: isDark
-                          ? 'rgba(249, 115, 22, 0.35)'
-                          : '#fed7aa',
-                      },
-                    ]}
-                    onPress={() => {
-                      closeWithAnimation();
-                      setTimeout(() => onReschedule(current), 220);
-                    }}
-                  >
-                    <Feather name="edit-2" size={14} color={Brand.orange} />
-                    <Text style={[styles.manageBtnText, { color: Brand.orange }]}>
-                      Reschedule Call
-                    </Text>
-                  </TouchableOpacity>
-                )}
-
-                {canDelete && (
-                  <TouchableOpacity
-                    style={[
-                      styles.manageBtn,
-                      {
-                        backgroundColor: isDark
-                          ? 'rgba(239, 68, 68, 0.14)'
-                          : '#fef2f2',
-                        borderColor: isDark
-                          ? 'rgba(239, 68, 68, 0.35)'
-                          : '#fecaca',
-                      },
-                    ]}
-                    onPress={handleDeleteMeeting}
-                    disabled={deleting}
-                  >
-                    {deleting ? (
-                      <ActivityIndicator size={14} color="#ef4444" />
-                    ) : (
-                      <Feather name="trash-2" size={14} color="#ef4444" />
-                    )}
-                    <Text style={[styles.manageBtnText, { color: '#ef4444' }]}>
-                      {deleting ? 'Deleting...' : 'Delete Meeting'}
-                    </Text>
-                  </TouchableOpacity>
-                )}
+                <TouchableOpacity
+                  style={[
+                    styles.manageBtn,
+                    {
+                      backgroundColor: isDark
+                        ? 'rgba(249, 115, 22, 0.14)'
+                        : '#fff7ed',
+                      borderColor: isDark
+                        ? 'rgba(249, 115, 22, 0.35)'
+                        : '#fed7aa',
+                    },
+                  ]}
+                  onPress={() => {
+                    closeWithAnimation();
+                    setTimeout(() => onReschedule(current), 220);
+                  }}
+                >
+                  <Feather name="edit-2" size={14} color={Brand.orange} />
+                  <Text style={[styles.manageBtnText, { color: Brand.orange }]}>
+                    Reschedule Call
+                  </Text>
+                </TouchableOpacity>
               </View>
             ) : null}
 

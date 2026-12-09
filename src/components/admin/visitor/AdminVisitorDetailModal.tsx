@@ -12,8 +12,6 @@ import {
   Platform,
   ActivityIndicator,
   Animated,
-  Linking,
-  Share,
 } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { useTheme } from '../../../hooks/useTheme';
@@ -38,8 +36,6 @@ export interface AdminVisitorDetailModalProps {
   token: string;
   canEdit?: boolean;
   canDelete?: boolean;
-  canCheckOut?: boolean;
-  onCheckOut: (visit: Visit) => void;
   onEdit: (visit: Visit) => void;
   onDeleted: (id: string) => void;
 }
@@ -52,8 +48,6 @@ export const AdminVisitorDetailModal: React.FC<AdminVisitorDetailModalProps> = (
   token,
   canEdit = true,
   canDelete = true,
-  canCheckOut = true,
-  onCheckOut,
   onEdit,
   onDeleted,
 }) => {
@@ -80,22 +74,6 @@ export const AdminVisitorDetailModal: React.FC<AdminVisitorDetailModalProps> = (
     : 'Staff Host';
   const creatorName = extractCreatorName(visit);
   const initials = getInitials(visitorName);
-
-  const handleCall = () => {
-    if (!mobile) return;
-    hapticFeedback.selection();
-    Linking.openURL(`tel:${mobile}`).catch(() => {
-      Alert.alert('Error', 'Unable to initiate phone call on this device.');
-    });
-  };
-
-  const handleShare = async () => {
-    try {
-      hapticFeedback.selection();
-      const message = `Visitor Log: ${visitorName}\nCompany: ${company}\nHost: ${hostName}\nPurpose: ${visit.purpose}\nCheck-In: ${formatVisitTime(visit.checkInTime)} (${formatVisitDate(visit.checkInTime)})\nStatus: ${isOnSite ? 'On-Site' : 'Checked Out'}`;
-      await Share.share({ message });
-    } catch {}
-  };
 
   const handleDelete = () => {
     hapticFeedback.selection();
@@ -225,36 +203,8 @@ export const AdminVisitorDetailModal: React.FC<AdminVisitorDetailModalProps> = (
               </View>
             </View>
 
-            {/* Quick Actions in Header */}
+            {/* Close Action in Header */}
             <View style={styles.headerActions}>
-              {mobile ? (
-                <TouchableOpacity
-                  style={[
-                    styles.iconBtn,
-                    { backgroundColor: isDark ? '#1f1f1f' : '#eff6ff' },
-                  ]}
-                  onPress={handleCall}
-                  hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                >
-                  <Feather name="phone" size={15} color="#3b82f6" />
-                </TouchableOpacity>
-              ) : null}
-
-              <TouchableOpacity
-                style={[
-                  styles.iconBtn,
-                  { backgroundColor: isDark ? '#1f1f1f' : '#f1f5f9' },
-                ]}
-                onPress={handleShare}
-                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-              >
-                <Feather
-                  name="share-2"
-                  size={15}
-                  color={isDark ? '#d4d4d4' : '#475569'}
-                />
-              </TouchableOpacity>
-
               <TouchableOpacity
                 style={[
                   styles.iconBtn,
@@ -387,13 +337,13 @@ export const AdminVisitorDetailModal: React.FC<AdminVisitorDetailModalProps> = (
               </View>
 
               {/* Mobile Phone */}
-              <TouchableOpacity
-                style={styles.infoRow}
-                onPress={handleCall}
-                activeOpacity={0.7}
-              >
+              <View style={styles.infoRow}>
                 <View style={styles.infoIconBox}>
-                  <Feather name="phone" size={14} color="#3b82f6" />
+                  <Feather
+                    name="phone"
+                    size={14}
+                    color={isDark ? '#d4d4d4' : '#475569'}
+                  />
                 </View>
                 <View style={styles.infoContent}>
                   <Text
@@ -404,11 +354,16 @@ export const AdminVisitorDetailModal: React.FC<AdminVisitorDetailModalProps> = (
                   >
                     Mobile Phone
                   </Text>
-                  <Text style={[styles.infoValue, { color: '#3b82f6' }]}>
+                  <Text
+                    style={[
+                      styles.infoValue,
+                      { color: isDark ? '#ffffff' : '#0f172a' },
+                    ]}
+                  >
                     {mobile || 'Not specified'}
                   </Text>
                 </View>
-              </TouchableOpacity>
+              </View>
 
               {/* Company / Organization */}
               <View style={styles.infoRow}>
@@ -582,107 +537,87 @@ export const AdminVisitorDetailModal: React.FC<AdminVisitorDetailModalProps> = (
             </View>
           </ScrollView>
 
-          {/* Action Footer Bar */}
-          <View
-            style={[
-              styles.modalFooter,
-              {
-                backgroundColor: isDark ? '#141414' : '#ffffff',
-                borderTopColor: isDark ? '#262626' : '#e2e8f0',
-              },
-            ]}
-          >
-            {/* Check Out Button if On-Site */}
-            {isOnSite && canCheckOut && (
-              <TouchableOpacity
-                style={[styles.primaryActionBtn, { backgroundColor: '#f59e0b' }]}
-                onPress={() => {
-                  hapticFeedback.selection();
-                  onCheckOut(visit);
-                  closeWithAnimation();
-                }}
-                activeOpacity={0.85}
-              >
-                <Feather
-                  name="log-out"
-                  size={15}
-                  color="#ffffff"
-                  style={{ marginRight: 6 }}
-                />
-                <Text style={styles.primaryActionBtnText}>
-                  Check Out Visitor
-                </Text>
-              </TouchableOpacity>
-            )}
-
-            {/* Edit Button */}
-            {canEdit && (
-              <TouchableOpacity
-                style={[
-                  styles.secondaryActionBtn,
-                  {
-                    backgroundColor: isDark ? '#222222' : '#f1f5f9',
-                    borderColor: isDark ? '#333333' : '#e2e8f0',
-                  },
-                ]}
-                onPress={() => {
-                  hapticFeedback.selection();
-                  onEdit(visit);
-                  closeWithAnimation();
-                }}
-                activeOpacity={0.8}
-              >
-                <Feather
-                  name="edit-2"
-                  size={14}
-                  color={isDark ? '#ffffff' : '#0f172a'}
-                  style={{ marginRight: 6 }}
-                />
-                <Text
-                  style={[
-                    styles.secondaryActionBtnText,
-                    { color: isDark ? '#ffffff' : '#0f172a' },
-                  ]}
-                >
-                  Edit Entry
-                </Text>
-              </TouchableOpacity>
-            )}
-
-            {/* Delete Button */}
-            {canDelete && (
-              <TouchableOpacity
-                style={[
-                  styles.deleteActionBtn,
-                  {
-                    backgroundColor: isDark
-                      ? 'rgba(239, 68, 68, 0.15)'
-                      : '#fef2f2',
-                    borderColor: isDark
-                      ? 'rgba(239, 68, 68, 0.3)'
-                      : '#fecaca',
-                  },
-                ]}
-                onPress={handleDelete}
-                disabled={deleting}
-                activeOpacity={0.8}
-              >
-                {deleting ? (
-                  <ActivityIndicator size="small" color="#ef4444" />
-                ) : (
-                  <>
+          {/* Action Footer Bar (Edit & Delete only) */}
+          {canEdit || canDelete ? (
+            <View
+              style={[
+                styles.modalFooter,
+                {
+                  backgroundColor: isDark ? '#141414' : '#ffffff',
+                  borderTopColor: isDark ? '#262626' : '#e2e8f0',
+                },
+              ]}
+            >
+              <View style={styles.secondaryFooterRow}>
+                {canEdit && (
+                  <TouchableOpacity
+                    style={[
+                      styles.secondaryActionBtn,
+                      {
+                        backgroundColor: isDark ? '#222222' : '#f1f5f9',
+                        borderColor: isDark ? '#333333' : '#e2e8f0',
+                      },
+                    ]}
+                    onPress={() => {
+                      hapticFeedback.selection();
+                      onEdit(visit);
+                      closeWithAnimation();
+                    }}
+                    activeOpacity={0.8}
+                  >
                     <Feather
-                      name="trash-2"
+                      name="edit-2"
                       size={14}
-                      color="#ef4444"
+                      color={isDark ? '#ffffff' : '#0f172a'}
                       style={{ marginRight: 6 }}
                     />
-                    <Text style={styles.deleteActionBtnText}>Delete</Text>
-                  </>
+                    <Text
+                      style={[
+                        styles.secondaryActionBtnText,
+                        { color: isDark ? '#ffffff' : '#0f172a' },
+                      ]}
+                    >
+                      Edit Entry
+                    </Text>
+                  </TouchableOpacity>
                 )}
-              </TouchableOpacity>
-            )}
-          </View>
+
+                {canDelete && (
+                  <TouchableOpacity
+                    style={[
+                      styles.deleteActionBtn,
+                      !canEdit && { flex: 1 },
+                      {
+                        backgroundColor: isDark
+                          ? 'rgba(239, 68, 68, 0.15)'
+                          : '#fef2f2',
+                        borderColor: isDark
+                          ? 'rgba(239, 68, 68, 0.3)'
+                          : '#fecaca',
+                      },
+                    ]}
+                    onPress={handleDelete}
+                    disabled={deleting}
+                    activeOpacity={0.8}
+                  >
+                    {deleting ? (
+                      <ActivityIndicator size="small" color="#ef4444" />
+                    ) : (
+                      <>
+                        <Feather
+                          name="trash-2"
+                          size={14}
+                          color="#ef4444"
+                          style={{ marginRight: 6 }}
+                        />
+                        <Text style={styles.deleteActionBtnText}>Delete</Text>
+                      </>
+                    )}
+                  </TouchableOpacity>
+                )}
+              </View>
+            </View>
+          ) : null}
         </Animated.View>
       </View>
     </Modal>
@@ -837,32 +772,22 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   modalFooter: {
-    flexDirection: 'row',
-    alignItems: 'center',
     paddingHorizontal: 18,
     paddingTop: 12,
     borderTopWidth: 1,
     gap: 10,
   },
-  primaryActionBtn: {
-    flex: 1,
+  secondaryFooterRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: 12,
-    borderRadius: 12,
-  },
-  primaryActionBtnText: {
-    color: '#ffffff',
-    fontSize: 13.5,
-    fontWeight: '700',
+    gap: 10,
   },
   secondaryActionBtn: {
     flex: 1,
+    height: 44,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 12,
     borderRadius: 12,
     borderWidth: 1,
   },
@@ -871,11 +796,11 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   deleteActionBtn: {
+    height: 44,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: 14,
-    paddingVertical: 12,
+    paddingHorizontal: 18,
     borderRadius: 12,
     borderWidth: 1,
   },

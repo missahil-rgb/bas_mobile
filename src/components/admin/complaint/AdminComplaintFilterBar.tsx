@@ -23,6 +23,11 @@ export interface AdminComplaintFilterBarProps {
   stats: AdminComplaintStats;
   activeAdvancedCount: number;
   onOpenAdvancedFilters: () => void;
+  isFiltered: boolean;
+  onResetFilters: () => void;
+  sortLabel?: string;
+  sortDir?: 'asc' | 'desc';
+  onCycleSort?: () => void;
   onChipsTouchStart?: () => void;
   onChipsTouchEnd?: () => void;
 }
@@ -45,6 +50,11 @@ export const AdminComplaintFilterBar: React.FC<
   stats,
   activeAdvancedCount,
   onOpenAdvancedFilters,
+  isFiltered,
+  onResetFilters,
+  sortLabel,
+  sortDir,
+  onCycleSort,
   onChipsTouchStart,
   onChipsTouchEnd,
 }) => {
@@ -137,6 +147,28 @@ export const AdminComplaintFilterBar: React.FC<
             </View>
           )}
         </TouchableOpacity>
+
+        {isFiltered ? (
+          <TouchableOpacity
+            style={[
+              styles.resetFilterBtn,
+              {
+                backgroundColor: isDark
+                  ? 'rgba(249, 115, 22, 0.16)'
+                  : '#fff7ed',
+                borderColor: Brand.orange,
+              },
+            ]}
+            onPress={() => {
+              hapticFeedback.medium();
+              onResetFilters();
+            }}
+            activeOpacity={0.78}
+            accessibilityLabel="Reset filters"
+          >
+            <Feather name="rotate-ccw" size={15} color={Brand.orange} />
+          </TouchableOpacity>
+        ) : null}
       </View>
 
       {/* Horizontal Status Chips matching ReferralFilterBar */}
@@ -240,6 +272,40 @@ export const AdminComplaintFilterBar: React.FC<
               </TouchableOpacity>
             );
           })}
+
+          {onCycleSort && sortLabel ? (
+            <TouchableOpacity
+              style={[
+                styles.chip,
+                {
+                  backgroundColor: isDark ? '#1a1a1a' : '#ffffff',
+                  borderColor: isDark ? '#262626' : '#e2e8f0',
+                },
+              ]}
+              onPress={() => {
+                hapticFeedback.selection();
+                onCycleSort();
+              }}
+              activeOpacity={0.75}
+            >
+              <Feather
+                name={sortDir === 'asc' ? 'arrow-up' : 'arrow-down'}
+                size={12}
+                color={Brand.orange}
+              />
+              <Text
+                style={[
+                  styles.chipLabel,
+                  {
+                    color: isDark ? '#d4d4d4' : '#334155',
+                    fontWeight: '600',
+                  },
+                ]}
+              >
+                {sortLabel}
+              </Text>
+            </TouchableOpacity>
+          ) : null}
         </ScrollView>
       </View>
     </View>
@@ -282,6 +348,14 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     position: 'relative',
+  },
+  resetFilterBtn: {
+    width: 42,
+    height: 42,
+    borderRadius: 14,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   filterDot: {
     position: 'absolute',

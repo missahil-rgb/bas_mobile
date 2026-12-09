@@ -35,25 +35,24 @@ export const AdminComplaintHeaderCard: React.FC<
         },
       ]}
     >
-      {/* Complaints Count */}
-      <View style={[styles.topRow, { justifyContent: 'flex-end' }]}>
+      {/* Top Row */}
+      <View style={styles.topRow}>
+        <Text
+          style={[
+            styles.mainTitle,
+            { color: isDark ? '#ffffff' : '#0f172a' },
+          ]}
+        >
+          Client Complaints
+        </Text>
+
         <View style={styles.countHint}>
           <Feather name="alert-circle" size={12} color={Brand.orange} />
           <Text style={styles.countHintText}>{stats.allTotal} Complaints</Text>
         </View>
       </View>
 
-      {/* Main Title matching AdminReferralHeaderCard */}
-      <Text
-        style={[
-          styles.mainTitle,
-          { color: isDark ? '#ffffff' : '#0f172a' },
-        ]}
-      >
-        Client Complaints
-      </Text>
-
-      {/* 2x2 Stats Grid using exact unmodified backend globalStats ({ open, resolved }) */}
+      {/* 3-Item Stats Row (Matching removed) */}
       <View
         style={[
           styles.statsGrid,
@@ -64,7 +63,6 @@ export const AdminComplaintHeaderCard: React.FC<
           },
         ]}
       >
-        {/* Row 1: Total & Resolved */}
         <View style={styles.gridRow}>
           <TouchableOpacity
             style={styles.statCol}
@@ -101,6 +99,32 @@ export const AdminComplaintHeaderCard: React.FC<
           </TouchableOpacity>
 
           <TouchableOpacity
+            style={[styles.statCol, styles.statColCenter]}
+            activeOpacity={0.7}
+            onPress={() => toggleStatus('OPEN')}
+          >
+            <View style={[styles.dot, { backgroundColor: '#ef4444' }]} />
+            <Text
+              style={[
+                styles.statLabel,
+                {
+                  color:
+                    activeStatus === 'OPEN'
+                      ? Brand.orange
+                      : isDark
+                        ? '#a3a3a3'
+                        : '#64748b',
+                },
+              ]}
+            >
+              Open:{' '}
+              <Text style={[styles.statValue, { color: '#ef4444' }]}>
+                {stats.open}
+              </Text>
+            </Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
             style={[styles.statCol, styles.statColRight]}
             activeOpacity={0.7}
             onPress={() => toggleStatus('RESOLVED')}
@@ -126,50 +150,6 @@ export const AdminComplaintHeaderCard: React.FC<
             </Text>
           </TouchableOpacity>
         </View>
-
-        {/* Row 2: Open Active & Loaded */}
-        <View style={[styles.gridRow, { marginTop: 8 }]}>
-          <TouchableOpacity
-            style={styles.statCol}
-            activeOpacity={0.7}
-            onPress={() => toggleStatus('OPEN')}
-          >
-            <View style={[styles.dot, { backgroundColor: '#ef4444' }]} />
-            <Text
-              style={[
-                styles.statLabel,
-                {
-                  color:
-                    activeStatus === 'OPEN'
-                      ? Brand.orange
-                      : isDark
-                        ? '#a3a3a3'
-                        : '#64748b',
-                },
-              ]}
-            >
-              Open:{' '}
-              <Text style={[styles.statValue, { color: '#ef4444' }]}>
-                {stats.open}
-              </Text>
-            </Text>
-          </TouchableOpacity>
-
-          <View style={[styles.statCol, styles.statColRight]}>
-            <View style={[styles.dot, { backgroundColor: Brand.orange }]} />
-            <Text
-              style={[
-                styles.statLabel,
-                { color: isDark ? '#a3a3a3' : '#64748b' },
-              ]}
-            >
-              Matching:{' '}
-              <Text style={[styles.statValue, { color: Brand.orange }]}>
-                {stats.total > 0 ? `${loadedCount}/${stats.total}` : 0}
-              </Text>
-            </Text>
-          </View>
-        </View>
       </View>
     </View>
   );
@@ -193,22 +173,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: 8,
-  },
-  tagPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 8,
-    borderWidth: 1,
-  },
-  tagText: {
-    fontSize: 10,
-    fontWeight: '800',
-    letterSpacing: 0.5,
-    color: '#6366f1',
+    marginBottom: 10,
   },
   countHint: {
     flexDirection: 'row',
@@ -224,7 +189,6 @@ const styles = StyleSheet.create({
     fontSize: 18,
     fontWeight: '800',
     letterSpacing: -0.3,
-    marginBottom: 10,
   },
   statsGrid: {
     paddingTop: 10,
@@ -241,8 +205,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 6,
   },
+  statColCenter: {
+    justifyContent: 'center',
+  },
   statColRight: {
-    paddingLeft: 10,
+    justifyContent: 'flex-end',
   },
   dot: {
     width: 7,

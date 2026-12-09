@@ -80,7 +80,7 @@ export const LiveQrScannerModal: React.FC<LiveQrScannerModalProps> = ({
     // Haptic feedback / vibrate on successful live detection
     try {
       Vibration.vibrate(80);
-    } catch {}
+    } catch { }
 
     onScanned(result.data);
   };

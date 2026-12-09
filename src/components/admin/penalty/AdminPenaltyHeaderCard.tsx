@@ -45,7 +45,7 @@ export const AdminPenaltyHeaderCard: React.FC<AdminPenaltyHeaderCardProps> = ({
           { color: isDark ? '#ffffff' : '#0f172a' },
         ]}
       >
-        Disciplinary Penalties
+        Penalties
       </Text>
 
       {/* 2x2 Stats Grid */}

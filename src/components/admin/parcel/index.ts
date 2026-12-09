@@ -7,4 +7,5 @@ export * from './AdminParcelCard';
 export * from './AdminParcelFormModal';
 export * from './AdminParcelDetailModal';
 export * from './AdminParcelFiltersModal';
+export * from './AdminParcelExportModal';
 

@@ -140,45 +140,9 @@ export const AdminVideoHeaderCard: React.FC<AdminVideoHeaderCardProps> = ({
         ) : null}
       </View>
 
-      {/* Quick Text Action Links */}
+      {/* Quick Text Action Links: Sync Zoom followed directly by Instant Call */}
       {(canStartMeeting || canSyncZoom) && (
         <View style={styles.quickActionRow}>
-          {canStartMeeting ? (
-            <TouchableOpacity
-              style={styles.quickTextAction}
-              onPress={() => {
-                hapticFeedback.selection();
-                onStartInstant();
-              }}
-              disabled={startingInstant}
-              activeOpacity={0.7}
-              hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
-            >
-              {startingInstant ? (
-                <ActivityIndicator size={12} color={Brand.orange} />
-              ) : (
-                <Feather name="zap" size={13} color={Brand.orange} />
-              )}
-              <Text
-                style={[styles.quickBtnText, { color: Brand.orange }]}
-                numberOfLines={1}
-              >
-                {startingInstant ? 'Provisioning...' : 'Instant Call'}
-              </Text>
-            </TouchableOpacity>
-          ) : null}
-
-          {canStartMeeting && canSyncZoom ? (
-            <Text
-              style={[
-                styles.actionDivider,
-                { color: isDark ? '#404040' : '#cbd5e1' },
-              ]}
-            >
-              •
-            </Text>
-          ) : null}
-
           {canSyncZoom ? (
             <TouchableOpacity
               style={styles.quickTextAction}
@@ -210,6 +174,42 @@ export const AdminVideoHeaderCard: React.FC<AdminVideoHeaderCardProps> = ({
                 numberOfLines={1}
               >
                 {syncingZoom ? 'Syncing...' : 'Sync Zoom'}
+              </Text>
+            </TouchableOpacity>
+          ) : null}
+
+          {canSyncZoom && canStartMeeting ? (
+            <Text
+              style={[
+                styles.actionDivider,
+                { color: isDark ? '#404040' : '#cbd5e1' },
+              ]}
+            >
+              •
+            </Text>
+          ) : null}
+
+          {canStartMeeting ? (
+            <TouchableOpacity
+              style={styles.quickTextAction}
+              onPress={() => {
+                hapticFeedback.selection();
+                onStartInstant();
+              }}
+              disabled={startingInstant}
+              activeOpacity={0.7}
+              hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+            >
+              {startingInstant ? (
+                <ActivityIndicator size={12} color={Brand.orange} />
+              ) : (
+                <Feather name="zap" size={13} color={Brand.orange} />
+              )}
+              <Text
+                style={[styles.quickBtnText, { color: Brand.orange }]}
+                numberOfLines={1}
+              >
+                {startingInstant ? 'Provisioning...' : 'Instant Call'}
               </Text>
             </TouchableOpacity>
           ) : null}

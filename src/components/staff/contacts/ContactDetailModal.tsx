@@ -69,10 +69,10 @@ export const ContactDetailModal: React.FC<ContactDetailModalProps> = ({
 
   const createdDate = contact.createdAt
     ? new Date(contact.createdAt).toLocaleDateString('en-IN', {
-        day: '2-digit',
-        month: 'short',
-        year: 'numeric',
-      })
+      day: '2-digit',
+      month: 'short',
+      year: 'numeric',
+    })
     : '-';
 
   const handleCall = () => {

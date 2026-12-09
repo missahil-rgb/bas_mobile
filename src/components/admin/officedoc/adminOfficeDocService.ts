@@ -138,6 +138,28 @@ export const getOfficeDocRelativeTime = (isoString?: string): string => {
   }
 };
 
+export const formatOfficeDocDateTime = (isoString?: string): string => {
+  if (!isoString) return 'N/A';
+  try {
+    const date = new Date(isoString);
+    if (isNaN(date.getTime())) return 'N/A';
+
+    const datePart = date.toLocaleDateString('en-US', {
+      month: 'short',
+      day: 'numeric',
+      year: 'numeric',
+    });
+    const timePart = date.toLocaleTimeString('en-US', {
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: true,
+    });
+    return `${datePart}, ${timePart}`;
+  } catch {
+    return 'N/A';
+  }
+};
+
 const parseResponse = async (res: Response, fallbackMsg: string) => {
   const text = await res.text();
   let json: any = null;

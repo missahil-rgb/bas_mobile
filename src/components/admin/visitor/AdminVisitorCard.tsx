@@ -6,8 +6,6 @@ import {
   Text,
   StyleSheet,
   TouchableOpacity,
-  Linking,
-  Alert,
 } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { useTheme } from '../../../hooks/useTheme';
@@ -17,31 +15,21 @@ import {
   Visit,
   formatVisitDate,
   formatVisitTime,
-  formatVisitDuration,
-  extractCreatorName,
   getInitials,
 } from './adminVisitorService';
 
 export interface AdminVisitorCardProps {
   visit: Visit;
-  canEdit?: boolean;
-  canDelete?: boolean;
   canCheckOut?: boolean;
   onPress: () => void;
   onCheckOut?: () => void;
-  onEdit?: () => void;
-  onDelete?: () => void;
 }
 
 export const AdminVisitorCard: React.FC<AdminVisitorCardProps> = ({
   visit,
-  canEdit = true,
-  canDelete = true,
   canCheckOut = true,
   onPress,
   onCheckOut,
-  onEdit,
-  onDelete,
 }) => {
   const { isDark } = useTheme();
 
@@ -52,22 +40,7 @@ export const AdminVisitorCard: React.FC<AdminVisitorCardProps> = ({
   const hostName = visit.host
     ? `${visit.host.firstName || ''} ${visit.host.lastName || ''}`.trim()
     : 'Staff Host';
-  const creatorName = extractCreatorName(visit);
   const initials = getInitials(visitorName);
-
-  const handlePhonePress = () => {
-    if (!mobile) return;
-    hapticFeedback.selection();
-    Alert.alert('Contact Visitor', `Call ${visitorName} at ${mobile}?`, [
-      { text: 'Cancel', style: 'cancel' },
-      {
-        text: 'Call',
-        onPress: () => {
-          Linking.openURL(`tel:${mobile}`).catch(() => {});
-        },
-      },
-    ]);
-  };
 
   return (
     <TouchableOpacity
@@ -176,66 +149,67 @@ export const AdminVisitorCard: React.FC<AdminVisitorCardProps> = ({
         </View>
       </View>
 
-      {/* Host & Mobile Row */}
-      <View
-        style={[
-          styles.detailsRow,
-          {
-            backgroundColor: isDark ? '#1a1a1a' : '#f8fafc',
-            borderColor: isDark ? '#262626' : '#e2e8f0',
-          },
-        ]}
-      >
-        {/* Host */}
-        <View style={styles.detailCol}>
-          <Text style={[styles.detailLabel, { color: isDark ? '#737373' : '#94a3b8' }]}>
-            MEETING HOST
+      {/* Meeting Host & Contact — clean text-only rows without card wrapper */}
+      <View style={styles.textMetaGroup}>
+        <View style={styles.textMetaLine}>
+          <Feather
+            name="user"
+            size={12}
+            color={isDark ? '#a3a3a3' : '#64748b'}
+            style={{ marginRight: 6 }}
+          />
+          <Text
+            style={[
+              styles.textMetaLabel,
+              { color: isDark ? '#737373' : '#94a3b8' },
+            ]}
+          >
+            Meeting Host:{' '}
           </Text>
-          <View style={styles.detailValueRow}>
-            <Feather
-              name="user"
-              size={12}
-              color={isDark ? '#d4d4d4' : '#334155'}
-              style={{ marginRight: 5 }}
-            />
-            <Text
-              style={[
-                styles.detailValue,
-                { color: isDark ? '#ffffff' : '#0f172a' },
-              ]}
-              numberOfLines={1}
-            >
-              {hostName}
-            </Text>
-          </View>
+          <Text
+            style={[
+              styles.textMetaValue,
+              { color: isDark ? '#f5f5f5' : '#0f172a' },
+            ]}
+            numberOfLines={1}
+          >
+            {hostName}
+          </Text>
         </View>
 
-        <View style={styles.detailDivider} />
-
-        {/* Mobile */}
-        <TouchableOpacity
-          style={styles.detailCol}
-          onPress={handlePhonePress}
-          activeOpacity={0.7}
-        >
-          <Text style={[styles.detailLabel, { color: isDark ? '#737373' : '#94a3b8' }]}>
-            CONTACT
+        <View style={styles.textMetaLine}>
+          <Feather
+            name="phone"
+            size={12}
+            color={isDark ? '#a3a3a3' : '#64748b'}
+            style={{ marginRight: 6 }}
+          />
+          <Text
+            style={[
+              styles.textMetaLabel,
+              { color: isDark ? '#737373' : '#94a3b8' },
+            ]}
+          >
+            Contact:{' '}
           </Text>
-          <View style={styles.detailValueRow}>
-            <Feather
-              name="phone"
-              size={12}
-              color="#3b82f6"
-              style={{ marginRight: 5 }}
-            />
-            <Text
-              style={[styles.detailValue, { color: '#3b82f6' }]}
-              numberOfLines={1}
-            >
-              {mobile || '—'}
-            </Text>
-          </View>
-        </TouchableOpacity>
+          <Text
+            style={[
+              styles.textMetaValue,
+              {
+                color: mobile
+                  ? isDark
+                    ? '#f5f5f5'
+                    : '#0f172a'
+                  : isDark
+                    ? '#a3a3a3'
+                    : '#64748b',
+              },
+            ]}
+            numberOfLines={1}
+          >
+            {mobile || '—'}
+          </Text>
+        </View>
       </View>
 
       {/* Purpose of Visit */}
@@ -251,7 +225,7 @@ export const AdminVisitorCard: React.FC<AdminVisitorCardProps> = ({
         </Text>
       </View>
 
-      {/* Timing Strip */}
+      {/* Timing Strip: Check-In Time + Red Check Out button right next to it (Logged by & Edit moved to Detail) */}
       <View
         style={[
           styles.timingStrip,
@@ -260,72 +234,49 @@ export const AdminVisitorCard: React.FC<AdminVisitorCardProps> = ({
           },
         ]}
       >
-        <View style={styles.timeItem}>
-          <Feather
-            name="log-in"
-            size={12}
-            color={isDark ? '#a3a3a3' : '#64748b'}
-            style={{ marginRight: 5 }}
-          />
-          <Text
-            style={[styles.timeText, { color: isDark ? '#a3a3a3' : '#64748b' }]}
-          >
-            In: {formatVisitTime(visit.checkInTime)} (
-            {formatVisitDate(visit.checkInTime)})
-          </Text>
-        </View>
-
-        {!isOnSite && (
+        <View style={styles.timingLeftGroup}>
           <View style={styles.timeItem}>
             <Feather
-              name="clock"
+              name="log-in"
               size={12}
               color={isDark ? '#a3a3a3' : '#64748b'}
               style={{ marginRight: 5 }}
             />
             <Text
-              style={[
-                styles.timeText,
-                { color: isDark ? '#a3a3a3' : '#64748b' },
-              ]}
+              style={[styles.timeText, { color: isDark ? '#a3a3a3' : '#64748b' }]}
             >
-              Duration: {formatVisitDuration(visit.checkInTime, visit.checkOutTime)}
+              In: {formatVisitTime(visit.checkInTime)} (
+              {formatVisitDate(visit.checkInTime)})
             </Text>
           </View>
-        )}
-      </View>
 
-      {/* Bottom Footer Actions */}
-      <View
-        style={[
-          styles.footerRow,
-          {
-            borderTopColor: isDark ? '#262626' : '#f1f5f9',
-          },
-        ]}
-      >
-        {/* Creator Info */}
-        <View style={styles.creatorTag}>
-          <Feather
-            name="shield"
-            size={11}
-            color={isDark ? '#737373' : '#94a3b8'}
-            style={{ marginRight: 4 }}
-          />
-          <Text
-            style={[
-              styles.creatorText,
-              { color: isDark ? '#737373' : '#94a3b8' },
-            ]}
-          >
-            Logged by {creatorName}
-          </Text>
+          {!isOnSite && visit.checkOutTime && (
+            <View style={styles.timeItem}>
+              <Feather
+                name="log-out"
+                size={12}
+                color={isDark ? '#a3a3a3' : '#64748b'}
+                style={{ marginRight: 5 }}
+              />
+              <Text
+                style={[
+                  styles.timeText,
+                  { color: isDark ? '#a3a3a3' : '#64748b' },
+                ]}
+              >
+                Out: {formatVisitTime(visit.checkOutTime)}
+                {formatVisitDate(visit.checkOutTime) !==
+                formatVisitDate(visit.checkInTime)
+                  ? ` (${formatVisitDate(visit.checkOutTime)})`
+                  : ''}
+              </Text>
+            </View>
+          )}
         </View>
 
-        {/* Action Buttons */}
-        <View style={styles.actionBtns}>
-          {/* Check-Out Quick Action Button */}
-          {isOnSite && canCheckOut && onCheckOut && (
+        {isOnSite && canCheckOut && onCheckOut ? (
+          <View style={styles.actionBtns}>
+            {/* Red Check-Out Button shifted directly next to Check-In time */}
             <TouchableOpacity
               style={styles.checkOutBtn}
               onPress={(e) => {
@@ -343,52 +294,8 @@ export const AdminVisitorCard: React.FC<AdminVisitorCardProps> = ({
               />
               <Text style={styles.checkOutBtnText}>Check Out</Text>
             </TouchableOpacity>
-          )}
-
-          {/* Edit Button */}
-          {canEdit && onEdit && (
-            <TouchableOpacity
-              style={[
-                styles.iconBtn,
-                { backgroundColor: isDark ? '#1f1f1f' : '#f1f5f9' },
-              ]}
-              onPress={(e) => {
-                e.stopPropagation();
-                hapticFeedback.selection();
-                onEdit();
-              }}
-              hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
-            >
-              <Feather
-                name="edit-2"
-                size={13}
-                color={isDark ? '#d4d4d4' : '#475569'}
-              />
-            </TouchableOpacity>
-          )}
-
-          {/* Delete Button */}
-          {canDelete && onDelete && (
-            <TouchableOpacity
-              style={[
-                styles.iconBtn,
-                {
-                  backgroundColor: isDark
-                    ? 'rgba(239, 68, 68, 0.12)'
-                    : '#fef2f2',
-                },
-              ]}
-              onPress={(e) => {
-                e.stopPropagation();
-                hapticFeedback.selection();
-                onDelete();
-              }}
-              hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
-            >
-              <Feather name="trash-2" size={13} color="#ef4444" />
-            </TouchableOpacity>
-          )}
-        </View>
+          </View>
+        ) : null}
       </View>
     </TouchableOpacity>
   );
@@ -465,35 +372,21 @@ const styles = StyleSheet.create({
     fontSize: 11,
     fontWeight: '700',
   },
-  detailsRow: {
+  textMetaGroup: {
+    marginBottom: 8,
+    gap: 5,
+    paddingHorizontal: 2,
+  },
+  textMetaLine: {
     flexDirection: 'row',
     alignItems: 'center',
-    borderRadius: 12,
-    borderWidth: 1,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    marginBottom: 10,
   },
-  detailCol: {
+  textMetaLabel: {
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  textMetaValue: {
     flex: 1,
-  },
-  detailDivider: {
-    width: 1,
-    height: 24,
-    backgroundColor: '#cbd5e1',
-    marginHorizontal: 10,
-  },
-  detailLabel: {
-    fontSize: 9,
-    fontWeight: '800',
-    letterSpacing: 0.5,
-    marginBottom: 2,
-  },
-  detailValueRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  detailValue: {
     fontSize: 12.5,
     fontWeight: '600',
   },
@@ -518,11 +411,17 @@ const styles = StyleSheet.create({
   },
   timingStrip: {
     borderTopWidth: 1,
-    paddingTop: 8,
-    marginBottom: 8,
+    paddingTop: 9,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  timingLeftGroup: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
     flexWrap: 'wrap',
     gap: 8,
   },
@@ -534,22 +433,6 @@ const styles = StyleSheet.create({
     fontSize: 11.5,
     fontWeight: '500',
   },
-  footerRow: {
-    borderTopWidth: 1,
-    paddingTop: 8,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  creatorTag: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    flex: 1,
-  },
-  creatorText: {
-    fontSize: 10.5,
-    fontWeight: '500',
-  },
   actionBtns: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -558,21 +441,14 @@ const styles = StyleSheet.create({
   checkOutBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#f59e0b',
-    paddingHorizontal: 9,
-    paddingVertical: 5,
+    backgroundColor: '#ef4444',
+    paddingHorizontal: 10,
+    paddingVertical: 5.5,
     borderRadius: 8,
   },
   checkOutBtnText: {
     color: '#ffffff',
     fontSize: 11,
     fontWeight: '700',
-  },
-  iconBtn: {
-    width: 28,
-    height: 28,
-    borderRadius: 7,
-    alignItems: 'center',
-    justifyContent: 'center',
   },
 });

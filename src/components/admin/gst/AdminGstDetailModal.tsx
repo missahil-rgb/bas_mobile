@@ -8,8 +8,6 @@ import {
   StyleSheet,
   TouchableOpacity,
   ScrollView,
-  Linking,
-  Share,
   Animated,
 } from 'react-native';
 import { Feather } from '@expo/vector-icons';
@@ -30,7 +28,6 @@ export interface AdminGstDetailModalProps {
   profile: GstProfileRecord | null;
   onClose: () => void;
   onEdit: (profile: GstProfileRecord) => void;
-  onToggleActive: (profile: GstProfileRecord) => void;
   onDelete: (profile: GstProfileRecord) => void;
 }
 
@@ -39,7 +36,6 @@ export const AdminGstDetailModal: React.FC<AdminGstDetailModalProps> = ({
   profile,
   onClose,
   onEdit,
-  onToggleActive,
   onDelete,
 }) => {
   const { isDark } = useTheme();
@@ -63,28 +59,9 @@ export const AdminGstDetailModal: React.FC<AdminGstDetailModalProps> = ({
   if (!profile) return null;
 
   const clientName = getGstClientName(profile);
-  const statusTheme = getGstStatusTheme(profile.isActive);
-  const isActive = profile.isActive !== false;
+  const isDeleted = Boolean(profile.deletedAt) || profile.isActive === false;
+  const statusTheme = getGstStatusTheme(profile.isActive, isDeleted);
   const createdDt = formatGstDateTime(profile.createdAt);
-
-  const handleShareProfile = () => {
-    hapticFeedback.selection();
-    const lines = [
-      `Client: ${clientName}`,
-      `GSTIN: ${profile.gstin}`,
-      profile.tradeName ? `Trade Name: ${profile.tradeName}` : '',
-      profile.legalName ? `Legal Name: ${profile.legalName}` : '',
-      profile.state ? `State: ${profile.state}` : '',
-      profile.registrationDate
-        ? `Reg. Date: ${formatGstDate(profile.registrationDate)}`
-        : '',
-    ]
-      .filter(Boolean)
-      .join('\n');
-    Share.share({ title: `GSTIN ${profile.gstin}`, message: lines }).catch(
-      () => {}
-    );
-  };
 
   return (
     <Modal
@@ -145,26 +122,28 @@ export const AdminGstDetailModal: React.FC<AdminGstDetailModalProps> = ({
                   <Text style={styles.gstinHeaderText}>{profile.gstin}</Text>
                 </View>
 
-                <View
-                  style={[
-                    styles.statusPill,
-                    {
-                      backgroundColor: statusTheme.bg,
-                      borderColor: statusTheme.border,
-                    },
-                  ]}
-                >
-                  <Feather
-                    name={statusTheme.icon}
-                    size={11}
-                    color={statusTheme.color}
-                  />
-                  <Text
-                    style={[styles.statusText, { color: statusTheme.color }]}
+                {statusTheme ? (
+                  <View
+                    style={[
+                      styles.statusPill,
+                      {
+                        backgroundColor: statusTheme.bg,
+                        borderColor: statusTheme.border,
+                      },
+                    ]}
                   >
-                    {statusTheme.label}
-                  </Text>
-                </View>
+                    <Feather
+                      name={statusTheme.icon}
+                      size={11}
+                      color={statusTheme.color}
+                    />
+                    <Text
+                      style={[styles.statusText, { color: statusTheme.color }]}
+                    >
+                      {statusTheme.label}
+                    </Text>
+                  </View>
+                ) : null}
 
                 {profile.state ? (
                   <View
@@ -231,81 +210,6 @@ export const AdminGstDetailModal: React.FC<AdminGstDetailModalProps> = ({
             showsVerticalScrollIndicator={false}
             contentContainerStyle={styles.scrollContent}
           >
-            {/* Quick Actions */}
-            <View style={styles.quickActionRow}>
-              <TouchableOpacity
-                style={[
-                  styles.quickBtn,
-                  {
-                    backgroundColor: isDark
-                      ? 'rgba(249, 115, 22, 0.12)'
-                      : '#fff7ed',
-                    borderColor: isDark
-                      ? 'rgba(249, 115, 22, 0.3)'
-                      : '#fed7aa',
-                  },
-                ]}
-                onPress={handleShareProfile}
-              >
-                <Feather name="share-2" size={14} color={Brand.orange} />
-                <Text style={[styles.quickBtnText, { color: Brand.orange }]}>
-                  Share GSTIN
-                </Text>
-              </TouchableOpacity>
-
-              {profile.contactNumber || profile.client?.phoneNumber ? (
-                <TouchableOpacity
-                  style={[
-                    styles.quickBtn,
-                    {
-                      backgroundColor: isDark
-                        ? 'rgba(16, 185, 129, 0.14)'
-                        : '#ecfdf5',
-                      borderColor: isDark
-                        ? 'rgba(16, 185, 129, 0.3)'
-                        : '#a7f3d0',
-                    },
-                  ]}
-                  onPress={() => {
-                    const num =
-                      profile.contactNumber || profile.client?.phoneNumber;
-                    if (num) Linking.openURL(`tel:${num}`).catch(() => {});
-                  }}
-                >
-                  <Feather name="phone" size={14} color="#10b981" />
-                  <Text style={[styles.quickBtnText, { color: '#10b981' }]}>
-                    Call Contact
-                  </Text>
-                </TouchableOpacity>
-              ) : null}
-
-              {profile.contactEmail || profile.client?.emailId ? (
-                <TouchableOpacity
-                  style={[
-                    styles.quickBtn,
-                    {
-                      backgroundColor: isDark
-                        ? 'rgba(59, 130, 246, 0.14)'
-                        : '#eff6ff',
-                      borderColor: isDark
-                        ? 'rgba(59, 130, 246, 0.3)'
-                        : '#bfdbfe',
-                    },
-                  ]}
-                  onPress={() => {
-                    const mail =
-                      profile.contactEmail || profile.client?.emailId;
-                    if (mail) Linking.openURL(`mailto:${mail}`).catch(() => {});
-                  }}
-                >
-                  <Feather name="mail" size={14} color="#3b82f6" />
-                  <Text style={[styles.quickBtnText, { color: '#3b82f6' }]}>
-                    Email
-                  </Text>
-                </TouchableOpacity>
-              ) : null}
-            </View>
-
             {/* Portal Credentials Section */}
             <View
               style={[
@@ -419,7 +323,7 @@ export const AdminGstDetailModal: React.FC<AdminGstDetailModalProps> = ({
               />
               <InfoRow
                 icon="map-pin"
-                label="State Jurisdiction"
+                label="State"
                 value={profile.state || 'Not specified'}
                 isDark={isDark}
               />
@@ -462,82 +366,47 @@ export const AdminGstDetailModal: React.FC<AdminGstDetailModalProps> = ({
             </View>
           </ScrollView>
 
-          {/* Footer Buttons */}
-          <View
-            style={[
-              styles.footer,
-              {
-                backgroundColor: isDark ? '#0f0f0f' : '#ffffff',
-                borderTopColor: isDark ? '#262626' : '#e2e8f0',
-              },
-            ]}
-          >
-            <TouchableOpacity
+          {/* Footer Buttons: Delete & Edit Profile only (hidden when already deleted) */}
+          {!isDeleted ? (
+            <View
               style={[
-                styles.toggleBtn,
+                styles.footer,
                 {
-                  backgroundColor: isActive
-                    ? isDark
-                      ? 'rgba(239, 68, 68, 0.14)'
-                      : '#fef2f2'
-                    : isDark
-                      ? 'rgba(16, 185, 129, 0.14)'
-                      : '#ecfdf5',
-                  borderColor: isActive
-                    ? 'rgba(239, 68, 68, 0.35)'
-                    : 'rgba(16, 185, 129, 0.35)',
+                  backgroundColor: isDark ? '#0f0f0f' : '#ffffff',
+                  borderTopColor: isDark ? '#262626' : '#e2e8f0',
                 },
               ]}
-              onPress={() => {
-                hapticFeedback.selection();
-                closeWithAnimation();
-                onToggleActive(profile);
-              }}
             >
-              <Feather
-                name={isActive ? 'slash' : 'check-circle'}
-                size={14}
-                color={isActive ? '#ef4444' : '#10b981'}
-              />
-              <Text
+              <TouchableOpacity
                 style={[
-                  styles.toggleBtnText,
-                  { color: isActive ? '#ef4444' : '#10b981' },
+                  styles.deleteIconBtn,
+                  {
+                    backgroundColor: isDark ? '#1a1a1a' : '#fef2f2',
+                    borderColor: isDark ? '#2e2e2e' : '#fecaca',
+                  },
                 ]}
+                onPress={() => {
+                  hapticFeedback.selection();
+                  onDelete(profile);
+                }}
+                accessibilityLabel="Delete GST profile"
               >
-                {isActive ? 'Deactivate' : 'Activate'}
-              </Text>
-            </TouchableOpacity>
+                <Feather name="trash-2" size={16} color="#ef4444" />
+              </TouchableOpacity>
 
-            <TouchableOpacity
-              style={[
-                styles.deleteIconBtn,
-                {
-                  backgroundColor: isDark ? '#1a1a1a' : '#fef2f2',
-                  borderColor: isDark ? '#2e2e2e' : '#fecaca',
-                },
-              ]}
-              onPress={() => {
-                hapticFeedback.selection();
-                onDelete(profile);
-              }}
-              accessibilityLabel="Delete GST profile"
-            >
-              <Feather name="trash-2" size={16} color="#ef4444" />
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              style={styles.editPrimaryBtn}
-              onPress={() => {
-                hapticFeedback.selection();
-                closeWithAnimation();
-                onEdit(profile);
-              }}
-            >
-              <Feather name="edit-2" size={15} color="#ffffff" />
-              <Text style={styles.editPrimaryText}>Edit Profile</Text>
-            </TouchableOpacity>
-          </View>
+              <TouchableOpacity
+                style={styles.editPrimaryBtn}
+                onPress={() => {
+                  hapticFeedback.selection();
+                  closeWithAnimation();
+                  onEdit(profile);
+                }}
+              >
+                <Feather name="edit-2" size={15} color="#ffffff" />
+                <Text style={styles.editPrimaryText}>Edit Profile</Text>
+              </TouchableOpacity>
+            </View>
+          ) : null}
         </Animated.View>
       </View>
     </Modal>
@@ -680,24 +549,6 @@ const styles = StyleSheet.create({
     padding: 18,
     paddingBottom: 24,
     gap: 14,
-  },
-  quickActionRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 8,
-  },
-  quickBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: 10,
-    borderWidth: 1,
-  },
-  quickBtnText: {
-    fontSize: 12.5,
-    fontWeight: '700',
   },
   sectionCard: {
     borderRadius: 14,

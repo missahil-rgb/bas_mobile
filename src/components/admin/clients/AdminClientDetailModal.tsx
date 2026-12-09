@@ -9,7 +9,6 @@ import {
   TouchableOpacity,
   ScrollView,
   Linking,
-  ActivityIndicator,
   Animated,
 } from 'react-native';
 import { Feather } from '@expo/vector-icons';
@@ -18,10 +17,9 @@ import { Brand } from '../../../constants/theme';
 import { useBottomSheetDismiss } from '../../../hooks/useBottomSheetDismiss';
 import { hapticFeedback } from '../../../utils/haptics';
 import {
-  ClientGstProfile,
   ClientRecord,
   adminClientService,
-  formatClientDate,
+  formatClientDateTime,
   formatClientTypeLabel,
   getClientDisplayTitle,
   getClientFullName,
@@ -37,8 +35,8 @@ export interface AdminClientDetailModalProps {
   canEdit?: boolean;
   canDelete?: boolean;
   onClose: () => void;
-  onEdit: (client: ClientRecord) => void;
-  onToggleStatus: (client: ClientRecord) => void;
+  onEdit?: (client: ClientRecord) => void;
+  onToggleStatus?: (client: ClientRecord) => void;
   onDelete: (client: ClientRecord) => void;
 }
 
@@ -47,20 +45,12 @@ export const AdminClientDetailModal: React.FC<AdminClientDetailModalProps> = ({
   client,
   apiUrl,
   token,
-  canEdit = true,
   canDelete = true,
   onClose,
-  onEdit,
-  onToggleStatus,
   onDelete,
 }) => {
   const { isDark } = useTheme();
   const [detailClient, setDetailClient] = useState<ClientRecord | null>(client);
-  const [gstProfiles, setGstProfiles] = useState<ClientGstProfile[]>([]);
-  const [loadingExtra, setLoadingExtra] = useState(false);
-  const [revealedPasswords, setRevealedPasswords] = useState<
-    Record<string, boolean>
-  >({});
 
   const {
     translateY,
@@ -74,29 +64,18 @@ export const AdminClientDetailModal: React.FC<AdminClientDetailModalProps> = ({
   useEffect(() => {
     if (!visible || !client) return;
     setDetailClient(client);
-    setGstProfiles(client.gstProfiles || []);
-    setRevealedPasswords({});
 
     if (!apiUrl || !token || !client.id) return;
     let active = true;
-    setLoadingExtra(true);
 
-    Promise.allSettled([
-      adminClientService.getClientById(apiUrl, token, client.id),
-      adminClientService.getGstProfiles(apiUrl, token, client.id),
-    ])
-      .then(([clientRes, gstRes]) => {
-        if (!active) return;
-        if (clientRes.status === 'fulfilled' && clientRes.value) {
-          setDetailClient((prev) => ({ ...(prev || client), ...clientRes.value }));
-        }
-        if (gstRes.status === 'fulfilled' && Array.isArray(gstRes.value)) {
-          setGstProfiles(gstRes.value);
+    adminClientService
+      .getClientById(apiUrl, token, client.id)
+      .then((freshClient) => {
+        if (active && freshClient) {
+          setDetailClient((prev) => ({ ...(prev || client), ...freshClient }));
         }
       })
-      .finally(() => {
-        if (active) setLoadingExtra(false);
-      });
+      .catch(() => {});
 
     return () => {
       active = false;
@@ -109,27 +88,6 @@ export const AdminClientDetailModal: React.FC<AdminClientDetailModalProps> = ({
   const fullName = getClientFullName(detailClient);
   const statusTheme = getClientStatusTheme(detailClient.clientStatus);
   const levelTheme = getClientLevelTheme(detailClient.clientlevel);
-  const isActive = (detailClient.clientStatus || '').toUpperCase() === 'ACTIVE';
-
-  const openCall = (num?: string | null) => {
-    if (!num) return;
-    hapticFeedback.selection();
-    Linking.openURL(`tel:${num}`).catch(() => {});
-  };
-
-  const openWhatsApp = (num?: string | null) => {
-    if (!num) return;
-    hapticFeedback.selection();
-    const digits = num.replace(/[^0-9]/g, '');
-    if (!digits) return;
-    Linking.openURL(`https://wa.me/${digits}`).catch(() => {});
-  };
-
-  const openEmail = (mail?: string | null) => {
-    if (!mail) return;
-    hapticFeedback.selection();
-    Linking.openURL(`mailto:${mail}`).catch(() => {});
-  };
 
   const openWebsite = (url?: string | null) => {
     if (!url) return;
@@ -295,95 +253,6 @@ export const AdminClientDetailModal: React.FC<AdminClientDetailModalProps> = ({
             showsVerticalScrollIndicator={false}
             contentContainerStyle={styles.scrollContent}
           >
-            {/* Quick Contact Action Pills */}
-            <View style={styles.quickActionRow}>
-              <TouchableOpacity
-                style={[
-                  styles.quickActionBtn,
-                  {
-                    backgroundColor: isDark
-                      ? 'rgba(16, 185, 129, 0.14)'
-                      : '#ecfdf5',
-                    borderColor: isDark
-                      ? 'rgba(16, 185, 129, 0.3)'
-                      : '#a7f3d0',
-                  },
-                ]}
-                onPress={() => openCall(detailClient.phoneNumber)}
-              >
-                <Feather name="phone" size={14} color="#10b981" />
-                <Text style={[styles.quickActionText, { color: '#10b981' }]}>
-                  Call
-                </Text>
-              </TouchableOpacity>
-
-              <TouchableOpacity
-                style={[
-                  styles.quickActionBtn,
-                  {
-                    backgroundColor: isDark
-                      ? 'rgba(34, 197, 94, 0.14)'
-                      : '#f0fdf4',
-                    borderColor: isDark
-                      ? 'rgba(34, 197, 94, 0.3)'
-                      : '#bbf7d0',
-                  },
-                ]}
-                onPress={() => openWhatsApp(detailClient.phoneNumber)}
-              >
-                <Feather name="message-circle" size={14} color="#16a34a" />
-                <Text style={[styles.quickActionText, { color: '#16a34a' }]}>
-                  WhatsApp
-                </Text>
-              </TouchableOpacity>
-
-              {detailClient.emailId ? (
-                <TouchableOpacity
-                  style={[
-                    styles.quickActionBtn,
-                    {
-                      backgroundColor: isDark
-                        ? 'rgba(59, 130, 246, 0.14)'
-                        : '#eff6ff',
-                      borderColor: isDark
-                        ? 'rgba(59, 130, 246, 0.3)'
-                        : '#bfdbfe',
-                    },
-                  ]}
-                  onPress={() => openEmail(detailClient.emailId)}
-                >
-                  <Feather name="mail" size={14} color="#3b82f6" />
-                  <Text style={[styles.quickActionText, { color: '#3b82f6' }]}>
-                    Email
-                  </Text>
-                </TouchableOpacity>
-              ) : null}
-
-              {detailClient.website ? (
-                <TouchableOpacity
-                  style={[
-                    styles.quickActionBtn,
-                    {
-                      backgroundColor: isDark
-                        ? 'rgba(249, 115, 22, 0.14)'
-                        : '#fff7ed',
-                      borderColor: isDark
-                        ? 'rgba(249, 115, 22, 0.3)'
-                        : '#fed7aa',
-                    },
-                  ]}
-                  onPress={() => openWebsite(detailClient.website)}
-                >
-                  <Feather name="globe" size={14} color={Brand.orange} />
-                  <Text
-                    style={[styles.quickActionText, { color: Brand.orange }]}
-                  >
-                    Website
-                  </Text>
-                </TouchableOpacity>
-              ) : null}
-            </View>
-
             {/* Contact Details Card */}
             <View
               style={[
@@ -406,9 +275,8 @@ export const AdminClientDetailModal: React.FC<AdminClientDetailModalProps> = ({
               <DetailRow
                 icon="phone"
                 label="Primary Phone"
-                value={detailClient.phoneNumber}
+                value={detailClient.phoneNumber || '—'}
                 isDark={isDark}
-                onPress={() => openCall(detailClient.phoneNumber)}
               />
               {detailClient.alternatePhoneNumber ? (
                 <DetailRow
@@ -416,7 +284,6 @@ export const AdminClientDetailModal: React.FC<AdminClientDetailModalProps> = ({
                   label="Alternate Phone"
                   value={detailClient.alternatePhoneNumber}
                   isDark={isDark}
-                  onPress={() => openCall(detailClient.alternatePhoneNumber)}
                 />
               ) : null}
               {detailClient.emailId ? (
@@ -425,7 +292,6 @@ export const AdminClientDetailModal: React.FC<AdminClientDetailModalProps> = ({
                   label="Primary Email"
                   value={detailClient.emailId}
                   isDark={isDark}
-                  onPress={() => openEmail(detailClient.emailId)}
                 />
               ) : null}
               {detailClient.alternateEmailId ? (
@@ -434,7 +300,6 @@ export const AdminClientDetailModal: React.FC<AdminClientDetailModalProps> = ({
                   label="Alternate Email"
                   value={detailClient.alternateEmailId}
                   isDark={isDark}
-                  onPress={() => openEmail(detailClient.alternateEmailId)}
                 />
               ) : null}
               {detailClient.website ? (
@@ -448,14 +313,18 @@ export const AdminClientDetailModal: React.FC<AdminClientDetailModalProps> = ({
               ) : null}
               <DetailRow
                 icon="map-pin"
-                label="Location"
-                value={fullAddress || `${detailClient.city}, ${detailClient.state}`}
+                label="Address"
+                value={
+                  fullAddress ||
+                  [detailClient.city, detailClient.state].filter(Boolean).join(', ') ||
+                  '—'
+                }
                 isDark={isDark}
               />
               <DetailRow
                 icon="calendar"
                 label="Registered"
-                value={formatClientDate(detailClient.createdAt)}
+                value={formatClientDateTime(detailClient.createdAt)}
                 isDark={isDark}
               />
             </View>
@@ -497,248 +366,43 @@ export const AdminClientDetailModal: React.FC<AdminClientDetailModalProps> = ({
                 ) : null}
               </View>
             ) : null}
+          </ScrollView>
 
-            {/* GST Profiles Section */}
+          {/* Bottom Action */}
+          {canDelete ? (
             <View
               style={[
-                styles.sectionCard,
+                styles.footer,
                 {
-                  backgroundColor: isDark ? '#141414' : '#f8fafc',
-                  borderColor: isDark ? '#262626' : '#e2e8f0',
+                  backgroundColor: isDark ? '#0f0f0f' : '#ffffff',
+                  borderTopColor: isDark ? '#262626' : '#e2e8f0',
                 },
               ]}
             >
-              <View style={styles.gstHeaderRow}>
-                <Text
-                  style={[
-                    styles.sectionTitle,
-                    { color: isDark ? '#a3a3a3' : '#64748b', marginBottom: 0 },
-                  ]}
-                >
-                  GST PROFILES ({gstProfiles.length})
-                </Text>
-                {loadingExtra ? (
-                  <ActivityIndicator size="small" color={Brand.orange} />
-                ) : null}
-              </View>
-
-              {gstProfiles.length === 0 ? (
-                <Text
-                  style={[
-                    styles.noGstText,
-                    { color: isDark ? '#737373' : '#64748b' },
-                  ]}
-                >
-                  No GST profiles attached to this client.
-                </Text>
-              ) : (
-                gstProfiles.map((gst, idx) => {
-                  const key = gst.id || String(idx);
-                  const pwOpen = Boolean(revealedPasswords[key]);
-                  return (
-                    <View
-                      key={key}
-                      style={[
-                        styles.gstItemCard,
-                        {
-                          backgroundColor: isDark ? '#1b1b1b' : '#ffffff',
-                          borderColor: isDark ? '#2a2a2a' : '#e2e8f0',
-                        },
-                      ]}
-                    >
-                      <View style={styles.gstTopRow}>
-                        <Text
-                          style={[styles.gstinText, { color: Brand.orange }]}
-                        >
-                          {gst.gstin}
-                        </Text>
-                        {gst.state ? (
-                          <Text
-                            style={[
-                              styles.gstStateTag,
-                              {
-                                color: isDark ? '#d4d4d4' : '#475569',
-                                backgroundColor: isDark ? '#262626' : '#f1f5f9',
-                              },
-                            ]}
-                          >
-                            {gst.state}
-                          </Text>
-                        ) : null}
-                      </View>
-
-                      {gst.legalName ? (
-                        <Text
-                          style={[
-                            styles.gstMetaLine,
-                            { color: isDark ? '#e5e5e5' : '#1e293b' },
-                          ]}
-                        >
-                          Legal: {gst.legalName}
-                        </Text>
-                      ) : null}
-                      {gst.tradeName ? (
-                        <Text
-                          style={[
-                            styles.gstMetaLine,
-                            { color: isDark ? '#a3a3a3' : '#475569' },
-                          ]}
-                        >
-                          Trade: {gst.tradeName}
-                        </Text>
-                      ) : null}
-                      {gst.registrationDate ? (
-                        <Text
-                          style={[
-                            styles.gstMetaLine,
-                            { color: isDark ? '#a3a3a3' : '#64748b' },
-                          ]}
-                        >
-                          Reg. Date: {formatClientDate(gst.registrationDate)}
-                        </Text>
-                      ) : null}
-                      {gst.portalUsername ? (
-                        <Text
-                          style={[
-                            styles.gstMetaLine,
-                            { color: isDark ? '#a3a3a3' : '#475569' },
-                          ]}
-                        >
-                          Portal User: {gst.portalUsername}
-                        </Text>
-                      ) : null}
-                      {gst.portalPassword ? (
-                        <View style={styles.pwRow}>
-                          <Text
-                            style={[
-                              styles.gstMetaLine,
-                              {
-                                color: isDark ? '#a3a3a3' : '#475569',
-                                flex: 1,
-                              },
-                            ]}
-                          >
-                            Password: {pwOpen ? gst.portalPassword : '••••••••'}
-                          </Text>
-                          <TouchableOpacity
-                            onPress={() => {
-                              hapticFeedback.selection();
-                              setRevealedPasswords((prev) => ({
-                                ...prev,
-                                [key]: !prev[key],
-                              }));
-                            }}
-                            style={styles.pwToggleBtn}
-                          >
-                            <Feather
-                              name={pwOpen ? 'eye-off' : 'eye'}
-                              size={14}
-                              color={Brand.orange}
-                            />
-                            <Text style={styles.pwToggleText}>
-                              {pwOpen ? 'Hide' : 'Show'}
-                            </Text>
-                          </TouchableOpacity>
-                        </View>
-                      ) : null}
-                    </View>
-                  );
-                })
-              )}
-            </View>
-          </ScrollView>
-
-          {/* Bottom Actions */}
-          <View
-            style={[
-              styles.footer,
-              {
-                backgroundColor: isDark ? '#0f0f0f' : '#ffffff',
-                borderTopColor: isDark ? '#262626' : '#e2e8f0',
-              },
-            ]}
-          >
-            {canEdit ? (
               <TouchableOpacity
                 style={[
-                  styles.statusToggleBtn,
+                  styles.deletePrimaryBtn,
                   {
-                    backgroundColor: isActive
-                      ? isDark
-                        ? 'rgba(239, 68, 68, 0.14)'
-                        : '#fef2f2'
-                      : isDark
-                        ? 'rgba(16, 185, 129, 0.14)'
-                        : '#ecfdf5',
-                    borderColor: isActive
+                    backgroundColor: isDark
+                      ? 'rgba(239, 68, 68, 0.14)'
+                      : '#fef2f2',
+                    borderColor: isDark
                       ? 'rgba(239, 68, 68, 0.35)'
-                      : 'rgba(16, 185, 129, 0.35)',
-                  },
-                ]}
-                onPress={() => {
-                  hapticFeedback.selection();
-                  closeWithAnimation();
-                  onToggleStatus(detailClient);
-                }}
-              >
-                <Feather
-                  name={isActive ? 'user-x' : 'user-check'}
-                  size={15}
-                  color={isActive ? '#ef4444' : '#10b981'}
-                />
-                <Text
-                  style={[
-                    styles.statusToggleText,
-                    { color: isActive ? '#ef4444' : '#10b981' },
-                  ]}
-                >
-                  {isActive ? 'Deactivate' : 'Activate'}
-                </Text>
-              </TouchableOpacity>
-            ) : null}
-
-            {canDelete ? (
-              <TouchableOpacity
-                style={[
-                  styles.deleteIconBtn,
-                  {
-                    backgroundColor: isDark ? '#1a1a1a' : '#fef2f2',
-                    borderColor: isDark ? '#2e2e2e' : '#fecaca',
+                      : '#fecaca',
                   },
                 ]}
                 onPress={() => {
                   hapticFeedback.selection();
                   onDelete(detailClient);
                 }}
+                activeOpacity={0.85}
                 accessibilityLabel="Delete client"
               >
                 <Feather name="trash-2" size={16} color="#ef4444" />
+                <Text style={styles.deletePrimaryText}>Delete Client</Text>
               </TouchableOpacity>
-            ) : null}
-
-            {canEdit ? (
-              <TouchableOpacity
-                style={styles.editPrimaryBtn}
-                onPress={() => {
-                  hapticFeedback.selection();
-                  closeWithAnimation();
-                  onEdit(detailClient);
-                }}
-                activeOpacity={0.85}
-              >
-                <Feather name="edit-2" size={15} color="#ffffff" />
-                <Text style={styles.editPrimaryText}>Edit Client</Text>
-              </TouchableOpacity>
-            ) : (
-              <TouchableOpacity
-                style={styles.editPrimaryBtn}
-                onPress={closeWithAnimation}
-                activeOpacity={0.85}
-              >
-                <Text style={styles.editPrimaryText}>Close</Text>
-              </TouchableOpacity>
-            )}
-          </View>
+            </View>
+          ) : null}
         </Animated.View>
       </View>
     </Modal>
@@ -884,24 +548,6 @@ const styles = StyleSheet.create({
     paddingBottom: 24,
     gap: 14,
   },
-  quickActionRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 8,
-  },
-  quickActionBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: 10,
-    borderWidth: 1,
-  },
-  quickActionText: {
-    fontSize: 12.5,
-    fontWeight: '700',
-  },
   sectionCard: {
     borderRadius: 14,
     borderWidth: 1,
@@ -934,107 +580,27 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     marginTop: 1,
   },
-  gstHeaderRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  noGstText: {
-    fontSize: 12.5,
-    fontWeight: '500',
-  },
-  gstItemCard: {
-    borderRadius: 11,
-    borderWidth: 1,
-    padding: 12,
-    gap: 4,
-  },
-  gstTopRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 8,
-    marginBottom: 2,
-  },
-  gstinText: {
-    fontSize: 13.5,
-    fontWeight: '800',
-    letterSpacing: 0.4,
-  },
-  gstStateTag: {
-    fontSize: 11,
-    fontWeight: '700',
-    paddingHorizontal: 7,
-    paddingVertical: 2,
-    borderRadius: 6,
-    overflow: 'hidden',
-  },
-  gstMetaLine: {
-    fontSize: 12.5,
-    fontWeight: '500',
-  },
-  pwRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    marginTop: 2,
-  },
-  pwToggleBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-  },
-  pwToggleText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: Brand.orange,
-  },
   footer: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
     paddingHorizontal: 18,
     paddingVertical: 14,
     borderTopWidth: 1,
   },
-  statusToggleBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-    height: 46,
-    paddingHorizontal: 14,
-    borderRadius: 12,
-    borderWidth: 1,
-  },
-  statusToggleText: {
-    fontSize: 13,
-    fontWeight: '700',
-  },
-  deleteIconBtn: {
-    width: 46,
-    height: 46,
-    borderRadius: 12,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  editPrimaryBtn: {
+  deletePrimaryBtn: {
     flex: 1,
     height: 46,
     borderRadius: 12,
-    backgroundColor: Brand.orange,
+    borderWidth: 1,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
   },
-  editPrimaryText: {
+  deletePrimaryText: {
     fontSize: 14,
     fontWeight: '800',
-    color: '#ffffff',
+    color: '#ef4444',
   },
 });
 

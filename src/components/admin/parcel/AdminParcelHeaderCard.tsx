@@ -1,18 +1,23 @@
 // Breadcrumb: bas_mobile/src/components/admin/parcel/AdminParcelHeaderCard.tsx
 
 import React from 'react';
-import { View, Text, StyleSheet } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
+import { Feather } from '@expo/vector-icons';
 import { useTheme } from '../../../hooks/useTheme';
+import { Brand } from '../../../constants/theme';
+import { hapticFeedback } from '../../../utils/haptics';
 import { ParcelStats, formatParcelCompactInr } from './adminParcelService';
 
 export interface AdminParcelHeaderCardProps {
   stats: ParcelStats;
   totalCount: number;
+  onOpenExportCsv?: () => void;
 }
 
 export const AdminParcelHeaderCard: React.FC<AdminParcelHeaderCardProps> = ({
   stats,
   totalCount,
+  onOpenExportCsv,
 }) => {
   const { isDark } = useTheme();
 
@@ -35,6 +40,41 @@ export const AdminParcelHeaderCard: React.FC<AdminParcelHeaderCardProps> = ({
       >
         Parcel & Dispatch Log
       </Text>
+
+      {/* Quick Action Row: Export CSV Modal Trigger */}
+      {onOpenExportCsv ? (
+        <View style={styles.quickActionRow}>
+          <TouchableOpacity
+            style={[
+              styles.quickBtn,
+              {
+                backgroundColor: isDark ? '#1e1e1e' : '#f8fafc',
+                borderColor: isDark ? '#2e2e2e' : '#e2e8f0',
+              },
+            ]}
+            onPress={() => {
+              hapticFeedback.selection();
+              onOpenExportCsv();
+            }}
+            activeOpacity={0.78}
+          >
+            <Feather
+              name="download"
+              size={12}
+              color={isDark ? '#d4d4d4' : '#475569'}
+            />
+            <Text
+              style={[
+                styles.quickBtnText,
+                { color: isDark ? '#d4d4d4' : '#334155' },
+              ]}
+              numberOfLines={1}
+            >
+              Export CSV
+            </Text>
+          </TouchableOpacity>
+        </View>
+      ) : null}
 
       {/* 2x2 Dot Grid matching AdminReferralHeaderCard */}
       <View
@@ -139,6 +179,26 @@ const styles = StyleSheet.create({
     fontWeight: '800',
     letterSpacing: -0.3,
     marginBottom: 10,
+  },
+  quickActionRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginBottom: 10,
+  },
+  quickBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: 10,
+    borderWidth: 1,
+  },
+  quickBtnText: {
+    fontSize: 12,
+    fontWeight: '700',
   },
   statsGrid: {
     paddingTop: 10,

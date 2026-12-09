@@ -17,6 +17,7 @@ import {
 import { Feather } from '@expo/vector-icons';
 import { useTheme } from '../../../hooks/useTheme';
 import { Brand } from '../../../constants/theme';
+import { parseComplaintAttachments } from '../../admin/complaint/adminComplaintService';
 import {
   Complaint,
   ComplaintStatus,
@@ -80,10 +81,14 @@ export const ComplaintDetailModal: React.FC<ComplaintDetailModalProps> = ({
   };
 
   const handleOpenFile = (url: string) => {
+    const cleanPath = url.split('?')[0];
+    const filename = cleanPath.split('/').pop() || undefined;
     downloadFileToDevice({
       urlOrPath: url,
+      fileName: filename,
       apiUrl,
       token,
+      openAfterDownload: true,
     });
   };
 
@@ -427,61 +432,73 @@ export const ComplaintDetailModal: React.FC<ComplaintDetailModalProps> = ({
               </Text>
             </View>
 
-            {/* 4. Attachment (if any) */}
-            {complaint.fileUrl ? (
-              <View
-                style={[
-                  styles.infoCard,
-                  {
-                    backgroundColor: isDark ? '#1a1a1a' : '#f8fafc',
-                    borderColor: isDark ? '#262626' : '#e2e8f0',
-                  },
-                ]}
-              >
-                <View style={styles.cardHeaderRow}>
-                  <Text
-                    style={[
-                      styles.cardHeaderTitle,
-                      { color: isDark ? '#a3a3a3' : '#64748b' },
-                    ]}
-                  >
-                    SUPPORTING DOCUMENT
-                  </Text>
-                  <Feather name="paperclip" size={13} color={Brand.orange} />
-                </View>
-
-                <TouchableOpacity
+            {/* 4. Attachments (if any) */}
+            {(() => {
+              const attachments = parseComplaintAttachments(complaint.fileUrl);
+              if (!attachments.length) return null;
+              return (
+                <View
                   style={[
-                    styles.attachmentButton,
+                    styles.infoCard,
                     {
-                      backgroundColor: isDark ? '#262626' : '#ffffff',
-                      borderColor: isDark ? '#333333' : '#e2e8f0',
+                      backgroundColor: isDark ? '#1a1a1a' : '#f8fafc',
+                      borderColor: isDark ? '#262626' : '#e2e8f0',
                     },
                   ]}
-                  onPress={() => handleOpenFile(complaint.fileUrl!)}
-                  activeOpacity={0.8}
                 >
-                  <View style={styles.attachmentLeft}>
-                    <Feather name="file" size={16} color={Brand.orange} />
+                  <View style={styles.cardHeaderRow}>
                     <Text
                       style={[
-                        styles.attachmentName,
-                        { color: isDark ? '#ffffff' : '#0f172a' },
+                        styles.cardHeaderTitle,
+                        { color: isDark ? '#a3a3a3' : '#64748b' },
                       ]}
-                      numberOfLines={1}
                     >
-                      {complaint.fileUrl.split('/').pop() || 'Attachment'}
+                      {attachments.length > 1
+                        ? `SUPPORTING DOCUMENTS (${attachments.length})`
+                        : 'SUPPORTING DOCUMENT'}
                     </Text>
+                    <Feather name="paperclip" size={13} color={Brand.orange} />
                   </View>
 
-                  <Feather
-                    name="download"
-                    size={14}
-                    color={isDark ? '#737373' : '#94a3b8'}
-                  />
-                </TouchableOpacity>
-              </View>
-            ) : null}
+                  <View style={{ gap: 8 }}>
+                    {attachments.map((attUrl, idx) => (
+                      <TouchableOpacity
+                        key={`${attUrl}-${idx}`}
+                        style={[
+                          styles.attachmentButton,
+                          {
+                            backgroundColor: isDark ? '#262626' : '#ffffff',
+                            borderColor: isDark ? '#333333' : '#e2e8f0',
+                          },
+                        ]}
+                        onPress={() => handleOpenFile(attUrl)}
+                        activeOpacity={0.8}
+                      >
+                        <View style={styles.attachmentLeft}>
+                          <Feather name="file" size={16} color={Brand.orange} />
+                          <Text
+                            style={[
+                              styles.attachmentName,
+                              { color: isDark ? '#ffffff' : '#0f172a' },
+                            ]}
+                            numberOfLines={1}
+                          >
+                            {attUrl.split('?')[0].split('/').pop() ||
+                              `Attachment ${idx + 1}`}
+                          </Text>
+                        </View>
+
+                        <Feather
+                          name="download"
+                          size={14}
+                          color={isDark ? '#737373' : '#94a3b8'}
+                        />
+                      </TouchableOpacity>
+                    ))}
+                  </View>
+                </View>
+              );
+            })()}
 
             {/* Bottom Spacing */}
             <View style={{ height: 16 }} />

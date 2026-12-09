@@ -3,6 +3,7 @@
 import { authFetch } from '../../../utils/authFetch';
 
 export type AdminComplaintStatus = 'OPEN' | 'IN_PROGRESS' | 'RESOLVED' | 'CLOSED';
+export type AdminComplaintSortKey = 'date' | 'ticketNo' | 'client' | 'status';
 
 export interface AdminComplaint {
   id: string;
@@ -81,6 +82,39 @@ export interface AdminComplaintQueryParams {
   endDate?: string;
 }
 
+export const parseComplaintAttachments = (fileUrl?: string | null): string[] => {
+  if (!fileUrl || typeof fileUrl !== 'string') return [];
+  const trimmed = fileUrl.trim();
+  if (!trimmed) return [];
+  if (trimmed.startsWith('[')) {
+    try {
+      const parsed = JSON.parse(trimmed);
+      if (Array.isArray(parsed)) {
+        return parsed.filter((u): u is string => typeof u === 'string' && u.trim().length > 0);
+      }
+    } catch {
+      // Fallback to treating as single URL string
+    }
+  }
+  return [trimmed];
+};
+
+const toLocalBoundaryIso = (dateStr: string, endOfDay: boolean): string => {
+  const parts = dateStr.trim().split('-');
+  if (parts.length === 3) {
+    const y = Number(parts[0]);
+    const m = Number(parts[1]) - 1;
+    const d = Number(parts[2]);
+    if (![y, m, d].some(Number.isNaN)) {
+      const dt = endOfDay
+        ? new Date(y, m, d, 23, 59, 59, 999)
+        : new Date(y, m, d, 0, 0, 0, 0);
+      return dt.toISOString();
+    }
+  }
+  return dateStr.trim();
+};
+
 const cleanUrl = (apiUrl: string): string => {
   const trimmed = (apiUrl || '').replace(/\/+$/, '');
   return trimmed.endsWith('/api') ? trimmed : `${trimmed}/api`;
@@ -126,10 +160,10 @@ export const adminComplaintService = {
       qs.append('search', params.search.trim());
     }
     if (params.startDate?.trim()) {
-      qs.append('startDate', params.startDate.trim());
+      qs.append('startDate', toLocalBoundaryIso(params.startDate, false));
     }
     if (params.endDate?.trim()) {
-      qs.append('endDate', params.endDate.trim());
+      qs.append('endDate', toLocalBoundaryIso(params.endDate, true));
     }
     qs.append('_t', String(Date.now()));
 
@@ -316,13 +350,17 @@ export const adminComplaintService = {
     try {
       const date = new Date(dateString);
       if (isNaN(date.getTime())) return '-';
-      return date.toLocaleDateString('en-US', {
+      const datePart = date.toLocaleDateString('en-US', {
         month: 'short',
         day: 'numeric',
         year: 'numeric',
+      });
+      const timePart = date.toLocaleTimeString('en-US', {
         hour: '2-digit',
         minute: '2-digit',
+        hour12: true,
       });
+      return `${datePart}, ${timePart}`;
     } catch {
       return dateString;
     }

@@ -147,10 +147,9 @@ export const AdminComplaintStatusModal: React.FC<
               transform: [{ translateY }],
             },
           ]}
-          {...panResponder.panHandlers}
         >
           {/* Grabber */}
-          <View style={styles.grabberWrapper}>
+          <View style={styles.grabberWrapper} {...panResponder.panHandlers}>
             <View
               style={[
                 styles.grabber,

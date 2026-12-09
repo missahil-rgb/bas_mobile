@@ -20,6 +20,10 @@ import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../hooks/useTheme';
 import { Brand } from '../../constants/theme';
 import { SkeletonLoader } from '../../components/common';
+import {
+  DateRangeCalendar,
+  DateRange,
+} from '../../components/common/DateRangeCalendar';
 import { connectSocket } from '../../utils/socketClient';
 import { hapticFeedback } from '../../utils/haptics';
 import { AdminEmployee } from '../../services/adminEmployeeService';
@@ -82,12 +86,15 @@ export default function AdminOfficeDocsScreen() {
   const [isConfidentialOnly, setIsConfidentialOnly] = useState(false);
   const [sortKey, setSortKey] = useState<OfficeDocSortKey>('date');
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('desc');
+  const [startDate, setStartDate] = useState('');
+  const [endDate, setEndDate] = useState('');
 
   // Modal states
   const [selectedDoc, setSelectedDoc] = useState<OfficeDoc | null>(null);
   const [editingDoc, setEditingDoc] = useState<OfficeDoc | null>(null);
   const [detailModalVisible, setDetailModalVisible] = useState(false);
   const [formModalVisible, setFormModalVisible] = useState(false);
+  const [dateCalendarVisible, setDateCalendarVisible] = useState(false);
 
   // Back Navigation Handler matching Users & Department
   const handleBack = useCallback(() => {
@@ -102,6 +109,10 @@ export default function AdminOfficeDocsScreen() {
   useFocusEffect(
     useCallback(() => {
     const onBackPress = () => {
+      if (dateCalendarVisible) {
+        setDateCalendarVisible(false);
+        return true;
+      }
       if (detailModalVisible) {
         setDetailModalVisible(false);
         setSelectedDoc(null);
@@ -117,7 +128,7 @@ export default function AdminOfficeDocsScreen() {
     };
     const sub = BackHandler.addEventListener('hardwareBackPress', onBackPress);
     return () => sub.remove();
-  }, [detailModalVisible, formModalVisible, handleBack])
+  }, [dateCalendarVisible, detailModalVisible, formModalVisible, handleBack])
   );
 
   const currentSortIndex = Math.max(
@@ -185,7 +196,7 @@ export default function AdminOfficeDocsScreen() {
   // Reset pagination window when filters change
   useEffect(() => {
     setVisibleCount(PAGE_SIZE);
-  }, [searchTerm, flowFilter, isConfidentialOnly, sortKey, sortDir]);
+  }, [searchTerm, flowFilter, isConfidentialOnly, startDate, endDate, sortKey, sortDir]);
 
   // Overall Stats calculation
   const stats = useMemo(() => calculateOfficeDocStats(docs), [docs]);
@@ -210,7 +221,35 @@ export default function AdminOfficeDocsScreen() {
   const processedDocs = useMemo(() => {
     const q = searchTerm.trim().toLowerCase();
 
+    const parseLocalBounds = (dateStr: string, endOfDay: boolean) => {
+      const parts = dateStr.split('-');
+      if (parts.length !== 3) return null;
+      const y = Number(parts[0]);
+      const m = Number(parts[1]) - 1;
+      const d = Number(parts[2]);
+      if ([y, m, d].some(Number.isNaN)) return null;
+      return endOfDay
+        ? new Date(y, m, d, 23, 59, 59, 999).getTime()
+        : new Date(y, m, d, 0, 0, 0, 0).getTime();
+    };
+
+    const startBound = startDate ? parseLocalBounds(startDate, false) : null;
+    const endBound = endDate
+      ? parseLocalBounds(endDate, true)
+      : startDate
+        ? parseLocalBounds(startDate, true)
+        : null;
+
     const filtered = docs.filter((d) => {
+      // Date Range Filter
+      if (startBound !== null || endBound !== null) {
+        if (!d.createdAt) return false;
+        const docTime = new Date(d.createdAt).getTime();
+        if (Number.isNaN(docTime)) return false;
+        if (startBound !== null && docTime < startBound) return false;
+        if (endBound !== null && docTime > endBound) return false;
+      }
+
       // Flow Filter
       if (flowFilter !== 'ALL') {
         if ((d.flow || '').toUpperCase() !== flowFilter) return false;
@@ -258,7 +297,7 @@ export default function AdminOfficeDocsScreen() {
     });
 
     return filtered;
-  }, [docs, searchTerm, flowFilter, isConfidentialOnly, sortKey, sortDir]);
+  }, [docs, searchTerm, flowFilter, isConfidentialOnly, startDate, endDate, sortKey, sortDir]);
 
   const pagedDocs = useMemo(
     () => processedDocs.slice(0, visibleCount),
@@ -349,12 +388,15 @@ export default function AdminOfficeDocsScreen() {
     setSearchTerm('');
     setFlowFilter('ALL');
     setIsConfidentialOnly(false);
+    setStartDate('');
+    setEndDate('');
   };
 
   const hasFilters =
     searchTerm.trim().length > 0 ||
     flowFilter !== 'ALL' ||
-    isConfidentialOnly;
+    isConfidentialOnly ||
+    Boolean(startDate || endDate);
 
   return (
     <SafeAreaView
@@ -456,6 +498,13 @@ export default function AdminOfficeDocsScreen() {
                 confidentialCount={stats.confidential}
                 sortLabel={currentSortLabel}
                 onCycleSort={handleCycleSort}
+                startDate={startDate}
+                endDate={endDate}
+                onOpenDateFilter={() => setDateCalendarVisible(true)}
+                onClearDateFilter={() => {
+                  setStartDate('');
+                  setEndDate('');
+                }}
               />
             </View>
           }
@@ -572,6 +621,20 @@ export default function AdminOfficeDocsScreen() {
         initialData={editingDoc}
         employees={employees}
         onSaved={handleDocSaved}
+      />
+
+      {/* Date Range Filter Calendar */}
+      <DateRangeCalendar
+        visible={dateCalendarVisible}
+        onClose={() => setDateCalendarVisible(false)}
+        startDate={startDate}
+        endDate={endDate}
+        onApply={(range: DateRange) => {
+          setStartDate(range.startDate);
+          setEndDate(range.endDate);
+          setDateCalendarVisible(false);
+        }}
+        title="Filter by Date Range"
       />
     </SafeAreaView>
   );

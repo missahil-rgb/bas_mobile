@@ -1,6 +1,6 @@
 // Breadcrumb: bas_mobile/src/app/admin/complaints.tsx
 
-import React, { useState, useEffect, useCallback, useRef } from 'react';
+import React, { useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import {
   View,
   Text,
@@ -27,8 +27,10 @@ import { hapticFeedback } from '../../utils/haptics';
 import {
   AdminComplaint,
   AdminComplaintOption,
+  AdminComplaintSortKey,
   AdminComplaintStats,
   adminComplaintService,
+  parseComplaintAttachments,
   AdminComplaintHeaderCard,
   AdminComplaintFilterBar,
   AdminComplaintCard,
@@ -43,11 +45,20 @@ const PAGE_SIZE = 20;
 export default function AdminComplaintsScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
-  const { apiUrl, token, hasCapability } = useAuth();
+  const { apiUrl, token, user, isAdministrator, hasCapability } = useAuth();
   const { theme, isDark } = useTheme();
 
-  const canCreate = hasCapability('create_complaint');
-  const canEditStatus = hasCapability('edit_complaint');
+  const hasCap = useCallback(
+    (cap: string) => {
+      if (isAdministrator) return true;
+      if (!user?.capabilities || user.capabilities.length === 0) return true;
+      return hasCapability ? hasCapability(cap) : true;
+    },
+    [isAdministrator, user?.capabilities, hasCapability]
+  );
+
+  const canCreate = hasCap('create_complaint');
+  const canEditStatus = hasCap('edit_complaint');
 
   // Data & 20-row pagination state
   const [loading, setLoading] = useState(true);
@@ -75,6 +86,32 @@ export default function AdminComplaintsScreen() {
   const [deptFilter, setDeptFilter] = useState('ALL');
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
+  const [sortKey, setSortKey] = useState<AdminComplaintSortKey>('date');
+  const [sortDir, setSortDir] = useState<'asc' | 'desc'>('desc');
+
+  const SORT_CYCLE: {
+    key: AdminComplaintSortKey;
+    dir: 'asc' | 'desc';
+    label: string;
+  }[] = [
+    { key: 'date', dir: 'desc', label: 'Date' },
+    { key: 'date', dir: 'asc', label: 'Date' },
+    { key: 'ticketNo', dir: 'desc', label: 'Ticket #' },
+    { key: 'client', dir: 'asc', label: 'Client' },
+    { key: 'status', dir: 'asc', label: 'Status' },
+  ];
+
+  const currentSortIndex = Math.max(
+    0,
+    SORT_CYCLE.findIndex((item) => item.key === sortKey && item.dir === sortDir)
+  );
+  const currentSortLabel = SORT_CYCLE[currentSortIndex]?.label ?? 'Date';
+
+  const handleCycleSort = () => {
+    const next = SORT_CYCLE[(currentSortIndex + 1) % SORT_CYCLE.length];
+    setSortKey(next.key);
+    setSortDir(next.dir);
+  };
 
   // Modals
   const [selectedComplaint, setSelectedComplaint] =
@@ -209,6 +246,8 @@ export default function AdminComplaintsScreen() {
     setDeptFilter('ALL');
     setStartDate('');
     setEndDate('');
+    setSortKey('date');
+    setSortDir('desc');
   };
 
   const handleBack = useCallback(() => {
@@ -254,17 +293,25 @@ export default function AdminComplaintsScreen() {
   );
 
   const handleDownloadAttachment = async (item: AdminComplaint) => {
-    if (!item.fileUrl || !apiUrl || !token) return;
+    const attachments = parseComplaintAttachments(item.fileUrl);
+    if (!attachments.length || !apiUrl || !token) return;
+    if (attachments.length > 1) {
+      setSelectedComplaint(item);
+      setShowDetailModal(true);
+      return;
+    }
+    const firstUrl = attachments[0];
     try {
+      const cleanPath = firstUrl.split('?')[0];
       const filename =
-        item.fileUrl.split('/').pop() ||
+        cleanPath.split('/').pop() ||
         `${item.ticketNo || 'Complaint'}_Evidence.pdf`;
       await downloadFileToDevice({
-        urlOrPath: item.fileUrl,
+        urlOrPath: firstUrl,
         fileName: filename,
         apiUrl,
         token,
-        mimeType: 'application/octet-stream',
+        openAfterDownload: true,
       });
     } catch (err: any) {
       Alert.alert(
@@ -283,6 +330,26 @@ export default function AdminComplaintsScreen() {
     }
     loadComplaintsPage(1, { silent: true });
   };
+
+  const sortedComplaints = useMemo(() => {
+    const list = [...complaints];
+    list.sort((a, b) => {
+      let cmp = 0;
+      if (sortKey === 'date') {
+        cmp =
+          new Date(a.createdAt || 0).getTime() -
+          new Date(b.createdAt || 0).getTime();
+      } else if (sortKey === 'ticketNo') {
+        cmp = (a.ticketNo || '').localeCompare(b.ticketNo || '');
+      } else if (sortKey === 'client') {
+        cmp = (a.clientName || '').localeCompare(b.clientName || '');
+      } else if (sortKey === 'status') {
+        cmp = (a.status || '').localeCompare(b.status || '');
+      }
+      return sortDir === 'asc' ? cmp : -cmp;
+    });
+    return list;
+  }, [complaints, sortKey, sortDir]);
 
   const activeAdvancedCount =
     (deptFilter !== 'ALL' ? 1 : 0) +
@@ -476,7 +543,7 @@ export default function AdminComplaintsScreen() {
       {/* Content Body */}
       <View style={styles.body}>
         <FlatList
-          data={loading ? [] : complaints}
+          data={loading ? [] : sortedComplaints}
           keyExtractor={(item) => item.id}
           scrollEnabled={!isChipsScrolling}
           onEndReached={handleLoadMore}
@@ -513,6 +580,11 @@ export default function AdminComplaintsScreen() {
                 stats={stats}
                 activeAdvancedCount={activeAdvancedCount}
                 onOpenAdvancedFilters={() => setShowFiltersModal(true)}
+                isFiltered={isFiltered}
+                onResetFilters={handleResetFilters}
+                sortLabel={currentSortLabel}
+                sortDir={sortDir}
+                onCycleSort={handleCycleSort}
                 onChipsTouchStart={() => setIsChipsScrolling(true)}
                 onChipsTouchEnd={() => setIsChipsScrolling(false)}
               />
@@ -559,9 +631,7 @@ export default function AdminComplaintsScreen() {
         apiUrl={apiUrl || ''}
         token={token}
         canEditStatus={canEditStatus}
-        onOpenStatusModal={() => {
-          setShowStatusModal(true);
-        }}
+        onStatusUpdated={handleStatusUpdated}
       />
 
       {/* Update Workflow Status Modal */}

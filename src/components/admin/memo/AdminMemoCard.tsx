@@ -1,7 +1,13 @@
 // Breadcrumb: bas_mobile/src/components/admin/memo/AdminMemoCard.tsx
 
 import React from 'react';
-import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
+import {
+  View,
+  Text,
+  StyleSheet,
+  TouchableOpacity,
+  ActivityIndicator,
+} from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { useTheme } from '../../../hooks/useTheme';
 import { Brand } from '../../../constants/theme';
@@ -23,6 +29,8 @@ export interface AdminMemoCardProps {
   onPress: () => void;
   onEdit?: () => void;
   onTransfer?: () => void;
+  onDownloadReceipt?: () => void;
+  downloadingReceipt?: boolean;
 }
 
 export const AdminMemoCard: React.FC<AdminMemoCardProps> = ({
@@ -31,6 +39,8 @@ export const AdminMemoCard: React.FC<AdminMemoCardProps> = ({
   onPress,
   onEdit,
   onTransfer,
+  onDownloadReceipt,
+  downloadingReceipt = false,
 }) => {
   const { isDark } = useTheme();
   const clientTitle = getMemoClientDisplay(memo);
@@ -42,9 +52,10 @@ export const AdminMemoCard: React.FC<AdminMemoCardProps> = ({
   const primaryStaff = getMemoPersonName(memo.primaryInCharge) || 'Unassigned';
   const fmsCount = memo.fmsInstances?.length || memo.fmsNames?.length || 0;
   const attachCount = memo.attachments?.length || 0;
-  const isCompletedOrCancelled = ['COMPLETED', 'CANCELLED'].includes(
-    (memo.status || '').toUpperCase()
-  );
+  const stUpper = (memo.status || '').toUpperCase();
+  const isCompleted = stUpper === 'COMPLETED';
+  const isCompletedOrCancelled =
+    isCompleted || stUpper === 'CANCELLED';
 
   return (
     <TouchableOpacity
@@ -268,6 +279,40 @@ export const AdminMemoCard: React.FC<AdminMemoCardProps> = ({
         </View>
 
         <View style={styles.actionButtonGroup}>
+          {onDownloadReceipt && isCompleted ? (
+            <TouchableOpacity
+              style={[
+                styles.receiptBtn,
+                {
+                  backgroundColor: isDark
+                    ? 'rgba(16, 185, 129, 0.16)'
+                    : '#ecfdf5',
+                  borderColor: isDark
+                    ? 'rgba(16, 185, 129, 0.35)'
+                    : '#a7f3d0',
+                },
+              ]}
+              onPress={(e) => {
+                e.stopPropagation();
+                if (downloadingReceipt) return;
+                hapticFeedback.selection();
+                onDownloadReceipt();
+              }}
+              disabled={downloadingReceipt}
+              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+              accessibilityLabel="Download memo receipt"
+            >
+              {downloadingReceipt ? (
+                <ActivityIndicator size="small" color="#059669" />
+              ) : (
+                <>
+                  <Feather name="download" size={12} color="#059669" />
+                  <Text style={styles.receiptBtnText}>Receipt</Text>
+                </>
+              )}
+            </TouchableOpacity>
+          ) : null}
+
           {onTransfer && !isCompletedOrCancelled ? (
             <TouchableOpacity
               style={[
@@ -312,10 +357,6 @@ export const AdminMemoCard: React.FC<AdminMemoCardProps> = ({
             </TouchableOpacity>
           ) : null}
 
-          <View style={styles.manageChip}>
-            <Text style={styles.manageChipText}>Details</Text>
-            <Feather name="chevron-right" size={12} color="#ffffff" />
-          </View>
         </View>
       </View>
     </TouchableOpacity>
@@ -469,19 +510,20 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  manageChip: {
+  receiptBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 2,
-    backgroundColor: Brand.orange,
+    justifyContent: 'center',
+    gap: 4,
+    height: 28,
     paddingHorizontal: 9,
-    paddingVertical: 5,
     borderRadius: 8,
+    borderWidth: 1,
   },
-  manageChipText: {
-    color: '#ffffff',
-    fontSize: 11,
+  receiptBtnText: {
+    fontSize: 10.5,
     fontWeight: '700',
+    color: '#059669',
   },
 });
 

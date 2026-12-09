@@ -1,5 +1,6 @@
 // Breadcrumb: bas_mobile/src/components/admin/help/adminHelpService.ts
 
+import { Platform } from 'react-native';
 import { authFetch } from '../../../utils/authFetch';
 import { uploadMultipart, FileAttachment } from '../../../utils/uploadHelper';
 
@@ -565,5 +566,122 @@ export const adminHelpService = {
       body: JSON.stringify({ reason: reason.trim() }),
     });
     return parseResponse(res, 'Failed to reject help slip');
+  },
+
+  async markDone(
+    apiUrl: string,
+    token: string,
+    ticketId: string,
+    dynamicAnswers: Record<string, any> = {},
+    fileUploads: Record<string, FileAttachment> = {}
+  ): Promise<any> {
+    const base = cleanUrl(apiUrl);
+    const entries = Object.entries(fileUploads).filter(([, f]) => Boolean(f?.uri));
+
+    if (entries.length === 0) {
+      const res = await authFetch(`${base}/help/${ticketId}/done`, {
+        method: 'PATCH',
+        headers: {
+          Authorization: `Bearer ${token}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ dynamicAnswers }),
+      });
+      return parseResponse(res, 'Failed to mark help slip as done');
+    }
+
+    return new Promise(async (resolve, reject) => {
+      try {
+        const formData = new FormData();
+        formData.append('dynamicAnswers', JSON.stringify(dynamicAnswers));
+
+        for (const [fieldId, file] of entries) {
+          if (Platform.OS === 'web') {
+            try {
+              const resBlob = await fetch(file.uri);
+              const rawBlob = await resBlob.blob();
+              const blob =
+                file.type && file.type !== rawBlob.type
+                  ? new Blob([rawBlob], { type: file.type })
+                  : rawBlob;
+              formData.append(fieldId, blob, file.name);
+            } catch {
+              formData.append(fieldId, {
+                uri: file.uri,
+                name: file.name,
+                type: file.type || 'application/octet-stream',
+              } as any);
+            }
+          } else {
+            formData.append(fieldId, {
+              uri: file.uri,
+              name: file.name,
+              type: file.type || 'application/octet-stream',
+            } as any);
+          }
+          formData.append('fileKeys', fieldId);
+        }
+
+        const xhr = new XMLHttpRequest();
+        xhr.open('PATCH', `${base}/help/${ticketId}/done`);
+        if (token) {
+          xhr.setRequestHeader('Authorization', `Bearer ${token}`);
+        }
+        xhr.onload = () => {
+          let resJson: any = null;
+          try {
+            resJson = JSON.parse(xhr.responseText);
+          } catch {
+            resJson = { message: xhr.responseText || `HTTP ${xhr.status}` };
+          }
+          if (xhr.status >= 200 && xhr.status < 300) {
+            resolve(resJson);
+          } else {
+            reject(
+              new Error(
+                resJson?.error ||
+                resJson?.message ||
+                `Failed to mark help slip as done (HTTP ${xhr.status})`
+              )
+            );
+          }
+        };
+        xhr.onerror = () =>
+          reject(new Error('Network error while submitting proof files.'));
+        xhr.ontimeout = () =>
+          reject(new Error('Upload timed out. Please try again.'));
+        xhr.send(formData);
+      } catch (err) {
+        reject(err);
+      }
+    });
+  },
+
+  async submitFeedback(
+    apiUrl: string,
+    token: string,
+    ticketId: string,
+    payload: {
+      rating: number;
+      badge?: string;
+      comment?: string;
+      isPublicShoutout?: boolean;
+    }
+  ): Promise<any> {
+    const base = cleanUrl(apiUrl);
+    const res = await authFetch(`${base}/help/${ticketId}/feedback`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${token}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        rating: payload.rating,
+        badge: payload.badge && payload.badge !== 'NONE' ? payload.badge : undefined,
+        comment: payload.comment?.trim() || undefined,
+        isPublicShoutout: Boolean(payload.isPublicShoutout),
+      }),
+    });
+    return parseResponse(res, 'Failed to submit feedback');
   },
 };

@@ -1,12 +1,13 @@
 // Breadcrumb: bas_mobile/src/components/staff/complaint/CreateComplaintModal.tsx
 
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, useRef, ComponentRef } from 'react';
 import {
   Modal,
   View,
   Text,
   StyleSheet,
   TouchableOpacity,
+  Pressable,
   ScrollView,
   TextInput,
   ActivityIndicator,
@@ -14,20 +15,32 @@ import {
   Platform,
   FlatList,
   Animated,
+  Image,
+  KeyboardAvoidingView,
 } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as DocumentPicker from 'expo-document-picker';
+import * as ImagePicker from 'expo-image-picker';
 import { useTheme } from '../../../hooks/useTheme';
 import { Brand } from '../../../constants/theme';
 import { useBottomSheetDismiss } from '../../../hooks/useBottomSheetDismiss';
+import { useKeyboardOffset } from '../../../hooks/useKeyboardOffset';
 import {
   ClientItem,
   ComplaintOptionItem,
   CreateComplaintPayload,
   complaintService,
 } from './complaintService';
-import { AdaptiveKeyboardAvoidingView } from '../../common';
+
+export interface PickedComplaintFile {
+  uri: string;
+  name: string;
+  type: string;
+  size?: number;
+}
+
+const MAX_ATTACHMENTS = 5;
 
 export interface CreateComplaintModalProps {
   visible: boolean;
@@ -70,19 +83,15 @@ export const CreateComplaintModal: React.FC<CreateComplaintModalProps> = ({
   const [showTargetPicker, setShowTargetPicker] = useState(false);
   const [targetSearchQuery, setTargetSearchQuery] = useState('');
 
-  // Attachment state
-  const [pickedFile, setPickedFile] = useState<{
-    uri: string;
-    name: string;
-    type: string;
-    size?: number;
-  } | null>(null);
+  // Attachment state (up to 5 files)
+  const [pickedFiles, setPickedFiles] = useState<PickedComplaintFile[]>([]);
 
   // Submission State
   const [submitting, setSubmitting] = useState(false);
+  const descInputRef = useRef<ComponentRef<typeof TextInput> | null>(null);
 
   // Reset form
-  const resetForm = () => {
+  const resetForm = useCallback(() => {
     setClientId('');
     setClientName('');
     setFirmName('');
@@ -90,29 +99,35 @@ export const CreateComplaintModal: React.FC<CreateComplaintModalProps> = ({
     setTargetType('DEPARTMENT');
     setTargetId('');
     setDescription('');
-    setPickedFile(null);
+    setPickedFiles([]);
     setClientSearchQuery('');
     setTargetSearchQuery('');
     setShowClientPicker(false);
     setShowTargetPicker(false);
-  };
+  }, []);
 
-  const handleClose = () => {
+  const handleClose = useCallback(() => {
     resetForm();
     onClose();
-  };
+  }, [resetForm, onClose]);
 
   const {
     translateY,
     panResponder,
     closeWithAnimation,
     handleBackdropPress,
-    handleScroll,
-    handleScrollEndDrag,
   } = useBottomSheetDismiss({
     visible,
     onClose: handleClose,
   });
+
+  const {
+    androidPaddingBottom,
+    scrollViewRef,
+    handleContainerLayout,
+    registerFieldY,
+    handleFieldFocus,
+  } = useKeyboardOffset(visible);
 
   // Fast pre-load of options & client list on open
   useEffect(() => {
@@ -139,10 +154,6 @@ export const CreateComplaintModal: React.FC<CreateComplaintModalProps> = ({
           setDepartments(opts.departments || []);
           setEmployees(opts.employees || []);
           setClients(resolvedClients);
-
-          if (opts.departments.length > 0 && !targetId) {
-            setTargetId(opts.departments[0].id);
-          }
         }
       } catch (err: any) {
         console.warn('Failed to load complaint form options:', err.message);
@@ -158,30 +169,137 @@ export const CreateComplaintModal: React.FC<CreateComplaintModalProps> = ({
     };
   }, [visible, apiUrl, token]);
 
-  // Document Picker
+  const normalizeImageName = (rawName: string, uri: string): string => {
+    const clean = rawName.trim() || `photo_${Date.now()}.jpg`;
+    const dot = clean.lastIndexOf('.');
+    const stem = dot > 0 ? clean.slice(0, dot) : clean;
+    const ext = dot > 0 ? clean.slice(dot).toLowerCase() : '';
+    if (ext === '.heic' || ext === '.heif' || !ext) {
+      const uriClean = uri.split('?')[0].split('#')[0];
+      const uriDot = uriClean.lastIndexOf('.');
+      const uriExt = uriDot > 0 ? uriClean.slice(uriDot).toLowerCase() : '';
+      return `${stem}${uriExt === '.png' || uriExt === '.webp' ? uriExt : '.jpg'}`;
+    }
+    return clean;
+  };
+
+  const appendAttachments = (incoming: PickedComplaintFile[]) => {
+    if (!incoming.length) return;
+    const remaining = MAX_ATTACHMENTS - pickedFiles.length;
+    if (remaining <= 0) {
+      Alert.alert(
+        'Maximum Limit Reached',
+        `You can attach up to ${MAX_ATTACHMENTS} files per complaint.`
+      );
+      return;
+    }
+
+    const existingKeys = new Set(
+      pickedFiles.map((f) => `${f.name}:${f.size ?? ''}:${f.uri}`)
+    );
+    const deduped = incoming.filter(
+      (f) => !existingKeys.has(`${f.name}:${f.size ?? ''}:${f.uri}`)
+    );
+
+    if (deduped.length === 0) return;
+
+    const toAdd = deduped.slice(0, remaining);
+    if (deduped.length > remaining) {
+      Alert.alert(
+        'Attachment Limit',
+        `Only ${MAX_ATTACHMENTS} files can be uploaded. Added ${toAdd.length} of ${deduped.length} selected file(s).`
+      );
+    }
+    setPickedFiles((prev) => [...prev, ...toAdd].slice(0, MAX_ATTACHMENTS));
+  };
+
+  // Photo Library Multi-Picker (iOS & Android gallery / screenshots, up to 5)
+  const handlePickPhoto = async () => {
+    const remaining = MAX_ATTACHMENTS - pickedFiles.length;
+    if (remaining <= 0) {
+      Alert.alert(
+        'Maximum Limit Reached',
+        `You can attach up to ${MAX_ATTACHMENTS} files per complaint.`
+      );
+      return;
+    }
+
+    try {
+      const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
+      if (!perm.granted) {
+        Alert.alert(
+          'Permission Required',
+          'Please allow Photo Library access to attach pictures or screenshots.'
+        );
+        return;
+      }
+
+      const res = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ['images'],
+        allowsMultipleSelection: true,
+        selectionLimit: remaining,
+        orderedSelection: true,
+        allowsEditing: false,
+        quality: 0.9,
+        preferredAssetRepresentationMode:
+          ImagePicker.UIImagePickerPreferredAssetRepresentationMode.Compatible,
+        shouldDownloadFromNetwork: true,
+      });
+
+      if (!res.canceled && res.assets && res.assets.length > 0) {
+        const mapped: PickedComplaintFile[] = res.assets.map((asset, i) => {
+          const uriSeg = asset.uri.split('?')[0].split('/').pop() || '';
+          const safeName = normalizeImageName(
+            asset.fileName || uriSeg || `photo_${Date.now()}_${i + 1}.jpg`,
+            asset.uri
+          );
+          const safeMime =
+            asset.mimeType && !/image\/(heic|heif)/i.test(asset.mimeType)
+              ? asset.mimeType
+              : 'image/jpeg';
+          return {
+            uri: asset.uri,
+            name: safeName,
+            type: safeMime,
+            size: asset.fileSize,
+          };
+        });
+        appendAttachments(mapped);
+      }
+    } catch (err: any) {
+      Alert.alert('Photo Picker', err?.message || 'Could not open photo library.');
+    }
+  };
+
+  // Document Multi-Picker (PDF, DOC, Files, up to 5)
   const handlePickDocument = async () => {
+    const remaining = MAX_ATTACHMENTS - pickedFiles.length;
+    if (remaining <= 0) {
+      Alert.alert(
+        'Maximum Limit Reached',
+        `You can attach up to ${MAX_ATTACHMENTS} files per complaint.`
+      );
+      return;
+    }
+
     try {
       const res = await DocumentPicker.getDocumentAsync({
-        type: [
-          'application/pdf',
-          'image/*',
-          'application/msword',
-          'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-        ],
+        type: '*/*',
+        multiple: true,
         copyToCacheDirectory: true,
       });
 
       if (!res.canceled && res.assets && res.assets.length > 0) {
-        const asset = res.assets[0];
-        setPickedFile({
+        const mapped: PickedComplaintFile[] = res.assets.map((asset, i) => ({
           uri: asset.uri,
-          name: asset.name,
+          name: asset.name || `document_${Date.now()}_${i + 1}`,
           type: asset.mimeType || 'application/octet-stream',
           size: asset.size,
-        });
+        }));
+        appendAttachments(mapped);
       }
     } catch (err: any) {
-      Alert.alert('File Picker', err.message || 'Could not pick document');
+      Alert.alert('File Picker', err?.message || 'Could not pick documents.');
     }
   };
 
@@ -254,11 +372,21 @@ export const CreateComplaintModal: React.FC<CreateComplaintModalProps> = ({
     setSubmitting(true);
 
     try {
-      let uploadedFileUrl: string | undefined = undefined;
+      const uploadedUrls: string[] = [];
 
-      if (pickedFile) {
-        uploadedFileUrl = await complaintService.uploadFile(apiUrl, token, pickedFile);
+      if (pickedFiles.length > 0) {
+        for (const file of pickedFiles) {
+          const url = await complaintService.uploadFile(apiUrl, token, file);
+          uploadedUrls.push(url);
+        }
       }
+
+      const uploadedFileUrl =
+        uploadedUrls.length === 0
+          ? undefined
+          : uploadedUrls.length === 1
+            ? uploadedUrls[0]
+            : JSON.stringify(uploadedUrls);
 
       const payload: CreateComplaintPayload = {
         clientId,
@@ -314,7 +442,7 @@ export const CreateComplaintModal: React.FC<CreateComplaintModalProps> = ({
             setClientId(item.id);
             setClientName(title);
             setFirmName(firm);
-            setPhoneNumber(item.phoneNumber || item.alternatePhoneNumber || phoneNumber);
+            setPhoneNumber(item.phoneNumber || item.alternatePhoneNumber || '');
             setShowClientPicker(false);
             setClientSearchQuery('');
           }}
@@ -425,32 +553,43 @@ export const CreateComplaintModal: React.FC<CreateComplaintModalProps> = ({
     <Modal
       visible={visible}
       transparent
-      animationType="none"
-      onRequestClose={closeWithAnimation}
+      animationType="fade"
+      statusBarTranslucent
+      onRequestClose={() => {
+        if (showClientPicker) {
+          setShowClientPicker(false);
+        } else if (showTargetPicker) {
+          setShowTargetPicker(false);
+        } else {
+          closeWithAnimation();
+        }
+      }}
     >
-      <AdaptiveKeyboardAvoidingView
-        style={styles.keyboardWrap}
-      >
-        <View style={styles.overlay}>
-          <TouchableOpacity
-            style={StyleSheet.absoluteFill}
-            activeOpacity={1}
-            onPress={handleBackdropPress}
-          />
+      <View style={styles.overlay}>
+        <TouchableOpacity
+          style={styles.backdrop}
+          activeOpacity={1}
+          onPress={handleBackdropPress}
+        />
 
-          <Animated.View
-            style={[
-              styles.modalContent,
-              {
-                backgroundColor: isDark ? '#141414' : '#ffffff',
-                borderColor: isDark ? '#262626' : '#e2e8f0',
-                transform: [{ translateY }],
-              },
-            ]}
-            {...panResponder.panHandlers}
+        <Animated.View
+          style={[
+            styles.modalContent,
+            {
+              backgroundColor: isDark ? '#141414' : '#ffffff',
+              borderColor: isDark ? '#262626' : '#e2e8f0',
+              transform: [{ translateY }],
+            },
+          ]}
+        >
+          <KeyboardAvoidingView
+            style={styles.flexSheet}
+            behavior={Platform.OS === 'ios' ? 'padding' : undefined}
           >
-            {/* Top Handle Bar */}
-            <View style={styles.handleBar} />
+            {/* Top Handle Bar (drag target only so FlatList/ScrollView scroll cleanly) */}
+            <View style={styles.grabberWrapper} {...panResponder.panHandlers}>
+              <View style={styles.handleBar} />
+            </View>
 
             {/* VIEW 1: FAST IN-MODAL CLIENT PICKER (Zero lag, virtualized FlatList, matching RecordPaymentModal) */}
             {showClientPicker ? (
@@ -803,12 +942,16 @@ export const CreateComplaintModal: React.FC<CreateComplaintModalProps> = ({
 
                 {/* Scrollable Form Body */}
                 <ScrollView
+                  ref={scrollViewRef}
+                  onLayout={handleContainerLayout}
                   showsVerticalScrollIndicator={false}
-                  contentContainerStyle={styles.scrollBody}
+                  contentContainerStyle={[
+                    styles.scrollBody,
+                    { paddingBottom: 140 + androidPaddingBottom },
+                  ]}
                   keyboardShouldPersistTaps="handled"
+                  keyboardDismissMode="interactive"
                   scrollEventThrottle={16}
-                  onScroll={handleScroll}
-                  onScrollEndDrag={handleScrollEndDrag}
                 >
                   {/* 1. Client Name (Person) Dropdown */}
                   <View style={styles.formGroup}>
@@ -908,7 +1051,12 @@ export const CreateComplaintModal: React.FC<CreateComplaintModalProps> = ({
                   </View>
 
                   {/* 3. Client Phone Number */}
-                  <View style={styles.formGroup}>
+                  <View
+                    style={styles.formGroup}
+                    onLayout={(e) =>
+                      registerFieldY('phone', e.nativeEvent.layout.y)
+                    }
+                  >
                     <Text
                       style={[
                         styles.fieldLabel,
@@ -940,6 +1088,7 @@ export const CreateComplaintModal: React.FC<CreateComplaintModalProps> = ({
                         placeholderTextColor={isDark ? '#525252' : '#94a3b8'}
                         value={phoneNumber}
                         onChangeText={setPhoneNumber}
+                        onFocus={() => handleFieldFocus('phone')}
                         keyboardType="phone-pad"
                       />
                     </View>
@@ -976,11 +1125,8 @@ export const CreateComplaintModal: React.FC<CreateComplaintModalProps> = ({
                         ]}
                         onPress={() => {
                           setTargetType('DEPARTMENT');
-                          if (departments.length > 0) {
-                            setTargetId(departments[0].id);
-                          } else {
-                            setTargetId('');
-                          }
+                          setTargetId('');
+                          setTargetSearchQuery('');
                         }}
                         activeOpacity={0.8}
                       >
@@ -1016,11 +1162,8 @@ export const CreateComplaintModal: React.FC<CreateComplaintModalProps> = ({
                         ]}
                         onPress={() => {
                           setTargetType('EMPLOYEE');
-                          if (employees.length > 0) {
-                            setTargetId(employees[0].id);
-                          } else {
-                            setTargetId('');
-                          }
+                          setTargetId('');
+                          setTargetSearchQuery('');
                         }}
                         activeOpacity={0.8}
                       >
@@ -1097,7 +1240,12 @@ export const CreateComplaintModal: React.FC<CreateComplaintModalProps> = ({
                   </View>
 
                   {/* 5. Issue Description */}
-                  <View style={styles.formGroup}>
+                  <View
+                    style={styles.formGroup}
+                    onLayout={(e) =>
+                      registerFieldY('description', e.nativeEvent.layout.y)
+                    }
+                  >
                     <Text
                       style={[
                         styles.fieldLabel,
@@ -1106,7 +1254,8 @@ export const CreateComplaintModal: React.FC<CreateComplaintModalProps> = ({
                     >
                       ISSUE DESCRIPTION <Text style={styles.required}>*</Text>
                     </Text>
-                    <View
+                    <Pressable
+                      onPress={() => descInputRef.current?.focus()}
                       style={[
                         styles.textareaWrapper,
                         {
@@ -1116,6 +1265,7 @@ export const CreateComplaintModal: React.FC<CreateComplaintModalProps> = ({
                       ]}
                     >
                       <TextInput
+                        ref={descInputRef}
                         style={[
                           styles.textarea,
                           { color: isDark ? '#ffffff' : '#0f172a' },
@@ -1124,97 +1274,168 @@ export const CreateComplaintModal: React.FC<CreateComplaintModalProps> = ({
                         placeholderTextColor={isDark ? '#525252' : '#94a3b8'}
                         value={description}
                         onChangeText={setDescription}
+                        onFocus={() => handleFieldFocus('description')}
                         multiline
-                        numberOfLines={4}
+                        scrollEnabled={false}
                         textAlignVertical="top"
                       />
-                    </View>
+                    </Pressable>
                   </View>
 
-                  {/* 6. Document Attachment (Optional) */}
+                  {/* 6. Attachment (Photos or Documents - Up to 5, Optional) */}
                   <View style={styles.formGroup}>
-                    <Text
-                      style={[
-                        styles.fieldLabel,
-                        { color: isDark ? '#a3a3a3' : '#475569' },
-                      ]}
-                    >
-                      ATTACHMENT (OPTIONAL)
-                    </Text>
-
-                    {pickedFile ? (
-                      <View
+                    <View style={styles.attachHeaderRow}>
+                      <Text
                         style={[
-                          styles.filePreviewBox,
+                          styles.fieldLabel,
+                          { color: isDark ? '#a3a3a3' : '#475569', marginBottom: 0 },
+                        ]}
+                      >
+                        ATTACHMENTS (OPTIONAL)
+                      </Text>
+                      <Text
+                        style={[
+                          styles.attachCountBadge,
                           {
-                            backgroundColor: isDark ? '#1f1f1f' : '#f8fafc',
-                            borderColor: isDark ? '#333333' : '#e2e8f0',
+                            color:
+                              pickedFiles.length >= MAX_ATTACHMENTS
+                                ? Brand.orange
+                                : isDark
+                                  ? '#8c8c8c'
+                                  : '#64748b',
                           },
                         ]}
                       >
-                        <View style={styles.fileLeft}>
-                          <Feather name="file" size={16} color={Brand.orange} />
-                          <View style={{ flex: 1 }}>
-                            <Text
-                              style={[
-                                styles.fileName,
-                                { color: isDark ? '#ffffff' : '#0f172a' },
-                              ]}
-                              numberOfLines={1}
+                        {pickedFiles.length}/{MAX_ATTACHMENTS}
+                      </Text>
+                    </View>
+
+                    {pickedFiles.length > 0 ? (
+                      <View style={styles.pickedList}>
+                        {pickedFiles.map((file, idx) => (
+                          <View
+                            key={`${file.name}-${idx}`}
+                            style={[
+                              styles.filePreviewBox,
+                              {
+                                backgroundColor: isDark ? '#1f1f1f' : '#f8fafc',
+                                borderColor: isDark ? '#333333' : '#e2e8f0',
+                              },
+                            ]}
+                          >
+                            <View style={styles.fileLeft}>
+                              {String(file.type || '').startsWith('image/') ||
+                              /\.(jpg|jpeg|png|webp|gif|heic)$/i.test(file.name || '') ? (
+                                <Image
+                                  source={{ uri: file.uri }}
+                                  style={styles.fileThumb}
+                                  resizeMode="cover"
+                                />
+                              ) : (
+                                <Feather name="file" size={16} color={Brand.orange} />
+                              )}
+                              <View style={{ flex: 1 }}>
+                                <Text
+                                  style={[
+                                    styles.fileName,
+                                    { color: isDark ? '#ffffff' : '#0f172a' },
+                                  ]}
+                                  numberOfLines={1}
+                                >
+                                  {file.name}
+                                </Text>
+                                {file.size ? (
+                                  <Text
+                                    style={[
+                                      styles.fileSize,
+                                      { color: isDark ? '#737373' : '#94a3b8' },
+                                    ]}
+                                  >
+                                    {(file.size / 1024).toFixed(1)} KB
+                                  </Text>
+                                ) : null}
+                              </View>
+                            </View>
+
+                            <TouchableOpacity
+                              onPress={() =>
+                                setPickedFiles((prev) =>
+                                  prev.filter((_, i) => i !== idx)
+                                )
+                              }
+                              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                             >
-                              {pickedFile.name}
-                            </Text>
-                            {pickedFile.size ? (
-                              <Text
-                                style={[
-                                  styles.fileSize,
-                                  { color: isDark ? '#737373' : '#94a3b8' },
-                                ]}
-                              >
-                                {(pickedFile.size / 1024).toFixed(1)} KB
-                              </Text>
-                            ) : null}
+                              <Feather name="trash-2" size={15} color="#ef4444" />
+                            </TouchableOpacity>
                           </View>
-                        </View>
+                        ))}
+                      </View>
+                    ) : null}
+
+                    {pickedFiles.length < MAX_ATTACHMENTS ? (
+                      <View style={styles.attachRow}>
+                        <TouchableOpacity
+                          style={[
+                            styles.uploadTrigger,
+                            {
+                              backgroundColor: isDark
+                                ? 'rgba(249, 115, 22, 0.12)'
+                                : '#fff7ed',
+                              borderColor: isDark
+                                ? 'rgba(249, 115, 22, 0.35)'
+                                : '#fed7aa',
+                            },
+                          ]}
+                          onPress={handlePickPhoto}
+                          activeOpacity={0.75}
+                        >
+                          <Feather
+                            name="image"
+                            size={15}
+                            color={Brand.orange}
+                            style={{ marginRight: 6 }}
+                          />
+                          <Text
+                            style={[
+                              styles.uploadTriggerText,
+                              { color: Brand.orange },
+                            ]}
+                          >
+                            Photo / Image
+                          </Text>
+                        </TouchableOpacity>
 
                         <TouchableOpacity
-                          onPress={() => setPickedFile(null)}
-                          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                          style={[
+                            styles.uploadTrigger,
+                            {
+                              backgroundColor: isDark ? '#1a1a1a' : '#f8fafc',
+                              borderColor: isDark ? '#262626' : '#cbd5e1',
+                            },
+                          ]}
+                          onPress={handlePickDocument}
+                          activeOpacity={0.75}
                         >
-                          <Feather name="trash-2" size={15} color="#ef4444" />
+                          <Feather
+                            name="paperclip"
+                            size={15}
+                            color={Brand.orange}
+                            style={{ marginRight: 6 }}
+                          />
+                          <Text
+                            style={[
+                              styles.uploadTriggerText,
+                              { color: isDark ? '#d4d4d4' : '#475569' },
+                            ]}
+                          >
+                            Browse File
+                          </Text>
                         </TouchableOpacity>
                       </View>
-                    ) : (
-                      <TouchableOpacity
-                        style={[
-                          styles.uploadTrigger,
-                          {
-                            backgroundColor: isDark ? '#1a1a1a' : '#f8fafc',
-                            borderColor: isDark ? '#262626' : '#cbd5e1',
-                          },
-                        ]}
-                        onPress={handlePickDocument}
-                        activeOpacity={0.7}
-                      >
-                        <Feather
-                          name="paperclip"
-                          size={15}
-                          color={Brand.orange}
-                          style={{ marginRight: 8 }}
-                        />
-                        <Text
-                          style={[
-                            styles.uploadTriggerText,
-                            { color: isDark ? '#d4d4d4' : '#475569' },
-                          ]}
-                        >
-                          Attach Screenshot or Document (PDF, IMG, DOC)
-                        </Text>
-                      </TouchableOpacity>
-                    )}
+                    ) : null}
                   </View>
 
-                  <View style={{ height: 20 }} />
+                  <View style={{ height: 24 }} />
                 </ScrollView>
 
                 {/* Bottom Actions Bar */}
@@ -1224,6 +1445,7 @@ export const CreateComplaintModal: React.FC<CreateComplaintModalProps> = ({
                     {
                       backgroundColor: isDark ? '#141414' : '#ffffff',
                       borderTopColor: isDark ? '#262626' : '#e2e8f0',
+                      paddingBottom: Math.max(insets.bottom, 16),
                     },
                   ]}
                 >
@@ -1269,21 +1491,25 @@ export const CreateComplaintModal: React.FC<CreateComplaintModalProps> = ({
                 </View>
               </>
             )}
-          </Animated.View>
-        </View>
-      </AdaptiveKeyboardAvoidingView>
+          </KeyboardAvoidingView>
+        </Animated.View>
+      </View>
     </Modal>
   );
 };
 
 const styles = StyleSheet.create({
-  keyboardWrap: {
-    flex: 1,
-  },
   overlay: {
     flex: 1,
     backgroundColor: 'rgba(0, 0, 0, 0.55)',
     justifyContent: 'flex-end',
+  },
+  backdrop: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
   },
   modalContent: {
     height: '90%',
@@ -1293,14 +1519,19 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     overflow: 'hidden',
   },
+  flexSheet: {
+    flex: 1,
+  },
+  grabberWrapper: {
+    alignItems: 'center',
+    paddingTop: 10,
+    paddingBottom: 4,
+  },
   handleBar: {
-    width: 36,
+    width: 40,
     height: 4,
     borderRadius: 2,
     backgroundColor: '#737373',
-    alignSelf: 'center',
-    marginTop: 8,
-    marginBottom: 4,
   },
   header: {
     flexDirection: 'row',
@@ -1409,21 +1640,48 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     borderWidth: 1,
     padding: 10,
-    minHeight: 100,
+    minHeight: 104,
   },
   textarea: {
     fontSize: 13,
     lineHeight: 18,
+    minHeight: 84,
+    width: '100%',
     textAlignVertical: 'top',
   },
-  uploadTrigger: {
+  attachHeaderRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 14,
+    justifyContent: 'space-between',
+    marginBottom: 8,
+  },
+  attachCountBadge: {
+    fontSize: 11,
+    fontWeight: '700',
+  },
+  pickedList: {
+    gap: 8,
+    marginBottom: 10,
+  },
+  attachRow: {
+    flexDirection: 'row',
+    gap: 10,
+  },
+  uploadTrigger: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 12,
     paddingVertical: 11,
     borderRadius: 12,
     borderWidth: 1,
     borderStyle: 'dashed',
+  },
+  fileThumb: {
+    width: 30,
+    height: 30,
+    borderRadius: 6,
   },
   uploadTriggerText: {
     fontSize: 12,
@@ -1478,11 +1736,11 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#dc2626',
+    backgroundColor: Brand.orange,
     height: 44,
     paddingHorizontal: 20,
     borderRadius: 12,
-    shadowColor: '#dc2626',
+    shadowColor: Brand.orange,
     shadowOffset: { width: 0, height: 3 },
     shadowOpacity: 0.3,
     shadowRadius: 6,

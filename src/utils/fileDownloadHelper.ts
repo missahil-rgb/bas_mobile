@@ -1,6 +1,6 @@
 // Breadcrumb: bas_mobile/src/utils/fileDownloadHelper.ts
 
-import { Platform, Alert, Linking } from 'react-native';
+import { Platform, Alert, Linking, Share } from 'react-native';
 import * as FileSystem from 'expo-file-system/legacy';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { buildFileUrl } from './fileHelper';
@@ -14,14 +14,16 @@ export interface DownloadFileOptions {
   apiUrl?: string | null;
   token?: string | null;
   mimeType?: string;
+  messageId?: string;
   showSuccessAlert?: boolean;
+  openAfterDownload?: boolean;
 }
 
 /**
  * Maps common file extensions to standard MIME types.
  */
 export const getMimeTypeFromFileName = (fileName: string): string => {
-  const ext = fileName.split('.').pop()?.toLowerCase();
+  const ext = fileName.split('?')[0].split('.').pop()?.toLowerCase();
   switch (ext) {
     case 'pdf':
       return 'application/pdf';
@@ -30,10 +32,31 @@ export const getMimeTypeFromFileName = (fileName: string): string => {
     case 'jpg':
     case 'jpeg':
       return 'image/jpeg';
+    case 'heic':
+    case 'heif':
+      return 'image/heic';
     case 'webp':
       return 'image/webp';
     case 'gif':
       return 'image/gif';
+    case 'svg':
+      return 'image/svg+xml';
+    case 'mp4':
+      return 'video/mp4';
+    case 'mov':
+      return 'video/quicktime';
+    case 'webm':
+      return 'video/webm';
+    case 'mkv':
+      return 'video/x-matroska';
+    case 'avi':
+      return 'video/x-msvideo';
+    case 'mp3':
+      return 'audio/mpeg';
+    case 'wav':
+      return 'audio/wav';
+    case 'm4a':
+      return 'audio/mp4';
     case 'doc':
       return 'application/msword';
     case 'docx':
@@ -42,18 +65,72 @@ export const getMimeTypeFromFileName = (fileName: string): string => {
       return 'application/vnd.ms-excel';
     case 'xlsx':
       return 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+    case 'ppt':
+      return 'application/vnd.ms-powerpoint';
+    case 'pptx':
+      return 'application/vnd.openxmlformats-officedocument.presentationml.presentation';
     case 'csv':
       return 'text/csv';
     case 'txt':
+    case 'md':
       return 'text/plain';
     case 'json':
       return 'application/json';
     case 'zip':
       return 'application/zip';
+    case 'rar':
+      return 'application/vnd.rar';
+    case '7z':
+      return 'application/x-7z-compressed';
     case 'html':
       return 'text/html';
     default:
       return 'application/octet-stream';
+  }
+};
+
+/**
+ * Opens a locally cached or downloaded file in the device's native viewer/sheet.
+ */
+export const openLocalFileWithDevice = async (
+  localUri: string,
+  options?: { fileName?: string; fallbackUrl?: string | null }
+): Promise<boolean> => {
+  const title = options?.fileName || 'Open Document';
+  try {
+    if (Platform.OS === 'web') {
+      await Linking.openURL(options?.fallbackUrl || localUri);
+      return true;
+    }
+
+    if (Platform.OS === 'ios') {
+      await Share.share({
+        url: localUri,
+        title,
+      });
+      return true;
+    }
+
+    // Android: convert file:// -> content:// so external viewer apps have read permission
+    const uriToOpen = localUri.startsWith('content://')
+      ? localUri
+      : await FileSystem.getContentUriAsync(localUri);
+    try {
+      await Linking.openURL(uriToOpen);
+      return true;
+    } catch {
+      if (options?.fallbackUrl && /^https?:\/\//i.test(options.fallbackUrl)) {
+        await Linking.openURL(options.fallbackUrl);
+        return true;
+      }
+      throw new Error('No app installed on this device can open this file type.');
+    }
+  } catch (err: any) {
+    Alert.alert(
+      'Unable to Open File',
+      err?.message || 'No viewer is available for this document.'
+    );
+    return false;
   }
 };
 
@@ -73,7 +150,7 @@ async function getOrCreateBizzomationFolderSAF(): Promise<string | null> {
     }
   } catch {
     // Permission revoked or directory moved, clear cache
-    await AsyncStorage.removeItem(STORAGE_KEY_SAF_FOLDER).catch(() => {});
+    await AsyncStorage.removeItem(STORAGE_KEY_SAF_FOLDER).catch(() => { });
   }
 
   // 2. Request directory permissions from user
@@ -128,7 +205,7 @@ async function getOrCreateBizzomationFolderSAF(): Promise<string | null> {
 
     // 4. Save for future automatic downloads
     await AsyncStorage.setItem(STORAGE_KEY_SAF_FOLDER, bizzomationFolderUri).catch(
-      () => {}
+      () => { }
     );
     return bizzomationFolderUri;
   } catch (safErr) {
@@ -150,7 +227,9 @@ export const downloadFileToDevice = async ({
   apiUrl,
   token,
   mimeType,
+  messageId,
   showSuccessAlert = true,
+  openAfterDownload = false,
 }: DownloadFileOptions): Promise<boolean> => {
   if (!urlOrPath) {
     Alert.alert('Download Error', 'No document file URL available to download.');
@@ -169,7 +248,37 @@ export const downloadFileToDevice = async ({
     urlOrPath.split('?')[0].split('/').pop()?.split('\\').pop() ||
     `document_${Date.now()}`;
   const safeFileName = rawFileName.replace(/[^a-zA-Z0-9._-]/g, '_');
-  const resolvedMime = mimeType || getMimeTypeFromFileName(safeFileName);
+  const extMime = getMimeTypeFromFileName(safeFileName);
+  const resolvedMime =
+    mimeType && mimeType !== 'application/octet-stream' ? mimeType : extMime;
+
+  const downloadWithFallbacks = async (destUri: string): Promise<string> => {
+    const candidates: string[] = [fullUrl];
+    if (fullUrl.includes('/uploads/') && !fullUrl.includes('/uploads/documents/')) {
+      candidates.push(fullUrl.replace('/uploads/', '/uploads/documents/'));
+    }
+    if (apiUrl && messageId) {
+      const cleanBase = apiUrl.replace(/\/+$/, '');
+      candidates.push(`${cleanBase}/chat/attachment/${messageId}`);
+    }
+    const { getProductionFileUrl } = await import('./fileHelper');
+    const prodUrl = getProductionFileUrl(urlOrPath);
+    if (prodUrl && !candidates.includes(prodUrl)) {
+      candidates.push(prodUrl);
+    }
+
+    let lastStatus = 0;
+    for (const candidateUrl of candidates) {
+      const res = await FileSystem.downloadAsync(candidateUrl, destUri, {
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+      });
+      if (res.status === 200 || res.status === 304) {
+        return res.uri;
+      }
+      lastStatus = res.status;
+    }
+    throw new Error(`Server returned HTTP ${lastStatus || 404}`);
+  };
 
   try {
     // 1. Web Platform
@@ -198,33 +307,19 @@ export const downloadFileToDevice = async ({
       // If remote web URL, download to cache first
       if (fullUrl.startsWith('http://') || fullUrl.startsWith('https://')) {
         const tempUri = `${FileSystem.cacheDirectory}${safeFileName}`;
-        const downloadRes = await FileSystem.downloadAsync(fullUrl, tempUri, {
-          headers: token ? { Authorization: `Bearer ${token}` } : {},
-        });
-
-        if (downloadRes.status !== 200 && downloadRes.status !== 304) {
-          // Automatic recovery: if 404 and URL is /uploads/filename, try /uploads/documents/filename
-          if (downloadRes.status === 404 && fullUrl.includes('/uploads/') && !fullUrl.includes('/uploads/documents/')) {
-            const fallbackUrl = fullUrl.replace('/uploads/', '/uploads/documents/');
-            const fallbackRes = await FileSystem.downloadAsync(fallbackUrl, tempUri, {
-              headers: token ? { Authorization: `Bearer ${token}` } : {},
-            });
-            if (fallbackRes.status === 200 || fallbackRes.status === 304) {
-              sourceFileUri = fallbackRes.uri;
-            } else {
-              throw new Error(`Server returned HTTP ${downloadRes.status}`);
-            }
-          } else {
-            throw new Error(`Server returned HTTP ${downloadRes.status}`);
-          }
-        } else {
-          sourceFileUri = downloadRes.uri;
-        }
+        sourceFileUri = await downloadWithFallbacks(tempUri);
       }
 
       // Step B: Get or create the "Bizzomation" folder in device internal storage
       let bizzomationFolderUri = await getOrCreateBizzomationFolderSAF();
       if (!bizzomationFolderUri) {
+        if (openAfterDownload && sourceFileUri.startsWith('file://')) {
+          await openLocalFileWithDevice(sourceFileUri, {
+            fileName: safeFileName,
+            fallbackUrl: fullUrl,
+          });
+          return true;
+        }
         // Fallback: open via system browser / download manager if it's an http/https URL
         if (fullUrl.startsWith('http://') || fullUrl.startsWith('https://')) {
           try {
@@ -261,7 +356,7 @@ export const downloadFileToDevice = async ({
         );
       } catch (err) {
         // If cached folder URI became invalid, clear cache and prompt once more
-        await AsyncStorage.removeItem(STORAGE_KEY_SAF_FOLDER).catch(() => {});
+        await AsyncStorage.removeItem(STORAGE_KEY_SAF_FOLDER).catch(() => { });
         bizzomationFolderUri = await getOrCreateBizzomationFolderSAF();
         if (!bizzomationFolderUri) {
           throw err;
@@ -281,10 +376,31 @@ export const downloadFileToDevice = async ({
         }
       );
 
-      if (showSuccessAlert) {
+      const viewerUri = sourceFileUri.startsWith('file://')
+        ? sourceFileUri
+        : createdFileUri || sourceFileUri;
+
+      if (openAfterDownload) {
+        await openLocalFileWithDevice(viewerUri, {
+          fileName: safeFileName,
+          fallbackUrl: fullUrl,
+        });
+      } else if (showSuccessAlert) {
         Alert.alert(
           'Download Complete',
-          `"${safeFileName}" has been saved to your "Bizzomation" folder in internal storage.`
+          `"${safeFileName}" has been saved to your "Bizzomation" folder in internal storage.`,
+          [
+            { text: 'OK', style: 'cancel' },
+            {
+              text: 'Open',
+              onPress: () => {
+                openLocalFileWithDevice(viewerUri, {
+                  fileName: safeFileName,
+                  fallbackUrl: fullUrl,
+                });
+              },
+            },
+          ]
         );
       }
       return true;
@@ -298,33 +414,37 @@ export const downloadFileToDevice = async ({
     }
 
     const docUri = `${bizzomationIosDir}${safeFileName}`;
-    let iosSourceUri = fullUrl;
     if (fullUrl.startsWith('http://') || fullUrl.startsWith('https://')) {
-      const downloadRes = await FileSystem.downloadAsync(fullUrl, docUri, {
-        headers: token ? { Authorization: `Bearer ${token}` } : {},
-      });
-
-      if (downloadRes.status !== 200 && downloadRes.status !== 304) {
-        if (downloadRes.status === 404 && fullUrl.includes('/uploads/') && !fullUrl.includes('/uploads/documents/')) {
-          const fallbackUrl = fullUrl.replace('/uploads/', '/uploads/documents/');
-          const fallbackRes = await FileSystem.downloadAsync(fallbackUrl, docUri, {
-            headers: token ? { Authorization: `Bearer ${token}` } : {},
-          });
-          if (fallbackRes.status !== 200 && fallbackRes.status !== 304) {
-            throw new Error(`Server returned HTTP ${downloadRes.status}`);
-          }
-        } else {
-          throw new Error(`Server returned HTTP ${downloadRes.status}`);
-        }
-      }
+      await downloadWithFallbacks(docUri);
     } else {
+      const existing = await FileSystem.getInfoAsync(docUri);
+      if (existing.exists) {
+        await FileSystem.deleteAsync(docUri, { idempotent: true });
+      }
       await FileSystem.copyAsync({ from: fullUrl, to: docUri });
     }
 
-    if (showSuccessAlert) {
+    if (openAfterDownload) {
+      await openLocalFileWithDevice(docUri, {
+        fileName: safeFileName,
+        fallbackUrl: fullUrl,
+      });
+    } else if (showSuccessAlert) {
       Alert.alert(
         'Download Complete',
-        `"${safeFileName}" saved to "Bizzomation" folder in Documents.`
+        `"${safeFileName}" saved to "Bizzomation" folder.`,
+        [
+          { text: 'OK', style: 'cancel' },
+          {
+            text: 'Open',
+            onPress: () => {
+              openLocalFileWithDevice(docUri, {
+                fileName: safeFileName,
+                fallbackUrl: fullUrl,
+              });
+            },
+          },
+        ]
       );
     }
     return true;

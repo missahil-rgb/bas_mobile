@@ -20,6 +20,10 @@ import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../hooks/useTheme';
 import { Brand } from '../../constants/theme';
 import { SkeletonLoader } from '../../components/common';
+import {
+  DateRangeCalendar,
+  DateRange,
+} from '../../components/common/DateRangeCalendar';
 import { connectSocket } from '../../utils/socketClient';
 import { hapticFeedback } from '../../utils/haptics';
 import { AdminEmployee } from '../../services/adminEmployeeService';
@@ -29,7 +33,6 @@ import {
   VisitorSortKey,
   adminVisitorService,
   calculateVisitorStats,
-  isTodayVisit,
   extractCreatorName,
   AdminVisitorHeaderCard,
   AdminVisitorTabSwitcher,
@@ -37,6 +40,7 @@ import {
   AdminVisitorCard,
   AdminVisitorDetailModal,
   AdminVisitorFormModal,
+  AdminVisitorExportModal,
 } from '../../components/admin/visitor';
 
 const PAGE_SIZE = 25;
@@ -84,7 +88,8 @@ export default function AdminVisitorLogScreen() {
 
   // Filter & Sort states
   const [searchTerm, setSearchTerm] = useState('');
-  const [todayOnly, setTodayOnly] = useState(false);
+  const [startDate, setStartDate] = useState('');
+  const [endDate, setEndDate] = useState('');
   const [sortKey, setSortKey] = useState<VisitorSortKey>('checkInTime');
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('desc');
 
@@ -93,6 +98,8 @@ export default function AdminVisitorLogScreen() {
   const [editingVisit, setEditingVisit] = useState<Visit | null>(null);
   const [detailModalVisible, setDetailModalVisible] = useState(false);
   const [formModalVisible, setFormModalVisible] = useState(false);
+  const [dateCalendarVisible, setDateCalendarVisible] = useState(false);
+  const [exportModalVisible, setExportModalVisible] = useState(false);
 
   // Back Navigation Handler matching other admin pages
   const handleBack = useCallback(() => {
@@ -107,6 +114,14 @@ export default function AdminVisitorLogScreen() {
   useFocusEffect(
     useCallback(() => {
     const onBackPress = () => {
+      if (dateCalendarVisible) {
+        setDateCalendarVisible(false);
+        return true;
+      }
+      if (exportModalVisible) {
+        setExportModalVisible(false);
+        return true;
+      }
       if (detailModalVisible) {
         setDetailModalVisible(false);
         setSelectedVisit(null);
@@ -122,7 +137,13 @@ export default function AdminVisitorLogScreen() {
     };
     const sub = BackHandler.addEventListener('hardwareBackPress', onBackPress);
     return () => sub.remove();
-  }, [detailModalVisible, formModalVisible, handleBack])
+  }, [
+    dateCalendarVisible,
+    exportModalVisible,
+    detailModalVisible,
+    formModalVisible,
+    handleBack,
+  ])
   );
 
   const currentSortIndex = Math.max(
@@ -197,7 +218,7 @@ export default function AdminVisitorLogScreen() {
   // Reset pagination window when filters change
   useEffect(() => {
     setVisibleCount(PAGE_SIZE);
-  }, [searchTerm, todayOnly, sortKey, sortDir, activeTab]);
+  }, [searchTerm, startDate, endDate, sortKey, sortDir, activeTab]);
 
   // Overall Stats calculation
   const stats = useMemo(() => calculateVisitorStats(visits), [visits]);
@@ -206,16 +227,27 @@ export default function AdminVisitorLogScreen() {
   const processedVisits = useMemo(() => {
     const q = searchTerm.trim().toLowerCase();
 
-    // 1. Tab view mode: Active vs All History
+    // 1. Tab view mode: Active (On-Site) vs All History (Checked-Out Only)
     const baseList =
       activeTab === 'active'
         ? visits.filter((v) => !v.checkOutTime)
-        : visits;
+        : visits.filter((v) => Boolean(v.checkOutTime));
 
     const filtered = baseList.filter((v) => {
-      // 2. Today Only Filter
-      if (todayOnly && !isTodayVisit(v.checkInTime)) {
-        return false;
+      // 2. Check-In Date Range Filter (local calendar day bounds)
+      if (startDate || endDate) {
+        const visitDate = v.checkInTime ? new Date(v.checkInTime) : null;
+        if (!visitDate || isNaN(visitDate.getTime())) return false;
+        if (startDate) {
+          const [sy, sm, sd] = startDate.split('-').map(Number);
+          const from = new Date(sy, sm - 1, sd, 0, 0, 0, 0);
+          if (visitDate < from) return false;
+        }
+        if (endDate) {
+          const [ey, em, ed] = endDate.split('-').map(Number);
+          const to = new Date(ey, em - 1, ed, 23, 59, 59, 999);
+          if (visitDate > to) return false;
+        }
       }
 
       // 3. Search Query Filter
@@ -265,7 +297,7 @@ export default function AdminVisitorLogScreen() {
     });
 
     return filtered;
-  }, [visits, activeTab, searchTerm, todayOnly, sortKey, sortDir]);
+  }, [visits, activeTab, searchTerm, startDate, endDate, sortKey, sortDir]);
 
   const pagedVisits = useMemo(
     () => processedVisits.slice(0, visibleCount),
@@ -402,10 +434,12 @@ export default function AdminVisitorLogScreen() {
   const handleResetFilters = () => {
     hapticFeedback.selection();
     setSearchTerm('');
-    setTodayOnly(false);
+    setStartDate('');
+    setEndDate('');
   };
 
-  const hasFilters = searchTerm.trim().length > 0 || todayOnly;
+  const hasFilters =
+    searchTerm.trim().length > 0 || Boolean(startDate) || Boolean(endDate);
 
   return (
     <SafeAreaView
@@ -466,13 +500,9 @@ export default function AdminVisitorLogScreen() {
             <View style={styles.cardItemWrapper}>
               <AdminVisitorCard
                 visit={item}
-                canEdit={canEdit}
-                canDelete={canDelete}
                 canCheckOut={canCheckOut}
                 onPress={() => handleCardPress(item)}
                 onCheckOut={() => handleCheckOut(item)}
-                onEdit={() => handleEditVisit(item)}
-                onDelete={() => handleDeleteVisit(item)}
               />
             </View>
           )}
@@ -492,7 +522,10 @@ export default function AdminVisitorLogScreen() {
           ListHeaderComponent={
             <View style={styles.listHeaderContainer}>
               {/* Header Summary Statistics Card */}
-              <AdminVisitorHeaderCard stats={stats} />
+              <AdminVisitorHeaderCard
+                stats={stats}
+                onOpenExportCsv={() => setExportModalVisible(true)}
+              />
 
               {/* View Mode Toggle: Active On-Site vs All History - Text Only */}
               <AdminVisitorTabSwitcher
@@ -503,7 +536,7 @@ export default function AdminVisitorLogScreen() {
                   setSearchTerm('');
                 }}
                 activeCount={stats.active}
-                totalCount={stats.total}
+                totalCount={stats.checkedOut}
               />
 
               {/* One Bar Line Between Search Bar and Text Tabs */}
@@ -519,9 +552,13 @@ export default function AdminVisitorLogScreen() {
                 count={processedVisits.length}
                 searchTerm={searchTerm}
                 onSearchChange={setSearchTerm}
-                todayOnly={todayOnly}
-                onToggleToday={() => setTodayOnly((prev) => !prev)}
-                todayCount={stats.today}
+                startDate={startDate}
+                endDate={endDate}
+                onOpenDateFilter={() => setDateCalendarVisible(true)}
+                onClearDateFilter={() => {
+                  setStartDate('');
+                  setEndDate('');
+                }}
                 sortLabel={currentSortLabel}
                 onCycleSort={handleCycleSort}
               />
@@ -644,8 +681,6 @@ export default function AdminVisitorLogScreen() {
         token={token || ''}
         canEdit={canEdit}
         canDelete={canDelete}
-        canCheckOut={canCheckOut}
-        onCheckOut={handleCheckOut}
         onEdit={handleEditVisit}
         onDeleted={handleVisitDeleted}
       />
@@ -662,6 +697,30 @@ export default function AdminVisitorLogScreen() {
         initialData={editingVisit}
         employees={employees}
         onSaved={handleVisitSaved}
+      />
+
+      {/* Check-In Date Filter Calendar */}
+      <DateRangeCalendar
+        visible={dateCalendarVisible}
+        onClose={() => setDateCalendarVisible(false)}
+        startDate={startDate}
+        endDate={endDate}
+        onApply={(range: DateRange) => {
+          setStartDate(range.startDate);
+          setEndDate(range.endDate);
+        }}
+        title="Filter Visitors by Date"
+      />
+
+      {/* Export CSV Modal */}
+      <AdminVisitorExportModal
+        visible={exportModalVisible}
+        onClose={() => setExportModalVisible(false)}
+        allVisits={visits}
+        filteredVisits={processedVisits}
+        activeTab={activeTab}
+        initialStartDate={startDate}
+        initialEndDate={endDate}
       />
     </SafeAreaView>
   );

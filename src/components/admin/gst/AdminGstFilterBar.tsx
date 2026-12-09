@@ -21,8 +21,6 @@ export interface AdminGstFilterBarProps {
   selectedStatus: GstStatusFilter;
   onSelectStatus: (status: GstStatusFilter) => void;
   stats: GstStats;
-  activeAdvancedCount: number;
-  onOpenAdvancedFilters: () => void;
   sortLabel?: string;
   sortDir?: 'asc' | 'desc';
   onCycleSort?: () => void;
@@ -32,8 +30,7 @@ export interface AdminGstFilterBarProps {
 
 const STATUS_TABS: { key: GstStatusFilter; label: string }[] = [
   { key: 'ALL', label: 'All' },
-  { key: 'ACTIVE', label: 'Active' },
-  { key: 'INACTIVE', label: 'Inactive' },
+  { key: 'DELETED', label: 'Deleted' },
 ];
 
 export const AdminGstFilterBar: React.FC<AdminGstFilterBarProps> = ({
@@ -42,8 +39,6 @@ export const AdminGstFilterBar: React.FC<AdminGstFilterBarProps> = ({
   selectedStatus,
   onSelectStatus,
   stats,
-  activeAdvancedCount,
-  onOpenAdvancedFilters,
   sortLabel,
   sortDir,
   onCycleSort,
@@ -53,8 +48,7 @@ export const AdminGstFilterBar: React.FC<AdminGstFilterBarProps> = ({
   const { isDark } = useTheme();
 
   const getTabCount = (key: GstStatusFilter): number => {
-    if (key === 'ACTIVE') return stats.active;
-    if (key === 'INACTIVE') return stats.inactive;
+    if (key === 'DELETED') return stats.deleted;
     return stats.total;
   };
 
@@ -104,50 +98,6 @@ export const AdminGstFilterBar: React.FC<AdminGstFilterBarProps> = ({
             </TouchableOpacity>
           )}
         </View>
-
-        <TouchableOpacity
-          style={[
-            styles.filterBtn,
-            {
-              backgroundColor:
-                activeAdvancedCount > 0
-                  ? isDark
-                    ? 'rgba(249, 115, 22, 0.16)'
-                    : '#fff7ed'
-                  : isDark
-                    ? '#141414'
-                    : '#ffffff',
-              borderColor:
-                activeAdvancedCount > 0
-                  ? Brand.orange
-                  : isDark
-                    ? '#262626'
-                    : '#e2e8f0',
-            },
-          ]}
-          onPress={() => {
-            hapticFeedback.selection();
-            onOpenAdvancedFilters();
-          }}
-          activeOpacity={0.78}
-        >
-          <Feather
-            name="sliders"
-            size={15}
-            color={
-              activeAdvancedCount > 0
-                ? Brand.orange
-                : isDark
-                  ? '#d4d4d4'
-                  : '#475569'
-            }
-          />
-          {activeAdvancedCount > 0 && (
-            <View style={styles.filterDot}>
-              <Text style={styles.filterDotText}>{activeAdvancedCount}</Text>
-            </View>
-          )}
-        </TouchableOpacity>
       </View>
 
       {/* Responder-safe Horizontal Filter & Sort Chips matching AdminComplaintFilterBar */}
@@ -310,32 +260,6 @@ const styles = StyleSheet.create({
     flex: 1,
     fontSize: 13,
     paddingVertical: 0,
-  },
-  filterBtn: {
-    width: 42,
-    height: 42,
-    borderRadius: 14,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    position: 'relative',
-  },
-  filterDot: {
-    position: 'absolute',
-    top: -4,
-    right: -4,
-    minWidth: 16,
-    height: 16,
-    borderRadius: 8,
-    backgroundColor: Brand.orange,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 4,
-  },
-  filterDotText: {
-    fontSize: 9,
-    fontWeight: '800',
-    color: '#ffffff',
   },
   chipsScroll: {
     flexDirection: 'row',

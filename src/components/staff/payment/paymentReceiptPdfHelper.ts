@@ -1,12 +1,59 @@
 // Breadcrumb: bas_mobile/src/components/staff/payment/paymentReceiptPdfHelper.ts
 
+import { Alert, Platform, Share } from 'react-native';
+import * as FileSystem from 'expo-file-system/legacy';
 import {
   COMPANY_ADDRESS,
   COMPANY_CONTACT_NUMBER,
   COMPANY_FULL_NAME,
 } from '../../../config/api';
-import { downloadOrSaveFile } from '../attendance/attendanceExportHelper';
+import { downloadFileToDevice } from '../../../utils/fileDownloadHelper';
+import { AppWorkspaceConfig } from '../../../utils/storage';
 import { PaymentLog } from './paymentService';
+
+export interface PaymentPdfOptions {
+  workspaceConfig?: AppWorkspaceConfig | null;
+}
+
+const BASE64_CHARS =
+  'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+
+const encodeBytesToBase64 = (bytes: Uint8Array): string => {
+  let out = '';
+  const len = bytes.length;
+  for (let i = 0; i < len; i += 3) {
+    const b0 = bytes[i];
+    const b1 = i + 1 < len ? bytes[i + 1] : 0;
+    const b2 = i + 2 < len ? bytes[i + 2] : 0;
+
+    out += BASE64_CHARS[b0 >> 2];
+    out += BASE64_CHARS[((b0 & 3) << 4) | (b1 >> 4)];
+    out += i + 1 < len ? BASE64_CHARS[((b1 & 15) << 2) | (b2 >> 6)] : '=';
+    out += i + 2 < len ? BASE64_CHARS[b2 & 63] : '=';
+  }
+  return out;
+};
+
+const stringToByteArray = (str: string): Uint8Array => {
+  const bytes = new Uint8Array(str.length);
+  for (let i = 0; i < str.length; i++) {
+    bytes[i] = str.charCodeAt(i) & 0xff;
+  }
+  return bytes;
+};
+
+const resolveCompanyDetails = (options?: PaymentPdfOptions) => {
+  const ws = options?.workspaceConfig;
+  const fullName = (
+    ws?.companyFullName ||
+    ws?.companyName ||
+    COMPANY_FULL_NAME ||
+    'Finwell Growth Solutions Pvt. Ltd'
+  ).trim();
+  const address = (COMPANY_ADDRESS || '').trim();
+  const contact = (ws?.supportPhone || COMPANY_CONTACT_NUMBER || '').trim();
+  return { fullName, address, contact };
+};
 
 const PAGE_WIDTH = 595.28;
 const PAGE_HEIGHT = 841.89;
@@ -346,7 +393,8 @@ const renderReceiptSection = (
   sectionTopY: number,
   sectionBottomY: number,
   copyTitle: 'Customer Copy' | 'Office Copy',
-  payment: PaymentLog
+  payment: PaymentLog,
+  companyDetails: { fullName: string; address: string; contact: string }
 ): string => {
   const isCancelled = (payment.status || '').toUpperCase() === 'CANCELLED';
   const clientData = payment.client;
@@ -391,7 +439,7 @@ const renderReceiptSection = (
   const leftMaxW = 305;
 
   const companyNameLines = wrapLines(
-    (COMPANY_FULL_NAME || 'FINWELL GROWTH SOLUTIONS PVT. LTD.').toUpperCase(),
+    companyDetails.fullName.toUpperCase(),
     leftMaxW,
     12.5,
     true,
@@ -403,7 +451,7 @@ const renderReceiptSection = (
     leftY -= 14;
   }
 
-  const addressLines = wrapLines(COMPANY_ADDRESS, leftMaxW, 7.8, false, 2);
+  const addressLines = wrapLines(companyDetails.address, leftMaxW, 7.8, false, 2);
   for (const line of addressLines) {
     s += drawText('F1', 7.8, '0.20 0.25 0.33', MARGIN_X, leftY, line);
     leftY -= 10;
@@ -415,7 +463,7 @@ const renderReceiptSection = (
     '0.20 0.25 0.33',
     MARGIN_X,
     leftY,
-    `Mob: ${COMPANY_CONTACT_NUMBER}`
+    `Mob: ${companyDetails.contact}`
   );
   const leftEndY = leftY;
 
@@ -637,11 +685,21 @@ const renderReceiptSection = (
  * Generates an A4 Portrait `%PDF-1.4` receipt matching `bas_frontend` `PaymentPrintTemplate.tsx`:
  * Top half = Customer Copy, dashed Fold/Cut Here divider, Bottom half = Office Copy.
  */
-export const generatePaymentReceiptPdf = (payment: PaymentLog): string => {
+export const generatePaymentReceiptPdf = (
+  payment: PaymentLog,
+  options?: PaymentPdfOptions
+): string => {
+  const companyDetails = resolveCompanyDetails(options);
   let stream = '';
 
   // Top Copy: Customer Copy
-  stream += renderReceiptSection(PAGE_HEIGHT - 12, MID_Y + 14, 'Customer Copy', payment);
+  stream += renderReceiptSection(
+    PAGE_HEIGHT - 12,
+    MID_Y + 14,
+    'Customer Copy',
+    payment,
+    companyDetails
+  );
 
   // Center Dashed Fold / Cut Divider & Pill Badge
   stream += `q 0.80 0.84 0.88 RG 1.2 w [4 3] 0 d 0 ${MID_Y.toFixed(2)} m ${PAGE_WIDTH.toFixed(2)} ${MID_Y.toFixed(2)} l S Q\n`;
@@ -670,7 +728,13 @@ export const generatePaymentReceiptPdf = (payment: PaymentLog): string => {
   stream += drawMiniScissors(pillX + pillW - 13, MID_Y, true);
 
   // Bottom Copy: Office Copy
-  stream += renderReceiptSection(MID_Y - 14, 12, 'Office Copy', payment);
+  stream += renderReceiptSection(
+    MID_Y - 14,
+    12,
+    'Office Copy',
+    payment,
+    companyDetails
+  );
 
   // Assemble PDF 1.4 objects (F1 Regular, F2 Bold, F3 Oblique)
   const FONT_F1_ID = 3;
@@ -681,9 +745,9 @@ export const generatePaymentReceiptPdf = (payment: PaymentLog): string => {
 
   const catalogObj = `<< /Type /Catalog /Pages 2 0 R >>`;
   const pagesParentObj = `<< /Type /Pages /Kids [${PAGE_OBJ_ID} 0 R] /Count 1 >>`;
-  const fontF1Obj = `<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>`;
-  const fontF2Obj = `<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>`;
-  const fontF3Obj = `<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Oblique >>`;
+  const fontF1Obj = `<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>`;
+  const fontF2Obj = `<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>`;
+  const fontF3Obj = `<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Oblique /Encoding /WinAnsiEncoding >>`;
   const pageObj = `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${PAGE_WIDTH} ${PAGE_HEIGHT}] /Resources << /Font << /F1 ${FONT_F1_ID} 0 R /F2 ${FONT_F2_ID} 0 R /F3 ${FONT_F3_ID} 0 R >> >> /Contents ${CONTENT_OBJ_ID} 0 R >>`;
 
   const streamStr = stream.trim();
@@ -720,9 +784,179 @@ export const generatePaymentReceiptPdf = (payment: PaymentLog): string => {
   return pdfDoc;
 };
 
-export const downloadPaymentReceipt = async (payment: PaymentLog): Promise<void> => {
+export const generatePaymentReceiptPdfBytes = (
+  payment: PaymentLog,
+  options?: PaymentPdfOptions
+): Uint8Array => {
+  return stringToByteArray(generatePaymentReceiptPdf(payment, options));
+};
+
+export const formatPaymentPrintShareText = (
+  payment: PaymentLog,
+  options?: PaymentPdfOptions
+): string => {
+  const companyDetails = resolveCompanyDetails(options);
+  const isCancelled = (payment.status || '').toUpperCase() === 'CANCELLED';
+  const clientData = payment.client;
+  const clientName = [clientData?.firstName, clientData?.lastName]
+    .filter(Boolean)
+    .join(' ')
+    .trim();
+  const firmName = (clientData?.companyName || '').trim();
+  const displayClient =
+    clientName && firmName
+      ? `${clientName} (${firmName})`
+      : clientName || firmName || 'N/A';
+
+  const rawPhone = sanitizePdfRaw(
+    clientData?.contactNumber || clientData?.phoneNumber || ''
+  );
+  const formattedPhone = rawPhone
+    ? rawPhone.startsWith('+')
+      ? rawPhone
+      : `+91 ${rawPhone}`
+    : '';
+
+  const amountValue = Number(payment.amount || 0);
+  const formattedAmt = `₹${(isNaN(amountValue) ? 0 : amountValue).toLocaleString(
+    'en-IN',
+    {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    }
+  )}`;
+  const amountWords = numberToWordsInr(amountValue);
+
+  const lines: string[] = [
+    companyDetails.fullName.toUpperCase(),
+    companyDetails.address,
+    companyDetails.contact ? `Mob: ${companyDetails.contact}` : '',
+    '================================',
+    'PAYMENT RECEIPT • CUSTOMER COPY',
+    `Status: ${isCancelled ? 'Cancelled' : 'Paid'}`,
+    '--------------------------------',
+    'RECEIVED FROM',
+    displayClient,
+    formattedPhone,
+    '--------------------------------',
+    `Receipt No: ${payment.receiptNo || '-'}`,
+    `Date: ${formatTemplateDate(payment.createdAt)}`,
+    `Payment Mode: ${(payment.modeOfPayment || 'N/A').toUpperCase()}`,
+    `Received To: ${payment.receivingAccount || 'N/A'}`,
+    '--------------------------------',
+    `AMOUNT RECEIVED: ${formattedAmt}`,
+    amountWords ? `In Words: ${amountWords}` : '',
+    payment.purpose ? `Payment Purpose: ${payment.purpose}` : '',
+    payment.remark ? `Remarks: ${payment.remark}` : '',
+    '--------------------------------',
+    `Authorized Signatory: ${getReceivedByName(payment)}`,
+  ];
+
+  return lines.filter(Boolean).join('\n');
+};
+
+export const downloadPaymentReceipt = async (
+  payment: PaymentLog,
+  options?: PaymentPdfOptions
+): Promise<boolean> => {
   const cleanReceiptNo = (payment.receiptNo || 'Receipt').replace(/[^a-zA-Z0-9_-]/g, '_');
   const fileName = `Receipt-${cleanReceiptNo}.pdf`;
-  const pdfContent = generatePaymentReceiptPdf(payment);
-  await downloadOrSaveFile(fileName, pdfContent, 'application/pdf');
+  const pdfBytes = generatePaymentReceiptPdfBytes(payment, options);
+
+  if (Platform.OS === 'web') {
+    if (typeof document !== 'undefined' && typeof Blob !== 'undefined') {
+      const blob = new Blob([pdfBytes.slice().buffer], {
+        type: 'application/pdf',
+      });
+      const blobUrl = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = blobUrl;
+      link.download = fileName;
+      link.target = '_blank';
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      if (typeof window !== 'undefined') {
+        window.open(blobUrl, '_blank');
+      }
+      setTimeout(() => URL.revokeObjectURL(blobUrl), 10000);
+      Alert.alert('Download Started', `Downloading "${fileName}".`);
+      return true;
+    }
+    return false;
+  }
+
+  const tempUri = `${FileSystem.cacheDirectory}${fileName}`;
+  const base64Pdf = encodeBytesToBase64(pdfBytes);
+  await FileSystem.writeAsStringAsync(tempUri, base64Pdf, {
+    encoding: FileSystem.EncodingType.Base64,
+  });
+
+  return await downloadFileToDevice({
+    urlOrPath: tempUri,
+    fileName,
+    mimeType: 'application/pdf',
+    showSuccessAlert: true,
+    openAfterDownload: true,
+  });
+};
+
+export const sharePaymentReceipt = async (
+  payment: PaymentLog,
+  options?: PaymentPdfOptions
+): Promise<void> => {
+  const cleanReceiptNo = (payment.receiptNo || 'Receipt').replace(/[^a-zA-Z0-9_-]/g, '_');
+  const fileName = `Receipt-${cleanReceiptNo}.pdf`;
+  const title = `Payment Receipt ${payment.receiptNo || ''}`.trim();
+  const printFormattedText = formatPaymentPrintShareText(payment, options);
+  const pdfBytes = generatePaymentReceiptPdfBytes(payment, options);
+
+  if (Platform.OS === 'web') {
+    if (
+      typeof navigator !== 'undefined' &&
+      typeof navigator.share === 'function' &&
+      typeof File !== 'undefined'
+    ) {
+      const pdfFile = new File([pdfBytes.slice().buffer], fileName, {
+        type: 'application/pdf',
+      });
+      if (
+        typeof navigator.canShare === 'function' &&
+        navigator.canShare({ files: [pdfFile] })
+      ) {
+        await navigator.share({
+          title,
+          files: [pdfFile],
+        });
+        return;
+      }
+    }
+    await Share.share({
+      title,
+      message: printFormattedText,
+    });
+    return;
+  }
+
+  const tempUri = `${FileSystem.cacheDirectory}${fileName}`;
+  const base64Pdf = encodeBytesToBase64(pdfBytes);
+  await FileSystem.writeAsStringAsync(tempUri, base64Pdf, {
+    encoding: FileSystem.EncodingType.Base64,
+  });
+
+  if (Platform.OS === 'ios') {
+    await Share.share({
+      title,
+      url: tempUri,
+    });
+    return;
+  }
+
+  await Share.share(
+    {
+      title,
+      message: printFormattedText,
+    },
+    { dialogTitle: title }
+  );
 };

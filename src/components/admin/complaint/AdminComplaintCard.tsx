@@ -6,13 +6,16 @@ import {
   Text,
   StyleSheet,
   TouchableOpacity,
-  Linking,
 } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { useTheme } from '../../../hooks/useTheme';
 import { Brand } from '../../../constants/theme';
 import { hapticFeedback } from '../../../utils/haptics';
-import { AdminComplaint, adminComplaintService } from './adminComplaintService';
+import {
+  AdminComplaint,
+  adminComplaintService,
+  parseComplaintAttachments,
+} from './adminComplaintService';
 
 export interface AdminComplaintCardProps {
   complaint: AdminComplaint;
@@ -32,23 +35,11 @@ export const AdminComplaintCard: React.FC<AdminComplaintCardProps> = ({
   const { isDark } = useTheme();
 
   const statusTheme = adminComplaintService.getStatusTheme(complaint.status);
-  const relativeDate = adminComplaintService.getRelativeTime(complaint.createdAt);
+  const formattedDate = adminComplaintService.formatDate(complaint.createdAt);
   const initial = adminComplaintService.getInitials(complaint.clientName);
   const targetLabel = adminComplaintService.getTargetLabel(complaint);
   const isDept = complaint.targetType === 'DEPARTMENT';
-
-  const handleCall = () => {
-    if (complaint.phoneNumber) {
-      Linking.openURL(`tel:${complaint.phoneNumber}`).catch(() => {});
-    }
-  };
-
-  const handleWhatsApp = () => {
-    if (complaint.phoneNumber) {
-      const cleanPhone = complaint.phoneNumber.replace(/[^0-9]/g, '');
-      Linking.openURL(`https://wa.me/${cleanPhone}`).catch(() => {});
-    }
-  };
+  const attachments = parseComplaintAttachments(complaint.fileUrl);
 
   return (
     <TouchableOpacity
@@ -106,10 +97,6 @@ export const AdminComplaintCard: React.FC<AdminComplaintCardProps> = ({
                 numberOfLines={1}
               >
                 {complaint.ticketNo}
-                {complaint.client?.companyName &&
-                complaint.client.companyName !== complaint.clientName
-                  ? ` • ${complaint.client.companyName}`
-                  : ''}
               </Text>
             </View>
           </View>
@@ -168,24 +155,8 @@ export const AdminComplaintCard: React.FC<AdminComplaintCardProps> = ({
           >
             {targetLabel}
           </Text>
-          {complaint.loggedBy?.username
-            ? ` • by @${complaint.loggedBy.username}`
-            : ''}
         </Text>
       </View>
-
-      {/* Description Snippet */}
-      {complaint.description ? (
-        <Text
-          style={[
-            styles.descSnippet,
-            { color: isDark ? '#a3a3a3' : '#64748b' },
-          ]}
-          numberOfLines={1}
-        >
-          "{complaint.description}"
-        </Text>
-      ) : null}
 
       {/* Bottom Meta Bar matching AdminReferralCard */}
       <View
@@ -199,32 +170,22 @@ export const AdminComplaintCard: React.FC<AdminComplaintCardProps> = ({
         ]}
       >
         <View style={styles.contactDetails}>
-          {complaint.phoneNumber ? (
-            <TouchableOpacity
-              style={styles.contactPill}
-              onPress={handleCall}
-              activeOpacity={0.7}
-            >
-              <Feather name="phone" size={11} color={Brand.orange} />
-              <Text
-                style={[
-                  styles.contactText,
-                  { color: isDark ? '#e5e5e5' : '#334155' },
-                ]}
-              >
-                {complaint.phoneNumber}
-              </Text>
-            </TouchableOpacity>
-          ) : null}
-
-          {complaint.fileUrl ? (
+          {attachments.length > 0 ? (
             <TouchableOpacity
               style={styles.attachPill}
-              onPress={onDownloadAttachment || onPress}
+              onPress={
+                attachments.length === 1 && onDownloadAttachment
+                  ? onDownloadAttachment
+                  : onPress
+              }
               activeOpacity={0.75}
             >
               <Feather name="paperclip" size={11} color="#6366f1" />
-              <Text style={styles.attachText}>Evidence</Text>
+              <Text style={styles.attachText}>
+                {attachments.length > 1
+                  ? `Evidence (${attachments.length})`
+                  : 'Evidence'}
+              </Text>
             </TouchableOpacity>
           ) : null}
 
@@ -240,32 +201,14 @@ export const AdminComplaintCard: React.FC<AdminComplaintCardProps> = ({
                 { color: isDark ? '#737373' : '#94a3b8' },
               ]}
             >
-              {relativeDate}
+              {formattedDate}
             </Text>
           </View>
         </View>
 
         {/* Admin Quick Action Buttons matching AdminReferralCard */}
-        <View style={styles.actionButtonGroup}>
-          {complaint.phoneNumber ? (
-            <TouchableOpacity
-              style={[
-                styles.iconBtn,
-                { backgroundColor: isDark ? '#262626' : '#f1f5f9' },
-              ]}
-              onPress={handleWhatsApp}
-              activeOpacity={0.7}
-              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-            >
-              <Feather
-                name="message-circle"
-                size={12}
-                color={isDark ? '#d4d4d4' : '#475569'}
-              />
-            </TouchableOpacity>
-          ) : null}
-
-          {canEditStatus && (
+        {canEditStatus ? (
+          <View style={styles.actionButtonGroup}>
             <TouchableOpacity
               style={[styles.statusBtn, { backgroundColor: Brand.orange }]}
               onPress={() => {
@@ -282,8 +225,8 @@ export const AdminComplaintCard: React.FC<AdminComplaintCardProps> = ({
               />
               <Text style={styles.statusBtnText}>Status</Text>
             </TouchableOpacity>
-          )}
-        </View>
+          </View>
+        ) : null}
       </View>
     </TouchableOpacity>
   );
@@ -376,12 +319,6 @@ const styles = StyleSheet.create({
   targetName: {
     fontWeight: '700',
   },
-  descSnippet: {
-    fontSize: 12,
-    fontStyle: 'italic',
-    marginBottom: 10,
-    paddingHorizontal: 2,
-  },
   bottomMetaRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -395,15 +332,6 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
     gap: 10,
     flex: 1,
-  },
-  contactPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-  },
-  contactText: {
-    fontSize: 11,
-    fontWeight: '700',
   },
   attachPill: {
     flexDirection: 'row',
@@ -429,13 +357,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 6,
     marginLeft: 8,
-  },
-  iconBtn: {
-    width: 28,
-    height: 28,
-    borderRadius: 8,
-    alignItems: 'center',
-    justifyContent: 'center',
   },
   statusBtn: {
     flexDirection: 'row',

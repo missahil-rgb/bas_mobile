@@ -167,18 +167,6 @@ export const AdminHelpCard: React.FC<AdminHelpCardProps> = ({
         </View>
       </View>
 
-      {!!ticket.description && (
-        <Text
-          style={[
-            styles.description,
-            { color: isDark ? '#a3a3a3' : '#64748b' },
-          ]}
-          numberOfLines={1}
-        >
-          "{ticket.description}"
-        </Text>
-      )}
-
       {/* Bottom Meta Row matching AdminReferralCard */}
       <View
         style={[
@@ -206,15 +194,6 @@ export const AdminHelpCard: React.FC<AdminHelpCardProps> = ({
               {formatShortDate(ticket.createdAt)}
             </Text>
           </View>
-
-          {!!ticket.dueDate && (
-            <View style={styles.metaItem}>
-              <Feather name="calendar" size={11} color={Brand.orange} />
-              <Text style={[styles.dateText, { color: Brand.orange }]}>
-                Due {formatShortDate(ticket.dueDate)}
-              </Text>
-            </View>
-          )}
 
           {!!ticket.attachmentUrl && (
             <Feather
@@ -251,23 +230,6 @@ export const AdminHelpCard: React.FC<AdminHelpCardProps> = ({
             </View>
           )}
         </View>
-
-        <TouchableOpacity
-          style={[styles.detailsBtn, { backgroundColor: Brand.orange }]}
-          onPress={() => {
-            hapticFeedback.selection();
-            onPress(ticket);
-          }}
-          activeOpacity={0.82}
-        >
-          <Feather
-            name="eye"
-            size={10}
-            color="#ffffff"
-            style={{ marginRight: 4 }}
-          />
-          <Text style={styles.detailsBtnText}>Details</Text>
-        </TouchableOpacity>
       </View>
     </TouchableOpacity>
   );
@@ -375,12 +337,6 @@ const styles = StyleSheet.create({
     fontWeight: '800',
     letterSpacing: 0.3,
   },
-  description: {
-    fontSize: 12,
-    fontStyle: 'italic',
-    marginBottom: 10,
-    paddingHorizontal: 2,
-  },
   bottomMetaRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -403,18 +359,5 @@ const styles = StyleSheet.create({
   dateText: {
     fontSize: 11,
     fontWeight: '600',
-  },
-  detailsBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 8,
-    marginLeft: 8,
-  },
-  detailsBtnText: {
-    color: '#ffffff',
-    fontSize: 11,
-    fontWeight: '800',
   },
 });

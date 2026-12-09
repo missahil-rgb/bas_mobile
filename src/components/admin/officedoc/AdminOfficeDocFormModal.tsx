@@ -8,6 +8,7 @@ import {
   StyleSheet,
   TouchableOpacity,
   ScrollView,
+  FlatList,
   TextInput,
   Platform,
   ActivityIndicator,
@@ -16,6 +17,7 @@ import {
   Switch,
   Alert,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { Feather } from '@expo/vector-icons';
 import { useTheme } from '../../../hooks/useTheme';
 import { Brand } from '../../../constants/theme';
@@ -66,9 +68,9 @@ export const AdminOfficeDocFormModal: React.FC<AdminOfficeDocFormModalProps> = (
   const [location, setLocation] = useState('');
   const [isConfidential, setIsConfidential] = useState(false);
 
-  // Staff Dropdown & Search state
-  const [dropdownOpen, setDropdownOpen] = useState(false);
-  const [dropdownSearch, setDropdownSearch] = useState('');
+  // Full-screen Staff Sheet & Search state
+  const [staffSheetOpen, setStaffSheetOpen] = useState(false);
+  const [staffSearch, setStaffSearch] = useState('');
   const [saving, setSaving] = useState(false);
 
   const {
@@ -95,9 +97,11 @@ export const AdminOfficeDocFormModal: React.FC<AdminOfficeDocFormModalProps> = (
   const headerPanResponder = useMemo(
     () =>
       PanResponder.create({
-        onStartShouldSetPanResponder: () => true,
+        onStartShouldSetPanResponder: () => false,
+        onStartShouldSetPanResponderCapture: () => false,
         onMoveShouldSetPanResponder: (_, gesture) =>
           gesture.dy > 6 && Math.abs(gesture.dy) > Math.abs(gesture.dx),
+        onMoveShouldSetPanResponderCapture: () => false,
         onPanResponderMove: (_, gesture) => {
           if (gesture.dy > 0) {
             translateY.setValue(gesture.dy);
@@ -120,8 +124,8 @@ export const AdminOfficeDocFormModal: React.FC<AdminOfficeDocFormModalProps> = (
 
   useEffect(() => {
     if (!visible) return;
-    setDropdownOpen(false);
-    setDropdownSearch('');
+    setStaffSheetOpen(false);
+    setStaffSearch('');
 
     if (initialData) {
       const normalizedFlow: OfficeDocFlow =
@@ -156,20 +160,26 @@ export const AdminOfficeDocFormModal: React.FC<AdminOfficeDocFormModalProps> = (
   }, [staffId, employees]);
 
   const filteredEmployees = useMemo(() => {
-    const q = dropdownSearch.trim().toLowerCase();
-    if (!q) return employees;
-    return employees.filter((e) => {
+    const activeEmps = employees.filter(
+      (e) =>
+        !e.status ||
+        String(e.status).toUpperCase() === 'ACTIVE' ||
+        e.id === staffId
+    );
+    const q = staffSearch.trim().toLowerCase();
+    if (!q) return activeEmps;
+    return activeEmps.filter((e) => {
       const name = `${e.firstName || ''} ${e.lastName || ''}`.toLowerCase();
       const dept = getDeptName(e.department).toLowerCase();
       const email = (e.email || '').toLowerCase();
       return name.includes(q) || dept.includes(q) || email.includes(q);
     });
-  }, [employees, dropdownSearch]);
+  }, [employees, staffSearch, staffId]);
 
   const handleSave = async () => {
     if (!title.trim()) {
       hapticFeedback.error();
-      Alert.alert('Required Field', 'Please enter a document title.');
+      Alert.alert('Required Field', 'Document Title is required.');
       return;
     }
     if (!otherParty.trim()) {
@@ -177,9 +187,24 @@ export const AdminOfficeDocFormModal: React.FC<AdminOfficeDocFormModalProps> = (
       Alert.alert(
         'Required Field',
         flow === 'INWARD'
-          ? 'Please enter the sender or source party.'
-          : 'Please enter the recipient or destination party.'
+          ? 'Received From is required.'
+          : 'Sent To is required.'
       );
+      return;
+    }
+    if (!staffId) {
+      hapticFeedback.error();
+      Alert.alert(
+        'Required Field',
+        flow === 'INWARD'
+          ? 'Received By is required.'
+          : 'Sent By is required.'
+      );
+      return;
+    }
+    if (!location.trim()) {
+      hapticFeedback.error();
+      Alert.alert('Required Field', 'Physical Location is required.');
       return;
     }
 
@@ -191,8 +216,8 @@ export const AdminOfficeDocFormModal: React.FC<AdminOfficeDocFormModalProps> = (
         flow,
         title: title.trim(),
         otherParty: otherParty.trim(),
-        staffId: staffId || null,
-        location: location.trim() || null,
+        staffId,
+        location: location.trim(),
         isConfidential,
       };
 
@@ -216,7 +241,7 @@ export const AdminOfficeDocFormModal: React.FC<AdminOfficeDocFormModalProps> = (
       Alert.alert(
         'Save Failed',
         err?.message ||
-          `Failed to ${isEdit ? 'update' : 'create'} office document.`
+        `Failed to ${isEdit ? 'update' : 'create'} office document.`
       );
     } finally {
       setSaving(false);
@@ -230,7 +255,13 @@ export const AdminOfficeDocFormModal: React.FC<AdminOfficeDocFormModalProps> = (
       visible={visible}
       transparent
       animationType="none"
-      onRequestClose={closeWithAnimation}
+      onRequestClose={() => {
+        if (staffSheetOpen) {
+          setStaffSheetOpen(false);
+        } else {
+          closeWithAnimation();
+        }
+      }}
       statusBarTranslucent
     >
       <View style={styles.overlay}>
@@ -260,9 +291,8 @@ export const AdminOfficeDocFormModal: React.FC<AdminOfficeDocFormModalProps> = (
             />
           </View>
 
-          {/* Modal Header Bar */}
+          {/* Modal Header Bar matching Portal */}
           <View
-            {...headerPanResponder.panHandlers}
             style={[
               styles.headerBar,
               { borderBottomColor: isDark ? '#262626' : '#e2e8f0' },
@@ -275,7 +305,7 @@ export const AdminOfficeDocFormModal: React.FC<AdminOfficeDocFormModalProps> = (
                   { color: isDark ? '#ffffff' : '#0f172a' },
                 ]}
               >
-                {isEdit ? 'Edit Office Document' : 'Register Office Document'}
+                {isEdit ? 'Edit Record' : 'Register Document'}
               </Text>
               <Text
                 style={[
@@ -283,9 +313,7 @@ export const AdminOfficeDocFormModal: React.FC<AdminOfficeDocFormModalProps> = (
                   { color: isDark ? '#a3a3a3' : '#64748b' },
                 ]}
               >
-                {isEdit
-                  ? 'Update document records and storage rack'
-                  : 'Register incoming or outgoing files'}
+                Log physical files or letters
               </Text>
             </View>
 
@@ -316,22 +344,153 @@ export const AdminOfficeDocFormModal: React.FC<AdminOfficeDocFormModalProps> = (
             keyboardShouldPersistTaps="handled"
             showsVerticalScrollIndicator={false}
           >
-            {/* Field: Document Direction (Segmented Pill Buttons) */}
-            <View style={styles.fieldGroup}>
-              <Text
+            {/* Field: Document Flow (Editable on Create, Read-only badge on Edit matching Portal) */}
+            {!isEdit ? (
+              <View style={styles.fieldGroup}>
+                <Text
+                  style={[
+                    styles.fieldLabel,
+                    { color: isDark ? '#a3a3a3' : '#475569' },
+                  ]}
+                >
+                  DOCUMENT FLOW <Text style={{ color: '#ef4444' }}>*</Text>
+                </Text>
+
+                <View style={styles.directionRow}>
+                  {/* INWARD TOGGLE */}
+                  <TouchableOpacity
+                    style={[
+                      styles.directionBtn,
+                      {
+                        backgroundColor:
+                          flow === 'INWARD'
+                            ? isDark
+                              ? 'rgba(16, 185, 129, 0.16)'
+                              : '#ecfdf5'
+                            : isDark
+                              ? '#1a1a1a'
+                              : '#f8fafc',
+                        borderColor:
+                          flow === 'INWARD'
+                            ? '#10b981'
+                            : isDark
+                              ? '#262626'
+                              : '#e2e8f0',
+                      },
+                    ]}
+                    onPress={() => {
+                      hapticFeedback.selection();
+                      setFlow('INWARD');
+                    }}
+                    activeOpacity={0.8}
+                  >
+                    <Feather
+                      name="arrow-left"
+                      size={15}
+                      color={
+                        flow === 'INWARD'
+                          ? '#10b981'
+                          : isDark
+                            ? '#737373'
+                            : '#94a3b8'
+                      }
+                    />
+                    <Text
+                      style={[
+                        styles.directionTitle,
+                        {
+                          marginLeft: 7,
+                          color:
+                            flow === 'INWARD'
+                              ? '#10b981'
+                              : isDark
+                                ? '#ffffff'
+                                : '#0f172a',
+                        },
+                      ]}
+                    >
+                      Received (In)
+                    </Text>
+                  </TouchableOpacity>
+
+                  {/* OUTWARD TOGGLE */}
+                  <TouchableOpacity
+                    style={[
+                      styles.directionBtn,
+                      {
+                        backgroundColor:
+                          flow === 'OUTWARD'
+                            ? isDark
+                              ? 'rgba(59, 130, 246, 0.16)'
+                              : '#eff6ff'
+                            : isDark
+                              ? '#1a1a1a'
+                              : '#f8fafc',
+                        borderColor:
+                          flow === 'OUTWARD'
+                            ? '#3b82f6'
+                            : isDark
+                              ? '#262626'
+                              : '#e2e8f0',
+                      },
+                    ]}
+                    onPress={() => {
+                      hapticFeedback.selection();
+                      setFlow('OUTWARD');
+                    }}
+                    activeOpacity={0.8}
+                  >
+                    <Feather
+                      name="arrow-right"
+                      size={15}
+                      color={
+                        flow === 'OUTWARD'
+                          ? '#3b82f6'
+                          : isDark
+                            ? '#737373'
+                            : '#94a3b8'
+                      }
+                    />
+                    <Text
+                      style={[
+                        styles.directionTitle,
+                        {
+                          marginLeft: 7,
+                          color:
+                            flow === 'OUTWARD'
+                              ? '#3b82f6'
+                              : isDark
+                                ? '#ffffff'
+                                : '#0f172a',
+                        },
+                      ]}
+                    >
+                      Dispatched (Out)
+                    </Text>
+                  </TouchableOpacity>
+                </View>
+              </View>
+            ) : (
+              <View
                 style={[
-                  styles.fieldLabel,
-                  { color: isDark ? '#a3a3a3' : '#475569' },
+                  styles.readonlyFlowCard,
+                  {
+                    backgroundColor: isDark ? '#1a1a1a' : '#f8fafc',
+                    borderColor: isDark ? '#262626' : '#e2e8f0',
+                  },
                 ]}
               >
-                DOCUMENT DIRECTION <Text style={{ color: '#ef4444' }}>*</Text>
-              </Text>
-
-              <View style={styles.directionRow}>
-                {/* INWARD TOGGLE */}
-                <TouchableOpacity
+                <Text
                   style={[
-                    styles.directionBtn,
+                    styles.readonlyFlowLabel,
+                    { color: isDark ? '#a3a3a3' : '#64748b' },
+                  ]}
+                >
+                  DOCUMENT FLOW
+                </Text>
+                <View
+                  style={[
+                    styles.readonlyFlowPill,
                     {
                       backgroundColor:
                         flow === 'INWARD'
@@ -339,134 +498,33 @@ export const AdminOfficeDocFormModal: React.FC<AdminOfficeDocFormModalProps> = (
                             ? 'rgba(16, 185, 129, 0.16)'
                             : '#ecfdf5'
                           : isDark
-                          ? '#1a1a1a'
-                          : '#f8fafc',
+                            ? 'rgba(249, 115, 22, 0.16)'
+                            : '#fff7ed',
                       borderColor:
                         flow === 'INWARD'
-                          ? '#10b981'
-                          : isDark
-                          ? '#262626'
-                          : '#e2e8f0',
+                          ? 'rgba(16, 185, 129, 0.35)'
+                          : 'rgba(249, 115, 22, 0.35)',
                     },
                   ]}
-                  onPress={() => {
-                    hapticFeedback.selection();
-                    setFlow('INWARD');
-                  }}
-                  activeOpacity={0.8}
                 >
                   <Feather
-                    name="arrow-down-left"
-                    size={16}
-                    color={
-                      flow === 'INWARD'
-                        ? '#10b981'
-                        : isDark
-                        ? '#737373'
-                        : '#94a3b8'
-                    }
+                    name={flow === 'INWARD' ? 'arrow-left' : 'arrow-right'}
+                    size={13}
+                    color={flow === 'INWARD' ? '#10b981' : Brand.orange}
                   />
-                  <View style={{ marginLeft: 8, flex: 1 }}>
-                    <Text
-                      style={[
-                        styles.directionTitle,
-                        {
-                          color:
-                            flow === 'INWARD'
-                              ? '#10b981'
-                              : isDark
-                              ? '#ffffff'
-                              : '#0f172a',
-                        },
-                      ]}
-                    >
-                      Inward
-                    </Text>
-                    <Text
-                      style={[
-                        styles.directionSub,
-                        { color: isDark ? '#737373' : '#94a3b8' },
-                      ]}
-                    >
-                      Received document
-                    </Text>
-                  </View>
-                  {flow === 'INWARD' && (
-                    <Feather name="check" size={15} color="#10b981" />
-                  )}
-                </TouchableOpacity>
-
-                {/* OUTWARD TOGGLE */}
-                <TouchableOpacity
-                  style={[
-                    styles.directionBtn,
-                    {
-                      backgroundColor:
-                        flow === 'OUTWARD'
-                          ? isDark
-                            ? 'rgba(59, 130, 246, 0.16)'
-                            : '#eff6ff'
-                          : isDark
-                          ? '#1a1a1a'
-                          : '#f8fafc',
-                      borderColor:
-                        flow === 'OUTWARD'
-                          ? '#3b82f6'
-                          : isDark
-                          ? '#262626'
-                          : '#e2e8f0',
-                    },
-                  ]}
-                  onPress={() => {
-                    hapticFeedback.selection();
-                    setFlow('OUTWARD');
-                  }}
-                  activeOpacity={0.8}
-                >
-                  <Feather
-                    name="arrow-up-right"
-                    size={16}
-                    color={
-                      flow === 'OUTWARD'
-                        ? '#3b82f6'
-                        : isDark
-                        ? '#737373'
-                        : '#94a3b8'
-                    }
-                  />
-                  <View style={{ marginLeft: 8, flex: 1 }}>
-                    <Text
-                      style={[
-                        styles.directionTitle,
-                        {
-                          color:
-                            flow === 'OUTWARD'
-                              ? '#3b82f6'
-                              : isDark
-                              ? '#ffffff'
-                              : '#0f172a',
-                        },
-                      ]}
-                    >
-                      Outward
-                    </Text>
-                    <Text
-                      style={[
-                        styles.directionSub,
-                        { color: isDark ? '#737373' : '#94a3b8' },
-                      ]}
-                    >
-                      Dispatched outward
-                    </Text>
-                  </View>
-                  {flow === 'OUTWARD' && (
-                    <Feather name="check" size={15} color="#3b82f6" />
-                  )}
-                </TouchableOpacity>
+                  <Text
+                    style={[
+                      styles.readonlyFlowPillText,
+                      { color: flow === 'INWARD' ? '#10b981' : Brand.orange },
+                    ]}
+                  >
+                    {flow === 'INWARD' ? 'Received (In)' : 'Dispatched (Out)'}
+                  </Text>
+                </View>
               </View>
-            </View>
+            )}
 
-            {/* Field 1: Document Title */}
+            {/* Field 1: Document Title / Subject * */}
             <View
               style={styles.fieldGroup}
               onLayout={(e) => registerFieldY('title', e.nativeEvent.layout.y)}
@@ -477,7 +535,7 @@ export const AdminOfficeDocFormModal: React.FC<AdminOfficeDocFormModalProps> = (
                   { color: isDark ? '#a3a3a3' : '#475569' },
                 ]}
               >
-                DOCUMENT TITLE <Text style={{ color: '#ef4444' }}>*</Text>
+                DOCUMENT TITLE / SUBJECT <Text style={{ color: '#ef4444' }}>*</Text>
               </Text>
               <View
                 style={[
@@ -499,7 +557,7 @@ export const AdminOfficeDocFormModal: React.FC<AdminOfficeDocFormModalProps> = (
                     styles.textInput,
                     { color: isDark ? '#ffffff' : '#0f172a' },
                   ]}
-                  placeholder="e.g. Annual Audit Report 2024 / Client Contract"
+                  placeholder="e.g. Annual Audit Report 2024"
                   placeholderTextColor={isDark ? '#525252' : '#94a3b8'}
                   value={title}
                   onChangeText={setTitle}
@@ -508,7 +566,7 @@ export const AdminOfficeDocFormModal: React.FC<AdminOfficeDocFormModalProps> = (
               </View>
             </View>
 
-            {/* Field 2: Counterparty (Sender / Receiver) */}
+            {/* Field 2: Received From * / Sent To * */}
             <View
               style={styles.fieldGroup}
               onLayout={(e) =>
@@ -521,9 +579,7 @@ export const AdminOfficeDocFormModal: React.FC<AdminOfficeDocFormModalProps> = (
                   { color: isDark ? '#a3a3a3' : '#475569' },
                 ]}
               >
-                {flow === 'INWARD'
-                  ? 'SENDER / SOURCE PARTY'
-                  : 'RECIPIENT / DESTINATION PARTY'}{' '}
+                {flow === 'INWARD' ? 'RECEIVED FROM' : 'SENT TO'}{' '}
                 <Text style={{ color: '#ef4444' }}>*</Text>
               </Text>
               <View
@@ -536,7 +592,7 @@ export const AdminOfficeDocFormModal: React.FC<AdminOfficeDocFormModalProps> = (
                 ]}
               >
                 <Feather
-                  name="user"
+                  name="briefcase"
                   size={15}
                   color={isDark ? '#737373' : '#94a3b8'}
                   style={styles.inputIcon}
@@ -546,25 +602,16 @@ export const AdminOfficeDocFormModal: React.FC<AdminOfficeDocFormModalProps> = (
                     styles.textInput,
                     { color: isDark ? '#ffffff' : '#0f172a' },
                   ]}
-                  placeholder={
-                    flow === 'INWARD'
-                      ? 'e.g. Income Tax Department / Vendor / Client'
-                      : 'e.g. Ministry of Finance / Head Office'
-                  }
+                  placeholder="Company or Person Name"
                   placeholderTextColor={isDark ? '#525252' : '#94a3b8'}
                   value={otherParty}
                   onChangeText={setOtherParty}
-                  onFocus={() => {
-                    handleFieldFocus('otherParty');
-                    setTimeout(() => {
-                      scrollViewRef.current?.scrollToEnd({ animated: true });
-                    }, 120);
-                  }}
+                  onFocus={() => handleFieldFocus('otherParty')}
                 />
               </View>
             </View>
 
-            {/* Field 3: Assigned Staff Selector */}
+            {/* Field 3: Received By (Staff) * / Sent By (Staff) * — Full-Screen Picker Sheet */}
             <View style={styles.fieldGroup}>
               <Text
                 style={[
@@ -572,7 +619,10 @@ export const AdminOfficeDocFormModal: React.FC<AdminOfficeDocFormModalProps> = (
                   { color: isDark ? '#a3a3a3' : '#475569' },
                 ]}
               >
-                ASSIGNED IN-CHARGE (OPTIONAL)
+                {flow === 'INWARD'
+                  ? 'RECEIVED BY (STAFF)'
+                  : 'SENT BY (STAFF)'}{' '}
+                <Text style={{ color: '#ef4444' }}>*</Text>
               </Text>
 
               <TouchableOpacity
@@ -580,29 +630,26 @@ export const AdminOfficeDocFormModal: React.FC<AdminOfficeDocFormModalProps> = (
                   styles.selectBtn,
                   {
                     backgroundColor: isDark ? '#1a1a1a' : '#f8fafc',
-                    borderColor: dropdownOpen
-                      ? Brand.orange
-                      : isDark
-                      ? '#262626'
-                      : '#e2e8f0',
+                    borderColor: isDark ? '#262626' : '#e2e8f0',
                   },
                 ]}
                 onPress={() => {
                   hapticFeedback.selection();
-                  setDropdownOpen(!dropdownOpen);
+                  setStaffSearch('');
+                  setStaffSheetOpen(true);
                 }}
                 activeOpacity={0.8}
               >
                 <View style={styles.selectBtnLeft}>
                   <Feather
-                    name="user-check"
+                    name="user"
                     size={15}
                     color={
                       selectedEmployee
                         ? Brand.orange
                         : isDark
-                        ? '#737373'
-                        : '#94a3b8'
+                          ? '#737373'
+                          : '#94a3b8'
                     }
                     style={styles.inputIcon}
                   />
@@ -615,169 +662,30 @@ export const AdminOfficeDocFormModal: React.FC<AdminOfficeDocFormModalProps> = (
                             ? '#ffffff'
                             : '#0f172a'
                           : isDark
-                          ? '#525252'
-                          : '#94a3b8',
+                            ? '#525252'
+                            : '#94a3b8',
                         fontWeight: selectedEmployee ? '600' : '400',
                       },
                     ]}
                     numberOfLines={1}
                   >
                     {selectedEmployee
-                      ? `${selectedEmployee.firstName || ''} ${selectedEmployee.lastName || ''} (${getDeptName(selectedEmployee.department) || 'Staff'})`
-                      : 'Select staff member to assign...'}
+                      ? `${selectedEmployee.firstName || ''} ${selectedEmployee.lastName || ''}${getDeptName(selectedEmployee.department)
+                        ? ` (${getDeptName(selectedEmployee.department)})`
+                        : ''
+                      }`
+                      : 'Select Staff...'}
                   </Text>
                 </View>
                 <Feather
-                  name={dropdownOpen ? 'chevron-up' : 'chevron-down'}
+                  name="chevron-right"
                   size={16}
                   color={isDark ? '#737373' : '#94a3b8'}
                 />
               </TouchableOpacity>
-
-              {/* Staff Dropdown Menu */}
-              {dropdownOpen && (
-                <View
-                  style={[
-                    styles.dropdownCard,
-                    {
-                      backgroundColor: isDark ? '#1a1a1a' : '#ffffff',
-                      borderColor: isDark ? '#2e2e2e' : '#e2e8f0',
-                    },
-                  ]}
-                >
-                  <View
-                    style={[
-                      styles.dropdownSearchBox,
-                      {
-                        backgroundColor: isDark ? '#141414' : '#f8fafc',
-                        borderColor: isDark ? '#262626' : '#e2e8f0',
-                      },
-                    ]}
-                  >
-                    <Feather
-                      name="search"
-                      size={13}
-                      color={isDark ? '#737373' : '#94a3b8'}
-                      style={{ marginRight: 6 }}
-                    />
-                    <TextInput
-                      style={[
-                        styles.dropdownSearchInput,
-                        { color: isDark ? '#ffffff' : '#0f172a' },
-                      ]}
-                      placeholder="Filter staff by name or department..."
-                      placeholderTextColor={isDark ? '#525252' : '#94a3b8'}
-                      value={dropdownSearch}
-                      onChangeText={setDropdownSearch}
-                      autoCapitalize="none"
-                    />
-                  </View>
-
-                  <ScrollView
-                    nestedScrollEnabled
-                    style={styles.dropdownList}
-                    showsVerticalScrollIndicator
-                    keyboardShouldPersistTaps="handled"
-                  >
-                    <TouchableOpacity
-                      style={[
-                        styles.dropdownItem,
-                        !staffId && {
-                          backgroundColor: isDark
-                            ? 'rgba(249, 115, 22, 0.12)'
-                            : '#fff7ed',
-                        },
-                      ]}
-                      onPress={() => {
-                        setStaffId('');
-                        setDropdownOpen(false);
-                      }}
-                    >
-                      <Text
-                        style={[
-                          styles.dropdownItemName,
-                          { color: isDark ? '#a3a3a3' : '#64748b' },
-                        ]}
-                      >
-                        — None (Unassigned)
-                      </Text>
-                    </TouchableOpacity>
-
-                    {filteredEmployees.length === 0 ? (
-                      <Text
-                        style={[
-                          styles.dropdownEmptyText,
-                          { color: isDark ? '#737373' : '#94a3b8' },
-                        ]}
-                      >
-                        No matching staff found
-                      </Text>
-                    ) : (
-                      filteredEmployees.map((emp) => {
-                        const isSelected = emp.id === staffId;
-                        const fullName = `${emp.firstName || ''} ${emp.lastName || ''}`.trim();
-                        const dept = getDeptName(emp.department);
-                        return (
-                          <TouchableOpacity
-                            key={emp.id}
-                            style={[
-                              styles.dropdownItem,
-                              isSelected && {
-                                backgroundColor: isDark
-                                  ? 'rgba(249, 115, 22, 0.12)'
-                                  : '#fff7ed',
-                              },
-                            ]}
-                            onPress={() => {
-                              hapticFeedback.selection();
-                              setStaffId(emp.id);
-                              setDropdownOpen(false);
-                            }}
-                          >
-                            <View style={styles.dropdownItemContent}>
-                              <Text
-                                style={[
-                                  styles.dropdownItemName,
-                                  {
-                                    color: isSelected
-                                      ? Brand.orange
-                                      : isDark
-                                      ? '#ffffff'
-                                      : '#0f172a',
-                                    fontWeight: isSelected ? '700' : '500',
-                                  },
-                                ]}
-                              >
-                                {fullName}
-                              </Text>
-                              {dept ? (
-                                <Text
-                                  style={[
-                                    styles.dropdownItemSub,
-                                    { color: isDark ? '#a3a3a3' : '#64748b' },
-                                  ]}
-                                >
-                                  {dept}
-                                </Text>
-                              ) : null}
-                            </View>
-                            {isSelected && (
-                              <Feather
-                                name="check"
-                                size={15}
-                                color={Brand.orange}
-                              />
-                            )}
-                          </TouchableOpacity>
-                        );
-                      })
-                    )}
-                  </ScrollView>
-                </View>
-              )}
             </View>
 
-            {/* Field 4: Physical Storage Location / Shelf */}
+            {/* Field 4: Physical Location / Storage * */}
             <View
               style={styles.fieldGroup}
               onLayout={(e) =>
@@ -790,7 +698,7 @@ export const AdminOfficeDocFormModal: React.FC<AdminOfficeDocFormModalProps> = (
                   { color: isDark ? '#a3a3a3' : '#475569' },
                 ]}
               >
-                STORAGE LOCATION / SHELF (OPTIONAL)
+                PHYSICAL LOCATION / STORAGE <Text style={{ color: '#ef4444' }}>*</Text>
               </Text>
               <View
                 style={[
@@ -812,7 +720,7 @@ export const AdminOfficeDocFormModal: React.FC<AdminOfficeDocFormModalProps> = (
                     styles.textInput,
                     { color: isDark ? '#ffffff' : '#0f172a' },
                   ]}
-                  placeholder="e.g. Cabinet B, Shelf 3 / Room 102"
+                  placeholder="e.g. Cabinet B, Row 3"
                   placeholderTextColor={isDark ? '#525252' : '#94a3b8'}
                   value={location}
                   onChangeText={setLocation}
@@ -826,13 +734,19 @@ export const AdminOfficeDocFormModal: React.FC<AdminOfficeDocFormModalProps> = (
               </View>
             </View>
 
-            {/* Field 5: Confidentiality Toggle Card */}
+            {/* Field 5: Mark as Confidential */}
             <View
               style={[
                 styles.toggleCard,
                 {
                   backgroundColor: isDark ? '#1a1a1a' : '#f8fafc',
-                  borderColor: isDark ? '#262626' : '#e2e8f0',
+                  borderColor: isConfidential
+                    ? isDark
+                      ? 'rgba(239, 68, 68, 0.35)'
+                      : '#fecaca'
+                    : isDark
+                      ? '#262626'
+                      : '#e2e8f0',
                 },
               ]}
             >
@@ -845,8 +759,8 @@ export const AdminOfficeDocFormModal: React.FC<AdminOfficeDocFormModalProps> = (
                       isConfidential
                         ? '#ef4444'
                         : isDark
-                        ? '#8c8c8c'
-                        : '#64748b'
+                          ? '#8c8c8c'
+                          : '#64748b'
                     }
                     style={{ marginRight: 6 }}
                   />
@@ -856,7 +770,7 @@ export const AdminOfficeDocFormModal: React.FC<AdminOfficeDocFormModalProps> = (
                       { color: isDark ? '#ffffff' : '#0f172a' },
                     ]}
                   >
-                    Confidential Document
+                    Mark as Confidential
                   </Text>
                 </View>
                 <Text
@@ -865,7 +779,7 @@ export const AdminOfficeDocFormModal: React.FC<AdminOfficeDocFormModalProps> = (
                     { color: isDark ? '#8c8c8c' : '#64748b' },
                   ]}
                 >
-                  Restricts file access and details to authorized personnel
+                  Only admins can view details
                 </Text>
               </View>
 
@@ -931,20 +845,231 @@ export const AdminOfficeDocFormModal: React.FC<AdminOfficeDocFormModalProps> = (
               ) : (
                 <>
                   <Feather
-                    name={isEdit ? 'check' : 'plus'}
-                    size={16}
+                    name="save"
+                    size={15}
                     color="#ffffff"
                     style={{ marginRight: 6 }}
                   />
-                  <Text style={styles.submitBtnText}>
-                    {isEdit ? 'Update Document' : 'Register Document'}
-                  </Text>
+                  <Text style={styles.submitBtnText}>Save Record</Text>
                 </>
               )}
             </TouchableOpacity>
           </View>
         </Animated.View>
       </View>
+
+      {/* Full-Screen Sheet for Received By / Sent By (Staff) */}
+      <Modal
+        visible={staffSheetOpen}
+        animationType="slide"
+        presentationStyle="fullScreen"
+        onRequestClose={() => setStaffSheetOpen(false)}
+      >
+        <SafeAreaView
+          style={[
+            styles.fullPickerContainer,
+            { backgroundColor: isDark ? '#0a0a0a' : '#ffffff' },
+          ]}
+          edges={['top', 'bottom', 'left', 'right']}
+        >
+          <View
+            style={[
+              styles.fullPickerHeader,
+              { borderBottomColor: isDark ? '#262626' : '#e2e8f0' },
+            ]}
+          >
+            <TouchableOpacity
+              onPress={() => setStaffSheetOpen(false)}
+              style={[
+                styles.fullPickerBackBtn,
+                { backgroundColor: isDark ? '#1a1a1a' : '#f1f5f9' },
+              ]}
+              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+            >
+              <Feather
+                name="arrow-left"
+                size={18}
+                color={isDark ? '#e5e5e5' : '#334155'}
+              />
+            </TouchableOpacity>
+
+            <View style={{ flex: 1 }}>
+              <Text
+                style={[
+                  styles.fullPickerTitle,
+                  { color: isDark ? '#ffffff' : '#0f172a' },
+                ]}
+              >
+                {flow === 'INWARD'
+                  ? 'Select Received By (Staff)'
+                  : 'Select Sent By (Staff)'}
+              </Text>
+              <Text
+                style={[
+                  styles.fullPickerSub,
+                  { color: isDark ? '#a3a3a3' : '#64748b' },
+                ]}
+              >
+                {filteredEmployees.length} active staff available
+              </Text>
+            </View>
+          </View>
+
+          <View style={styles.fullPickerSearchWrap}>
+            <View
+              style={[
+                styles.fullPickerSearchBox,
+                {
+                  backgroundColor: isDark ? '#141414' : '#f8fafc',
+                  borderColor: isDark ? '#262626' : '#e2e8f0',
+                },
+              ]}
+            >
+              <Feather
+                name="search"
+                size={16}
+                color={isDark ? '#737373' : '#94a3b8'}
+              />
+              <TextInput
+                value={staffSearch}
+                onChangeText={setStaffSearch}
+                placeholder="Search staff..."
+                placeholderTextColor={isDark ? '#525252' : '#94a3b8'}
+                style={[
+                  styles.fullPickerSearchInput,
+                  { color: isDark ? '#ffffff' : '#0f172a' },
+                ]}
+                autoCapitalize="none"
+                autoFocus={Platform.OS !== 'web'}
+              />
+              {staffSearch ? (
+                <TouchableOpacity onPress={() => setStaffSearch('')}>
+                  <Feather
+                    name="x-circle"
+                    size={16}
+                    color={isDark ? '#737373' : '#94a3b8'}
+                  />
+                </TouchableOpacity>
+              ) : null}
+            </View>
+          </View>
+
+          <FlatList
+            data={filteredEmployees}
+            keyExtractor={(emp) => emp.id}
+            keyboardShouldPersistTaps="handled"
+            contentContainerStyle={styles.fullPickerListContent}
+            ListEmptyComponent={
+              <View style={styles.fullPickerEmpty}>
+                <Feather
+                  name="users"
+                  size={28}
+                  color={isDark ? '#525252' : '#cbd5e1'}
+                />
+                <Text
+                  style={[
+                    styles.fullPickerEmptyText,
+                    { color: isDark ? '#737373' : '#94a3b8' },
+                  ]}
+                >
+                  No staff found
+                </Text>
+              </View>
+            }
+            renderItem={({ item: emp }) => {
+              const isSelected = emp.id === staffId;
+              const fullName = `${emp.firstName || ''} ${emp.lastName || ''}`.trim();
+              const dept = getDeptName(emp.department);
+              const sub = [dept, emp.designation].filter(Boolean).join(' • ');
+              const initials =
+                `${(emp.firstName || '').charAt(0)}${(emp.lastName || '').charAt(0)}`.toUpperCase() ||
+                'S';
+
+              return (
+                <TouchableOpacity
+                  style={[
+                    styles.fullPickerRow,
+                    { borderBottomColor: isDark ? '#1a1a1a' : '#f1f5f9' },
+                    isSelected && {
+                      backgroundColor: isDark
+                        ? 'rgba(249, 115, 22, 0.12)'
+                        : '#fff7ed',
+                    },
+                  ]}
+                  onPress={() => {
+                    hapticFeedback.selection();
+                    setStaffId(emp.id);
+                    setStaffSheetOpen(false);
+                  }}
+                  activeOpacity={0.75}
+                >
+                  <View
+                    style={[
+                      styles.fullPickerAvatar,
+                      {
+                        backgroundColor: isSelected
+                          ? Brand.orange
+                          : isDark
+                            ? '#1f1f1f'
+                            : '#f1f5f9',
+                      },
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        styles.fullPickerAvatarText,
+                        {
+                          color: isSelected
+                            ? '#ffffff'
+                            : isDark
+                              ? '#d4d4d4'
+                              : '#475569',
+                        },
+                      ]}
+                    >
+                      {initials}
+                    </Text>
+                  </View>
+
+                  <View style={styles.dropdownItemContent}>
+                    <Text
+                      style={[
+                        styles.fullPickerItemName,
+                        {
+                          color: isSelected
+                            ? Brand.orange
+                            : isDark
+                              ? '#ffffff'
+                              : '#0f172a',
+                          fontWeight: isSelected ? '800' : '600',
+                        },
+                      ]}
+                    >
+                      {fullName}
+                    </Text>
+                    {sub ? (
+                      <Text
+                        style={[
+                          styles.fullPickerItemSub,
+                          { color: isDark ? '#a3a3a3' : '#64748b' },
+                        ]}
+                      >
+                        {sub}
+                      </Text>
+                    ) : null}
+                  </View>
+
+                  {isSelected ? (
+                    <View style={styles.fullPickerCheckBadge}>
+                      <Feather name="check" size={14} color="#ffffff" />
+                    </View>
+                  ) : null}
+                </TouchableOpacity>
+              );
+            }}
+          />
+        </SafeAreaView>
+      </Modal>
     </Modal>
   );
 };
@@ -1076,49 +1201,130 @@ const styles = StyleSheet.create({
     fontSize: 13,
     flex: 1,
   },
-  dropdownCard: {
-    marginTop: 6,
-    borderRadius: 12,
-    borderWidth: 1,
-    maxHeight: 220,
-    overflow: 'hidden',
-  },
-  dropdownSearchBox: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    borderBottomWidth: 1,
-    paddingHorizontal: 10,
-    paddingVertical: 8,
-  },
-  dropdownSearchInput: {
-    flex: 1,
-    fontSize: 12,
-    paddingVertical: 0,
-  },
-  dropdownList: {
-    maxHeight: 170,
-  },
-  dropdownItem: {
+  readonlyFlowCard: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    borderRadius: 12,
+    borderWidth: 1,
+    paddingHorizontal: 14,
+    paddingVertical: 11,
+    marginBottom: 16,
+  },
+  readonlyFlowLabel: {
+    fontSize: 11,
+    fontWeight: '800',
+    letterSpacing: 0.5,
+  },
+  readonlyFlowPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 8,
+    borderWidth: 1,
+  },
+  readonlyFlowPillText: {
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  fullPickerContainer: {
+    flex: 1,
+  },
+  fullPickerHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+    borderBottomWidth: 1,
+  },
+  fullPickerBackBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  fullPickerTitle: {
+    fontSize: 16.5,
+    fontWeight: '800',
+  },
+  fullPickerSub: {
+    fontSize: 11.5,
+    fontWeight: '500',
+    marginTop: 1,
+  },
+  fullPickerSearchWrap: {
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+  },
+  fullPickerSearchBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    borderWidth: 1,
+    borderRadius: 12,
+    height: 44,
     paddingHorizontal: 12,
-    paddingVertical: 10,
+  },
+  fullPickerSearchInput: {
+    flex: 1,
+    fontSize: 14,
+    fontWeight: '500',
+    paddingVertical: 0,
+    height: '100%',
+  },
+  fullPickerListContent: {
+    paddingBottom: 24,
+  },
+  fullPickerEmpty: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 48,
+    gap: 10,
+  },
+  fullPickerEmptyText: {
+    fontSize: 13.5,
+    fontWeight: '500',
+  },
+  fullPickerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    borderBottomWidth: 1,
+    gap: 12,
+  },
+  fullPickerAvatar: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  fullPickerAvatarText: {
+    fontSize: 13,
+    fontWeight: '800',
+  },
+  fullPickerItemName: {
+    fontSize: 14.5,
+  },
+  fullPickerItemSub: {
+    fontSize: 12,
+    marginTop: 2,
+  },
+  fullPickerCheckBadge: {
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    backgroundColor: Brand.orange,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   dropdownItemContent: {
     flex: 1,
-  },
-  dropdownItemName: {
-    fontSize: 13,
-  },
-  dropdownItemSub: {
-    fontSize: 11,
-    marginTop: 2,
-  },
-  dropdownEmptyText: {
-    textAlign: 'center',
-    fontSize: 12,
-    paddingVertical: 16,
   },
   toggleCard: {
     flexDirection: 'row',

@@ -83,18 +83,18 @@ export const OpportunityDetailModal: React.FC<OpportunityDetailModalProps> = ({
 
   const expectedDate = opportunity.expectedCloseDate
     ? new Date(opportunity.expectedCloseDate).toLocaleDateString('en-IN', {
-        day: '2-digit',
-        month: 'short',
-        year: 'numeric',
-      })
+      day: '2-digit',
+      month: 'short',
+      year: 'numeric',
+    })
     : '-';
 
   const createdDate = opportunity.createdAt
     ? new Date(opportunity.createdAt).toLocaleDateString('en-IN', {
-        day: '2-digit',
-        month: 'short',
-        year: 'numeric',
-      })
+      day: '2-digit',
+      month: 'short',
+      year: 'numeric',
+    })
     : '-';
 
   const handleCall = () => {

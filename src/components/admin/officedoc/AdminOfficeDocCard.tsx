@@ -149,7 +149,7 @@ export const AdminOfficeDocCard: React.FC<AdminOfficeDocCardProps> = ({
               style={{ marginRight: 3 }}
             />
             <Text style={[styles.flowBadgeText, { color: flowTheme.color }]}>
-              {flowTheme.label}
+              {isInward ? 'In' : 'Out'}
             </Text>
           </View>
 

@@ -259,6 +259,72 @@ export const AdminHelpHeaderCard: React.FC<AdminHelpHeaderCardProps> = ({
             </Text>
           </TouchableOpacity>
         </View>
+
+        <View style={[styles.gridRow, { marginTop: 8 }]}>
+          <TouchableOpacity
+            style={styles.statCol}
+            activeOpacity={0.7}
+            onPress={() => {
+              hapticFeedback.selection();
+              onCardClick('REJECTED');
+            }}
+          >
+            <View style={[styles.dot, { backgroundColor: '#f43f5e' }]} />
+            <Text
+              style={[
+                styles.statLabel,
+                {
+                  color:
+                    activeCardFilter === 'REJECTED'
+                      ? Brand.orange
+                      : isDark
+                        ? '#a3a3a3'
+                        : '#64748b',
+                },
+              ]}
+              numberOfLines={1}
+            >
+              Rejected:{' '}
+              <Text style={[styles.statValue, { color: '#f43f5e' }]}>
+                {stats.rejected}
+              </Text>
+            </Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={[styles.statCol, styles.statColRight]}
+            activeOpacity={0.7}
+            onPress={() => {
+              hapticFeedback.selection();
+              onCardClick('TOTAL');
+            }}
+          >
+            <View style={[styles.dot, { backgroundColor: Brand.orange }]} />
+            <Text
+              style={[
+                styles.statLabel,
+                {
+                  color: !activeCardFilter
+                    ? Brand.orange
+                    : isDark
+                      ? '#a3a3a3'
+                      : '#64748b',
+                },
+              ]}
+              numberOfLines={1}
+            >
+              Total Slips:{' '}
+              <Text
+                style={[
+                  styles.statValue,
+                  { color: isDark ? '#ffffff' : '#0f172a' },
+                ]}
+              >
+                {stats.total}
+              </Text>
+            </Text>
+          </TouchableOpacity>
+        </View>
       </View>
     </View>
   );

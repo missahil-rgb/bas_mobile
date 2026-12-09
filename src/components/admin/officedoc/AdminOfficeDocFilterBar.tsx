@@ -27,6 +27,10 @@ export interface AdminOfficeDocFilterBarProps {
   confidentialCount: number;
   sortLabel: string;
   onCycleSort: () => void;
+  startDate: string;
+  endDate: string;
+  onOpenDateFilter: () => void;
+  onClearDateFilter?: () => void;
 }
 
 export const AdminOfficeDocFilterBar: React.FC<AdminOfficeDocFilterBarProps> = ({
@@ -41,58 +45,112 @@ export const AdminOfficeDocFilterBar: React.FC<AdminOfficeDocFilterBarProps> = (
   confidentialCount,
   sortLabel,
   onCycleSort,
+  startDate,
+  endDate,
+  onOpenDateFilter,
+  onClearDateFilter,
 }) => {
   const { isDark } = useTheme();
+  const hasDateFilter = Boolean(startDate || endDate);
+
+  const formatShortDate = (dateStr: string) => {
+    const parts = dateStr.split('-');
+    if (parts.length !== 3) return dateStr;
+    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    const mIdx = parseInt(parts[1], 10) - 1;
+    const day = parseInt(parts[2], 10);
+    if (mIdx < 0 || mIdx > 11 || Number.isNaN(day)) return dateStr;
+    return `${day} ${months[mIdx]}`;
+  };
+
+  const dateRangeLabel =
+    startDate && endDate && startDate !== endDate
+      ? `${formatShortDate(startDate)} - ${formatShortDate(endDate)}`
+      : formatShortDate(startDate || endDate);
 
   return (
     <View style={styles.container}>
-      {/* Search Bar Wrapper with Result Count matching Users & Department */}
-      <View
-        style={[
-          styles.searchBarWrapper,
-          {
-            backgroundColor: isDark ? '#141414' : '#ffffff',
-            borderColor: isDark ? '#262626' : '#e2e8f0',
-          },
-        ]}
-      >
-        <Feather
-          name="search"
-          size={16}
-          color={isDark ? '#737373' : '#94a3b8'}
-          style={styles.searchIcon}
-        />
-        <TextInput
-          style={[styles.searchInput, { color: isDark ? '#ffffff' : '#0f172a' }]}
-          placeholder="Search document title, party, staff..."
-          placeholderTextColor={isDark ? '#525252' : '#94a3b8'}
-          value={searchTerm}
-          onChangeText={onSearchChange}
-          autoCapitalize="none"
-          clearButtonMode="while-editing"
-        />
-        {searchTerm ? (
-          <TouchableOpacity
-            onPress={() => onSearchChange('')}
-            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-            style={styles.clearBtn}
-          >
-            <Feather name="x-circle" size={15} color={isDark ? '#737373' : '#94a3b8'} />
-          </TouchableOpacity>
-        ) : null}
-
+      {/* Search Bar & Date Range Filter Row */}
+      <View style={styles.searchRow}>
         <View
           style={[
-            styles.countPill,
+            styles.searchBarWrapper,
             {
-              backgroundColor: isDark ? '#1f1f1f' : '#f1f5f9',
+              backgroundColor: isDark ? '#141414' : '#ffffff',
+              borderColor: isDark ? '#262626' : '#e2e8f0',
             },
           ]}
         >
-          <Text style={[styles.countPillText, { color: isDark ? '#a3a3a3' : '#64748b' }]}>
-            {docsCount} Docs
-          </Text>
+          <Feather
+            name="search"
+            size={16}
+            color={isDark ? '#737373' : '#94a3b8'}
+            style={styles.searchIcon}
+          />
+          <TextInput
+            style={[styles.searchInput, { color: isDark ? '#ffffff' : '#0f172a' }]}
+            placeholder="Search document title, party, staff..."
+            placeholderTextColor={isDark ? '#525252' : '#94a3b8'}
+            value={searchTerm}
+            onChangeText={onSearchChange}
+            autoCapitalize="none"
+            clearButtonMode="while-editing"
+          />
+          {searchTerm ? (
+            <TouchableOpacity
+              onPress={() => onSearchChange('')}
+              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+              style={styles.clearBtn}
+            >
+              <Feather name="x-circle" size={15} color={isDark ? '#737373' : '#94a3b8'} />
+            </TouchableOpacity>
+          ) : null}
+
+          <View
+            style={[
+              styles.countPill,
+              {
+                backgroundColor: isDark ? '#1f1f1f' : '#f1f5f9',
+              },
+            ]}
+          >
+            <Text style={[styles.countPillText, { color: isDark ? '#a3a3a3' : '#64748b' }]}>
+              {docsCount} Docs
+            </Text>
+          </View>
         </View>
+
+        <TouchableOpacity
+          style={[
+            styles.dateFilterBtn,
+            {
+              backgroundColor: hasDateFilter
+                ? isDark
+                  ? 'rgba(249, 115, 22, 0.16)'
+                  : '#fff7ed'
+                : isDark
+                  ? '#141414'
+                  : '#ffffff',
+              borderColor: hasDateFilter
+                ? Brand.orange
+                : isDark
+                  ? '#262626'
+                  : '#e2e8f0',
+            },
+          ]}
+          onPress={() => {
+            hapticFeedback.selection();
+            onOpenDateFilter();
+          }}
+          activeOpacity={0.75}
+        >
+          <Feather
+            name="calendar"
+            size={17}
+            color={hasDateFilter ? Brand.orange : isDark ? '#a3a3a3' : '#64748b'}
+          />
+          {hasDateFilter ? <View style={styles.activeDot} /> : null}
+        </TouchableOpacity>
       </View>
 
       {/* Horizontal Filter Chips */}
@@ -101,6 +159,38 @@ export const AdminOfficeDocFilterBar: React.FC<AdminOfficeDocFilterBarProps> = (
         showsHorizontalScrollIndicator={false}
         contentContainerStyle={styles.filterScroll}
       >
+        {hasDateFilter && onClearDateFilter ? (
+          <TouchableOpacity
+            style={[
+              styles.chip,
+              {
+                backgroundColor: isDark ? 'rgba(249, 115, 22, 0.16)' : '#fff7ed',
+                borderColor: Brand.orange,
+              },
+            ]}
+            onPress={() => {
+              hapticFeedback.selection();
+              onClearDateFilter();
+            }}
+            activeOpacity={0.75}
+          >
+            <Feather
+              name="calendar"
+              size={12}
+              color={Brand.orange}
+              style={{ marginRight: 5 }}
+            />
+            <Text style={[styles.chipText, { color: Brand.orange }]}>
+              {dateRangeLabel}
+            </Text>
+            <Feather
+              name="x"
+              size={13}
+              color={Brand.orange}
+              style={{ marginLeft: 5 }}
+            />
+          </TouchableOpacity>
+        ) : null}
         {/* ALL Filter */}
         <TouchableOpacity
           style={[
@@ -279,13 +369,36 @@ const styles = StyleSheet.create({
     marginTop: 2,
     marginBottom: 8,
   },
+  searchRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
   searchBarWrapper: {
+    flex: 1,
     height: 42,
     borderRadius: 10,
     borderWidth: 1,
     paddingHorizontal: 10,
     flexDirection: 'row',
     alignItems: 'center',
+  },
+  dateFilterBtn: {
+    width: 42,
+    height: 42,
+    borderRadius: 10,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  activeDot: {
+    position: 'absolute',
+    top: 7,
+    right: 7,
+    width: 7,
+    height: 7,
+    borderRadius: 3.5,
+    backgroundColor: Brand.orange,
   },
   searchIcon: {
     marginRight: 8,

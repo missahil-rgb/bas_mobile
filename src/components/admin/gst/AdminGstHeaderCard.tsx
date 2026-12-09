@@ -11,13 +11,11 @@ import { GstStats } from './adminGstService';
 export interface AdminGstHeaderCardProps {
   stats: GstStats;
   onOpenApiTracker: () => void;
-  onExportCsv: () => void;
 }
 
 export const AdminGstHeaderCard: React.FC<AdminGstHeaderCardProps> = ({
   stats,
   onOpenApiTracker,
-  onExportCsv,
 }) => {
   const { isDark } = useTheme();
 
@@ -77,39 +75,9 @@ export const AdminGstHeaderCard: React.FC<AdminGstHeaderCardProps> = ({
             API Tracker
           </Text>
         </TouchableOpacity>
-
-        <TouchableOpacity
-          style={[
-            styles.quickBtn,
-            {
-              backgroundColor: isDark ? '#1e1e1e' : '#f8fafc',
-              borderColor: isDark ? '#2e2e2e' : '#e2e8f0',
-            },
-          ]}
-          onPress={() => {
-            hapticFeedback.selection();
-            onExportCsv();
-          }}
-          activeOpacity={0.78}
-        >
-          <Feather
-            name="download"
-            size={12}
-            color={isDark ? '#d4d4d4' : '#475569'}
-          />
-          <Text
-            style={[
-              styles.quickBtnText,
-              { color: isDark ? '#d4d4d4' : '#334155' },
-            ]}
-            numberOfLines={1}
-          >
-            Export CSV
-          </Text>
-        </TouchableOpacity>
       </View>
 
-      {/* 2x2 Dot Stats Grid matching AdminReferralHeaderCard / AdminPaymentHeaderCard */}
+      {/* 2-Column Dot Stats Row: Total & Deleted Only */}
       <View
         style={[
           styles.statsGrid,
@@ -120,7 +88,6 @@ export const AdminGstHeaderCard: React.FC<AdminGstHeaderCardProps> = ({
           },
         ]}
       >
-        {/* Row 1: Total & Active */}
         <View style={styles.gridRow}>
           <View style={styles.statCol}>
             <View style={[styles.dot, { backgroundColor: '#3b82f6' }]} />
@@ -144,41 +111,6 @@ export const AdminGstHeaderCard: React.FC<AdminGstHeaderCardProps> = ({
           </View>
 
           <View style={[styles.statCol, styles.statColRight]}>
-            <View style={[styles.dot, { backgroundColor: '#10b981' }]} />
-            <Text
-              style={[
-                styles.statLabel,
-                { color: isDark ? '#a3a3a3' : '#64748b' },
-              ]}
-              numberOfLines={1}
-            >
-              Active:{' '}
-              <Text style={[styles.statValue, { color: '#10b981' }]}>
-                {stats.active}
-              </Text>
-            </Text>
-          </View>
-        </View>
-
-        {/* Row 2: Clients & Inactive */}
-        <View style={[styles.gridRow, { marginTop: 8 }]}>
-          <View style={styles.statCol}>
-            <View style={[styles.dot, { backgroundColor: Brand.orange }]} />
-            <Text
-              style={[
-                styles.statLabel,
-                { color: isDark ? '#a3a3a3' : '#64748b' },
-              ]}
-              numberOfLines={1}
-            >
-              Clients:{' '}
-              <Text style={[styles.statValue, { color: Brand.orange }]}>
-                {stats.uniqueClients}
-              </Text>
-            </Text>
-          </View>
-
-          <View style={[styles.statCol, styles.statColRight]}>
             <View style={[styles.dot, { backgroundColor: '#ef4444' }]} />
             <Text
               style={[
@@ -187,9 +119,9 @@ export const AdminGstHeaderCard: React.FC<AdminGstHeaderCardProps> = ({
               ]}
               numberOfLines={1}
             >
-              Inactive:{' '}
+              Deleted:{' '}
               <Text style={[styles.statValue, { color: '#ef4444' }]}>
-                {stats.inactive}
+                {stats.deleted}
               </Text>
             </Text>
           </View>

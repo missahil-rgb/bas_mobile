@@ -1,6 +1,6 @@
 // Breadcrumb: bas_mobile/src/components/admin/help/AdminHelpFiltersModal.tsx
 
-import React, { useState } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import {
   Modal,
   View,
@@ -8,12 +8,14 @@ import {
   StyleSheet,
   TouchableOpacity,
   ScrollView,
+  FlatList,
   TextInput,
   Platform,
   KeyboardAvoidingView,
   Animated,
 } from 'react-native';
 import { Feather } from '@expo/vector-icons';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../../../hooks/useTheme';
 import { Brand } from '../../../constants/theme';
 import { useBottomSheetDismiss } from '../../../hooks/useBottomSheetDismiss';
@@ -47,6 +49,8 @@ export interface AdminHelpFiltersModalProps {
   onResetAll: () => void;
 }
 
+type UserPickerMode = 'requester' | 'resolver' | null;
+
 export const AdminHelpFiltersModal: React.FC<AdminHelpFiltersModalProps> = ({
   visible,
   onClose,
@@ -70,9 +74,19 @@ export const AdminHelpFiltersModal: React.FC<AdminHelpFiltersModalProps> = ({
   onResetAll,
 }) => {
   const { isDark } = useTheme();
+  const insets = useSafeAreaInsets();
+  const bottomInset = Math.max(insets.bottom, Platform.OS === 'ios' ? 20 : 14);
   const [calendarOpen, setCalendarOpen] = useState(false);
-  const [reqSearch, setReqSearch] = useState('');
-  const [resSearch, setResSearch] = useState('');
+  const [userPickerMode, setUserPickerMode] = useState<UserPickerMode>(null);
+  const [userSearch, setUserSearch] = useState('');
+
+  useEffect(() => {
+    if (!visible) {
+      setUserPickerMode(null);
+      setUserSearch('');
+      setCalendarOpen(false);
+    }
+  }, [visible]);
 
   const {
     translateY,
@@ -122,26 +136,50 @@ export const AdminHelpFiltersModal: React.FC<AdminHelpFiltersModalProps> = ({
     setDateTo(fmt(end));
   };
 
-  const filteredRequesters = requesterOptions.filter(
-    (u) =>
-      !reqSearch.trim() ||
-      u.name.toLowerCase().includes(reqSearch.toLowerCase()) ||
-      u.username.toLowerCase().includes(reqSearch.toLowerCase())
-  );
+  const activePickerOptions = useMemo(() => {
+    const base =
+      userPickerMode === 'requester' ? requesterOptions : resolverOptions;
+    const q = userSearch.trim().toLowerCase();
+    if (!q) return base;
+    return base.filter(
+      (u) =>
+        u.name.toLowerCase().includes(q) ||
+        u.username.toLowerCase().includes(q)
+    );
+  }, [userPickerMode, requesterOptions, resolverOptions, userSearch]);
 
-  const filteredResolvers = resolverOptions.filter(
-    (u) =>
-      !resSearch.trim() ||
-      u.name.toLowerCase().includes(resSearch.toLowerCase()) ||
-      u.username.toLowerCase().includes(resSearch.toLowerCase())
-  );
+  const activePickerSelected =
+    userPickerMode === 'requester' ? requesterFilter : resolverFilter;
+
+  const setActivePickerSelected =
+    userPickerMode === 'requester' ? setRequesterFilter : setResolverFilter;
+
+  const formatSelectedSummary = (
+    selectedIds: string[],
+    options: UserFilterOption[],
+    fallbackAll: string
+  ) => {
+    if (selectedIds.length === 0) return fallbackAll;
+    if (selectedIds.length === 1) {
+      return options.find((o) => o.id === selectedIds[0])?.name || '1 Selected';
+    }
+    const first = options.find((o) => o.id === selectedIds[0])?.name || 'User';
+    return `${first} +${selectedIds.length - 1} more`;
+  };
 
   return (
     <Modal
       visible={visible}
       animationType="slide"
       transparent
-      onRequestClose={closeWithAnimation}
+      onRequestClose={() => {
+        if (userPickerMode) {
+          setUserPickerMode(null);
+          setUserSearch('');
+          return;
+        }
+        closeWithAnimation();
+      }}
     >
       <KeyboardAvoidingView
         style={styles.overlay}
@@ -157,568 +195,819 @@ export const AdminHelpFiltersModal: React.FC<AdminHelpFiltersModalProps> = ({
         <Animated.View
           style={[
             styles.sheet,
-            {
-              backgroundColor: isDark ? '#141414' : '#ffffff',
-              borderColor: isDark ? '#262626' : '#e2e8f0',
-              transform: [{ translateY }],
-            },
+            userPickerMode
+              ? [
+                  styles.fullScreenSheet,
+                  {
+                    paddingTop: insets.top,
+                    backgroundColor: isDark ? '#0f0f0f' : '#ffffff',
+                  },
+                ]
+              : {
+                  backgroundColor: isDark ? '#141414' : '#ffffff',
+                  borderColor: isDark ? '#262626' : '#e2e8f0',
+                },
+            { transform: [{ translateY }] },
           ]}
         >
-          <View style={styles.handleWrap} {...panResponder.panHandlers}>
-            <View
-              style={[
-                styles.handleBar,
-                { backgroundColor: isDark ? '#404040' : '#cbd5e1' },
-              ]}
-            />
-          </View>
-
-          <View
-            style={[
-              styles.header,
-              { borderBottomColor: isDark ? '#262626' : '#e2e8f0' },
-            ]}
-          >
-            <View style={styles.headerLeft}>
-              <Feather name="filter" size={16} color={Brand.orange} />
-              <Text
+          {userPickerMode ? (
+            /* Full-Screen Raised By / Assigned To Sheet */
+            <View style={styles.fullSheetContainer}>
+              <View
                 style={[
-                  styles.headerTitle,
-                  { color: isDark ? '#ffffff' : '#0f172a' },
+                  styles.fullSheetHeader,
+                  { borderBottomColor: isDark ? '#262626' : '#e2e8f0' },
                 ]}
               >
-                Filters & Sorting
-              </Text>
-            </View>
+                <TouchableOpacity
+                  style={styles.backHeaderBtn}
+                  onPress={() => {
+                    setUserPickerMode(null);
+                    setUserSearch('');
+                  }}
+                >
+                  <Feather
+                    name="arrow-left"
+                    size={18}
+                    color={isDark ? '#ffffff' : '#0f172a'}
+                  />
+                  <Text
+                    style={[
+                      styles.headerTitle,
+                      { color: isDark ? '#ffffff' : '#0f172a' },
+                    ]}
+                  >
+                    {userPickerMode === 'requester'
+                      ? 'Raised By'
+                      : 'Assigned To'}
+                  </Text>
+                </TouchableOpacity>
 
-            <TouchableOpacity
-              style={[
-                styles.closeBtn,
-                { backgroundColor: isDark ? '#262626' : '#f1f5f9' },
-              ]}
-              onPress={closeWithAnimation}
-            >
-              <Feather
-                name="x"
-                size={17}
-                color={isDark ? '#d4d4d4' : '#475569'}
-              />
-            </TouchableOpacity>
-          </View>
-
-          <ScrollView
-            ref={scrollViewRef}
-            onScroll={handleScroll}
-            onScrollEndDrag={handleScrollEndDrag}
-            scrollEventThrottle={16}
-            keyboardShouldPersistTaps="handled"
-            showsVerticalScrollIndicator={false}
-            contentContainerStyle={[
-              styles.body,
-              { paddingBottom: Math.max(androidPaddingBottom, 28) },
-            ]}
-          >
-            {/* Status Multi-Select */}
-            <View style={styles.section}>
-              <Text
-                style={[
-                  styles.label,
-                  { color: isDark ? '#a3a3a3' : '#64748b' },
-                ]}
-              >
-                STATUS (MULTI-SELECT)
-              </Text>
-              <View style={styles.wrapGrid}>
-                {ALL_STATUS_OPTIONS.map((opt) => {
-                  const selected = statusFilter.includes(opt.id);
-                  const count = statusCounts[opt.id] || 0;
-                  return (
+                <View style={styles.fullHeaderActions}>
+                  {activePickerSelected.length > 0 && (
                     <TouchableOpacity
-                      key={opt.id}
                       style={[
-                        styles.chip,
+                        styles.clearMiniBtn,
                         {
-                          backgroundColor: selected
-                            ? isDark
-                              ? 'rgba(232, 92, 35, 0.16)'
-                              : '#fff7ed'
-                            : isDark
-                              ? '#1a1a1a'
-                              : '#f8fafc',
-                          borderColor: selected
-                            ? Brand.orange
-                            : isDark
-                              ? '#2e2e2e'
-                              : '#cbd5e1',
-                        },
-                      ]}
-                      onPress={() =>
-                        toggleItem(statusFilter, setStatusFilter, opt.id)
-                      }
-                    >
-                      <View
-                        style={[styles.dot, { backgroundColor: opt.dotColor }]}
-                      />
-                      <Text
-                        style={[
-                          styles.chipText,
-                          {
-                            color: selected
-                              ? Brand.orange
-                              : isDark
-                                ? '#e5e5e5'
-                                : '#334155',
-                          },
-                        ]}
-                      >
-                        {opt.label} ({count})
-                      </Text>
-                    </TouchableOpacity>
-                  );
-                })}
-              </View>
-            </View>
-
-            {/* Sort By */}
-            <View style={styles.section}>
-              <Text
-                style={[
-                  styles.label,
-                  { color: isDark ? '#a3a3a3' : '#64748b' },
-                ]}
-              >
-                SORT BY
-              </Text>
-              <View style={styles.sortRow}>
-                {(
-                  [
-                    { key: 'createdAt', label: 'Created Date' },
-                    { key: 'ticketNumber', label: 'Ticket #' },
-                    { key: 'status', label: 'Status' },
-                  ] as { key: HelpSortField; label: string }[]
-                ).map((item) => {
-                  const active = sortField === item.key;
-                  return (
-                    <TouchableOpacity
-                      key={item.key}
-                      style={[
-                        styles.sortChip,
-                        {
-                          backgroundColor: active
-                            ? Brand.orange
-                            : isDark
-                              ? '#1a1a1a'
-                              : '#f8fafc',
-                          borderColor: active
-                            ? Brand.orange
-                            : isDark
-                              ? '#2e2e2e'
-                              : '#cbd5e1',
+                          backgroundColor: isDark
+                            ? 'rgba(244, 63, 94, 0.14)'
+                            : '#fff1f2',
                         },
                       ]}
                       onPress={() => {
                         hapticFeedback.selection();
-                        if (active) {
-                          setSortDirection(
-                            sortDirection === 'asc' ? 'desc' : 'asc'
-                          );
-                        } else {
-                          setSortField(item.key);
-                          setSortDirection('desc');
-                        }
+                        setActivePickerSelected([]);
                       }}
                     >
-                      <Text
-                        style={[
-                          styles.chipText,
-                          {
-                            color: active
-                              ? '#ffffff'
-                              : isDark
-                                ? '#d4d4d4'
-                                : '#334155',
-                          },
-                        ]}
-                      >
-                        {item.label}
-                      </Text>
-                      {active && (
-                        <Feather
-                          name={
-                            sortDirection === 'asc'
-                              ? 'arrow-up'
-                              : 'arrow-down'
-                          }
-                          size={12}
-                          color="#ffffff"
-                        />
-                      )}
+                      <Text style={styles.clearMiniBtnText}>Clear</Text>
                     </TouchableOpacity>
-                  );
-                })}
-              </View>
-            </View>
-
-            {/* Date Range */}
-            <View
-              style={styles.section}
-              onLayout={(e) =>
-                registerFieldY('dateRange', e.nativeEvent.layout.y)
-              }
-            >
-              <Text
-                style={[
-                  styles.label,
-                  { color: isDark ? '#a3a3a3' : '#64748b' },
-                ]}
-              >
-                CREATED DATE RANGE (YYYY-MM-DD)
-              </Text>
-              <View style={styles.presetRow}>
-                <TouchableOpacity
-                  style={[
-                    styles.presetBtn,
-                    {
-                      backgroundColor: isDark ? '#1a1a1a' : '#f8fafc',
-                      borderColor: isDark ? '#2e2e2e' : '#cbd5e1',
-                    },
-                  ]}
-                  onPress={() => applyDatePreset(0)}
-                >
-                  <Text
+                  )}
+                  <TouchableOpacity
                     style={[
-                      styles.presetText,
-                      { color: isDark ? '#d4d4d4' : '#334155' },
+                      styles.closeBtn,
+                      { backgroundColor: isDark ? '#262626' : '#f1f5f9' },
                     ]}
+                    onPress={() => {
+                      setUserPickerMode(null);
+                      setUserSearch('');
+                    }}
                   >
-                    Today
-                  </Text>
-                </TouchableOpacity>
-                <TouchableOpacity
-                  style={[
-                    styles.presetBtn,
-                    {
-                      backgroundColor: isDark ? '#1a1a1a' : '#f8fafc',
-                      borderColor: isDark ? '#2e2e2e' : '#cbd5e1',
-                    },
-                  ]}
-                  onPress={() => applyDatePreset(7)}
-                >
-                  <Text
-                    style={[
-                      styles.presetText,
-                      { color: isDark ? '#d4d4d4' : '#334155' },
-                    ]}
-                  >
-                    Last 7 Days
-                  </Text>
-                </TouchableOpacity>
-                <TouchableOpacity
-                  style={[
-                    styles.presetBtn,
-                    {
-                      backgroundColor: isDark ? '#1a1a1a' : '#f8fafc',
-                      borderColor: isDark ? '#2e2e2e' : '#cbd5e1',
-                    },
-                  ]}
-                  onPress={() => applyDatePreset(30)}
-                >
-                  <Text
-                    style={[
-                      styles.presetText,
-                      { color: isDark ? '#d4d4d4' : '#334155' },
-                    ]}
-                  >
-                    Last 30 Days
-                  </Text>
-                </TouchableOpacity>
-                <TouchableOpacity
-                  style={[
-                    styles.presetBtn,
-                    {
-                      backgroundColor: isDark ? '#1a1a1a' : '#f8fafc',
-                      borderColor: isDark ? '#2e2e2e' : '#cbd5e1',
-                    },
-                  ]}
-                  onPress={() => applyDatePreset(null)}
-                >
-                  <Text style={[styles.presetText, { color: '#f43f5e' }]}>
-                    Clear
-                  </Text>
-                </TouchableOpacity>
-              </View>
-
-                <TouchableOpacity
-                  style={[
-                    styles.datePickerBtn,
-                    {
-                      backgroundColor: isDark ? '#141414' : '#f8fafc',
-                      borderColor:
-                        dateFrom || dateTo
-                          ? Brand.orange
-                          : isDark
-                          ? '#262626'
-                          : '#e2e8f0',
-                      marginTop: 8,
-                    },
-                  ]}
-                  onPress={() => {
-                    hapticFeedback.selection();
-                    setCalendarOpen(true);
-                  }}
-                  activeOpacity={0.8}
-                >
-                  <View style={styles.datePickerLeft}>
                     <Feather
-                      name="calendar"
-                      size={15}
-                      color={Brand.orange}
-                      style={{ marginRight: 8 }}
+                      name="x"
+                      size={17}
+                      color={isDark ? '#d4d4d4' : '#475569'}
                     />
-                    <Text
+                  </TouchableOpacity>
+                </View>
+              </View>
+
+              {/* Search Bar */}
+              <View style={styles.fullSearchWrap}>
+                <View
+                  style={[
+                    styles.fullSearchBox,
+                    {
+                      backgroundColor: isDark ? '#1a1a1a' : '#f8fafc',
+                      borderColor: isDark ? '#2e2e2e' : '#cbd5e1',
+                    },
+                  ]}
+                >
+                  <Feather
+                    name="search"
+                    size={15}
+                    color={isDark ? '#737373' : '#94a3b8'}
+                  />
+                  <TextInput
+                    style={[
+                      styles.fullSearchInput,
+                      { color: isDark ? '#ffffff' : '#0f172a' },
+                    ]}
+                    placeholder={
+                      userPickerMode === 'requester'
+                        ? 'Search who raised slip...'
+                        : 'Search assigned colleague...'
+                    }
+                    placeholderTextColor={isDark ? '#737373' : '#94a3b8'}
+                    value={userSearch}
+                    onChangeText={setUserSearch}
+                    autoFocus
+                    returnKeyType="search"
+                  />
+                  {userSearch.length > 0 && (
+                    <TouchableOpacity onPress={() => setUserSearch('')}>
+                      <Feather
+                        name="x-circle"
+                        size={15}
+                        color={isDark ? '#737373' : '#94a3b8'}
+                      />
+                    </TouchableOpacity>
+                  )}
+                </View>
+
+                <View style={styles.fullSubMetaRow}>
+                  <Text
+                    style={[
+                      styles.fullSubMetaText,
+                      { color: isDark ? '#737373' : '#64748b' },
+                    ]}
+                  >
+                    {activePickerOptions.length} users ·{' '}
+                    {activePickerSelected.length} selected
+                  </Text>
+                  <TouchableOpacity
+                    onPress={() => {
+                      hapticFeedback.selection();
+                      setActivePickerSelected(
+                        activePickerOptions.map((u) => u.id)
+                      );
+                    }}
+                  >
+                    <Text style={styles.selectAllLink}>Select All</Text>
+                  </TouchableOpacity>
+                </View>
+              </View>
+
+              <FlatList
+                data={activePickerOptions}
+                keyExtractor={(item) => item.id}
+                keyboardShouldPersistTaps="handled"
+                showsVerticalScrollIndicator={false}
+                contentContainerStyle={{ paddingBottom: 16 }}
+                ListEmptyComponent={
+                  <Text
+                    style={[
+                      styles.emptyUsersText,
+                      { color: isDark ? '#737373' : '#94a3b8' },
+                    ]}
+                  >
+                    No matching users found.
+                  </Text>
+                }
+                renderItem={({ item: u }) => {
+                  const selected = activePickerSelected.includes(u.id);
+                  return (
+                    <TouchableOpacity
                       style={[
-                        styles.datePickerValueText,
+                        styles.fullUserRow,
                         {
-                          color:
-                            dateFrom || dateTo
-                              ? isDark
-                                ? '#ffffff'
-                                : '#0f172a'
-                              : isDark
-                              ? '#64748b'
-                              : '#94a3b8',
+                          borderBottomColor: isDark ? '#1f1f1f' : '#f1f5f9',
+                          backgroundColor: selected
+                            ? isDark
+                              ? 'rgba(249, 115, 22, 0.12)'
+                              : '#fff7ed'
+                            : 'transparent',
                         },
                       ]}
+                      onPress={() =>
+                        toggleItem(
+                          activePickerSelected,
+                          setActivePickerSelected,
+                          u.id
+                        )
+                      }
                     >
-                      {dateFrom && dateTo
-                        ? `${dateFrom}  ➔  ${dateTo}`
-                        : dateFrom
-                        ? `From: ${dateFrom}`
-                        : dateTo
-                        ? `Until: ${dateTo}`
-                        : 'Select Date Range (All Time)'}
-                    </Text>
-                  </View>
+                      <View style={styles.fullUserMeta}>
+                        <Text
+                          style={[
+                            styles.fullUserName,
+                            {
+                              color: selected
+                                ? Brand.orange
+                                : isDark
+                                  ? '#f5f5f5'
+                                  : '#0f172a',
+                            },
+                          ]}
+                          numberOfLines={1}
+                        >
+                          {u.name}
+                        </Text>
+                        {!!u.username && (
+                          <Text
+                            style={[
+                              styles.fullUserSub,
+                              { color: isDark ? '#737373' : '#64748b' },
+                            ]}
+                            numberOfLines={1}
+                          >
+                            @{u.username}
+                          </Text>
+                        )}
+                      </View>
+                      <View style={styles.userRight}>
+                        <View
+                          style={[
+                            styles.countBadgePill,
+                            {
+                              backgroundColor: isDark ? '#262626' : '#f1f5f9',
+                            },
+                          ]}
+                        >
+                          <Text
+                            style={[
+                              styles.countPill,
+                              { color: isDark ? '#a3a3a3' : '#64748b' },
+                            ]}
+                          >
+                            {u.count}
+                          </Text>
+                        </View>
+                        <Feather
+                          name={selected ? 'check-square' : 'square'}
+                          size={18}
+                          color={selected ? Brand.orange : '#94a3b8'}
+                        />
+                      </View>
+                    </TouchableOpacity>
+                  );
+                }}
+              />
 
+              <View
+                style={[
+                  styles.fullSheetFooter,
+                  {
+                    borderTopColor: isDark ? '#262626' : '#e2e8f0',
+                    backgroundColor: isDark ? '#141414' : '#ffffff',
+                    paddingBottom: bottomInset,
+                  },
+                ]}
+              >
+                <TouchableOpacity
+                  style={styles.applyBtn}
+                  onPress={() => {
+                    hapticFeedback.selection();
+                    setUserPickerMode(null);
+                    setUserSearch('');
+                  }}
+                >
+                  <Text style={styles.applyBtnText}>
+                    Done ({activePickerSelected.length} Selected)
+                  </Text>
+                </TouchableOpacity>
+              </View>
+            </View>
+          ) : (
+            /* Main Filter Sheet */
+            <>
+              <View style={styles.handleWrap} {...panResponder.panHandlers}>
+                <View
+                  style={[
+                    styles.handleBar,
+                    { backgroundColor: isDark ? '#404040' : '#cbd5e1' },
+                  ]}
+                />
+              </View>
+
+              <View
+                style={[
+                  styles.header,
+                  { borderBottomColor: isDark ? '#262626' : '#e2e8f0' },
+                ]}
+              >
+                <View style={styles.headerLeft}>
+                  <Feather name="filter" size={16} color={Brand.orange} />
+                  <Text
+                    style={[
+                      styles.headerTitle,
+                      { color: isDark ? '#ffffff' : '#0f172a' },
+                    ]}
+                  >
+                    Filters & Sorting
+                  </Text>
+                </View>
+
+                <TouchableOpacity
+                  style={[
+                    styles.closeBtn,
+                    { backgroundColor: isDark ? '#262626' : '#f1f5f9' },
+                  ]}
+                  onPress={closeWithAnimation}
+                >
                   <Feather
-                    name="chevron-right"
-                    size={16}
-                    color={isDark ? '#64748b' : '#94a3b8'}
+                    name="x"
+                    size={17}
+                    color={isDark ? '#d4d4d4' : '#475569'}
                   />
                 </TouchableOpacity>
               </View>
 
-            {/* Requester Multi-Select */}
-            <View
-              style={styles.section}
-              onLayout={(e) =>
-                registerFieldY('reqFilter', e.nativeEvent.layout.y)
-              }
-            >
-              <Text
-                style={[
-                  styles.label,
-                  { color: isDark ? '#a3a3a3' : '#64748b' },
-                ]}
-              >
-                RAISED BY ({requesterFilter.length} SELECTED)
-              </Text>
-              <TextInput
-                style={[
-                  styles.searchInput,
-                  {
-                    backgroundColor: isDark ? '#1a1a1a' : '#f8fafc',
-                    borderColor: isDark ? '#2e2e2e' : '#cbd5e1',
-                    color: isDark ? '#ffffff' : '#0f172a',
-                  },
-                ]}
-                placeholder="Filter requesters..."
-                placeholderTextColor={isDark ? '#737373' : '#94a3b8'}
-                value={reqSearch}
-                onChangeText={setReqSearch}
-                onFocus={() => handleFieldFocus('reqFilter')}
-              />
               <ScrollView
-                style={[
-                  styles.listBox,
-                  {
-                    backgroundColor: isDark ? '#1a1a1a' : '#f8fafc',
-                    borderColor: isDark ? '#262626' : '#e2e8f0',
-                  },
+                ref={scrollViewRef}
+                onScroll={handleScroll}
+                onScrollEndDrag={handleScrollEndDrag}
+                scrollEventThrottle={16}
+                keyboardShouldPersistTaps="handled"
+                showsVerticalScrollIndicator={false}
+                contentContainerStyle={[
+                  styles.body,
+                  { paddingBottom: Math.max(androidPaddingBottom, bottomInset + 16) },
                 ]}
-                nestedScrollEnabled
               >
-                {filteredRequesters.slice(0, 30).map((u) => {
-                  const selected = requesterFilter.includes(u.id);
-                  return (
-                    <TouchableOpacity
-                      key={u.id}
-                      style={[
-                        styles.userRow,
-                        {
-                          borderBottomColor: isDark ? '#262626' : '#e2e8f0',
-                          backgroundColor: selected
-                            ? isDark
-                              ? 'rgba(232, 92, 35, 0.12)'
-                              : '#fff7ed'
-                            : 'transparent',
-                        },
-                      ]}
-                      onPress={() =>
-                        toggleItem(requesterFilter, setRequesterFilter, u.id)
-                      }
-                    >
-                      <Text
-                        style={[
-                          styles.userName,
-                          { color: isDark ? '#f5f5f5' : '#0f172a' },
-                        ]}
-                        numberOfLines={1}
-                      >
-                        {u.name}
-                      </Text>
-                      <View style={styles.userRight}>
-                        <Text
+                {/* Status Multi-Select */}
+                <View style={styles.section}>
+                  <Text
+                    style={[
+                      styles.label,
+                      { color: isDark ? '#a3a3a3' : '#64748b' },
+                    ]}
+                  >
+                    STATUS (MULTI-SELECT)
+                  </Text>
+                  <View style={styles.wrapGrid}>
+                    {ALL_STATUS_OPTIONS.map((opt) => {
+                      const selected = statusFilter.includes(opt.id);
+                      const count = statusCounts[opt.id] || 0;
+                      return (
+                        <TouchableOpacity
+                          key={opt.id}
                           style={[
-                            styles.countPill,
-                            { color: isDark ? '#a3a3a3' : '#64748b' },
+                            styles.chip,
+                            {
+                              backgroundColor: selected
+                                ? isDark
+                                  ? 'rgba(232, 92, 35, 0.16)'
+                                  : '#fff7ed'
+                                : isDark
+                                  ? '#1a1a1a'
+                                  : '#f8fafc',
+                              borderColor: selected
+                                ? Brand.orange
+                                : isDark
+                                  ? '#2e2e2e'
+                                  : '#cbd5e1',
+                            },
                           ]}
+                          onPress={() =>
+                            toggleItem(statusFilter, setStatusFilter, opt.id)
+                          }
                         >
-                          {u.count}
-                        </Text>
-                        <Feather
-                          name={selected ? 'check-square' : 'square'}
-                          size={15}
-                          color={selected ? Brand.orange : '#94a3b8'}
-                        />
-                      </View>
-                    </TouchableOpacity>
-                  );
-                })}
-              </ScrollView>
-            </View>
+                          <View
+                            style={[
+                              styles.dot,
+                              { backgroundColor: opt.dotColor },
+                            ]}
+                          />
+                          <Text
+                            style={[
+                              styles.chipText,
+                              {
+                                color: selected
+                                  ? Brand.orange
+                                  : isDark
+                                    ? '#e5e5e5'
+                                    : '#334155',
+                              },
+                            ]}
+                          >
+                            {opt.label} ({count})
+                          </Text>
+                        </TouchableOpacity>
+                      );
+                    })}
+                  </View>
+                </View>
 
-            {/* Resolver Multi-Select */}
-            <View
-              style={styles.section}
-              onLayout={(e) =>
-                registerFieldY('resFilter', e.nativeEvent.layout.y)
-              }
-            >
-              <Text
-                style={[
-                  styles.label,
-                  { color: isDark ? '#a3a3a3' : '#64748b' },
-                ]}
-              >
-                ASSIGNED TO ({resolverFilter.length} SELECTED)
-              </Text>
-              <TextInput
-                style={[
-                  styles.searchInput,
-                  {
-                    backgroundColor: isDark ? '#1a1a1a' : '#f8fafc',
-                    borderColor: isDark ? '#2e2e2e' : '#cbd5e1',
-                    color: isDark ? '#ffffff' : '#0f172a',
-                  },
-                ]}
-                placeholder="Filter resolvers..."
-                placeholderTextColor={isDark ? '#737373' : '#94a3b8'}
-                value={resSearch}
-                onChangeText={setResSearch}
-                onFocus={() => handleFieldFocus('resFilter')}
-              />
-              <ScrollView
-                style={[
-                  styles.listBox,
-                  {
-                    backgroundColor: isDark ? '#1a1a1a' : '#f8fafc',
-                    borderColor: isDark ? '#262626' : '#e2e8f0',
-                  },
-                ]}
-                nestedScrollEnabled
-              >
-                {filteredResolvers.slice(0, 30).map((u) => {
-                  const selected = resolverFilter.includes(u.id);
-                  return (
-                    <TouchableOpacity
-                      key={u.id}
-                      style={[
-                        styles.userRow,
-                        {
-                          borderBottomColor: isDark ? '#262626' : '#e2e8f0',
-                          backgroundColor: selected
-                            ? isDark
-                              ? 'rgba(232, 92, 35, 0.12)'
-                              : '#fff7ed'
-                            : 'transparent',
-                        },
-                      ]}
-                      onPress={() =>
-                        toggleItem(resolverFilter, setResolverFilter, u.id)
-                      }
-                    >
-                      <Text
-                        style={[
-                          styles.userName,
-                          { color: isDark ? '#f5f5f5' : '#0f172a' },
-                        ]}
-                        numberOfLines={1}
-                      >
-                        {u.name}
-                      </Text>
-                      <View style={styles.userRight}>
-                        <Text
+                {/* Sort By */}
+                <View style={styles.section}>
+                  <Text
+                    style={[
+                      styles.label,
+                      { color: isDark ? '#a3a3a3' : '#64748b' },
+                    ]}
+                  >
+                    SORT BY
+                  </Text>
+                  <View style={styles.sortRow}>
+                    {(
+                      [
+                        { key: 'createdAt', label: 'Created Date' },
+                        { key: 'ticketNumber', label: 'Ticket #' },
+                        { key: 'status', label: 'Status' },
+                      ] as { key: HelpSortField; label: string }[]
+                    ).map((item) => {
+                      const active = sortField === item.key;
+                      return (
+                        <TouchableOpacity
+                          key={item.key}
                           style={[
-                            styles.countPill,
-                            { color: isDark ? '#a3a3a3' : '#64748b' },
+                            styles.sortChip,
+                            {
+                              backgroundColor: active
+                                ? Brand.orange
+                                : isDark
+                                  ? '#1a1a1a'
+                                  : '#f8fafc',
+                              borderColor: active
+                                ? Brand.orange
+                                : isDark
+                                  ? '#2e2e2e'
+                                  : '#cbd5e1',
+                            },
                           ]}
+                          onPress={() => {
+                            hapticFeedback.selection();
+                            if (active) {
+                              setSortDirection(
+                                sortDirection === 'asc' ? 'desc' : 'asc'
+                              );
+                            } else {
+                              setSortField(item.key);
+                              setSortDirection('desc');
+                            }
+                          }}
                         >
-                          {u.count}
-                        </Text>
-                        <Feather
-                          name={selected ? 'check-square' : 'square'}
-                          size={15}
-                          color={selected ? Brand.orange : '#94a3b8'}
-                        />
-                      </View>
-                    </TouchableOpacity>
-                  );
-                })}
-              </ScrollView>
-            </View>
+                          <Text
+                            style={[
+                              styles.chipText,
+                              {
+                                color: active
+                                  ? '#ffffff'
+                                  : isDark
+                                    ? '#d4d4d4'
+                                    : '#334155',
+                              },
+                            ]}
+                          >
+                            {item.label}
+                          </Text>
+                          {active && (
+                            <Feather
+                              name={
+                                sortDirection === 'asc'
+                                  ? 'arrow-up'
+                                  : 'arrow-down'
+                              }
+                              size={12}
+                              color="#ffffff"
+                            />
+                          )}
+                        </TouchableOpacity>
+                      );
+                    })}
+                  </View>
+                </View>
 
-            {/* Footer Actions */}
-            <View style={styles.footerBtns}>
-              <TouchableOpacity
-                style={[
-                  styles.resetBtn,
-                  { borderColor: isDark ? '#333333' : '#cbd5e1' },
-                ]}
-                onPress={() => {
-                  hapticFeedback.selection();
-                  onResetAll();
-                  closeWithAnimation();
-                }}
-              >
-                <Text
-                  style={[
-                    styles.resetBtnText,
-                    { color: isDark ? '#d4d4d4' : '#475569' },
-                  ]}
+                {/* Date Range */}
+                <View
+                  style={styles.section}
+                  onLayout={(e) =>
+                    registerFieldY('dateRange', e.nativeEvent.layout.y)
+                  }
                 >
-                  Reset All
-                </Text>
-              </TouchableOpacity>
+                  <Text
+                    style={[
+                      styles.label,
+                      { color: isDark ? '#a3a3a3' : '#64748b' },
+                    ]}
+                  >
+                    CREATED DATE RANGE
+                  </Text>
+                  <View style={styles.presetRow}>
+                    <TouchableOpacity
+                      style={[
+                        styles.presetBtn,
+                        {
+                          backgroundColor: isDark ? '#1a1a1a' : '#f8fafc',
+                          borderColor: isDark ? '#2e2e2e' : '#cbd5e1',
+                        },
+                      ]}
+                      onPress={() => applyDatePreset(0)}
+                    >
+                      <Text
+                        style={[
+                          styles.presetText,
+                          { color: isDark ? '#d4d4d4' : '#334155' },
+                        ]}
+                      >
+                        Today
+                      </Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      style={[
+                        styles.presetBtn,
+                        {
+                          backgroundColor: isDark ? '#1a1a1a' : '#f8fafc',
+                          borderColor: isDark ? '#2e2e2e' : '#cbd5e1',
+                        },
+                      ]}
+                      onPress={() => applyDatePreset(7)}
+                    >
+                      <Text
+                        style={[
+                          styles.presetText,
+                          { color: isDark ? '#d4d4d4' : '#334155' },
+                        ]}
+                      >
+                        Last 7 Days
+                      </Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      style={[
+                        styles.presetBtn,
+                        {
+                          backgroundColor: isDark ? '#1a1a1a' : '#f8fafc',
+                          borderColor: isDark ? '#2e2e2e' : '#cbd5e1',
+                        },
+                      ]}
+                      onPress={() => applyDatePreset(30)}
+                    >
+                      <Text
+                        style={[
+                          styles.presetText,
+                          { color: isDark ? '#d4d4d4' : '#334155' },
+                        ]}
+                      >
+                        Last 30 Days
+                      </Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      style={[
+                        styles.presetBtn,
+                        {
+                          backgroundColor: isDark ? '#1a1a1a' : '#f8fafc',
+                          borderColor: isDark ? '#2e2e2e' : '#cbd5e1',
+                        },
+                      ]}
+                      onPress={() => applyDatePreset(null)}
+                    >
+                      <Text style={[styles.presetText, { color: '#f43f5e' }]}>
+                        Clear
+                      </Text>
+                    </TouchableOpacity>
+                  </View>
 
-              <TouchableOpacity
-                style={styles.applyBtn}
-                onPress={closeWithAnimation}
-              >
-                <Text style={styles.applyBtnText}>Apply Filters</Text>
-              </TouchableOpacity>
-            </View>
-          </ScrollView>
+                  <TouchableOpacity
+                    style={[
+                      styles.datePickerBtn,
+                      {
+                        backgroundColor: isDark ? '#141414' : '#f8fafc',
+                        borderColor:
+                          dateFrom || dateTo
+                            ? Brand.orange
+                            : isDark
+                              ? '#262626'
+                              : '#e2e8f0',
+                        marginTop: 8,
+                      },
+                    ]}
+                    onPress={() => {
+                      hapticFeedback.selection();
+                      setCalendarOpen(true);
+                    }}
+                    activeOpacity={0.8}
+                  >
+                    <View style={styles.datePickerLeft}>
+                      <Feather
+                        name="calendar"
+                        size={15}
+                        color={Brand.orange}
+                        style={{ marginRight: 8 }}
+                      />
+                      <Text
+                        style={[
+                          styles.datePickerValueText,
+                          {
+                            color:
+                              dateFrom || dateTo
+                                ? isDark
+                                  ? '#ffffff'
+                                  : '#0f172a'
+                                : isDark
+                                  ? '#64748b'
+                                  : '#94a3b8',
+                          },
+                        ]}
+                      >
+                        {dateFrom && dateTo
+                          ? `${dateFrom}  ➔  ${dateTo}`
+                          : dateFrom
+                            ? `From: ${dateFrom}`
+                            : dateTo
+                              ? `Until: ${dateTo}`
+                              : 'Select Date Range (All Time)'}
+                      </Text>
+                    </View>
+
+                    <Feather
+                      name="chevron-right"
+                      size={16}
+                      color={isDark ? '#64748b' : '#94a3b8'}
+                    />
+                  </TouchableOpacity>
+                </View>
+
+                {/* Raised By -> Opens Full-Screen Sheet */}
+                <View style={styles.section}>
+                  <Text
+                    style={[
+                      styles.label,
+                      { color: isDark ? '#a3a3a3' : '#64748b' },
+                    ]}
+                  >
+                    RAISED BY ({requesterFilter.length} SELECTED)
+                  </Text>
+                  <TouchableOpacity
+                    style={[
+                      styles.sheetTriggerBtn,
+                      {
+                        backgroundColor: isDark ? '#1a1a1a' : '#f8fafc',
+                        borderColor:
+                          requesterFilter.length > 0
+                            ? Brand.orange
+                            : isDark
+                              ? '#2e2e2e'
+                              : '#cbd5e1',
+                      },
+                    ]}
+                    onPress={() => {
+                      hapticFeedback.selection();
+                      setUserSearch('');
+                      setUserPickerMode('requester');
+                    }}
+                    activeOpacity={0.8}
+                  >
+                    <Feather
+                      name="user"
+                      size={15}
+                      color={
+                        requesterFilter.length > 0
+                          ? Brand.orange
+                          : isDark
+                            ? '#737373'
+                            : '#94a3b8'
+                      }
+                    />
+                    <Text
+                      style={[
+                        styles.sheetTriggerText,
+                        {
+                          color:
+                            requesterFilter.length > 0
+                              ? isDark
+                                ? '#ffffff'
+                                : '#0f172a'
+                              : isDark
+                                ? '#737373'
+                                : '#94a3b8',
+                        },
+                      ]}
+                      numberOfLines={1}
+                    >
+                      {formatSelectedSummary(
+                        requesterFilter,
+                        requesterOptions,
+                        'All Requesters'
+                      )}
+                    </Text>
+                    {requesterFilter.length > 0 && (
+                      <TouchableOpacity
+                        onPress={() => setRequesterFilter([])}
+                        hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                      >
+                        <Feather name="x-circle" size={15} color="#f43f5e" />
+                      </TouchableOpacity>
+                    )}
+                    <Feather
+                      name="chevron-right"
+                      size={16}
+                      color={isDark ? '#737373' : '#94a3b8'}
+                    />
+                  </TouchableOpacity>
+                </View>
+
+                {/* Assigned To -> Opens Full-Screen Sheet */}
+                <View style={styles.section}>
+                  <Text
+                    style={[
+                      styles.label,
+                      { color: isDark ? '#a3a3a3' : '#64748b' },
+                    ]}
+                  >
+                    ASSIGNED TO ({resolverFilter.length} SELECTED)
+                  </Text>
+                  <TouchableOpacity
+                    style={[
+                      styles.sheetTriggerBtn,
+                      {
+                        backgroundColor: isDark ? '#1a1a1a' : '#f8fafc',
+                        borderColor:
+                          resolverFilter.length > 0
+                            ? Brand.orange
+                            : isDark
+                              ? '#2e2e2e'
+                              : '#cbd5e1',
+                      },
+                    ]}
+                    onPress={() => {
+                      hapticFeedback.selection();
+                      setUserSearch('');
+                      setUserPickerMode('resolver');
+                    }}
+                    activeOpacity={0.8}
+                  >
+                    <Feather
+                      name="user-check"
+                      size={15}
+                      color={
+                        resolverFilter.length > 0
+                          ? Brand.orange
+                          : isDark
+                            ? '#737373'
+                            : '#94a3b8'
+                      }
+                    />
+                    <Text
+                      style={[
+                        styles.sheetTriggerText,
+                        {
+                          color:
+                            resolverFilter.length > 0
+                              ? isDark
+                                ? '#ffffff'
+                                : '#0f172a'
+                              : isDark
+                                ? '#737373'
+                                : '#94a3b8',
+                        },
+                      ]}
+                      numberOfLines={1}
+                    >
+                      {formatSelectedSummary(
+                        resolverFilter,
+                        resolverOptions,
+                        'All Assignees'
+                      )}
+                    </Text>
+                    {resolverFilter.length > 0 && (
+                      <TouchableOpacity
+                        onPress={() => setResolverFilter([])}
+                        hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                      >
+                        <Feather name="x-circle" size={15} color="#f43f5e" />
+                      </TouchableOpacity>
+                    )}
+                    <Feather
+                      name="chevron-right"
+                      size={16}
+                      color={isDark ? '#737373' : '#94a3b8'}
+                    />
+                  </TouchableOpacity>
+                </View>
+
+                {/* Footer Actions */}
+                <View style={styles.footerBtns}>
+                  <TouchableOpacity
+                    style={[
+                      styles.resetBtn,
+                      { borderColor: isDark ? '#333333' : '#cbd5e1' },
+                    ]}
+                    onPress={() => {
+                      hapticFeedback.selection();
+                      onResetAll();
+                      closeWithAnimation();
+                    }}
+                  >
+                    <Text
+                      style={[
+                        styles.resetBtnText,
+                        { color: isDark ? '#d4d4d4' : '#475569' },
+                      ]}
+                    >
+                      Reset All
+                    </Text>
+                  </TouchableOpacity>
+
+                  <TouchableOpacity
+                    style={styles.applyBtn}
+                    onPress={closeWithAnimation}
+                  >
+                    <Text style={styles.applyBtnText}>Apply Filters</Text>
+                  </TouchableOpacity>
+                </View>
+              </ScrollView>
+            </>
+          )}
         </Animated.View>
       </KeyboardAvoidingView>
 
@@ -758,6 +1047,118 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderBottomWidth: 0,
     overflow: 'hidden',
+  },
+  fullScreenSheet: {
+    height: '100%',
+    maxHeight: '100%',
+    width: '100%',
+    borderTopLeftRadius: 0,
+    borderTopRightRadius: 0,
+    borderWidth: 0,
+  },
+  fullSheetContainer: {
+    flex: 1,
+  },
+  fullSheetHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 18,
+    paddingVertical: 14,
+    borderBottomWidth: 1,
+  },
+  backHeaderBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  fullHeaderActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  clearMiniBtn: {
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 8,
+  },
+  clearMiniBtnText: {
+    fontSize: 11,
+    fontWeight: '800',
+    color: '#f43f5e',
+  },
+  fullSearchWrap: {
+    paddingHorizontal: 16,
+    paddingTop: 12,
+    paddingBottom: 8,
+    gap: 8,
+  },
+  fullSearchBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    borderWidth: 1,
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    height: 44,
+  },
+  fullSearchInput: {
+    flex: 1,
+    fontSize: 13.5,
+    fontWeight: '600',
+    paddingVertical: 0,
+  },
+  fullSubMetaRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 2,
+  },
+  fullSubMetaText: {
+    fontSize: 11,
+    fontWeight: '600',
+  },
+  selectAllLink: {
+    fontSize: 12,
+    fontWeight: '800',
+    color: Brand.orange,
+  },
+  fullUserRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 18,
+    paddingVertical: 13,
+    borderBottomWidth: 1,
+  },
+  fullUserMeta: {
+    flex: 1,
+    paddingRight: 10,
+    gap: 2,
+  },
+  fullUserName: {
+    fontSize: 14,
+    fontWeight: '700',
+  },
+  fullUserSub: {
+    fontSize: 11.5,
+    fontWeight: '500',
+  },
+  emptyUsersText: {
+    textAlign: 'center',
+    paddingVertical: 32,
+    fontSize: 13,
+    fontWeight: '600',
+  },
+  countBadgePill: {
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 999,
+  },
+  fullSheetFooter: {
+    paddingHorizontal: 18,
+    paddingTop: 12,
+    borderTopWidth: 1,
   },
   handleWrap: {
     alignItems: 'center',
@@ -820,9 +1221,9 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
   dot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
+    width: 7,
+    height: 7,
+    borderRadius: 3.5,
   },
   chipText: {
     fontSize: 12,
@@ -842,23 +1243,6 @@ const styles = StyleSheet.create({
     borderRadius: 10,
     borderWidth: 1,
   },
-  datePickerBtn: {
-    height: 44,
-    borderRadius: 12,
-    borderWidth: 1,
-    paddingHorizontal: 12,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  datePickerLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  datePickerValueText: {
-    fontSize: 13,
-    fontWeight: '600',
-  },
   presetRow: {
     flexDirection: 'row',
     gap: 6,
@@ -874,59 +1258,33 @@ const styles = StyleSheet.create({
     fontSize: 11,
     fontWeight: '700',
   },
-  dateInputsRow: {
-    flexDirection: 'row',
-    gap: 8,
-  },
-  dateInput: {
-    flex: 1,
-    borderWidth: 1,
-    borderRadius: 10,
-    paddingHorizontal: 10,
-    paddingVertical: 8,
-    fontSize: 12,
-    fontWeight: '600',
-  },
-  searchInput: {
-    borderWidth: 1,
-    borderRadius: 10,
-    paddingHorizontal: 11,
-    paddingVertical: 8,
-    fontSize: 12,
-    fontWeight: '600',
-  },
-  listBox: {
-    maxHeight: 135,
-    borderRadius: 11,
-    borderWidth: 1,
-  },
-  userRow: {
+  sheetTriggerBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
+    gap: 10,
+    borderWidth: 1,
+    borderRadius: 12,
     paddingHorizontal: 12,
-    paddingVertical: 9,
-    borderBottomWidth: 1,
+    paddingVertical: 12,
   },
-  userName: {
+  sheetTriggerText: {
     flex: 1,
-    fontSize: 12,
-    fontWeight: '600',
-    paddingRight: 8,
+    fontSize: 13,
+    fontWeight: '700',
   },
   userRight: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    gap: 10,
   },
   countPill: {
     fontSize: 11,
-    fontWeight: '700',
+    fontWeight: '800',
   },
   footerBtns: {
     flexDirection: 'row',
     gap: 10,
-    marginTop: 4,
+    marginTop: 6,
   },
   resetBtn: {
     flex: 1,
@@ -953,5 +1311,22 @@ const styles = StyleSheet.create({
     fontWeight: '800',
     color: '#ffffff',
   },
+  datePickerBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    height: 44,
+    borderRadius: 12,
+    borderWidth: 1,
+    paddingHorizontal: 14,
+  },
+  datePickerLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flex: 1,
+  },
+  datePickerValueText: {
+    fontSize: 13,
+    fontWeight: '700',
+  },
 });
-

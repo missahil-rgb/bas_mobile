@@ -21,6 +21,7 @@ import { useTheme } from '../../../hooks/useTheme';
 import { Brand } from '../../../constants/theme';
 import { useBottomSheetDismiss } from '../../../hooks/useBottomSheetDismiss';
 import { useKeyboardOffset } from '../../../hooks/useKeyboardOffset';
+import { Calendar } from '../../common';
 import { hapticFeedback } from '../../../utils/haptics';
 import {
   GstClientOption,
@@ -52,7 +53,6 @@ interface PickerItem {
 
 const INDIAN_STATES = State.getStatesOfCountry('IN');
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
-const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 const toIsoDateInput = (val?: string | null): string => {
   if (!val) return '';
@@ -95,52 +95,42 @@ export const AdminGstFormModal: React.FC<AdminGstFormModalProps> = ({
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [pickerKind, setPickerKind] = useState<PickerKind>(null);
   const [pickerSearch, setPickerSearch] = useState('');
+  const [showCalendar, setShowCalendar] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
 
-  // Form fields matching GstProfileModal.tsx + GstService
+  // Exact form fields matching Portal GstProfileModal.tsx
   const [clientId, setClientId] = useState('');
   const [gstin, setGstin] = useState('');
-  const [legalName, setLegalName] = useState('');
-  const [tradeName, setTradeName] = useState('');
   const [stateName, setStateName] = useState('');
+  const [tradeName, setTradeName] = useState('');
   const [registrationDate, setRegistrationDate] = useState('');
   const [portalUsername, setPortalUsername] = useState('');
   const [portalPassword, setPortalPassword] = useState('');
-  const [contactNumber, setContactNumber] = useState('');
-  const [contactEmail, setContactEmail] = useState('');
-  const [isActive, setIsActive] = useState(true);
 
   useEffect(() => {
     if (!visible) return;
     setErrorMsg(null);
     setPickerKind(null);
     setPickerSearch('');
+    setShowCalendar(false);
     setShowPassword(false);
 
     if (initialData) {
       setClientId(initialData.clientId || '');
       setGstin(initialData.gstin || '');
-      setLegalName(initialData.legalName || '');
-      setTradeName(initialData.tradeName || '');
       setStateName(initialData.state || '');
+      setTradeName(initialData.tradeName || '');
       setRegistrationDate(toIsoDateInput(initialData.registrationDate));
       setPortalUsername(initialData.portalUsername || '');
       setPortalPassword(initialData.portalPassword || '');
-      setContactNumber(initialData.contactNumber || '');
-      setContactEmail(initialData.contactEmail || '');
-      setIsActive(initialData.isActive ?? true);
     } else {
       setClientId('');
       setGstin('');
-      setLegalName('');
-      setTradeName('');
       setStateName('');
+      setTradeName('');
       setRegistrationDate('');
       setPortalUsername('');
       setPortalPassword('');
-      setContactNumber('');
-      setContactEmail('');
-      setIsActive(true);
     }
   }, [visible, initialData]);
 
@@ -187,16 +177,6 @@ export const AdminGstFormModal: React.FC<AdminGstFormModalProps> = ({
     hapticFeedback.selection();
     if (pickerKind === 'client') {
       setClientId(item.value);
-      const found = clients.find((c) => c.id === item.value);
-      if (found) {
-        if (!stateName.trim() && found.state) setStateName(found.state);
-        if (!contactNumber.trim() && found.phoneNumber) {
-          setContactNumber(found.phoneNumber);
-        }
-        if (!contactEmail.trim() && found.emailId) {
-          setContactEmail(found.emailId);
-        }
-      }
     } else if (pickerKind === 'state') {
       setStateName(item.label);
     }
@@ -220,32 +200,24 @@ export const AdminGstFormModal: React.FC<AdminGstFormModalProps> = ({
 
     if (!isValidGstin(normalizedGstin)) {
       setErrorMsg(
-        'Invalid GSTIN format (e.g. 24AABCU9603R1ZM). Check digits and letters.'
+        'Invalid GSTIN format (e.g. 07XXXXX1234X1Z1). Check digits and letters.'
       );
       return;
     }
 
     if (registrationDate.trim() && !DATE_RE.test(registrationDate.trim())) {
-      setErrorMsg('Registration Date must be formatted as YYYY-MM-DD.');
-      return;
-    }
-
-    if (contactEmail.trim() && !EMAIL_RE.test(contactEmail.trim())) {
-      setErrorMsg('Please enter a valid contact email.');
+      setErrorMsg('Reg. Date must be formatted as YYYY-MM-DD.');
       return;
     }
 
     const payload: GstUpsertPayload = {
       gstin: normalizedGstin,
-      legalName: legalName.trim() || undefined,
-      tradeName: tradeName.trim() || undefined,
       state: stateName.trim() || undefined,
+      tradeName: tradeName.trim() || undefined,
       registrationDate: registrationDate.trim() || undefined,
       portalUsername: portalUsername.trim() || undefined,
       portalPassword: portalPassword.trim() || undefined,
-      contactNumber: contactNumber.trim() || undefined,
-      contactEmail: contactEmail.trim() || undefined,
-      isActive,
+      ...(isEditing ? {} : { isActive: true }),
     };
 
     setSubmitting(true);
@@ -312,7 +284,14 @@ export const AdminGstFormModal: React.FC<AdminGstFormModalProps> = ({
           {
             backgroundColor: isDark ? '#141414' : '#f8fafc',
             borderColor: isDark ? '#262626' : '#e2e8f0',
-            color: isDark ? '#ffffff' : '#0f172a',
+            color:
+              options?.editable === false
+                ? isDark
+                  ? '#a3a3a3'
+                  : '#64748b'
+                : isDark
+                  ? '#ffffff'
+                  : '#0f172a',
           },
         ]}
       />
@@ -325,7 +304,9 @@ export const AdminGstFormModal: React.FC<AdminGstFormModalProps> = ({
       transparent
       animationType="fade"
       onRequestClose={() => {
-        if (pickerKind) {
+        if (showCalendar) {
+          setShowCalendar(false);
+        } else if (pickerKind) {
           setPickerKind(null);
         } else {
           closeWithAnimation();
@@ -438,7 +419,7 @@ export const AdminGstFormModal: React.FC<AdminGstFormModalProps> = ({
                 { paddingBottom: 240 + androidPaddingBottom },
               ]}
             >
-              {/* Searchable Client Picker matching GstProfileModal.tsx */}
+              {/* Searchable Client Picker matching Portal GstProfileModal.tsx */}
               <View style={styles.fieldGroup}>
                 <Text
                   style={[
@@ -513,12 +494,12 @@ export const AdminGstFormModal: React.FC<AdminGstFormModalProps> = ({
 
               {renderInput(
                 'gstin',
-                'GSTIN (15 chars)',
+                'GSTIN',
                 gstin,
                 (v) => setGstin(v.toUpperCase()),
                 {
                   required: true,
-                  placeholder: 'e.g. 24AABCU9603R1ZM',
+                  placeholder: 'e.g. 07XXXXX1234X1Z1',
                   autoCapitalize: 'characters',
                   maxLength: 15,
                   editable: !isEditing,
@@ -527,7 +508,12 @@ export const AdminGstFormModal: React.FC<AdminGstFormModalProps> = ({
 
               <View style={styles.rowTwo}>
                 <View style={styles.halfCol}>
-                  <View style={styles.fieldGroup}>
+                  <View
+                    style={styles.fieldGroup}
+                    onLayout={(e) =>
+                      registerFieldY('state', e.nativeEvent.layout.y)
+                    }
+                  >
                     <Text
                       style={[
                         styles.label,
@@ -536,12 +522,55 @@ export const AdminGstFormModal: React.FC<AdminGstFormModalProps> = ({
                     >
                       State
                     </Text>
-                    <TouchableOpacity
-                      onPress={() => {
-                        hapticFeedback.selection();
-                        setPickerSearch('');
-                        setPickerKind('state');
-                      }}
+                    <View
+                      style={[
+                        styles.passwordWrap,
+                        {
+                          backgroundColor: isDark ? '#141414' : '#f8fafc',
+                          borderColor: isDark ? '#262626' : '#e2e8f0',
+                        },
+                      ]}
+                    >
+                      <TextInput
+                        value={stateName}
+                        onChangeText={setStateName}
+                        onFocus={() => handleFieldFocus('state')}
+                        placeholder="State Name"
+                        placeholderTextColor={isDark ? '#525252' : '#94a3b8'}
+                        style={[
+                          styles.passwordInput,
+                          { color: isDark ? '#ffffff' : '#0f172a' },
+                        ]}
+                      />
+                      <TouchableOpacity
+                        style={styles.eyeBtn}
+                        onPress={() => {
+                          hapticFeedback.selection();
+                          setPickerSearch('');
+                          setPickerKind('state');
+                        }}
+                      >
+                        <Feather
+                          name="chevron-down"
+                          size={15}
+                          color={isDark ? '#a3a3a3' : '#64748b'}
+                        />
+                      </TouchableOpacity>
+                    </View>
+                  </View>
+                </View>
+
+                <View style={styles.halfCol}>
+                  <View style={styles.fieldGroup}>
+                    <Text
+                      style={[
+                        styles.label,
+                        { color: isDark ? '#d4d4d4' : '#334155' },
+                      ]}
+                    >
+                      Reg. Date
+                    </Text>
+                    <View
                       style={[
                         styles.selectBtn,
                         {
@@ -550,63 +579,64 @@ export const AdminGstFormModal: React.FC<AdminGstFormModalProps> = ({
                         },
                       ]}
                     >
-                      <Text
-                        style={[
-                          styles.selectBtnText,
-                          {
-                            color: stateName
-                              ? isDark
-                                ? '#ffffff'
-                                : '#0f172a'
-                              : isDark
-                                ? '#525252'
-                                : '#94a3b8',
-                          },
-                        ]}
-                        numberOfLines={1}
+                      <TouchableOpacity
+                        style={styles.dateTapArea}
+                        activeOpacity={0.75}
+                        onPress={() => {
+                          hapticFeedback.selection();
+                          setShowCalendar(true);
+                        }}
                       >
-                        {stateName || 'Select State'}
-                      </Text>
-                      <Feather
-                        name="chevron-down"
-                        size={15}
-                        color={isDark ? '#737373' : '#64748b'}
-                      />
-                    </TouchableOpacity>
+                        <Feather
+                          name="calendar"
+                          size={14}
+                          color={isDark ? '#737373' : '#64748b'}
+                        />
+                        <Text
+                          style={[
+                            styles.selectBtnText,
+                            {
+                              color: registrationDate
+                                ? isDark
+                                  ? '#ffffff'
+                                  : '#0f172a'
+                                : isDark
+                                  ? '#525252'
+                                  : '#94a3b8',
+                            },
+                          ]}
+                          numberOfLines={1}
+                        >
+                          {registrationDate || 'YYYY-MM-DD'}
+                        </Text>
+                      </TouchableOpacity>
+                      {registrationDate ? (
+                        <TouchableOpacity
+                          onPress={() => {
+                            hapticFeedback.selection();
+                            setRegistrationDate('');
+                          }}
+                          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                        >
+                          <Feather
+                            name="x"
+                            size={14}
+                            color={isDark ? '#737373' : '#64748b'}
+                          />
+                        </TouchableOpacity>
+                      ) : null}
+                    </View>
                   </View>
                 </View>
-
-                <View style={styles.halfCol}>
-                  {renderInput(
-                    'registrationDate',
-                    'Reg. Date (YYYY-MM-DD)',
-                    registrationDate,
-                    setRegistrationDate,
-                    { placeholder: '2024-04-01' }
-                  )}
-                </View>
               </View>
 
-              <View style={styles.rowTwo}>
-                <View style={styles.halfCol}>
-                  {renderInput(
-                    'tradeName',
-                    'Trade Name',
-                    tradeName,
-                    setTradeName,
-                    { placeholder: 'Commercial trade name' }
-                  )}
-                </View>
-                <View style={styles.halfCol}>
-                  {renderInput(
-                    'legalName',
-                    'Legal Name',
-                    legalName,
-                    setLegalName,
-                    { placeholder: 'Legal entity name' }
-                  )}
-                </View>
-              </View>
+              {renderInput(
+                'tradeName',
+                'Trade Name',
+                tradeName,
+                setTradeName,
+                { placeholder: 'Commercial trade name' }
+              )}
 
               <Text
                 style={[
@@ -624,7 +654,7 @@ export const AdminGstFormModal: React.FC<AdminGstFormModalProps> = ({
                     'Portal Username',
                     portalUsername,
                     setPortalUsername,
-                    { placeholder: 'GST portal ID', autoCapitalize: 'none' }
+                    { placeholder: 'Portal Username', autoCapitalize: 'none' }
                   )}
                 </View>
 
@@ -677,99 +707,6 @@ export const AdminGstFormModal: React.FC<AdminGstFormModalProps> = ({
                       </TouchableOpacity>
                     </View>
                   </View>
-                </View>
-              </View>
-
-              <Text
-                style={[
-                  styles.sectionHeading,
-                  { color: isDark ? '#a3a3a3' : '#64748b' },
-                ]}
-              >
-                CONTACT & STATUS
-              </Text>
-
-              <View style={styles.rowTwo}>
-                <View style={styles.halfCol}>
-                  {renderInput(
-                    'contactNumber',
-                    'Contact Phone',
-                    contactNumber,
-                    setContactNumber,
-                    { placeholder: '+91...', keyboardType: 'phone-pad' }
-                  )}
-                </View>
-                <View style={styles.halfCol}>
-                  {renderInput(
-                    'contactEmail',
-                    'Contact Email',
-                    contactEmail,
-                    setContactEmail,
-                    {
-                      placeholder: 'tax@company.com',
-                      keyboardType: 'email-address',
-                      autoCapitalize: 'none',
-                    }
-                  )}
-                </View>
-              </View>
-
-              {/* Status Toggle Pills */}
-              <View style={styles.fieldGroup}>
-                <Text
-                  style={[
-                    styles.label,
-                    { color: isDark ? '#d4d4d4' : '#334155' },
-                  ]}
-                >
-                  Profile Status
-                </Text>
-                <View style={styles.statusRow}>
-                  {[
-                    { val: true, label: 'Active', color: '#10b981' },
-                    { val: false, label: 'Inactive', color: '#ef4444' },
-                  ].map((opt) => {
-                    const selected = isActive === opt.val;
-                    return (
-                      <TouchableOpacity
-                        key={opt.label}
-                        style={[
-                          styles.statusBtn,
-                          {
-                            backgroundColor: selected
-                              ? opt.color
-                              : isDark
-                                ? '#141414'
-                                : '#f8fafc',
-                            borderColor: selected
-                              ? opt.color
-                              : isDark
-                                ? '#262626'
-                                : '#e2e8f0',
-                          },
-                        ]}
-                        onPress={() => {
-                          hapticFeedback.selection();
-                          setIsActive(opt.val);
-                        }}
-                      >
-                        <Text
-                          style={[
-                            styles.statusBtnText,
-                            {
-                              color: selected
-                                ? '#ffffff'
-                                : isDark
-                                  ? '#a3a3a3'
-                                  : '#64748b',
-                            },
-                          ]}
-                        >
-                          {opt.label}
-                        </Text>
-                      </TouchableOpacity>
-                    );
-                  })}
                 </View>
               </View>
             </ScrollView>
@@ -955,11 +892,38 @@ export const AdminGstFormModal: React.FC<AdminGstFormModalProps> = ({
                           { color: isDark ? '#737373' : '#64748b' },
                         ]}
                       >
-                        No matches found.
+                        No matching clients found.
                       </Text>
                     </View>
                   }
                 />
+              </View>
+            ) : null}
+
+            {/* In-modal Calendar Overlay for Reg. Date */}
+            {showCalendar ? (
+              <View style={styles.calOverlay}>
+                <TouchableOpacity
+                  style={styles.calBackdrop}
+                  activeOpacity={1}
+                  onPress={() => setShowCalendar(false)}
+                />
+                <View
+                  style={[
+                    styles.calCard,
+                    { backgroundColor: isDark ? '#141414' : '#ffffff' },
+                  ]}
+                >
+                  <Calendar
+                    title="Select Reg. Date"
+                    selectedDate={registrationDate}
+                    onSelectDate={(dateStr) => {
+                      setRegistrationDate(dateStr);
+                      setShowCalendar(false);
+                    }}
+                    onClose={() => setShowCalendar(false)}
+                  />
+                </View>
               </View>
             ) : null}
           </KeyboardAvoidingView>
@@ -986,7 +950,7 @@ const styles = StyleSheet.create({
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
     maxHeight: '92%',
-    height: '88%',
+    height: '86%',
     overflow: 'hidden',
   },
   flexSheet: {
@@ -1111,26 +1075,17 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     gap: 8,
   },
+  dateTapArea: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    height: '100%',
+  },
   selectBtnText: {
     flex: 1,
     fontSize: 13.5,
     fontWeight: '600',
-  },
-  statusRow: {
-    flexDirection: 'row',
-    gap: 8,
-  },
-  statusBtn: {
-    flex: 1,
-    height: 42,
-    borderRadius: 10,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  statusBtnText: {
-    fontSize: 13,
-    fontWeight: '700',
   },
   footer: {
     flexDirection: 'row',
@@ -1244,5 +1199,30 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: '500',
   },
+  calOverlay: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    zIndex: 60,
+    justifyContent: 'center',
+    paddingHorizontal: 16,
+  },
+  calBackdrop: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: 'rgba(0,0,0,0.52)',
+  },
+  calCard: {
+    borderRadius: 18,
+    padding: 12,
+    overflow: 'hidden',
+  },
 });
+
+
 

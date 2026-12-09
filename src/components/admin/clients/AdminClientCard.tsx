@@ -6,7 +6,6 @@ import {
   Text,
   StyleSheet,
   TouchableOpacity,
-  Linking,
 } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { useTheme } from '../../../hooks/useTheme';
@@ -43,12 +42,6 @@ export const AdminClientCard: React.FC<AdminClientCardProps> = ({
   const isActive = (client.clientStatus || '').toUpperCase() === 'ACTIVE';
   const gstCount = client.gstProfiles?.length || 0;
   const locationStr = [client.city, client.state].filter(Boolean).join(', ');
-
-  const handleCall = () => {
-    if (client.phoneNumber) {
-      Linking.openURL(`tel:${client.phoneNumber}`).catch(() => {});
-    }
-  };
 
   return (
     <TouchableOpacity
@@ -189,44 +182,22 @@ export const AdminClientCard: React.FC<AdminClientCardProps> = ({
           ) : null}
         </View>
 
-        {(locationStr || client.phoneNumber) ? (
-          <View style={styles.locationPhoneRow}>
-            {locationStr ? (
-              <View style={styles.locationRow}>
-                <Feather
-                  name="map-pin"
-                  size={10}
-                  color={isDark ? '#737373' : '#94a3b8'}
-                />
-                <Text
-                  style={[
-                    styles.locationText,
-                    { color: isDark ? '#a3a3a3' : '#64748b' },
-                  ]}
-                  numberOfLines={1}
-                >
-                  {locationStr}
-                </Text>
-              </View>
-            ) : <View />}
-
-            {client.phoneNumber ? (
-              <TouchableOpacity
-                style={styles.contactPill}
-                onPress={handleCall}
-                activeOpacity={0.7}
-              >
-                <Feather name="phone" size={11} color={Brand.orange} />
-                <Text
-                  style={[
-                    styles.contactText,
-                    { color: isDark ? '#e5e5e5' : '#334155' },
-                  ]}
-                >
-                  {client.phoneNumber}
-                </Text>
-              </TouchableOpacity>
-            ) : null}
+        {locationStr ? (
+          <View style={styles.locationRow}>
+            <Feather
+              name="map-pin"
+              size={10}
+              color={isDark ? '#737373' : '#94a3b8'}
+            />
+            <Text
+              style={[
+                styles.locationText,
+                { color: isDark ? '#a3a3a3' : '#64748b' },
+              ]}
+              numberOfLines={1}
+            >
+              {locationStr}
+            </Text>
           </View>
         ) : null}
       </View>
@@ -410,30 +381,15 @@ const styles = StyleSheet.create({
     fontSize: 11,
     fontWeight: '600',
   },
-  locationPhoneRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 8,
-  },
   locationRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    flex: 1,
   },
   locationText: {
     fontSize: 11,
     fontWeight: '600',
-  },
-  contactPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-  },
-  contactText: {
-    fontSize: 11.5,
-    fontWeight: '600',
+    flex: 1,
   },
   gstPill: {
     flexDirection: 'row',

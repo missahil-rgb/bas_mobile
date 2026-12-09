@@ -56,6 +56,7 @@ import {
   AdminMemoFiltersModal,
   AdminWorkTypeModal,
   AdminMemoTransferModal,
+  downloadMemoReceiptPdf,
 } from '../../components/admin/memo';
 
 const PAGE_SIZE = 20;
@@ -82,7 +83,7 @@ const csvEscape = (val: unknown): string => {
 export default function AdminMemosScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
-  const { apiUrl, token, user, hasCapability } = useAuth();
+  const { apiUrl, token, user, hasCapability, workspaceConfig } = useAuth();
   const { theme, isDark } = useTheme();
 
   const hasCap = useCallback(
@@ -131,6 +132,7 @@ export default function AdminMemosScreen() {
     useState<AdminMemoStatusFilter>('ALL');
   const [priorityFilters, setPriorityFilters] = useState<string[]>([]);
   const [workTypeFilters, setWorkTypeFilters] = useState<string[]>([]);
+  const [workflowFilters, setWorkflowFilters] = useState<string[]>([]);
   const [departmentFilter, setDepartmentFilter] = useState('');
   const [primaryInChargeFilter, setPrimaryInChargeFilter] = useState('');
   const [startDate, setStartDate] = useState('');
@@ -150,6 +152,7 @@ export default function AdminMemosScreen() {
   const [showFiltersModal, setShowFiltersModal] = useState(false);
   const [showWorkTypeModal, setShowWorkTypeModal] = useState(false);
   const [showTransferModal, setShowTransferModal] = useState(false);
+  const [downloadingMemoId, setDownloadingMemoId] = useState<string | null>(null);
 
   const fetchSeqRef = useRef(0);
 
@@ -211,6 +214,8 @@ export default function AdminMemosScreen() {
               : undefined,
           priority: priorityFilters.length > 0 ? priorityFilters : undefined,
           workType: workTypeFilters.length > 0 ? workTypeFilters : undefined,
+          fmsTemplateIds:
+            workflowFilters.length > 0 ? workflowFilters : undefined,
           departmentId: departmentFilter || undefined,
           primaryInChargeId: primaryInChargeFilter || undefined,
           startDate: startDate.trim() || undefined,
@@ -256,6 +261,7 @@ export default function AdminMemosScreen() {
       statusFilter,
       priorityFilters,
       workTypeFilters,
+      workflowFilters,
       departmentFilter,
       primaryInChargeFilter,
       startDate,
@@ -348,12 +354,19 @@ export default function AdminMemosScreen() {
     );
   };
 
+  const toggleWorkflowFilter = (wfId: string) => {
+    setWorkflowFilters((prev) =>
+      prev.includes(wfId) ? prev.filter((x) => x !== wfId) : [...prev, wfId]
+    );
+  };
+
   const handleResetFilters = () => {
     setSearchTerm('');
     setActiveTab('ALL');
     setStatusFilter('ALL');
     setPriorityFilters([]);
     setWorkTypeFilters([]);
+    setWorkflowFilters([]);
     setDepartmentFilter('');
     setPrimaryInChargeFilter('');
     setStartDate('');
@@ -361,7 +374,8 @@ export default function AdminMemosScreen() {
   };
 
   const activeAdvancedCount = useMemo(() => {
-    let cnt = priorityFilters.length + workTypeFilters.length;
+    let cnt =
+      priorityFilters.length + workTypeFilters.length + workflowFilters.length;
     if (departmentFilter) cnt += 1;
     if (primaryInChargeFilter) cnt += 1;
     if (startDate.trim() || endDate.trim()) cnt += 1;
@@ -369,6 +383,7 @@ export default function AdminMemosScreen() {
   }, [
     priorityFilters,
     workTypeFilters,
+    workflowFilters,
     departmentFilter,
     primaryInChargeFilter,
     startDate,
@@ -398,6 +413,8 @@ export default function AdminMemosScreen() {
             : undefined,
         priority: priorityFilters.length > 0 ? priorityFilters : undefined,
         workType: workTypeFilters.length > 0 ? workTypeFilters : undefined,
+        fmsTemplateIds:
+          workflowFilters.length > 0 ? workflowFilters : undefined,
         departmentId: departmentFilter || undefined,
         primaryInChargeId: primaryInChargeFilter || undefined,
         startDate: startDate.trim() || undefined,
@@ -611,6 +628,20 @@ export default function AdminMemosScreen() {
     return <View style={{ height: 90 }} />;
   };
 
+  const handleDownloadReceipt = useCallback(
+    async (memo: AdminMemoRecord) => {
+      if ((memo.status || '').toUpperCase() !== 'COMPLETED') return;
+      if (downloadingMemoId) return;
+      setDownloadingMemoId(memo.id);
+      try {
+        await downloadMemoReceiptPdf(memo, { workspaceConfig });
+      } finally {
+        setDownloadingMemoId(null);
+      }
+    },
+    [downloadingMemoId, workspaceConfig]
+  );
+
   return (
     <SafeAreaView
       style={[
@@ -686,6 +717,8 @@ export default function AdminMemosScreen() {
                     }
                   : undefined
               }
+              onDownloadReceipt={() => handleDownloadReceipt(item)}
+              downloadingReceipt={downloadingMemoId === item.id}
             />
           )}
           ListHeaderComponent={
@@ -788,6 +821,10 @@ export default function AdminMemosScreen() {
           setTransferMemo(m);
           setShowTransferModal(true);
         }}
+        onDownloadReceipt={handleDownloadReceipt}
+        downloadingReceipt={
+          Boolean(selectedMemo && downloadingMemoId === selectedMemo.id)
+        }
         onMutated={() => {
           fetchMemos({ pageNum: 1, append: false, silent: true });
         }}
@@ -801,6 +838,8 @@ export default function AdminMemosScreen() {
         onTogglePriority={togglePriorityFilter}
         selectedWorkTypes={workTypeFilters}
         onToggleWorkType={toggleWorkTypeFilter}
+        selectedWorkflows={workflowFilters}
+        onToggleWorkflow={toggleWorkflowFilter}
         departmentFilter={departmentFilter}
         setDepartmentFilter={setDepartmentFilter}
         primaryInChargeFilter={primaryInChargeFilter}
@@ -810,6 +849,7 @@ export default function AdminMemosScreen() {
         endDate={endDate}
         setEndDate={setEndDate}
         workTypes={workTypes}
+        workflows={workflows}
         departments={departments}
         employees={employees}
         onResetAll={handleResetFilters}

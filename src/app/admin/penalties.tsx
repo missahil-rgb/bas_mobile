@@ -251,13 +251,13 @@ export default function AdminPenaltiesScreen() {
   // Android hardware back handler: return to settings page
   useFocusEffect(
     useCallback(() => {
-    const onBackPress = () => {
-      handleBack();
-      return true;
-    };
-    const sub = BackHandler.addEventListener('hardwareBackPress', onBackPress);
-    return () => sub.remove();
-  }, [handleBack])
+      const onBackPress = () => {
+        handleBack();
+        return true;
+      };
+      const sub = BackHandler.addEventListener('hardwareBackPress', onBackPress);
+      return () => sub.remove();
+    }, [handleBack])
   );
 
   // Handle Mark as Paid / Waive trigger
@@ -432,7 +432,7 @@ export default function AdminPenaltiesScreen() {
               { color: isDark ? '#ffffff' : '#0f172a' },
             ]}
           >
-            Disciplinary Penalties
+            Penalties
           </Text>
         </View>
 
@@ -545,11 +545,11 @@ export default function AdminPenaltiesScreen() {
         data={
           confirmModal.penalty
             ? {
-                name: confirmModal.penalty.employee
-                  ? `${confirmModal.penalty.employee.firstName} ${confirmModal.penalty.employee.lastName}`.trim()
-                  : 'Employee',
-                amount: String(confirmModal.penalty.amount || 0),
-              }
+              name: confirmModal.penalty.employee
+                ? `${confirmModal.penalty.employee.firstName} ${confirmModal.penalty.employee.lastName}`.trim()
+                : 'Employee',
+              amount: String(confirmModal.penalty.amount || 0),
+            }
             : null
         }
         onClose={() => setConfirmModal({ visible: false, type: null, penalty: null })}

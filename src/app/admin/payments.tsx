@@ -12,7 +12,6 @@ import {
   Platform,
   BackHandler,
   Alert,
-  Share,
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter, useFocusEffect } from 'expo-router';
@@ -32,7 +31,6 @@ import {
   PaymentLog,
   adminPaymentService,
   getClientDisplayName,
-  getReceiverDisplayName,
   AdminPaymentHeaderCard,
   AdminPaymentFilterBar,
   AdminPaymentCard,
@@ -40,17 +38,17 @@ import {
   AdminPaymentCancelModal,
   AdminBankAccountsModal,
   AdminPaymentFiltersModal,
+  AdminPaymentExportModal,
 } from '../../components/admin/payment';
 import { PaymentReceiptModal } from '../../components/staff/payment/PaymentReceiptModal';
 import { RecordPaymentModal } from '../../components/staff/payment/RecordPaymentModal';
-import { downloadPaymentReceipt } from '../../components/staff/payment/paymentReceiptPdfHelper';
 
 const PAGE_SIZE = 20;
 
 export default function AdminPaymentsScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
-  const { apiUrl, token, user, hasCapability } = useAuth();
+  const { apiUrl, token, user, hasCapability, workspaceConfig } = useAuth();
   const { theme, isDark } = useTheme();
 
   const hasCap = useCallback(
@@ -123,6 +121,7 @@ export default function AdminPaymentsScreen() {
   const [showCancelModal, setShowCancelModal] = useState(false);
   const [showBankModal, setShowBankModal] = useState(false);
   const [showFiltersModal, setShowFiltersModal] = useState(false);
+  const [showExportModal, setShowExportModal] = useState(false);
 
   const [isChipsScrolling, setIsChipsScrolling] = useState(false);
 
@@ -418,6 +417,10 @@ export default function AdminPaymentsScreen() {
           setShowBankModal(false);
           return true;
         }
+        if (showExportModal) {
+          setShowExportModal(false);
+          return true;
+        }
         if (showFiltersModal) {
           setShowFiltersModal(false);
           return true;
@@ -434,57 +437,9 @@ export default function AdminPaymentsScreen() {
       showCancelModal,
       showBankModal,
       showFiltersModal,
+      showExportModal,
     ])
   );
-
-  const handleExportCsv = async () => {
-    if (!processedPayments.length) {
-      Alert.alert('No Records', 'There are no matching payments to export.');
-      return;
-    }
-
-    const headers = [
-      'Receipt No',
-      'Date',
-      'Client',
-      'Amount',
-      'Mode',
-      'Receiving Account',
-      'Purpose',
-      'Status',
-      'Received By',
-    ];
-    const rows = processedPayments.map((p) => [
-      `"${p.receiptNo || ''}"`,
-      `"${new Date(p.createdAt).toLocaleDateString('en-IN')}"`,
-      `"${getClientDisplayName(p.client).replace(/"/g, '""')}"`,
-      p.amount,
-      `"${p.modeOfPayment || ''}"`,
-      `"${(p.receivingAccount || '').replace(/"/g, '""')}"`,
-      `"${(p.purpose || '').replace(/"/g, '""')}"`,
-      `"${p.status || ''}"`,
-      `"${getReceiverDisplayName(p.receivedBy).replace(/"/g, '""')}"`,
-    ]);
-
-    const csv = [headers.join(','), ...rows.map((r) => r.join(','))].join('\n');
-
-    try {
-      await Share.share({
-        title: `Client Payments (${processedPayments.length})`,
-        message: csv,
-      });
-    } catch (err: any) {
-      Alert.alert('Export Error', err?.message || 'Failed to export payments.');
-    }
-  };
-
-  const handleDownloadPdf = async (p: PaymentLog) => {
-    try {
-      await downloadPaymentReceipt(p);
-    } catch (err: any) {
-      Alert.alert('PDF Error', err?.message || 'Unable to generate receipt PDF.');
-    }
-  };
 
   const handlePaymentMutated = (updated: PaymentLog) => {
     setAllPayments((prev) =>
@@ -683,19 +638,13 @@ export default function AdminPaymentsScreen() {
             <AdminPaymentCard
               payment={item}
               canEdit={canEdit}
-              canCancel={canCancel}
               onPress={() => {
                 setSelectedPayment(item);
                 setShowReceiptModal(true);
               }}
-              onDownloadPdf={() => handleDownloadPdf(item)}
               onEdit={() => {
                 setSelectedPayment(item);
                 setShowEditModal(true);
-              }}
-              onCancel={() => {
-                setSelectedPayment(item);
-                setShowCancelModal(true);
               }}
             />
           )}
@@ -705,7 +654,7 @@ export default function AdminPaymentsScreen() {
                 stats={stats}
                 canManageBanks={canListBanks}
                 onOpenBankAccounts={() => setShowBankModal(true)}
-                onExportCsv={handleExportCsv}
+                onExportCsv={() => setShowExportModal(true)}
               />
 
               <AdminPaymentFilterBar
@@ -716,6 +665,8 @@ export default function AdminPaymentsScreen() {
                 tabCounts={tabCounts}
                 activeAdvancedCount={activeAdvancedCount}
                 onOpenAdvancedFilters={() => setShowFiltersModal(true)}
+                isFiltered={isFiltered}
+                onResetFilters={handleResetFilters}
                 sortLabel={currentSortLabel}
                 sortDir={sortDir}
                 onCycleSort={handleCycleSort}
@@ -825,6 +776,17 @@ export default function AdminPaymentsScreen() {
         endDate={endDate}
         setEndDate={setEndDate}
         onResetAll={handleResetFilters}
+      />
+
+      {/* Export CSV Modal */}
+      <AdminPaymentExportModal
+        visible={showExportModal}
+        onClose={() => setShowExportModal(false)}
+        allPayments={enrichedPayments}
+        filteredPayments={processedPayments}
+        activeTab={activeTab}
+        initialStartDate={startDate}
+        initialEndDate={endDate}
       />
     </SafeAreaView>
   );

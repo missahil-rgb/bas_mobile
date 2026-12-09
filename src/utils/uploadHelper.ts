@@ -56,7 +56,11 @@ export function uploadMultipart<T = any>(options: UploadMultipartOptions): Promi
         if (Platform.OS === 'web') {
           try {
             const resBlob = await fetch(f.uri);
-            const blob = await resBlob.blob();
+            const rawBlob = await resBlob.blob();
+            const blob =
+              f.type && f.type !== rawBlob.type
+                ? new Blob([rawBlob], { type: f.type })
+                : rawBlob;
             formData.append(fileFieldName, blob, f.name);
           } catch {
             formData.append(fileFieldName, {

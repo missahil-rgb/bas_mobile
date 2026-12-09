@@ -12,9 +12,9 @@ import {
   Platform,
   BackHandler,
   Alert,
-  Share,
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useRouter, useFocusEffect } from 'expo-router';
 import { Feather } from '@expo/vector-icons';
 import { useAuth } from '../../context/AuthContext';
@@ -31,7 +31,6 @@ import {
   GstStatusFilter,
   adminGstService,
   calculateGstStats,
-  formatGstDate,
   getGstClientName,
   AdminGstHeaderCard,
   AdminGstFilterBar,
@@ -49,20 +48,12 @@ const SORT_CYCLE: {
   dir: 'asc' | 'desc';
   label: string;
 }[] = [
-  { key: 'createdAt', dir: 'desc', label: 'Newest' },
-  { key: 'createdAt', dir: 'asc', label: 'Oldest' },
-  { key: 'clientName', dir: 'asc', label: 'Client' },
-  { key: 'gstin', dir: 'asc', label: 'GSTIN' },
-  { key: 'state', dir: 'asc', label: 'State' },
-];
-
-const csvEscape = (val: unknown): string => {
-  const s = String(val ?? '');
-  if (s.includes(',') || s.includes('"') || s.includes('\n')) {
-    return `"${s.replace(/"/g, '""')}"`;
-  }
-  return s;
-};
+    { key: 'createdAt', dir: 'desc', label: 'Newest' },
+    { key: 'createdAt', dir: 'asc', label: 'Oldest' },
+    { key: 'clientName', dir: 'asc', label: 'Client' },
+    { key: 'gstin', dir: 'asc', label: 'GSTIN' },
+    { key: 'state', dir: 'asc', label: 'State' },
+  ];
 
 export default function AdminGstScreen() {
   const insets = useSafeAreaInsets();
@@ -74,8 +65,23 @@ export default function AdminGstScreen() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [profiles, setProfiles] = useState<GstProfileRecord[]>([]);
+  const [deletedProfiles, setDeletedProfiles] = useState<GstProfileRecord[]>([]);
   const [clients, setClients] = useState<GstClientOption[]>([]);
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
+
+  const deletedStorageKey = `@bas_admin_gst_deleted_${(apiUrl || 'default').replace(/[^a-zA-Z0-9]/g, '_')}`;
+
+  useEffect(() => {
+    AsyncStorage.getItem(deletedStorageKey)
+      .then((raw) => {
+        if (!raw) return;
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) {
+          setDeletedProfiles(parsed);
+        }
+      })
+      .catch(() => { });
+  }, [deletedStorageKey]);
 
   // Filters & sorting
   const [searchTerm, setSearchTerm] = useState('');
@@ -190,50 +196,69 @@ export default function AdminGstScreen() {
 
   useFocusEffect(
     useCallback(() => {
-    if (Platform.OS === 'web') return;
-    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
-      if (showApiLogsModal) {
-        setShowApiLogsModal(false);
+      if (Platform.OS === 'web') return;
+      const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+        if (showApiLogsModal) {
+          setShowApiLogsModal(false);
+          return true;
+        }
+        if (showFiltersModal) {
+          setShowFiltersModal(false);
+          return true;
+        }
+        if (showFormModal) {
+          setShowFormModal(false);
+          setEditingProfile(null);
+          return true;
+        }
+        if (showDetailModal) {
+          setShowDetailModal(false);
+          setSelectedProfile(null);
+          return true;
+        }
+        handleBack();
         return true;
-      }
-      if (showFiltersModal) {
-        setShowFiltersModal(false);
-        return true;
-      }
-      if (showFormModal) {
-        setShowFormModal(false);
-        setEditingProfile(null);
-        return true;
-      }
-      if (showDetailModal) {
-        setShowDetailModal(false);
-        setSelectedProfile(null);
-        return true;
-      }
-      handleBack();
-      return true;
-    });
-    return () => sub.remove();
-  }, [
-    showApiLogsModal,
-    showFiltersModal,
-    showFormModal,
-    showDetailModal,
-    handleBack,
-  ])
+      });
+      return () => sub.remove();
+    }, [
+      showApiLogsModal,
+      showFiltersModal,
+      showFormModal,
+      showDetailModal,
+      handleBack,
+    ])
   );
 
   const availableStates = useMemo(() => {
     const set = new Set<string>();
-    for (const p of profiles) {
+    for (const p of [...profiles, ...deletedProfiles]) {
       if (p.state?.trim()) set.add(p.state.trim());
     }
     return Array.from(set).sort((a, b) => a.localeCompare(b));
-  }, [profiles]);
+  }, [profiles, deletedProfiles]);
+
+  const activeList = useMemo(
+    () => profiles.filter((p) => p.isActive !== false),
+    [profiles]
+  );
+
+  const deletedList = useMemo(() => {
+    const dbInactive = profiles.filter((p) => p.isActive === false);
+    const activeIds = new Set(activeList.map((p) => p.id));
+    const seen = new Set<string>();
+    const combined: GstProfileRecord[] = [];
+    for (const item of [...dbInactive, ...deletedProfiles]) {
+      if (!activeIds.has(item.id) && !seen.has(item.id)) {
+        seen.add(item.id);
+        combined.push(item);
+      }
+    }
+    return combined;
+  }, [profiles, deletedProfiles, activeList]);
 
   const stats: GstStats = useMemo(
-    () => calculateGstStats(profiles),
-    [profiles]
+    () => calculateGstStats(profiles, deletedProfiles),
+    [profiles, deletedProfiles]
   );
 
   const currentSort = SORT_CYCLE[sortIndex] || SORT_CYCLE[0];
@@ -247,14 +272,14 @@ export default function AdminGstScreen() {
       ? new Date(`${endDate.trim()}T23:59:59.999`).getTime()
       : null;
 
-    const filtered = profiles.filter((p) => {
-      if (statusFilter === 'ACTIVE' && p.isActive === false) return false;
-      if (statusFilter === 'INACTIVE' && p.isActive !== false) return false;
+    const sourceList = statusFilter === 'DELETED' ? deletedList : activeList;
+
+    const filtered = sourceList.filter((p) => {
 
       if (
         stateFilter !== 'ALL' &&
         (p.state || '').trim().toLowerCase() !==
-          stateFilter.trim().toLowerCase()
+        stateFilter.trim().toLowerCase()
       ) {
         return false;
       }
@@ -310,7 +335,8 @@ export default function AdminGstScreen() {
 
     return filtered;
   }, [
-    profiles,
+    activeList,
+    deletedList,
     searchTerm,
     statusFilter,
     stateFilter,
@@ -349,40 +375,6 @@ export default function AdminGstScreen() {
     setEndDate('');
   };
 
-  const handleToggleActive = (profile: GstProfileRecord) => {
-    if (!apiUrl || !token) return;
-    const nextActive = profile.isActive === false;
-    const actionWord = nextActive ? 'Activate' : 'Deactivate';
-    Alert.alert(
-      `${actionWord} GST Profile`,
-      `Mark GSTIN ${profile.gstin} (${getGstClientName(profile)}) as ${
-        nextActive ? 'Active' : 'Inactive'
-      }?`,
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: actionWord,
-          style: nextActive ? 'default' : 'destructive',
-          onPress: async () => {
-            try {
-              await adminGstService.updateProfile(apiUrl, token, profile.id, {
-                isActive: nextActive,
-              });
-              hapticFeedback.success();
-              loadData({ silent: true });
-            } catch (err: any) {
-              hapticFeedback.error();
-              Alert.alert(
-                'Update Failed',
-                err?.message || 'Unable to update GST profile status.'
-              );
-            }
-          },
-        },
-      ]
-    );
-  };
-
   const handleDelete = (profile: GstProfileRecord) => {
     if (!apiUrl || !token) return;
     Alert.alert(
@@ -398,6 +390,22 @@ export default function AdminGstScreen() {
           onPress: async () => {
             try {
               await adminGstService.deleteProfile(apiUrl, token, profile.id);
+              const deletedEntry: GstProfileRecord = {
+                ...profile,
+                isActive: false,
+                deletedAt: new Date().toISOString(),
+              };
+              setDeletedProfiles((prev) => {
+                const next = [
+                  deletedEntry,
+                  ...prev.filter((d) => d.id !== profile.id),
+                ].slice(0, 100);
+                AsyncStorage.setItem(
+                  deletedStorageKey,
+                  JSON.stringify(next)
+                ).catch(() => { });
+                return next;
+              });
               hapticFeedback.success();
               setShowDetailModal(false);
               setSelectedProfile(null);
@@ -413,53 +421,6 @@ export default function AdminGstScreen() {
         },
       ]
     );
-  };
-
-  const handleExportCsv = async () => {
-    hapticFeedback.selection();
-    if (filteredAndSorted.length === 0) {
-      Alert.alert('Export CSV', 'No GST profiles match the current filters.');
-      return;
-    }
-
-    const header = [
-      'Client Name',
-      'GSTIN',
-      'Legal Name',
-      'Trade Name',
-      'State',
-      'Portal Username',
-      'Registration Date',
-      'Contact Phone',
-      'Contact Email',
-      'Status',
-      'Created At',
-    ].join(',');
-
-    const lines = filteredAndSorted.map((p) =>
-      [
-        csvEscape(getGstClientName(p)),
-        csvEscape(p.gstin),
-        csvEscape(p.legalName || ''),
-        csvEscape(p.tradeName || ''),
-        csvEscape(p.state || ''),
-        csvEscape(p.portalUsername || ''),
-        csvEscape(formatGstDate(p.registrationDate)),
-        csvEscape(p.contactNumber || p.client?.phoneNumber || ''),
-        csvEscape(p.contactEmail || p.client?.emailId || ''),
-        csvEscape(p.isActive !== false ? 'ACTIVE' : 'INACTIVE'),
-        csvEscape(formatGstDate(p.createdAt)),
-      ].join(',')
-    );
-
-    try {
-      await Share.share({
-        title: `GST Profiles (${filteredAndSorted.length})`,
-        message: [header, ...lines].join('\n'),
-      });
-    } catch (err: any) {
-      Alert.alert('Export Error', err?.message || 'Unable to share CSV.');
-    }
   };
 
   const renderEmpty = () => {
@@ -640,26 +601,35 @@ export default function AdminGstScreen() {
           keyboardShouldPersistTaps="handled"
           onEndReached={handleLoadMore}
           onEndReachedThreshold={0.35}
-          renderItem={({ item }) => (
-            <AdminGstCard
-              profile={item}
-              onPress={() => {
-                setSelectedProfile(item);
-                setShowDetailModal(true);
-              }}
-              onEdit={() => {
-                setEditingProfile(item);
-                setShowFormModal(true);
-              }}
-              onDelete={() => handleDelete(item)}
-            />
-          )}
+          renderItem={({ item }) => {
+            const isItemDeleted =
+              Boolean(item.deletedAt) || item.isActive === false;
+            return (
+              <AdminGstCard
+                profile={item}
+                onPress={() => {
+                  setSelectedProfile(item);
+                  setShowDetailModal(true);
+                }}
+                onEdit={
+                  !isItemDeleted
+                    ? () => {
+                      setEditingProfile(item);
+                      setShowFormModal(true);
+                    }
+                    : undefined
+                }
+                onDelete={
+                  !isItemDeleted ? () => handleDelete(item) : undefined
+                }
+              />
+            );
+          }}
           ListHeaderComponent={
             <>
               <AdminGstHeaderCard
                 stats={stats}
                 onOpenApiTracker={() => setShowApiLogsModal(true)}
-                onExportCsv={handleExportCsv}
               />
 
               <AdminGstFilterBar
@@ -668,8 +638,6 @@ export default function AdminGstScreen() {
                 selectedStatus={statusFilter}
                 onSelectStatus={setStatusFilter}
                 stats={stats}
-                activeAdvancedCount={activeAdvancedCount}
-                onOpenAdvancedFilters={() => setShowFiltersModal(true)}
                 sortLabel={currentSort.label}
                 sortDir={currentSort.dir}
                 onCycleSort={() => {
@@ -739,7 +707,6 @@ export default function AdminGstScreen() {
           setEditingProfile(p);
           setShowFormModal(true);
         }}
-        onToggleActive={handleToggleActive}
         onDelete={handleDelete}
       />
 

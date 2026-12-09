@@ -1,6 +1,6 @@
 // Breadcrumb: bas_mobile/src/components/admin/penalty/AdminIssuePenaltyModal.tsx
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import {
   Modal,
   View,
@@ -8,16 +8,21 @@ import {
   StyleSheet,
   TouchableOpacity,
   ScrollView,
+  FlatList,
   TextInput,
   ActivityIndicator,
   Alert,
   Platform,
+  KeyboardAvoidingView,
   Animated,
 } from 'react-native';
 import { Feather } from '@expo/vector-icons';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Brand } from '../../../constants/theme';
 import { useTheme } from '../../../hooks/useTheme';
 import { useBottomSheetDismiss } from '../../../hooks/useBottomSheetDismiss';
+import { useKeyboardOffset } from '../../../hooks/useKeyboardOffset';
+import { hapticFeedback } from '../../../utils/haptics';
 import { adminPenaltyService, IssuePenaltyPayload } from './adminPenaltyService';
 import { adminEmployeeService, AdminEmployee } from '../../../services/adminEmployeeService';
 import { Calendar } from '../../common/Calendar';
@@ -49,8 +54,9 @@ export const AdminIssuePenaltyModal: React.FC<AdminIssuePenaltyModalProps> = ({
   onSuccess,
 }) => {
   const { isDark } = useTheme();
+  const insets = useSafeAreaInsets();
+  const bottomInset = Math.max(insets.bottom, Platform.OS === 'ios' ? 24 : 16);
 
-  // Bottom Sheet gesture and dismiss logic matching EmployeeFormModal / LeaveApplyModal
   const {
     translateY,
     panResponder,
@@ -64,6 +70,14 @@ export const AdminIssuePenaltyModal: React.FC<AdminIssuePenaltyModalProps> = ({
     onClose,
   });
 
+  const {
+    androidPaddingBottom,
+    scrollViewRef,
+    handleContainerLayout,
+    registerFieldY,
+    handleFieldFocus,
+  } = useKeyboardOffset(visible);
+
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -75,10 +89,11 @@ export const AdminIssuePenaltyModal: React.FC<AdminIssuePenaltyModalProps> = ({
   const [employeeId, setEmployeeId] = useState('');
   const [amount, setAmount] = useState('');
   const [reason, setReason] = useState('');
-  const [penaltyDate, setPenaltyDate] = useState(() => new Date().toISOString().split('T')[0]);
-  const scrollViewRef = React.useRef<any>(null);
+  const [penaltyDate, setPenaltyDate] = useState(
+    () => new Date().toISOString().split('T')[0]
+  );
 
-  // Employee Picker Dropdown State
+  // Full-Screen Employee Picker Sheet State
   const [showEmployeePicker, setShowEmployeePicker] = useState(false);
   const [empSearch, setEmpSearch] = useState('');
 
@@ -104,7 +119,10 @@ export const AdminIssuePenaltyModal: React.FC<AdminIssuePenaltyModalProps> = ({
           setEmployees(res);
         })
         .catch((err) => {
-          console.warn('Failed to fetch active employees for penalty modal:', err);
+          console.warn(
+            'Failed to fetch active employees for penalty modal:',
+            err
+          );
         })
         .finally(() => {
           setFetchingEmployees(false);
@@ -126,16 +144,25 @@ export const AdminIssuePenaltyModal: React.FC<AdminIssuePenaltyModalProps> = ({
     }
   }, [visible]);
 
-  const selectedEmployee = employees.find((e) => e.id === employeeId);
+  const selectedEmployee = useMemo(
+    () => employees.find((e) => e.id === employeeId),
+    [employees, employeeId]
+  );
 
-  const filteredEmployees = employees.filter((e) => {
-    if (!empSearch.trim()) return true;
+  const filteredEmployees = useMemo(() => {
+    if (!empSearch.trim()) return employees;
     const q = empSearch.toLowerCase();
-    const fullName = `${e.firstName} ${e.lastName || ''}`.toLowerCase();
-    const des = (e.designation || '').toLowerCase();
-    const dept = (typeof e.department === 'string' ? e.department : e.department?.name || '').toLowerCase();
-    return fullName.includes(q) || des.includes(q) || dept.includes(q);
-  });
+    return employees.filter((e) => {
+      const fullName = `${e.firstName} ${e.lastName || ''}`.toLowerCase();
+      const des = (e.designation || '').toLowerCase();
+      const dept = (
+        typeof e.department === 'string'
+          ? e.department
+          : e.department?.name || ''
+      ).toLowerCase();
+      return fullName.includes(q) || des.includes(q) || dept.includes(q);
+    });
+  }, [employees, empSearch]);
 
   const handleSubmit = async () => {
     if (!employeeId) {
@@ -168,6 +195,7 @@ export const AdminIssuePenaltyModal: React.FC<AdminIssuePenaltyModalProps> = ({
       };
 
       await adminPenaltyService.issue(apiUrl, token, payload);
+      hapticFeedback.success();
       onSuccess();
       closeWithAnimation();
       if (Platform.OS === 'web') {
@@ -187,10 +215,25 @@ export const AdminIssuePenaltyModal: React.FC<AdminIssuePenaltyModalProps> = ({
       visible={visible}
       transparent
       animationType="none"
-      onRequestClose={closeWithAnimation}
+      onRequestClose={() => {
+        if (showCalendarModal) {
+          setShowCalendarModal(false);
+          return;
+        }
+        if (showEmployeePicker) {
+          setShowEmployeePicker(false);
+          setEmpSearch('');
+          return;
+        }
+        closeWithAnimation();
+      }}
       statusBarTranslucent
     >
-      <View style={styles.backdrop}>
+      <KeyboardAvoidingView
+        style={styles.backdrop}
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        onLayout={handleContainerLayout}
+      >
         {/* Animated Dim Backdrop */}
         <Animated.View
           style={[
@@ -204,447 +247,599 @@ export const AdminIssuePenaltyModal: React.FC<AdminIssuePenaltyModalProps> = ({
           onPress={handleBackdropPress}
         />
 
-        {/* Modal Bottom Sheet matching EmployeeFormModal */}
+        {/* Modal Sheet (Expands to Full-Screen Sheet when selecting employee) */}
         <Animated.View
           style={[
             styles.modalSheet,
-            {
-              backgroundColor: cardBg,
-              borderTopColor: dividerColor,
-              transform: [{ translateY }],
-            },
-          ]}
-          {...panResponder.panHandlers}
-        >
-          {/* Top Drag Handle */}
-          <View style={styles.handleWrap}>
-            <View
-              style={[
-                styles.dragHandle,
-                { backgroundColor: isDark ? '#4b5563' : '#cbd5e1' },
-              ]}
-            />
-          </View>
-
-          {/* Modal Header Bar matching EmployeeFormModal */}
-          <View style={styles.modalHeader}>
-            <View style={styles.headerTitleWrap}>
-              <View style={[styles.headerIcon, { backgroundColor: dangerAccent }]}>
-                <Feather name="alert-octagon" size={16} color="#ffffff" />
-              </View>
-              <View style={styles.headerTextWrap}>
-                <Text style={[styles.modalTitle, { color: textColor }]}>
-                  Issue Penalty
-                </Text>
-                <Text style={[styles.modalSub, { color: textMutedColor }]}>
-                  Record a disciplinary deduction for an employee
-                </Text>
-              </View>
-            </View>
-
-            <TouchableOpacity
-              onPress={closeWithAnimation}
-              style={[
-                styles.closeBtn,
+            showEmployeePicker
+              ? [
+                styles.fullScreenSheet,
                 {
-                  backgroundColor: isDark
-                    ? 'rgba(255,255,255,0.06)'
-                    : '#f1f5f9',
+                  paddingTop: insets.top,
+                  backgroundColor: isDark ? '#0f0f0f' : '#ffffff',
                 },
-              ]}
-              hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
-            >
-              <Feather name="x" size={18} color={textColor} />
-            </TouchableOpacity>
-          </View>
-
-          {/* Scrollable Form Body matching EmployeeFormModal */}
-          <ScrollView
-            ref={scrollViewRef}
-            showsVerticalScrollIndicator={false}
-            keyboardShouldPersistTaps="handled"
-            style={[styles.formScroll, { backgroundColor: cardBg }]}
-            contentContainerStyle={[styles.formContent, { paddingBottom: 240 }]}
-            onScroll={handleScroll}
-            onScrollEndDrag={handleScrollEndDrag}
-            scrollEventThrottle={16}
-          >
-            {/* Error Banner */}
-            {error && (
+              ]
+              : {
+                backgroundColor: cardBg,
+                borderTopColor: dividerColor,
+                paddingBottom: bottomInset,
+              },
+            { transform: [{ translateY }] },
+          ]}
+        >
+          {showEmployeePicker ? (
+            /* Full-Screen Select Employee Sheet */
+            <View style={styles.fullSheetContainer}>
               <View
                 style={[
-                  styles.errorBox,
-                  {
-                    backgroundColor: isDark ? 'rgba(239, 68, 68, 0.12)' : '#fef2f2',
-                    borderColor: isDark ? 'rgba(239, 68, 68, 0.3)' : '#fecaca',
-                  },
+                  styles.fullSheetHeader,
+                  { borderBottomColor: isDark ? '#262626' : '#e2e8f0' },
                 ]}
               >
-                <Feather name="alert-circle" size={15} color="#ef4444" style={{ marginTop: 1 }} />
-                <Text style={[styles.errorText, { color: isDark ? '#f87171' : '#dc2626' }]}>
-                  {error}
-                </Text>
-              </View>
-            )}
-
-            {/* Section 1: Target Employee */}
-            <View style={styles.sectionHeader}>
-              <View style={[styles.headingAccentBar, { backgroundColor: dangerAccent }]} />
-              <Text style={[styles.sectionHeading, { color: textMutedColor }]}>
-                TARGET EMPLOYEE
-              </Text>
-            </View>
-
-            {/* Employee Dropdown Picker Trigger */}
-            <View style={styles.inputGroup}>
-              <Text style={[styles.inputLabel, { color: textColor }]}>
-                Select Employee <Text style={{ color: dangerAccent }}>*</Text>
-              </Text>
-              <TouchableOpacity
-                style={[
-                  styles.pickerTrigger,
-                  {
-                    backgroundColor: cardBg,
-                    borderColor: !employeeId && error ? dangerAccent : dividerColor,
-                  },
-                ]}
-                onPress={() => setShowEmployeePicker(!showEmployeePicker)}
-                activeOpacity={0.7}
-              >
-                <View style={styles.pickerLeftContent}>
-                  <View
-                    style={[
-                      styles.avatarBadge,
-                      {
-                        backgroundColor: selectedEmployee
-                          ? dangerAccent
-                          : isDark
-                            ? '#1e293b'
-                            : '#f1f5f9',
-                      },
-                    ]}
-                  >
-                    <Text
-                      style={[
-                        styles.avatarBadgeText,
-                        {
-                          color: selectedEmployee
-                            ? '#ffffff'
-                            : isDark
-                              ? '#94a3b8'
-                              : '#64748b',
-                        },
-                      ]}
-                    >
-                      {selectedEmployee?.firstName?.[0]?.toUpperCase() || 'E'}
-                    </Text>
-                  </View>
-                  <Text
-                    style={[
-                      styles.pickerTriggerText,
-                      { color: selectedEmployee ? textColor : textMutedColor },
-                      selectedEmployee && { fontWeight: '700' },
-                    ]}
-                    numberOfLines={1}
-                  >
-                    {selectedEmployee
-                      ? `${selectedEmployee.firstName} ${selectedEmployee.lastName || ''} (${selectedEmployee.designation || 'Staff'
-                      })`
-                      : fetchingEmployees
-                        ? 'Loading active employees...'
-                        : 'Choose an employee...'}
-                  </Text>
-                </View>
-                <Feather
-                  name={showEmployeePicker ? 'chevron-up' : 'chevron-down'}
-                  size={16}
-                  color={textMutedColor}
-                />
-              </TouchableOpacity>
-
-              {/* Expandable Employee Options Dropdown */}
-              {showEmployeePicker && (
-                <View
-                  style={[
-                    styles.optionsContainer,
-                    {
-                      backgroundColor: isDark ? '#1a1a1a' : '#ffffff',
-                      borderColor: dividerColor,
-                    },
-                  ]}
-                >
-                  <View
-                    style={[
-                      styles.searchBarRow,
-                      {
-                        backgroundColor: isDark ? '#141414' : '#f8fafc',
-                        borderBottomColor: dividerColor,
-                      },
-                    ]}
-                  >
-                    <Feather name="search" size={14} color={textMutedColor} />
-                    <TextInput
-                      style={[styles.searchInput, { color: textColor }]}
-                      placeholder="Search employee by name, role, dept..."
-                      placeholderTextColor={textMutedColor}
-                      value={empSearch}
-                      onChangeText={setEmpSearch}
-                      autoCapitalize="none"
-                    />
-                    {Boolean(empSearch) && (
-                      <TouchableOpacity onPress={() => setEmpSearch('')}>
-                        <Feather name="x" size={14} color={textMutedColor} />
-                      </TouchableOpacity>
-                    )}
-                  </View>
-
-                  <ScrollView style={styles.dropdownScroll} nestedScrollEnabled>
-                    {filteredEmployees.length === 0 ? (
-                      <View style={styles.emptyDropdown}>
-                        <Text style={[styles.emptyText, { color: textMutedColor }]}>
-                          No active employees found.
-                        </Text>
-                      </View>
-                    ) : (
-                      filteredEmployees.map((emp) => {
-                        const isSelected = emp.id === employeeId;
-                        const fullName = `${emp.firstName} ${emp.lastName || ''}`.trim();
-                        const initial = emp.firstName?.charAt(0) || 'E';
-
-                        return (
-                          <TouchableOpacity
-                            key={emp.id}
-                            style={[
-                              styles.optionRow,
-                              isSelected && {
-                                backgroundColor: isDark
-                                  ? 'rgba(239, 68, 68, 0.15)'
-                                  : '#fef2f2',
-                              },
-                            ]}
-                            onPress={() => {
-                              setEmployeeId(emp.id);
-                              setShowEmployeePicker(false);
-                              if (error) setError(null);
-                            }}
-                            activeOpacity={0.7}
-                          >
-                            <View style={styles.optionRowLeft}>
-                              <View
-                                style={[
-                                  styles.empAvatarCircle,
-                                  {
-                                    backgroundColor: isSelected
-                                      ? dangerAccent
-                                      : isDark
-                                        ? '#334155'
-                                        : '#f1f5f9',
-                                  },
-                                ]}
-                              >
-                                <Text
-                                  style={[
-                                    styles.empAvatarText,
-                                    {
-                                      color: isSelected
-                                        ? '#ffffff'
-                                        : isDark
-                                          ? '#cbd5e1'
-                                          : '#475569',
-                                    },
-                                  ]}
-                                >
-                                  {initial}
-                                </Text>
-                              </View>
-                              <View style={styles.empTextContainer}>
-                                <Text
-                                  style={[
-                                    styles.empName,
-                                    {
-                                      color: isSelected ? dangerAccent : textColor,
-                                      fontWeight: isSelected ? '700' : '600',
-                                    },
-                                  ]}
-                                >
-                                  {fullName}
-                                </Text>
-                                <Text style={[styles.empRole, { color: textMutedColor }]}>
-                                  {emp.designation || 'Staff'} •{' '}
-                                  {typeof emp.department === 'string'
-                                    ? emp.department
-                                    : emp.department?.name || 'General'}
-                                </Text>
-                              </View>
-                            </View>
-
-                            {isSelected && (
-                              <Feather name="check" size={16} color={dangerAccent} />
-                            )}
-                          </TouchableOpacity>
-                        );
-                      })
-                    )}
-                  </ScrollView>
-                </View>
-              )}
-            </View>
-
-            {/* Section 2: Penalty Details */}
-            <View style={[styles.sectionHeader, { marginTop: 14 }]}>
-              <View style={[styles.headingAccentBar, { backgroundColor: orangeAccent }]} />
-              <Text style={[styles.sectionHeading, { color: textMutedColor }]}>
-                PENALTY PARTICULARS
-              </Text>
-            </View>
-
-            {/* Two Column Row: Amount & Date */}
-            <View style={styles.nameRow}>
-              {/* Fine Amount (₹) */}
-              <View style={[styles.inputGroup, { flex: 1 }]}>
-                <Text style={[styles.inputLabel, { color: textColor }]}>
-                  Fine Amount (₹) <Text style={{ color: dangerAccent }}>*</Text>
-                </Text>
-                <View
-                  style={[
-                    styles.currencyInputWrap,
-                    {
-                      backgroundColor: cardBg,
-                      borderColor: !amount && error ? dangerAccent : dividerColor,
-                    },
-                  ]}
-                >
-                  <Text style={[styles.currencyPrefix, { color: textMutedColor }]}>₹</Text>
-                  <TextInput
-                    style={[styles.textInputWithPrefix, { color: textColor }]}
-                    placeholder="500.00"
-                    placeholderTextColor={textMutedColor}
-                    value={amount}
-                    onChangeText={(val) => {
-                      setAmount(val);
-                      if (error) setError(null);
-                    }}
-                    keyboardType="numeric"
-                    onFocus={() => {
-                      setTimeout(() => {
-                        scrollViewRef.current?.scrollToEnd({ animated: true });
-                      }, 120);
-                    }}
-                  />
-                </View>
-              </View>
-
-              {/* Incident Date */}
-              <View style={[styles.inputGroup, { flex: 1 }]}>
-                <Text style={[styles.inputLabel, { color: textColor }]}>
-                  Incident Date <Text style={{ color: dangerAccent }}>*</Text>
-                </Text>
                 <TouchableOpacity
-                  style={[
-                    styles.datePickerTrigger,
-                    { backgroundColor: cardBg, borderColor: dividerColor },
-                  ]}
-                  onPress={() => setShowCalendarModal(true)}
-                  activeOpacity={0.7}
+                  style={styles.backHeaderBtn}
+                  onPress={() => {
+                    setShowEmployeePicker(false);
+                    setEmpSearch('');
+                  }}
                 >
-                  <Feather
-                    name="calendar"
-                    size={15}
-                    color={textMutedColor}
-                    style={{ marginRight: 8 }}
-                  />
-                  <Text style={[styles.dateTriggerText, { color: textColor }]}>
-                    {formatDateToDDMMYYYY(penaltyDate)}
+                  <Feather name="arrow-left" size={18} color={textColor} />
+                  <Text style={[styles.modalTitle, { color: textColor }]}>
+                    Select Employee
                   </Text>
                 </TouchableOpacity>
-              </View>
-            </View>
 
-            {/* Reason / Explanation */}
-            <View style={styles.inputGroup}>
-              <Text style={[styles.inputLabel, { color: textColor }]}>
-                Reason / Explanation <Text style={{ color: dangerAccent }}>*</Text>
-              </Text>
-              <TextInput
-                style={[
-                  styles.textArea,
-                  {
-                    backgroundColor: cardBg,
-                    borderColor: !reason.trim() && error ? dangerAccent : dividerColor,
-                    color: textColor,
-                  },
-                ]}
-                placeholder="e.g. Uninformed leave on month-end closing, policy violation..."
-                placeholderTextColor={textMutedColor}
-                multiline
-                numberOfLines={3}
-                textAlignVertical="top"
-                value={reason}
-                onChangeText={(val) => {
-                  setReason(val);
-                  if (error) setError(null);
-                }}
-                onFocus={() => {
-                  setTimeout(() => {
-                    scrollViewRef.current?.scrollToEnd({ animated: true });
-                  }, 120);
+                <TouchableOpacity
+                  onPress={() => {
+                    setShowEmployeePicker(false);
+                    setEmpSearch('');
+                  }}
+                  style={[
+                    styles.closeBtn,
+                    {
+                      backgroundColor: isDark
+                        ? 'rgba(255,255,255,0.06)'
+                        : '#f1f5f9',
+                    },
+                  ]}
+                >
+                  <Feather name="x" size={18} color={textColor} />
+                </TouchableOpacity>
+              </View>
+
+              <View style={styles.fullSearchWrap}>
+                <View
+                  style={[
+                    styles.fullSearchBox,
+                    {
+                      backgroundColor: isDark ? '#1a1a1a' : '#f8fafc',
+                      borderColor: isDark ? '#2e2e2e' : '#cbd5e1',
+                    },
+                  ]}
+                >
+                  <Feather name="search" size={15} color={textMutedColor} />
+                  <TextInput
+                    style={[styles.fullSearchInput, { color: textColor }]}
+                    placeholder="Search employee by name, role, dept..."
+                    placeholderTextColor={textMutedColor}
+                    value={empSearch}
+                    onChangeText={setEmpSearch}
+                    autoFocus
+                    returnKeyType="search"
+                  />
+                  {Boolean(empSearch) && (
+                    <TouchableOpacity onPress={() => setEmpSearch('')}>
+                      <Feather
+                        name="x-circle"
+                        size={15}
+                        color={textMutedColor}
+                      />
+                    </TouchableOpacity>
+                  )}
+                </View>
+                <Text
+                  style={[styles.empCountHint, { color: textMutedColor }]}
+                >
+                  {filteredEmployees.length} active{' '}
+                  {filteredEmployees.length === 1 ? 'employee' : 'employees'}
+                </Text>
+              </View>
+
+              <FlatList
+                data={filteredEmployees}
+                keyExtractor={(item) => item.id}
+                keyboardShouldPersistTaps="handled"
+                showsVerticalScrollIndicator={false}
+                contentContainerStyle={{ paddingBottom: bottomInset + 16 }}
+                ListEmptyComponent={
+                  <View style={styles.emptyDropdown}>
+                    <Text style={[styles.emptyText, { color: textMutedColor }]}>
+                      {fetchingEmployees
+                        ? 'Loading active employees...'
+                        : 'No active employees found.'}
+                    </Text>
+                  </View>
+                }
+                renderItem={({ item: emp }) => {
+                  const isSelected = emp.id === employeeId;
+                  const fullName =
+                    `${emp.firstName} ${emp.lastName || ''}`.trim();
+                  const initial = emp.firstName?.charAt(0) || 'E';
+                  const deptLabel =
+                    typeof emp.department === 'string'
+                      ? emp.department
+                      : emp.department?.name || 'General';
+
+                  return (
+                    <TouchableOpacity
+                      style={[
+                        styles.fullOptionRow,
+                        {
+                          borderBottomColor: isDark ? '#1f1f1f' : '#f1f5f9',
+                          backgroundColor: isSelected
+                            ? isDark
+                              ? 'rgba(239, 68, 68, 0.14)'
+                              : '#fef2f2'
+                            : 'transparent',
+                        },
+                      ]}
+                      onPress={() => {
+                        hapticFeedback.selection();
+                        setEmployeeId(emp.id);
+                        setShowEmployeePicker(false);
+                        setEmpSearch('');
+                        if (error) setError(null);
+                      }}
+                      activeOpacity={0.7}
+                    >
+                      <View style={styles.optionRowLeft}>
+                        <View
+                          style={[
+                            styles.empAvatarCircle,
+                            {
+                              backgroundColor: isSelected
+                                ? dangerAccent
+                                : isDark
+                                  ? '#262626'
+                                  : '#f1f5f9',
+                            },
+                          ]}
+                        >
+                          <Text
+                            style={[
+                              styles.empAvatarText,
+                              {
+                                color: isSelected
+                                  ? '#ffffff'
+                                  : isDark
+                                    ? '#cbd5e1'
+                                    : '#475569',
+                              },
+                            ]}
+                          >
+                            {initial}
+                          </Text>
+                        </View>
+                        <View style={styles.empTextContainer}>
+                          <Text
+                            style={[
+                              styles.empName,
+                              {
+                                color: isSelected ? dangerAccent : textColor,
+                                fontWeight: isSelected ? '700' : '600',
+                              },
+                            ]}
+                          >
+                            {fullName}
+                          </Text>
+                          <Text
+                            style={[styles.empRole, { color: textMutedColor }]}
+                          >
+                            {emp.designation || 'Staff'} • {deptLabel}
+                          </Text>
+                        </View>
+                      </View>
+
+                      {isSelected && (
+                        <Feather name="check" size={17} color={dangerAccent} />
+                      )}
+                    </TouchableOpacity>
+                  );
                 }}
               />
             </View>
-
-            {/* Informational Policy Card matching DeactivationModal */}
-            <View
-              style={[
-                styles.infoCard,
-                {
-                  backgroundColor: isDark
-                    ? 'rgba(239, 68, 68, 0.08)'
-                    : '#fff5f5',
-                  borderColor: isDark
-                    ? 'rgba(239, 68, 68, 0.2)'
-                    : '#fee2e2',
-                },
-              ]}
-            >
-              <Feather name="info" size={15} color={dangerAccent} style={{ marginTop: 1 }} />
-              <View style={{ flex: 1 }}>
-                <Text style={[styles.infoTitle, { color: isDark ? '#fca5a5' : '#991b1b' }]}>
-                  Disciplinary Action Notice
-                </Text>
-                <Text style={[styles.infoDesc, { color: isDark ? '#f87171' : '#b91c1c' }]}>
-                  Issuing a penalty records a disciplinary deduction under the employee's ledger. It can be settled via payroll or marked as paid manually.
-                </Text>
+          ) : (
+            /* Main Issue Penalty Form */
+            <>
+              {/* Top Drag Handle */}
+              <View style={styles.handleWrap} {...panResponder.panHandlers}>
+                <View
+                  style={[
+                    styles.dragHandle,
+                    { backgroundColor: isDark ? '#4b5563' : '#cbd5e1' },
+                  ]}
+                />
               </View>
-            </View>
-          </ScrollView>
 
-          {/* Sticky Bottom Action Bar matching EmployeeFormModal */}
-          <View style={[styles.bottomBar, { backgroundColor: cardBg, borderTopColor: dividerColor }]}>
-            <TouchableOpacity
-              style={[styles.cancelBtn, { borderColor: dividerColor }]}
-              onPress={closeWithAnimation}
-              disabled={loading}
-              activeOpacity={0.7}
-            >
-              <Text style={[styles.cancelBtnText, { color: textMutedColor }]}>Cancel</Text>
-            </TouchableOpacity>
+              {/* Modal Header Bar matching EmployeeFormModal */}
+              <View style={styles.modalHeader}>
+                <View style={styles.headerTitleWrap}>
+                  <View
+                    style={[styles.headerIcon, { backgroundColor: dangerAccent }]}
+                  >
+                    <Feather name="alert-octagon" size={16} color="#ffffff" />
+                  </View>
+                  <View style={styles.headerTextWrap}>
+                    <Text style={[styles.modalTitle, { color: textColor }]}>
+                      Issue Penalty
+                    </Text>
+                    <Text style={[styles.modalSub, { color: textMutedColor }]}>
+                      Record a deduction for an employee
+                    </Text>
+                  </View>
+                </View>
 
-            <TouchableOpacity
-              style={[styles.saveBtn, { backgroundColor: dangerAccent }]}
-              onPress={handleSubmit}
-              disabled={loading}
-              activeOpacity={0.85}
-            >
-              {loading ? (
-                <ActivityIndicator size="small" color="#ffffff" />
-              ) : (
-                <>
-                  <Feather name="alert-octagon" size={16} color="#ffffff" style={{ marginRight: 6 }} />
-                  <Text style={styles.saveBtnText}>Issue Penalty</Text>
-                </>
-              )}
-            </TouchableOpacity>
-          </View>
+                <TouchableOpacity
+                  onPress={closeWithAnimation}
+                  style={[
+                    styles.closeBtn,
+                    {
+                      backgroundColor: isDark
+                        ? 'rgba(255,255,255,0.06)'
+                        : '#f1f5f9',
+                    },
+                  ]}
+                  hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+                >
+                  <Feather name="x" size={18} color={textColor} />
+                </TouchableOpacity>
+              </View>
+
+              {/* Scrollable Form Body */}
+              <ScrollView
+                ref={scrollViewRef}
+                showsVerticalScrollIndicator={false}
+                keyboardShouldPersistTaps="handled"
+                style={[styles.formScroll, { backgroundColor: cardBg }]}
+                contentContainerStyle={[
+                  styles.formContent,
+                  { paddingBottom: 32 + androidPaddingBottom },
+                ]}
+                onScroll={handleScroll}
+                onScrollEndDrag={handleScrollEndDrag}
+                scrollEventThrottle={16}
+              >
+                {/* Error Banner */}
+                {error && (
+                  <View
+                    style={[
+                      styles.errorBox,
+                      {
+                        backgroundColor: isDark
+                          ? 'rgba(239, 68, 68, 0.12)'
+                          : '#fef2f2',
+                        borderColor: isDark
+                          ? 'rgba(239, 68, 68, 0.3)'
+                          : '#fecaca',
+                      },
+                    ]}
+                  >
+                    <Feather
+                      name="alert-circle"
+                      size={15}
+                      color="#ef4444"
+                      style={{ marginTop: 1 }}
+                    />
+                    <Text
+                      style={[
+                        styles.errorText,
+                        { color: isDark ? '#f87171' : '#dc2626' },
+                      ]}
+                    >
+                      {error}
+                    </Text>
+                  </View>
+                )}
+
+                {/* Section 1: Target Employee */}
+                <View style={styles.sectionHeader}>
+                  <View
+                    style={[
+                      styles.headingAccentBar,
+                      { backgroundColor: dangerAccent },
+                    ]}
+                  />
+                  <Text
+                    style={[styles.sectionHeading, { color: textMutedColor }]}
+                  >
+                    TARGET EMPLOYEE
+                  </Text>
+                </View>
+
+                {/* Employee Full-Screen Sheet Trigger */}
+                <View style={styles.inputGroup}>
+                  <Text style={[styles.inputLabel, { color: textColor }]}>
+                    Select Employee <Text style={{ color: dangerAccent }}>*</Text>
+                  </Text>
+                  <TouchableOpacity
+                    style={[
+                      styles.pickerTrigger,
+                      {
+                        backgroundColor: cardBg,
+                        borderColor:
+                          !employeeId && error ? dangerAccent : dividerColor,
+                      },
+                    ]}
+                    onPress={() => {
+                      hapticFeedback.selection();
+                      setEmpSearch('');
+                      setShowEmployeePicker(true);
+                    }}
+                    activeOpacity={0.7}
+                  >
+                    <View style={styles.pickerLeftContent}>
+                      <View
+                        style={[
+                          styles.avatarBadge,
+                          {
+                            backgroundColor: selectedEmployee
+                              ? dangerAccent
+                              : isDark
+                                ? '#1e293b'
+                                : '#f1f5f9',
+                          },
+                        ]}
+                      >
+                        <Text
+                          style={[
+                            styles.avatarBadgeText,
+                            {
+                              color: selectedEmployee
+                                ? '#ffffff'
+                                : isDark
+                                  ? '#94a3b8'
+                                  : '#64748b',
+                            },
+                          ]}
+                        >
+                          {selectedEmployee?.firstName?.[0]?.toUpperCase() ||
+                            'E'}
+                        </Text>
+                      </View>
+                      <Text
+                        style={[
+                          styles.pickerTriggerText,
+                          {
+                            color: selectedEmployee ? textColor : textMutedColor,
+                          },
+                          selectedEmployee && { fontWeight: '700' },
+                        ]}
+                        numberOfLines={1}
+                      >
+                        {selectedEmployee
+                          ? `${selectedEmployee.firstName} ${selectedEmployee.lastName || ''
+                          } (${selectedEmployee.designation || 'Staff'})`
+                          : fetchingEmployees
+                            ? 'Loading active employees...'
+                            : 'Choose an employee...'}
+                      </Text>
+                    </View>
+                    <Feather
+                      name="chevron-right"
+                      size={16}
+                      color={textMutedColor}
+                    />
+                  </TouchableOpacity>
+                </View>
+
+                {/* Section 2: Penalty Details */}
+                <View style={[styles.sectionHeader, { marginTop: 14 }]}>
+                  <View
+                    style={[
+                      styles.headingAccentBar,
+                      { backgroundColor: orangeAccent },
+                    ]}
+                  />
+                  <Text
+                    style={[styles.sectionHeading, { color: textMutedColor }]}
+                  >
+                    PENALTY PARTICULARS
+                  </Text>
+                </View>
+
+                {/* Two Column Row: Amount & Date */}
+                <View style={styles.nameRow}>
+                  {/* Fine Amount (₹) */}
+                  <View
+                    style={[styles.inputGroup, { flex: 1 }]}
+                    onLayout={(e) =>
+                      registerFieldY('amount', e.nativeEvent.layout.y)
+                    }
+                  >
+                    <Text style={[styles.inputLabel, { color: textColor }]}>
+                      Fine Amount (₹){' '}
+                      <Text style={{ color: dangerAccent }}>*</Text>
+                    </Text>
+                    <View
+                      style={[
+                        styles.currencyInputWrap,
+                        {
+                          backgroundColor: cardBg,
+                          borderColor:
+                            !amount && error ? dangerAccent : dividerColor,
+                        },
+                      ]}
+                    >
+                      <Text
+                        style={[styles.currencyPrefix, { color: textMutedColor }]}
+                      >
+                        ₹
+                      </Text>
+                      <TextInput
+                        style={[styles.textInputWithPrefix, { color: textColor }]}
+                        placeholder="500.00"
+                        placeholderTextColor={textMutedColor}
+                        value={amount}
+                        onChangeText={(val) => {
+                          setAmount(val);
+                          if (error) setError(null);
+                        }}
+                        keyboardType="numeric"
+                        onFocus={() => handleFieldFocus('amount')}
+                      />
+                    </View>
+                  </View>
+
+                  {/* Incident Date */}
+                  <View style={[styles.inputGroup, { flex: 1 }]}>
+                    <Text style={[styles.inputLabel, { color: textColor }]}>
+                      Incident Date{' '}
+                      <Text style={{ color: dangerAccent }}>*</Text>
+                    </Text>
+                    <TouchableOpacity
+                      style={[
+                        styles.datePickerTrigger,
+                        { backgroundColor: cardBg, borderColor: dividerColor },
+                      ]}
+                      onPress={() => setShowCalendarModal(true)}
+                      activeOpacity={0.7}
+                    >
+                      <Feather
+                        name="calendar"
+                        size={15}
+                        color={textMutedColor}
+                        style={{ marginRight: 8 }}
+                      />
+                      <Text
+                        style={[styles.dateTriggerText, { color: textColor }]}
+                      >
+                        {formatDateToDDMMYYYY(penaltyDate)}
+                      </Text>
+                    </TouchableOpacity>
+                  </View>
+                </View>
+
+                {/* Reason / Explanation */}
+                <View
+                  style={styles.inputGroup}
+                  onLayout={(e) =>
+                    registerFieldY('reason', e.nativeEvent.layout.y)
+                  }
+                >
+                  <Text style={[styles.inputLabel, { color: textColor }]}>
+                    Reason / Explanation{' '}
+                    <Text style={{ color: dangerAccent }}>*</Text>
+                  </Text>
+                  <TextInput
+                    style={[
+                      styles.textArea,
+                      {
+                        backgroundColor: cardBg,
+                        borderColor:
+                          !reason.trim() && error ? dangerAccent : dividerColor,
+                        color: textColor,
+                      },
+                    ]}
+                    placeholder="e.g. Uninformed leave on month-end closing, policy violation..."
+                    placeholderTextColor={textMutedColor}
+                    multiline
+                    numberOfLines={3}
+                    textAlignVertical="top"
+                    value={reason}
+                    onChangeText={(val) => {
+                      setReason(val);
+                      if (error) setError(null);
+                    }}
+                    onFocus={() => handleFieldFocus('reason')}
+                  />
+                </View>
+
+                {/* Informational Policy Card matching DeactivationModal */}
+                <View
+                  style={[
+                    styles.infoCard,
+                    {
+                      backgroundColor: isDark
+                        ? 'rgba(239, 68, 68, 0.08)'
+                        : '#fff5f5',
+                      borderColor: isDark
+                        ? 'rgba(239, 68, 68, 0.2)'
+                        : '#fee2e2',
+                    },
+                  ]}
+                >
+                  <Feather
+                    name="info"
+                    size={15}
+                    color={dangerAccent}
+                    style={{ marginTop: 1 }}
+                  />
+                  <View style={{ flex: 1 }}>
+                    <Text
+                      style={[
+                        styles.infoTitle,
+                        { color: isDark ? '#fca5a5' : '#991b1b' },
+                      ]}
+                    >
+                      Penalty Notice
+                    </Text>
+                    <Text
+                      style={[
+                        styles.infoDesc,
+                        { color: isDark ? '#f87171' : '#b91c1c' },
+                      ]}
+                    >
+                      Issuing a penalty records a deduction under the employee's
+                      ledger. It can be settled via payroll or marked as paid
+                      manually.
+                    </Text>
+                  </View>
+                </View>
+              </ScrollView>
+
+              {/* Sticky Bottom Action Bar matching EmployeeFormModal */}
+              <View
+                style={[
+                  styles.bottomBar,
+                  { backgroundColor: cardBg, borderTopColor: dividerColor },
+                ]}
+              >
+                <TouchableOpacity
+                  style={[styles.cancelBtn, { borderColor: dividerColor }]}
+                  onPress={closeWithAnimation}
+                  disabled={loading}
+                  activeOpacity={0.7}
+                >
+                  <Text
+                    style={[styles.cancelBtnText, { color: textMutedColor }]}
+                  >
+                    Cancel
+                  </Text>
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                  style={[styles.saveBtn, { backgroundColor: dangerAccent }]}
+                  onPress={handleSubmit}
+                  disabled={loading}
+                  activeOpacity={0.85}
+                >
+                  {loading ? (
+                    <ActivityIndicator size="small" color="#ffffff" />
+                  ) : (
+                    <>
+                      <Feather
+                        name="alert-octagon"
+                        size={16}
+                        color="#ffffff"
+                        style={{ marginRight: 6 }}
+                      />
+                      <Text style={styles.saveBtnText}>Issue Penalty</Text>
+                    </>
+                  )}
+                </TouchableOpacity>
+              </View>
+            </>
+          )}
         </Animated.View>
 
         {/* Date Calendar Picker Popup */}
@@ -678,7 +873,7 @@ export const AdminIssuePenaltyModal: React.FC<AdminIssuePenaltyModalProps> = ({
             </View>
           </View>
         </Modal>
-      </View>
+      </KeyboardAvoidingView>
     </Modal>
   );
 };
@@ -697,7 +892,65 @@ const styles = StyleSheet.create({
     borderTopWidth: 1,
     height: '90%',
     maxHeight: '90%',
-    paddingBottom: Platform.OS === 'ios' ? 24 : 16,
+    overflow: 'hidden',
+  },
+  fullScreenSheet: {
+    height: '100%',
+    maxHeight: '100%',
+    width: '100%',
+    borderTopLeftRadius: 0,
+    borderTopRightRadius: 0,
+    borderTopWidth: 0,
+  },
+  fullSheetContainer: {
+    flex: 1,
+  },
+  fullSheetHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 18,
+    paddingVertical: 14,
+    borderBottomWidth: 1,
+  },
+  backHeaderBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  fullSearchWrap: {
+    paddingHorizontal: 16,
+    paddingTop: 12,
+    paddingBottom: 8,
+    gap: 6,
+  },
+  fullSearchBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    borderWidth: 1,
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    height: 44,
+  },
+  fullSearchInput: {
+    flex: 1,
+    fontSize: 13.5,
+    fontWeight: '600',
+    paddingVertical: 0,
+  },
+  empCountHint: {
+    fontSize: 11,
+    fontWeight: '600',
+    paddingLeft: 2,
+  },
+  fullOptionRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 18,
+    paddingVertical: 13,
+    borderBottomWidth: 1,
   },
   handleWrap: {
     alignItems: 'center',
@@ -829,43 +1082,13 @@ const styles = StyleSheet.create({
     fontSize: 13,
     flex: 1,
   },
-  optionsContainer: {
-    marginTop: 8,
-    borderRadius: 14,
-    borderWidth: 1,
-    maxHeight: 220,
-    overflow: 'hidden',
-  },
-  searchBarRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 12,
-    height: 40,
-    borderBottomWidth: 1,
-    gap: 8,
-  },
-  searchInput: {
-    flex: 1,
-    fontSize: 12,
-    paddingVertical: 0,
-  },
-  dropdownScroll: {
-    maxHeight: 180,
-  },
   emptyDropdown: {
-    padding: 16,
+    padding: 24,
     alignItems: 'center',
   },
   emptyText: {
-    fontSize: 12,
+    fontSize: 12.5,
     fontWeight: '500',
-  },
-  optionRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 14,
-    paddingVertical: 10,
   },
   optionRowLeft: {
     flexDirection: 'row',
@@ -874,24 +1097,24 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   empAvatarCircle: {
-    width: 28,
-    height: 28,
-    borderRadius: 9,
+    width: 34,
+    height: 34,
+    borderRadius: 10,
     alignItems: 'center',
     justifyContent: 'center',
   },
   empAvatarText: {
-    fontSize: 12,
+    fontSize: 13,
     fontWeight: '700',
   },
   empTextContainer: {
     flex: 1,
   },
   empName: {
-    fontSize: 13,
+    fontSize: 13.5,
   },
   empRole: {
-    fontSize: 11,
+    fontSize: 11.5,
     marginTop: 1,
   },
   nameRow: {
@@ -960,7 +1183,6 @@ const styles = StyleSheet.create({
     gap: 12,
     paddingHorizontal: 16,
     paddingTop: 12,
-    paddingBottom: Platform.OS === 'ios' ? 24 : 16,
     borderTopWidth: 1,
   },
   cancelBtn: {

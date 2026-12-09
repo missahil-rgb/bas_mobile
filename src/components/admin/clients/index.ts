@@ -7,4 +7,5 @@ export * from './AdminClientCard';
 export * from './AdminClientFormModal';
 export * from './AdminClientDetailModal';
 export * from './AdminClientFiltersModal';
+export * from './AdminClientExportModal';
 

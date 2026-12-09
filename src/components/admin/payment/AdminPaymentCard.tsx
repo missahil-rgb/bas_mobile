@@ -9,30 +9,24 @@ import { hapticFeedback } from '../../../utils/haptics';
 import {
   PaymentLog,
   formatInr,
+  formatPaymentDateTime,
   getClientDisplayName,
   getPaymentStatusTheme,
   getReceiverDisplayName,
-  getRelativeTime,
 } from './adminPaymentService';
 
 export interface AdminPaymentCardProps {
   payment: PaymentLog;
   canEdit?: boolean;
-  canCancel?: boolean;
   onPress: () => void;
-  onDownloadPdf?: () => void;
   onEdit?: () => void;
-  onCancel?: () => void;
 }
 
 export const AdminPaymentCard: React.FC<AdminPaymentCardProps> = ({
   payment,
   canEdit = true,
-  canCancel = true,
   onPress,
-  onDownloadPdf,
   onEdit,
-  onCancel,
 }) => {
   const { isDark } = useTheme();
   const isCancelled = (payment.status || '').toUpperCase() === 'CANCELLED';
@@ -40,7 +34,7 @@ export const AdminPaymentCard: React.FC<AdminPaymentCardProps> = ({
   const clientName = getClientDisplayName(payment.client);
   const initial = clientName.charAt(0).toUpperCase() || 'P';
   const receiverName = getReceiverDisplayName(payment.receivedBy);
-  const relativeDate = getRelativeTime(payment.createdAt);
+  const paymentDateTime = formatPaymentDateTime(payment.createdAt);
 
   return (
     <TouchableOpacity
@@ -221,7 +215,7 @@ export const AdminPaymentCard: React.FC<AdminPaymentCardProps> = ({
             </Text>
           </View>
 
-          <View style={styles.metaItem}>
+          <View style={styles.dateMetaItem}>
             <Feather
               name="clock"
               size={11}
@@ -233,23 +227,9 @@ export const AdminPaymentCard: React.FC<AdminPaymentCardProps> = ({
                 { color: isDark ? '#737373' : '#94a3b8' },
               ]}
             >
-              {relativeDate}
+              {paymentDateTime}
             </Text>
           </View>
-
-          {onDownloadPdf && (
-            <TouchableOpacity
-              style={styles.pdfPill}
-              onPress={() => {
-                hapticFeedback.selection();
-                onDownloadPdf();
-              }}
-              activeOpacity={0.75}
-            >
-              <Feather name="download" size={11} color="#6366f1" />
-              <Text style={styles.pdfText}>PDF</Text>
-            </TouchableOpacity>
-          )}
         </View>
 
         {/* Action Buttons matching AdminReferralCard */}
@@ -274,44 +254,6 @@ export const AdminPaymentCard: React.FC<AdminPaymentCardProps> = ({
               />
             </TouchableOpacity>
           )}
-
-          {!isCancelled && canCancel && onCancel && (
-            <TouchableOpacity
-              style={[
-                styles.iconBtn,
-                {
-                  backgroundColor: isDark
-                    ? 'rgba(239, 68, 68, 0.14)'
-                    : '#fef2f2',
-                },
-              ]}
-              onPress={() => {
-                hapticFeedback.selection();
-                onCancel();
-              }}
-              activeOpacity={0.7}
-              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-            >
-              <Feather name="x-circle" size={12} color="#ef4444" />
-            </TouchableOpacity>
-          )}
-
-          <TouchableOpacity
-            style={[styles.receiptBtn, { backgroundColor: Brand.orange }]}
-            onPress={() => {
-              hapticFeedback.selection();
-              onPress();
-            }}
-            activeOpacity={0.82}
-          >
-            <Feather
-              name="file-text"
-              size={10}
-              color="#ffffff"
-              style={{ marginRight: 4 }}
-            />
-            <Text style={styles.receiptBtnText}>Receipt</Text>
-          </TouchableOpacity>
         </View>
       </View>
     </TouchableOpacity>
@@ -437,19 +379,14 @@ const styles = StyleSheet.create({
     gap: 3,
     maxWidth: 110,
   },
-  dateText: {
-    fontSize: 11,
-    fontWeight: '600',
-  },
-  pdfPill: {
+  dateMetaItem: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 3,
   },
-  pdfText: {
+  dateText: {
     fontSize: 11,
-    fontWeight: '700',
-    color: '#6366f1',
+    fontWeight: '600',
   },
   actionButtonGroup: {
     flexDirection: 'row',
@@ -463,18 +400,6 @@ const styles = StyleSheet.create({
     borderRadius: 8,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  receiptBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 8,
-  },
-  receiptBtnText: {
-    color: '#ffffff',
-    fontSize: 11,
-    fontWeight: '800',
   },
 });
 

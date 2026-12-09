@@ -762,10 +762,10 @@ export default function AdminCalendarScreen() {
                             styles.dayNumCircle,
                             isSelected && { backgroundColor: Brand.orange },
                             !isSelected &&
-                              isToday && {
-                                borderWidth: 1.5,
-                                borderColor: Brand.orange,
-                              },
+                            isToday && {
+                              borderWidth: 1.5,
+                              borderColor: Brand.orange,
+                            },
                           ]}
                         >
                           <Text
@@ -826,10 +826,10 @@ export default function AdminCalendarScreen() {
                         styles.weekDayPill,
                         isSelected && { backgroundColor: Brand.orange },
                         !isSelected &&
-                          isToday && {
-                            borderColor: Brand.orange,
-                            borderWidth: 1,
-                          },
+                        isToday && {
+                          borderColor: Brand.orange,
+                          borderWidth: 1,
+                        },
                       ]}
                       onPress={() => {
                         hapticFeedback.selection();

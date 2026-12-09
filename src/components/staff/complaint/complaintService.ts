@@ -1,5 +1,6 @@
 // Breadcrumb: bas_mobile/src/components/staff/complaint/complaintService.ts
 
+import { authFetch } from '../../../utils/authFetch';
 import { uploadMultipart } from '../../../utils/uploadHelper';
 
 export type ComplaintStatus = 'OPEN' | 'IN_PROGRESS' | 'RESOLVED' | 'CLOSED';
@@ -92,6 +93,20 @@ const authHeaders = (token: string) => ({
   Authorization: `Bearer ${token}`,
 });
 
+const cleanBaseUrl = (apiUrl: string): string => {
+  const trimmed = (apiUrl || '').replace(/\/+$/, '');
+  return trimmed.endsWith('/api') ? trimmed : `${trimmed}/api`;
+};
+
+const sortClientsAlpha = (list: ClientItem[]): ClientItem[] =>
+  list.sort((a, b) =>
+    (a.displayName || a.name || '').localeCompare(
+      b.displayName || b.name || '',
+      undefined,
+      { sensitivity: 'base' }
+    )
+  );
+
 export const complaintService = {
   // 1. Fetch complaints for staff member
   async fetchComplaints(
@@ -132,7 +147,8 @@ export const complaintService = {
     }
 
     const query = params.toString() ? `?${params.toString()}` : '';
-    const res = await fetch(`${apiUrl}/complaints/my${query}`, {
+    const base = cleanBaseUrl(apiUrl);
+    const res = await authFetch(`${base}/complaints/my${query}`, {
       headers: {
         ...authHeaders(token),
         'Content-Type': 'application/json',
@@ -168,8 +184,8 @@ export const complaintService = {
     token: string
   ): Promise<ComplaintOptions> {
     try {
-      const cleanUrl = apiUrl.replace(/\/+$/, '');
-      const res = await fetch(`${cleanUrl}/complaints/options`, {
+      const base = cleanBaseUrl(apiUrl);
+      const res = await authFetch(`${base}/complaints/options`, {
         headers: {
           ...authHeaders(token),
           'Content-Type': 'application/json',
@@ -212,7 +228,7 @@ export const complaintService = {
           employees: Array.isArray(data.data.employees)
             ? data.data.employees
             : [],
-          clients: mappedClients,
+          clients: sortClientsAlpha(mappedClients),
         };
       }
       return { departments: [], employees: [], clients: [] };
@@ -228,13 +244,13 @@ export const complaintService = {
     search?: string
   ): Promise<ClientItem[]> {
     try {
-      const cleanUrl = apiUrl.replace(/\/+$/, '');
+      const base = cleanBaseUrl(apiUrl);
       const params = new URLSearchParams({ limit: '1000' });
       if (search && search.trim()) {
         params.append('search', search.trim());
       }
 
-      const res = await fetch(`${cleanUrl}/clients?${params.toString()}`, {
+      const res = await authFetch(`${base}/clients?${params.toString()}`, {
         headers: {
           ...authHeaders(token),
           'Content-Type': 'application/json',
@@ -301,7 +317,8 @@ export const complaintService = {
     id: string,
     status: ComplaintStatus
   ): Promise<Complaint> {
-    const res = await fetch(`${apiUrl}/complaints/${id}`, {
+    const base = cleanBaseUrl(apiUrl);
+    const res = await authFetch(`${base}/complaints/${id}`, {
       method: 'PATCH',
       headers: {
         ...authHeaders(token),
@@ -323,7 +340,8 @@ export const complaintService = {
     token: string,
     payload: CreateComplaintPayload
   ): Promise<Complaint> {
-    const res = await fetch(`${apiUrl}/complaints`, {
+    const base = cleanBaseUrl(apiUrl);
+    const res = await authFetch(`${base}/complaints`, {
       method: 'POST',
       headers: {
         ...authHeaders(token),
@@ -345,8 +363,9 @@ export const complaintService = {
     token: string,
     file: { uri: string; name: string; type: string }
   ): Promise<string> {
+    const base = cleanBaseUrl(apiUrl);
     const data = await uploadMultipart<{ url?: string; fileUrl?: string; data?: any }>({
-      url: `${apiUrl}/upload`,
+      url: `${base}/upload`,
       method: 'POST',
       token,
       fileFieldName: 'file',
