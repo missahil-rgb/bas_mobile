@@ -137,7 +137,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           setApiUrl(customUrl);
           setIsWorkspaceConfigured(true);
         } else {
-          setIsWorkspaceConfigured(isConfigured);
+          // On fresh Play Store installs where production HTTPS API_BASE is pre-configured,
+          // proceed directly to the Login screen instead of blocking with Workspace QR Setup.
+          const hasDefaultProdHttps =
+            Boolean(API_BASE) &&
+            API_BASE.startsWith('https://') &&
+            !isLocalNetworkUrl(API_BASE);
+          setIsWorkspaceConfigured(isConfigured || hasDefaultProdHttps);
         }
 
         let activeToken: string | null = savedToken;

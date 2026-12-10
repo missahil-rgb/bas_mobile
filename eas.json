@@ -19,12 +19,12 @@
       }
     },
     "production": {
-      "distribution": "internal",
+      "distribution": "store",
       "channel": "production",
       "environment": "production",
       "autoIncrement": true,
       "android": {
-        "buildType": "apk"
+        "buildType": "app-bundle"
       }
     }
   },

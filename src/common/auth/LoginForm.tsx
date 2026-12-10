@@ -22,6 +22,7 @@ import {
   APP_NAME,
   COMPANY_NAME,
   COMPANY_FULL_NAME,
+  COMPANY_CONTACT_EMAIL,
   extractHostname,
 } from '../../config/api';
 import { TurnstileCaptcha } from './TurnstileCaptcha';
@@ -56,6 +57,8 @@ export const LoginForm: React.FC<LoginFormProps> = ({ onLoginSuccess }) => {
 
   // Settings modal for API server URL
   const [showSettings, setShowSettings] = useState(false);
+  // Legal / Privacy policy modal
+  const [legalDocType, setLegalDocType] = useState<'privacy' | 'terms' | null>(null);
 
   const handleSubmit = async () => {
     if (!identifier.trim()) {
@@ -366,8 +369,13 @@ export const LoginForm: React.FC<LoginFormProps> = ({ onLoginSuccess }) => {
         <View style={styles.footer}>
           <Text style={styles.termsText}>
             By continuing, you agree to our{' '}
-            <Text style={styles.termsHighlight}>Terms of Service</Text> &{' '}
-            <Text style={styles.termsHighlight}>Privacy Policy</Text>
+            <Text style={styles.termsHighlight} onPress={() => setLegalDocType('terms')}>
+              Terms of Service
+            </Text>{' '}
+            &{' '}
+            <Text style={styles.termsHighlight} onPress={() => setLegalDocType('privacy')}>
+              Privacy Policy
+            </Text>
           </Text>
           <Text style={styles.copyrightText}>
             © {new Date().getFullYear()} {COMPANY_FULL_NAME.toUpperCase()}
@@ -380,6 +388,53 @@ export const LoginForm: React.FC<LoginFormProps> = ({ onLoginSuccess }) => {
           onClose={() => setShowSettings(false)}
           canDismiss={true}
         />
+
+        {/* Privacy Policy & Terms Modal */}
+        <Modal
+          visible={legalDocType !== null}
+          transparent
+          animationType="fade"
+          onRequestClose={() => setLegalDocType(null)}
+        >
+          <View style={styles.modalBackdrop}>
+            <View style={[styles.modalContent, { backgroundColor: theme.card, borderColor: theme.border, borderWidth: 1 }]}>
+              <View style={styles.modalHeader}>
+                <Text style={[styles.modalTitle, { color: theme.text }]}>
+                  {legalDocType === 'privacy' ? 'Privacy & Data Policy' : 'Terms of Service'}
+                </Text>
+                <TouchableOpacity onPress={() => setLegalDocType(null)} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
+                  <Feather name="x" size={20} color={theme.textMuted} />
+                </TouchableOpacity>
+              </View>
+
+              <ScrollView style={{ maxHeight: 320, marginBottom: 16 }} showsVerticalScrollIndicator={false}>
+                {legalDocType === 'privacy' ? (
+                  <Text style={[styles.modalSubtitle, { color: theme.textSecondary, lineHeight: 20, marginBottom: 0 }]}>
+                    {APP_NAME} ({COMPANY_FULL_NAME}) is an enterprise workforce & client operations platform.{'\n\n'}
+                    • Account Data: Used solely for role-based workspace authentication and session security.{'\n'}
+                    • Location (Foreground Only): Accessed when marking attendance to verify office geo-fence or field check-in.{'\n'}
+                    • Camera, Photos & Documents: Accessed only when you upload profile photos, receipts, KYC documents, or scan a workspace QR code.{'\n'}
+                    • Microphone: Accessed only when recording voice messages in team chat.{'\n\n'}
+                    For data access or account deletion inquiries, contact your workspace administrator or {COMPANY_CONTACT_EMAIL}.
+                  </Text>
+                ) : (
+                  <Text style={[styles.modalSubtitle, { color: theme.textSecondary, lineHeight: 20, marginBottom: 0 }]}>
+                    Access to {APP_NAME} is authorized exclusively for employees, administrators, and registered clients of {COMPANY_FULL_NAME}.{'\n\n'}
+                    • Keep login credentials confidential and use your assigned organizational account.{'\n'}
+                    • Attendance, task, approval, and document submissions are logged for company compliance and audit records.{'\n'}
+                    • For workspace support, contact {COMPANY_CONTACT_EMAIL}.
+                  </Text>
+                )}
+              </ScrollView>
+
+              <View style={styles.modalActions}>
+                <TouchableOpacity style={styles.modalSaveBtn} onPress={() => setLegalDocType(null)}>
+                  <Text style={styles.modalSaveText}>Close</Text>
+                </TouchableOpacity>
+              </View>
+            </View>
+          </View>
+        </Modal>
       </ScrollView>
     </KeyboardAvoidingView>
   );

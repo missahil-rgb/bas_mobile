@@ -172,17 +172,7 @@ export const WorkspaceSetupModal: React.FC<WorkspaceSetupModalProps> = ({
     }, 'preset');
   };
 
-  // 4. Quick Connect to Hostinger VPS Direct IP (Port 8000 HTTP)
-  const handleQuickConnectVps = () => {
-    applyConfig('http://72.61.242.10:8000/api', {
-      apiBaseUrl: 'http://72.61.242.10:8000',
-      companyName: 'Finwell (VPS)',
-      companyFullName: 'Finwell Growth Solutions Pvt. Ltd',
-      enableTurnstile: true,
-    }, 'preset');
-  };
-
-  // 5. Submit Manual Input
+  // 4. Submit Manual Input
   const handleManualSubmit = () => {
     if (!manualInput.trim()) {
       setErrorMsg('Please enter a server endpoint URL or paste config JSON');
@@ -343,25 +333,6 @@ export const WorkspaceSetupModal: React.FC<WorkspaceSetupModalProps> = ({
                   </Text>
                 </View>
                 <Feather name="arrow-right" size={16} color="#10b981" />
-              </TouchableOpacity>
-
-              {/* Option 4: Quick Connect to Hostinger VPS Direct IP */}
-              <TouchableOpacity
-                activeOpacity={0.8}
-                onPress={handleQuickConnectVps}
-                disabled={isDecoding}
-                style={[styles.cloudPresetBtn, { backgroundColor: isDark ? '#1e293b' : '#f8fafc', borderColor: theme.border }]}
-              >
-                <Feather name="server" size={18} color="#0284c7" />
-                <View style={styles.btnContent}>
-                  <Text style={[styles.presetTitle, { color: theme.text }]}>
-                    Connect to Hostinger VPS IP
-                  </Text>
-                  <Text style={[styles.presetSub, { color: theme.textSecondary }]} numberOfLines={1}>
-                    http://72.61.242.10:8000/api
-                  </Text>
-                </View>
-                <Feather name="arrow-right" size={16} color="#0284c7" />
               </TouchableOpacity>
             </View>
 
