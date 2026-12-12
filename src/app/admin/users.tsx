@@ -34,7 +34,13 @@ import {
   ResetPasswordModal,
   UserStatusFilter,
   ViewUserSheet,
+  UserDeactivationModal,
 } from '../../components/admin/users';
+import { DeactivationModal } from '../../components/admin/employees/DeactivationModal';
+import {
+  AdminEmployee,
+  adminEmployeeService,
+} from '../../services/adminEmployeeService';
 
 export default function AdminUsersScreen() {
   const insets = useSafeAreaInsets();
@@ -60,6 +66,8 @@ export default function AdminUsersScreen() {
   const [selectedUser, setSelectedUser] = useState<AdminUser | null>(null);
   const [resetPasswordModalVisible, setResetPasswordModalVisible] = useState(false);
   const [viewUserSheetVisible, setViewUserSheetVisible] = useState(false);
+  const [deactivationEmp, setDeactivationEmp] = useState<AdminEmployee | null>(null);
+  const [deactivatingUser, setDeactivatingUser] = useState<AdminUser | null>(null);
   const [viewingUser, setViewingUser] = useState<AdminUser | null>(null);
 
   // Load all initial data
@@ -196,14 +204,34 @@ export default function AdminUsersScreen() {
     });
   }, [users, searchQuery, statusFilter, selectedRoleFilter]);
 
-  // Handle Quick Inline Status Toggle
+  // Handle Quick Inline Status Toggle (opens Deactivation Modal with open tasks when deactivating)
   const handleToggleUserStatus = async (user: AdminUser) => {
     if (!apiUrl || !token) return;
 
     hapticFeedback.medium();
     const newStatus = !user.isActive;
 
-    // Optimistic UI update
+    if (!newStatus) {
+      const linkedEmpId = user.employeeId || user.employee?.id;
+      if (linkedEmpId) {
+        setDeactivatingUser(user);
+        setDeactivationEmp({
+          id: String(linkedEmpId),
+          firstName:
+            user.employee?.firstName || user.firstName || user.username || 'Employee',
+          lastName: user.employee?.lastName || user.lastName || '',
+          email: user.email || '',
+          designation: user.employee?.designation || user.role || 'Staff',
+          department: user.employee?.department,
+          status: 'ACTIVE',
+        });
+      } else {
+        setDeactivatingUser(user);
+      }
+      return;
+    }
+
+    // Optimistic UI update when activating
     setUsers((prev) =>
       prev.map((u) => (u.id === user.id ? { ...u, isActive: newStatus } : u))
     );
@@ -221,6 +249,32 @@ export default function AdminUsersScreen() {
       hapticFeedback.error();
       Alert.alert('Status Update Failed', err.message || 'Could not update user status.');
     }
+  };
+
+  const handleConfirmEmployeeDeactivation = async (
+    emp: AdminEmployee,
+    options?: {
+      isForced?: boolean;
+      forceReason?: string;
+      reassignments?: Record<string, Record<string, string>>;
+    }
+  ) => {
+    if (!apiUrl || !token) return;
+    await adminEmployeeService.processDeactivation(apiUrl, token, emp.id, {
+      isForced: Boolean(options?.isForced),
+      forceReason: options?.forceReason || 'Admin portal user deactivation',
+      reassignments: options?.reassignments,
+    });
+
+    const targetUserId = deactivatingUser?.id;
+    if (targetUserId) {
+      setUsers((prev) =>
+        prev.map((u) => (u.id === targetUserId ? { ...u, isActive: false } : u))
+      );
+    }
+    setDeactivationEmp(null);
+    setDeactivatingUser(null);
+    Alert.alert('Deactivated', `${emp.firstName} ${emp.lastName} has been deactivated.`);
   };
 
   // Open User View Details Modal
@@ -474,6 +528,32 @@ export default function AdminUsersScreen() {
           setViewUserSheetVisible(false);
           setViewingUser(null);
           setTimeout(() => handleResetPassword(u), 200);
+        }}
+      />
+
+      {/* 4. Employee-linked User Deactivation Modal (shows open tasks for transfer) */}
+      <DeactivationModal
+        visible={!!deactivationEmp}
+        onClose={() => {
+          setDeactivationEmp(null);
+          setDeactivatingUser(null);
+        }}
+        onConfirm={handleConfirmEmployeeDeactivation}
+        employee={deactivationEmp}
+        apiUrl={apiUrl || ''}
+        token={token || ''}
+      />
+
+      {/* 5. Non-Employee User Deactivation Modal */}
+      <UserDeactivationModal
+        visible={!!deactivatingUser && !deactivationEmp}
+        user={deactivatingUser}
+        apiUrl={apiUrl || ''}
+        token={token}
+        onClose={() => setDeactivatingUser(null)}
+        onSuccess={() => {
+          setDeactivatingUser(null);
+          loadAllData(true);
         }}
       />
     </SafeAreaView>

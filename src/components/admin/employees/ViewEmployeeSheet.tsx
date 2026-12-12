@@ -89,7 +89,10 @@ export const ViewEmployeeSheet: React.FC<ViewEmployeeSheetProps> = ({
   const email = activeEmp.email || activeEmp.user?.email || '';
   const phone = activeEmp.phoneNumber || '';
   const isActive = activeEmp.status === 'ACTIVE';
-  const empId = activeEmp.id ? String(activeEmp.id).substring(0, 8).toUpperCase() : 'EMP';
+  const empId =
+    (activeEmp as any).displayId ||
+    (activeEmp as any).employeeCode ||
+    (activeEmp.id ? String(activeEmp.id) : 'EMP');
 
   const initials = (
     String(activeEmp.firstName?.[0] || activeEmp.name?.[0] || 'E') +
@@ -343,7 +346,10 @@ export const ViewEmployeeSheet: React.FC<ViewEmployeeSheetProps> = ({
                     Staff ID
                   </Text>
                 </View>
-                <Text style={[styles.infoValue, { color: isDark ? '#ffffff' : '#0f172a' }]}>
+                <Text
+                  selectable
+                  style={[styles.infoValue, { color: isDark ? '#ffffff' : '#0f172a' }]}
+                >
                   #{empId}
                 </Text>
               </View>
@@ -664,10 +670,10 @@ const styles = StyleSheet.create({
     marginTop: 1,
   },
   profileTagRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    marginTop: 4,
+    flexDirection: 'column',
+    alignItems: 'flex-start',
+    gap: 5,
+    marginTop: 5,
   },
   tagPill: {
     paddingHorizontal: 7,
@@ -726,6 +732,9 @@ const styles = StyleSheet.create({
   infoValue: {
     fontSize: 12.5,
     fontWeight: '700',
+    flexShrink: 1,
+    textAlign: 'right',
+    marginLeft: 12,
   },
   rowDivider: {
     height: StyleSheet.hairlineWidth,

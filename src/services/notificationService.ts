@@ -69,11 +69,15 @@ export const notificationService = {
   getMyNotifications: async (
     apiUrl: string,
     token: string | null
-  ): Promise<{ notifications: AppNotification[]; unreadCount: number }> => {
+  ): Promise<{ notifications: AppNotification[]; unreadCount: number; rateLimited?: boolean }> => {
     try {
       const res = await fetch(`${apiUrl}/notifications/my?limit=50`, {
         headers: getHeaders(token),
       });
+
+      if (res.status === 429) {
+        return { notifications: [], unreadCount: 0, rateLimited: true };
+      }
 
       if (!res.ok) {
         console.warn(`Notifications request failed: ${res.status}`);

@@ -85,6 +85,8 @@ export const ChatProvider: React.FC<{ children: ReactNode }> = ({
 
   const processedMessageIdsRef = useRef<Set<string>>(new Set());
   const initialLoadDoneRef = useRef(false);
+  const hasSyncedAllOnceRef = useRef(false);
+  const chatBackoffUntilRef = useRef(0);
 
   // Request system notification permission on mount
   useEffect(() => {
@@ -311,10 +313,15 @@ export const ChatProvider: React.FC<{ children: ReactNode }> = ({
 
         setConversations(list);
 
-        // Background delta-sync conversations one by one into local storage file
-        chatStorageService.syncAllConversationsOneByOne(apiUrl, token, list).catch(() => {});
+        // Background delta-sync conversations one by one only on initial load or manual refresh
+        if (!hasSyncedAllOnceRef.current || isManualRefresh) {
+          hasSyncedAllOnceRef.current = true;
+          chatStorageService.syncAllConversationsOneByOne(apiUrl, token, list).catch(() => {});
+        }
       } catch (e: any) {
-        if (!e?.message?.includes('429')) {
+        if (e?.message?.includes('429')) {
+          chatBackoffUntilRef.current = Date.now() + 120000;
+        } else {
           console.warn('Error fetching conversations in ChatContext:', e);
         }
       } finally {
@@ -402,10 +409,11 @@ export const ChatProvider: React.FC<{ children: ReactNode }> = ({
     socket.on('user_status', handleUserStatus);
     socket.on('new_message', handleNewMessage);
 
-    // Periodic sync interval (4s)
+    // Periodic fallback sync interval (60s; socket handles real-time messages)
     const interval = setInterval(() => {
+      if (Date.now() < chatBackoffUntilRef.current) return;
       fetchConversations();
-    }, 4000);
+    }, 60000);
 
     return () => {
       clearInterval(interval);

@@ -309,9 +309,8 @@ export const AdminClientExportModal: React.FC<AdminClientExportModalProps> = ({
     if (startDate && endDate && startDate === endDate) {
       return formatReadableYmd(startDate);
     }
-    return `${formatReadableYmd(startDate) || 'Start'} - ${
-      formatReadableYmd(endDate) || 'End'
-    }`;
+    return `${formatReadableYmd(startDate) || 'Start'} - ${formatReadableYmd(endDate) || 'End'
+      }`;
   }, [startDate, endDate]);
 
   const statusLabel =
@@ -327,31 +326,31 @@ export const AdminClientExportModal: React.FC<AdminClientExportModalProps> = ({
     subtitle: string;
     icon: keyof typeof Feather.glyphMap;
   }[] = [
-    {
-      id: 'current',
-      title: `Current View (${statusLabel})`,
-      subtitle: 'Respects your current search & active filters',
-      icon: 'filter',
-    },
-    {
-      id: 'active',
-      title: 'Active Clients Only',
-      subtitle: 'All active clients within selected date range',
-      icon: 'user-check',
-    },
-    {
-      id: 'inactive',
-      title: 'Inactive Clients Only',
-      subtitle: 'All inactive clients within selected date range',
-      icon: 'user-x',
-    },
-    {
-      id: 'all',
-      title: 'All Clients',
-      subtitle: 'Combined active & inactive client records',
-      icon: 'layers',
-    },
-  ];
+      {
+        id: 'current',
+        title: `Current View (${statusLabel})`,
+        subtitle: 'Respects your current search & active filters',
+        icon: 'filter',
+      },
+      {
+        id: 'active',
+        title: 'Active Clients Only',
+        subtitle: 'All active clients within selected date range',
+        icon: 'user-check',
+      },
+      {
+        id: 'inactive',
+        title: 'Inactive Clients Only',
+        subtitle: 'All inactive clients within selected date range',
+        icon: 'user-x',
+      },
+      {
+        id: 'all',
+        title: 'All Clients',
+        subtitle: 'Combined active & inactive client records',
+        icon: 'layers',
+      },
+    ];
 
   const isActionDisabled = exporting !== null || (!loadingCount && previewCount === 0);
 
@@ -700,43 +699,6 @@ export const AdminClientExportModal: React.FC<AdminClientExportModalProps> = ({
               },
             ]}
           >
-            <TouchableOpacity
-              style={[
-                styles.shareBtn,
-                {
-                  backgroundColor: isDark ? '#222222' : '#f1f5f9',
-                  borderColor: isDark ? '#333333' : '#e2e8f0',
-                },
-                isActionDisabled && { opacity: 0.55 },
-              ]}
-              onPress={handleShareCsv}
-              disabled={isActionDisabled}
-              activeOpacity={0.8}
-            >
-              {exporting === 'share' ? (
-                <ActivityIndicator
-                  size="small"
-                  color={isDark ? '#ffffff' : '#0f172a'}
-                />
-              ) : (
-                <>
-                  <Feather
-                    name={Platform.OS === 'android' ? 'external-link' : 'share'}
-                    size={15}
-                    color={isDark ? '#ffffff' : '#0f172a'}
-                  />
-                  <Text
-                    style={[
-                      styles.shareBtnText,
-                      { color: isDark ? '#ffffff' : '#0f172a' },
-                    ]}
-                  >
-                    {Platform.OS === 'android' ? 'Open File' : 'Share File'}
-                  </Text>
-                </>
-              )}
-            </TouchableOpacity>
-
             <TouchableOpacity
               style={[
                 styles.downloadBtn,

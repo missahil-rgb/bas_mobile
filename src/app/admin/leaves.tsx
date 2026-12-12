@@ -18,6 +18,7 @@ import {
   Animated,
   NativeSyntheticEvent,
   NativeScrollEvent,
+  ActivityIndicator,
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter, useFocusEffect } from 'expo-router';
@@ -77,6 +78,11 @@ export default function AdminLeavesScreen() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [leaves, setLeaves] = useState<LeaveRequest[]>([]);
+  const [page, setPage] = useState(1);
+  const [hasMore, setHasMore] = useState(true);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [totalLeavesCount, setTotalLeavesCount] = useState(0);
+  const loadingMoreRef = useRef(false);
   const [leaveTypes, setLeaveTypes] = useState<LeaveType[]>([]);
   const [balances, setBalances] = useState<LeaveBalance[]>([]);
 
@@ -155,13 +161,23 @@ export default function AdminLeavesScreen() {
       }
 
       try {
-        const [requestsList, typesList, balancesList] = await Promise.all([
-          leaveService.getLeaveRequests(apiUrl, token, undefined, true),
+        const [paginatedRequests, typesList, balancesList] = await Promise.all([
+          leaveService.getLeaveRequestsPaginated(apiUrl, token, {
+            page: 1,
+            limit: 20,
+            status: statusFilter !== 'ALL' ? statusFilter : undefined,
+            employeeId: employeeFilter || undefined,
+            startDate: startDate || undefined,
+            endDate: endDate || undefined,
+          }),
           leaveService.getLeaveTypes(apiUrl, token, true).catch(() => []),
           leaveService.getLeaveBalances(apiUrl, token, undefined, true).catch(() => []),
         ]);
 
-        setLeaves(requestsList || []);
+        setLeaves(paginatedRequests.items || []);
+        setPage(paginatedRequests.page || 1);
+        setHasMore(Boolean(paginatedRequests.hasMore));
+        setTotalLeavesCount(paginatedRequests.total || 0);
         setLeaveTypes(typesList || []);
         setBalances(balancesList || []);
       } catch (err: any) {
@@ -171,8 +187,50 @@ export default function AdminLeavesScreen() {
         setRefreshing(false);
       }
     },
-    [apiUrl, token]
+    [apiUrl, token, statusFilter, employeeFilter, startDate, endDate]
   );
+
+  const loadMoreLeaves = useCallback(async () => {
+    if (
+      !apiUrl ||
+      !token ||
+      loading ||
+      refreshing ||
+      loadingMoreRef.current ||
+      !hasMore
+    ) {
+      return;
+    }
+
+    loadingMoreRef.current = true;
+    setLoadingMore(true);
+    const nextPage = page + 1;
+
+    try {
+      const res = await leaveService.getLeaveRequestsPaginated(apiUrl, token, {
+        page: nextPage,
+        limit: 20,
+        status: statusFilter !== 'ALL' ? statusFilter : undefined,
+        employeeId: employeeFilter || undefined,
+        startDate: startDate || undefined,
+        endDate: endDate || undefined,
+      });
+
+      setLeaves((prev) => {
+        const existingIds = new Set(prev.map((item) => item.id));
+        const uniqueNew = (res.items || []).filter((item) => !existingIds.has(item.id));
+        return [...prev, ...uniqueNew];
+      });
+      setPage(res.page || nextPage);
+      setHasMore(Boolean(res.hasMore));
+      setTotalLeavesCount(res.total || 0);
+    } catch (err: any) {
+      console.warn('Failed to load more leave records:', err?.message || err);
+    } finally {
+      setLoadingMore(false);
+      loadingMoreRef.current = false;
+    }
+  }, [apiUrl, token, loading, refreshing, hasMore, page, statusFilter, employeeFilter, startDate, endDate]);
 
   useEffect(() => {
     loadLeaves(false);
@@ -904,7 +962,7 @@ export default function AdminLeavesScreen() {
                   {/* Executive Stats Card */}
                   <AdminLeaveHeaderCard
                     stats={stats}
-                    totalCount={leaves.length}
+                    totalCount={totalLeavesCount || leaves.length}
                   />
 
                   {/* Filter & Search Bar */}
@@ -928,7 +986,17 @@ export default function AdminLeavesScreen() {
                 </>
               }
               ListEmptyComponent={renderRequestsEmpty}
-              ListFooterComponent={<View style={{ height: fabBottomOffset + 68 }} />}
+              onEndReached={loadMoreLeaves}
+              onEndReachedThreshold={0.4}
+              ListFooterComponent={
+                <View style={{ paddingBottom: fabBottomOffset + 68 }}>
+                  {loadingMore ? (
+                    <View style={{ paddingVertical: 16, alignItems: 'center' }}>
+                      <ActivityIndicator size="small" color={Brand.orange} />
+                    </View>
+                  ) : null}
+                </View>
+              }
               showsVerticalScrollIndicator={false}
               refreshControl={
                 <RefreshControl

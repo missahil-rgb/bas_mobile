@@ -14,6 +14,7 @@ import {
   Platform,
   RefreshControl,
   Animated,
+  FlatList,
 } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { Brand } from '../../../constants/theme';
@@ -28,7 +29,14 @@ import {
 interface DeactivationModalProps {
   visible: boolean;
   onClose: () => void;
-  onConfirm: (employee: AdminEmployee, reason?: string) => Promise<void>;
+  onConfirm: (
+    employee: AdminEmployee,
+    options?: {
+      isForced?: boolean;
+      forceReason?: string;
+      reassignments?: Record<string, Record<string, string>>;
+    }
+  ) => Promise<void>;
   employee: AdminEmployee | null;
   apiUrl: string;
   token: string;
@@ -48,6 +56,17 @@ export const DeactivationModal: React.FC<DeactivationModalProps> = ({
   const [submitting, setSubmitting] = useState(false);
   const [summary, setSummary] = useState<DeactivationSummary | null>(null);
   const [forceReason, setForceReason] = useState('');
+  const [reassignments, setReassignments] = useState<Record<string, Record<string, string>>>({});
+  const [bulkPeerId, setBulkPeerId] = useState('');
+  const [peerSearch, setPeerSearch] = useState('');
+  const [allEmployees, setAllEmployees] = useState<
+    { value: string; label: string; subtitle?: string }[]
+  >([]);
+  const [peerPicker, setPeerPicker] = useState<
+    | { mode: 'bulk' }
+    | { mode: 'item'; category: string; itemId: string; title: string }
+    | null
+  >(null);
 
   // Bottom Sheet gesture and dismiss logic matching LeaveApplyModal
   const {
@@ -81,8 +100,37 @@ export const DeactivationModal: React.FC<DeactivationModalProps> = ({
       else setLoading(true);
 
       try {
-        const data = await adminEmployeeService.getDeactivationSummary(apiUrl, token, empId);
+        const [data, empList] = await Promise.all([
+          adminEmployeeService.getDeactivationSummary(apiUrl, token, empId),
+          adminEmployeeService
+            .getActive(apiUrl, token)
+            .catch(() => adminEmployeeService.getAll(apiUrl, token).catch(() => [])),
+        ]);
         setSummary(data);
+
+        const mappedEmps = (Array.isArray(empList) ? empList : [])
+          .filter((e) => e && e.id !== empId && (e.status || 'ACTIVE').toUpperCase() !== 'INACTIVE')
+          .map((e) => {
+            const name =
+              `${e.firstName || ''} ${e.lastName || ''}`.trim() ||
+              e.name ||
+              e.email ||
+              'Employee';
+            const dept =
+              e.department && typeof e.department === 'object'
+                ? e.department.name
+                : e.department;
+            const subtitle = [e.designation, dept].filter(Boolean).join(' • ') || undefined;
+            return { value: String(e.id), label: name, subtitle };
+          });
+
+        if (mappedEmps.length > 0) {
+          setAllEmployees(mappedEmps);
+        } else if (Array.isArray(data?.fallbackPeers)) {
+          setAllEmployees(
+            data.fallbackPeers.map((p) => ({ value: p.value, label: p.label }))
+          );
+        }
       } catch {
         setSummary({
           employeeId: empId,
@@ -102,6 +150,10 @@ export const DeactivationModal: React.FC<DeactivationModalProps> = ({
   useEffect(() => {
     if (visible && activeEmp?.id) {
       setForceReason('');
+      setReassignments({});
+      setBulkPeerId('');
+      setPeerPicker(null);
+      setPeerSearch('');
       fetchSummary();
     }
   }, [visible, activeEmp?.id, fetchSummary]);
@@ -128,10 +180,69 @@ export const DeactivationModal: React.FC<DeactivationModalProps> = ({
     String(activeEmp.lastName?.[0] || '')
   ).toUpperCase();
 
+  const deps = summary?.dependencies || {};
+  const hasDeps = (summary?.totalDependencies || 0) > 0;
+  const peers =
+    allEmployees.length > 0
+      ? allEmployees
+      : (summary?.fallbackPeers || []).map((p) => ({
+          value: p.value,
+          label: p.label,
+          subtitle: undefined as string | undefined,
+        }));
+
+  const getPeerLabel = (peerId?: string) => {
+    if (!peerId) return 'Select employee...';
+    return peers.find((p) => p.value === peerId)?.label || 'Selected';
+  };
+
+  const TRANSFER_CATEGORIES: { key: keyof NonNullable<DeactivationSummary['dependencies']>; label: string }[] = [
+    { key: 'checklists', label: 'Checklists' },
+    { key: 'delegations', label: 'Delegated Tasks' },
+    { key: 'memos', label: 'Work Memos' },
+    { key: 'fmsTasks', label: 'FMS Steps' },
+    { key: 'appointments', label: 'Appointments' },
+    { key: 'helpRequests', label: 'Help Requests' },
+    { key: 'grievances', label: 'Grievances' },
+  ];
+
+  const getTaskItemTitle = (item: any, category: string) => {
+    if (!item) return category;
+    return (
+      item.title ||
+      item.name ||
+      item.memoNo ||
+      item.workType ||
+      item.subject ||
+      item.master?.title ||
+      item.instance?.title ||
+      `${category} #${String(item.id || '').slice(0, 6)}`
+    );
+  };
+
+  const applyBulkTransfer = (peerId: string) => {
+    setBulkPeerId(peerId);
+    const next: Record<string, Record<string, string>> = {};
+    for (const cat of TRANSFER_CATEGORIES) {
+      const list = deps[cat.key];
+      if (Array.isArray(list) && list.length > 0) {
+        next[cat.key] = {};
+        for (const item of list) {
+          if (item?.id) next[cat.key][String(item.id)] = peerId;
+        }
+      }
+    }
+    setReassignments(next);
+  };
+
   const handleDeactivate = async () => {
     setSubmitting(true);
     try {
-      await onConfirm(activeEmp, forceReason);
+      await onConfirm(activeEmp, {
+        isForced: false,
+        forceReason: forceReason.trim() || undefined,
+        reassignments: hasDeps ? reassignments : undefined,
+      });
       closeWithAnimation();
     } catch (err: any) {
       Alert.alert('Deactivation Failed', err.message || 'Could not deactivate employee.');
@@ -139,9 +250,6 @@ export const DeactivationModal: React.FC<DeactivationModalProps> = ({
       setSubmitting(false);
     }
   };
-
-  const deps = summary?.dependencies || {};
-  const hasDeps = (summary?.totalDependencies || 0) > 0;
 
   return (
     <Modal
@@ -428,6 +536,94 @@ export const DeactivationModal: React.FC<DeactivationModalProps> = ({
                       </View>
                     )}
                   </View>
+
+                  {/* Transfer / Handover Tasks Section */}
+                  <View style={[styles.transferBox, { backgroundColor: isDark ? '#1a1a1a' : '#f8fafc', borderColor: dividerColor }]}>
+                    <View style={styles.transferHeaderRow}>
+                      <Text style={[styles.transferHeading, { color: textColor }]}>
+                        Transfer Tasks Before Deactivation
+                      </Text>
+                    </View>
+
+                        {peers.length > 0 && (
+                          <TouchableOpacity
+                            style={[styles.bulkTransferBtn, { backgroundColor: cardBg, borderColor: dividerColor }]}
+                            onPress={() => {
+                              setPeerSearch('');
+                              setPeerPicker({ mode: 'bulk' });
+                            }}
+                          >
+                            <Feather name="users" size={14} color={Brand.orange} />
+                            <Text style={[styles.bulkTransferText, { color: textColor }]} numberOfLines={1}>
+                              {bulkPeerId
+                                ? `Transfer All To: ${getPeerLabel(bulkPeerId)}`
+                                : 'Transfer All Tasks To One Employee...'}
+                            </Text>
+                            <Feather name="chevron-down" size={14} color={textMutedColor} />
+                          </TouchableOpacity>
+                        )}
+
+                        {TRANSFER_CATEGORIES.map((cat) => {
+                          const list = deps[cat.key];
+                          if (!Array.isArray(list) || list.length === 0) return null;
+                          return (
+                            <View key={cat.key} style={styles.transferCatGroup}>
+                              <Text style={[styles.transferCatTitle, { color: textMutedColor }]}>
+                                {cat.label} ({list.length})
+                              </Text>
+                              {list.map((item: any, idx: number) => {
+                                const itemId = String(item?.id || idx);
+                                const title = getTaskItemTitle(item, cat.label);
+                                const assignedPeerId = reassignments[cat.key]?.[itemId];
+                                return (
+                                  <View
+                                    key={itemId}
+                                    style={[styles.transferItemRow, { backgroundColor: cardBg, borderColor: dividerColor }]}
+                                  >
+                                    <Text style={[styles.transferItemTitle, { color: textColor }]} numberOfLines={1}>
+                                      {title}
+                                    </Text>
+                                    <TouchableOpacity
+                                      style={[
+                                        styles.transferSelectChip,
+                                        {
+                                          borderColor: assignedPeerId ? Brand.orange : dividerColor,
+                                          backgroundColor: assignedPeerId
+                                            ? isDark
+                                              ? 'rgba(249, 115, 22, 0.15)'
+                                              : '#fff7ed'
+                                            : isDark
+                                              ? '#262626'
+                                              : '#f1f5f9',
+                                        },
+                                      ]}
+                                      onPress={() => {
+                                        setPeerSearch('');
+                                        setPeerPicker({
+                                          mode: 'item',
+                                          category: cat.key,
+                                          itemId,
+                                          title,
+                                        });
+                                      }}
+                                    >
+                                      <Text
+                                        style={[
+                                          styles.transferSelectChipText,
+                                          { color: assignedPeerId ? Brand.orange : textMutedColor },
+                                        ]}
+                                        numberOfLines={1}
+                                      >
+                                        {assignedPeerId ? getPeerLabel(assignedPeerId) : 'Assign to...'}
+                                      </Text>
+                                    </TouchableOpacity>
+                                  </View>
+                                );
+                              })}
+                            </View>
+                          );
+                        })}
+                  </View>
                 </View>
               ) : (
                 <View
@@ -510,6 +706,117 @@ export const DeactivationModal: React.FC<DeactivationModalProps> = ({
           </View>
         </Animated.View>
       </View>
+
+      {/* Separate Full-Screen Employee Picker Modal */}
+      <Modal
+        visible={!!peerPicker}
+        animationType="slide"
+        onRequestClose={() => setPeerPicker(null)}
+        statusBarTranslucent
+      >
+        <View style={[styles.peerFullPage, { backgroundColor: bg }]}>
+          <View style={[styles.peerFullHeader, { backgroundColor: cardBg, borderBottomColor: dividerColor }]}>
+            <TouchableOpacity
+              onPress={() => setPeerPicker(null)}
+              style={[
+                styles.closeBtn,
+                { backgroundColor: isDark ? 'rgba(255,255,255,0.06)' : '#f1f5f9' },
+              ]}
+              hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+            >
+              <Feather name="arrow-left" size={18} color={textColor} />
+            </TouchableOpacity>
+            <Text style={[styles.peerHeaderTitle, { color: textColor }]} numberOfLines={1}>
+              {peerPicker?.mode === 'bulk'
+                ? 'Transfer All Tasks To'
+                : `Transfer: ${peerPicker?.title || 'Task'}`}
+            </Text>
+          </View>
+
+          <View style={styles.peerSearchWrap}>
+            <View
+              style={[
+                styles.peerSearchBox,
+                {
+                  backgroundColor: isDark ? '#141414' : '#f8fafc',
+                  borderColor: dividerColor,
+                },
+              ]}
+            >
+              <Feather name="search" size={14} color={textMutedColor} />
+              <TextInput
+                style={[styles.peerSearchInput, { color: textColor }]}
+                placeholder="Search employee..."
+                placeholderTextColor={textMutedColor}
+                value={peerSearch}
+                onChangeText={setPeerSearch}
+                autoFocus
+              />
+              {peerSearch ? (
+                <TouchableOpacity onPress={() => setPeerSearch('')}>
+                  <Feather name="x" size={15} color={textMutedColor} />
+                </TouchableOpacity>
+              ) : null}
+            </View>
+          </View>
+
+          <FlatList
+            data={peers.filter((p) => {
+              const q = peerSearch.trim().toLowerCase();
+              if (!q) return true;
+              return (
+                p.label.toLowerCase().includes(q) ||
+                (p.subtitle && p.subtitle.toLowerCase().includes(q))
+              );
+            })}
+            keyExtractor={(item, idx) => `${item.value}-${idx}`}
+            keyboardShouldPersistTaps="handled"
+            contentContainerStyle={{ paddingBottom: 32 }}
+            renderItem={({ item }) => (
+              <TouchableOpacity
+                style={[styles.peerOptionRow, { borderBottomColor: dividerColor }]}
+                onPress={() => {
+                  if (!peerPicker) return;
+                  if (peerPicker.mode === 'bulk') {
+                    applyBulkTransfer(item.value);
+                  } else {
+                    setReassignments((prev) => ({
+                      ...prev,
+                      [peerPicker.category]: {
+                        ...(prev[peerPicker.category] || {}),
+                        [peerPicker.itemId]: item.value,
+                      },
+                    }));
+                  }
+                  setPeerPicker(null);
+                }}
+              >
+                <View style={{ flex: 1 }}>
+                  <Text style={[styles.peerOptionText, { color: textColor }]}>
+                    {item.label}
+                  </Text>
+                  {item.subtitle ? (
+                    <Text
+                      style={[styles.peerOptionSub, { color: textMutedColor }]}
+                      numberOfLines={1}
+                    >
+                      {item.subtitle}
+                    </Text>
+                  ) : null}
+                </View>
+                <Feather name="chevron-right" size={15} color={textMutedColor} />
+              </TouchableOpacity>
+            )}
+            ListEmptyComponent={
+              <View style={{ padding: 36, alignItems: 'center' }}>
+                <Text style={{ fontSize: 13, color: textMutedColor }}>
+                  No employees available.
+                </Text>
+              </View>
+            }
+          />
+        </View>
+      </Modal>
     </Modal>
   );
 };
@@ -818,5 +1125,131 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: '800',
     color: '#ffffff',
+  },
+  transferBox: {
+    marginTop: 12,
+    borderRadius: 16,
+    borderWidth: 1,
+    padding: 12,
+    gap: 10,
+  },
+  transferHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  transferHeading: {
+    fontSize: 12.5,
+    fontWeight: '700',
+    flex: 1,
+  },
+  forceTogglePill: {
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 999,
+    borderWidth: 1,
+  },
+  bulkTransferBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    borderRadius: 12,
+    borderWidth: 1,
+  },
+  bulkTransferText: {
+    flex: 1,
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  transferCatGroup: {
+    gap: 6,
+  },
+  transferCatTitle: {
+    fontSize: 10.5,
+    fontWeight: '700',
+    textTransform: 'uppercase',
+    letterSpacing: 0.5,
+  },
+  transferItemRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+    borderRadius: 10,
+    borderWidth: 1,
+  },
+  transferItemTitle: {
+    flex: 1,
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  transferSelectChip: {
+    maxWidth: 150,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 8,
+    borderWidth: 1,
+  },
+  transferSelectChipText: {
+    fontSize: 11,
+    fontWeight: '700',
+  },
+  peerFullPage: {
+    flex: 1,
+    paddingTop: Platform.OS === 'ios' ? 48 : 36,
+  },
+  peerFullHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+    borderBottomWidth: 1,
+  },
+  peerHeaderTitle: {
+    flex: 1,
+    fontSize: 15,
+    fontWeight: '700',
+  },
+  peerSearchWrap: {
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+  },
+  peerSearchBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    borderRadius: 12,
+    borderWidth: 1,
+    paddingHorizontal: 12,
+    height: 42,
+  },
+  peerSearchInput: {
+    flex: 1,
+    fontSize: 13.5,
+    fontWeight: '500',
+  },
+  peerOptionRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 10,
+    paddingVertical: 12,
+    paddingHorizontal: 18,
+    borderBottomWidth: 1,
+  },
+  peerOptionText: {
+    fontSize: 14,
+    fontWeight: '600',
+  },
+  peerOptionSub: {
+    fontSize: 11.5,
+    fontWeight: '500',
+    marginTop: 2,
   },
 });

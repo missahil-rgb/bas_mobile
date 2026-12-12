@@ -279,17 +279,14 @@ export const AdminMemoCard: React.FC<AdminMemoCardProps> = ({
         </View>
 
         <View style={styles.actionButtonGroup}>
-          {onDownloadReceipt && isCompleted ? (
+          {onDownloadReceipt ? (
             <TouchableOpacity
               style={[
-                styles.receiptBtn,
+                styles.iconBtn,
                 {
                   backgroundColor: isDark
                     ? 'rgba(16, 185, 129, 0.16)'
                     : '#ecfdf5',
-                  borderColor: isDark
-                    ? 'rgba(16, 185, 129, 0.35)'
-                    : '#a7f3d0',
                 },
               ]}
               onPress={(e) => {
@@ -300,15 +297,12 @@ export const AdminMemoCard: React.FC<AdminMemoCardProps> = ({
               }}
               disabled={downloadingReceipt}
               hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-              accessibilityLabel="Download memo receipt"
+              accessibilityLabel="Download memo print template"
             >
               {downloadingReceipt ? (
                 <ActivityIndicator size="small" color="#059669" />
               ) : (
-                <>
-                  <Feather name="download" size={12} color="#059669" />
-                  <Text style={styles.receiptBtnText}>Receipt</Text>
-                </>
+                <Feather name="download" size={12} color="#059669" />
               )}
             </TouchableOpacity>
           ) : null}
@@ -331,7 +325,7 @@ export const AdminMemoCard: React.FC<AdminMemoCardProps> = ({
               hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
               accessibilityLabel="Transfer to FMS"
             >
-              <Feather name="share-2" size={12} color="#6366f1" />
+              <Feather name="repeat" size={12} color="#6366f1" />
             </TouchableOpacity>
           ) : null}
 
