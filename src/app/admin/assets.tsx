@@ -1,3 +1,4 @@
+import {assetCheck,assetChecks,matchesAssetCheck} from '../../services/assetHealth';
 // Breadcrumb: bas_mobile/src/app/admin/assets.tsx
 
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
@@ -9,7 +10,7 @@ import {
   FlatList,
   TouchableOpacity,
   RefreshControl,
-  Platform,
+
   BackHandler,
   Alert,
   TextInput,
@@ -20,7 +21,7 @@ import {
   NativeScrollEvent,
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useRouter, useFocusEffect } from 'expo-router';
+import { useRouter, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { Feather } from '@expo/vector-icons';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../hooks/useTheme';
@@ -46,6 +47,9 @@ import { hapticFeedback } from '../../utils/haptics';
 export default function AdminAssetScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
+  const {status: homeStatus, health} = useLocalSearchParams<{status?:string;health?:string}>();
+  const check = assetCheck(health);
+  const clearCheck = () => router.setParams({health: ''});
   const { apiUrl, token } = useAuth();
   const { theme, isDark } = useTheme();
 
@@ -59,11 +63,11 @@ export default function AdminAssetScreen() {
   }, []);
 
   // Top Tab Switcher: 'inventory' vs 'requests'
-  const [activeMainTab, setActiveMainTab] = useState<'inventory' | 'requests'>('inventory');
+  const [activeMainTab, setActiveMainTab] = useState<'inventory' | 'requests'>(homeStatus === 'PENDING' ? 'requests' : 'inventory');
 
   // Horizontal ScrollView ref and native animated scrollX (Zero hanging)
   const scrollRef = useRef<any>(null);
-  const scrollX = useRef(new Animated.Value(0)).current;
+  const [scrollX] = useState(() => new Animated.Value(homeStatus === 'PENDING' ? screenWidth : 0));
   const [outerScrollEnabled, setOuterScrollEnabled] = useState(true);
 
   // Data states
@@ -83,7 +87,7 @@ export default function AdminAssetScreen() {
 
   // Request filter states
   const [requestSearch, setRequestSearch] = useState('');
-  const [requestStatusFilter, setRequestStatusFilter] = useState('ALL');
+  const [requestStatusFilter, setRequestStatusFilter] = useState<string>(homeStatus === 'PENDING' ? 'PENDING' : 'ALL');
 
   // Modals state
   const [selectedAsset, setSelectedAsset] = useState<Asset | null>(null);
@@ -155,6 +159,8 @@ export default function AdminAssetScreen() {
     extrapolate: 'clamp',
   });
 
+  const [inventoryAsOf, setInventoryAsOf] = useState(() => Date.now());
+
   // Load all asset inventory and staff requests
   const loadData = useCallback(
     async (isRefresh = false) => {
@@ -173,6 +179,7 @@ export default function AdminAssetScreen() {
           adminAssetService.getEmployees(apiUrl, token),
         ]);
 
+        setInventoryAsOf(Date.now());
         setAssets(assetList || []);
         setRequests(requestList || []);
         setEmployees(empList || []);
@@ -186,9 +193,7 @@ export default function AdminAssetScreen() {
     [apiUrl, token]
   );
 
-  useEffect(() => {
-    loadData(false);
-  }, [loadData]);
+  useFocusEffect(useCallback(() => { void loadData(false); }, [loadData]));
 
   // Calculated stats for asset inventory
   const assetStats = useMemo(() => {
@@ -204,7 +209,9 @@ export default function AdminAssetScreen() {
       return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
     };
 
+
     return assets.filter((item) => {
+      if (check && !matchesAssetCheck(item, check, inventoryAsOf)) return false;
       // Status filter
       if (statusFilter !== 'ALL') {
         const st = (item.status || '').toUpperCase();
@@ -245,9 +252,10 @@ export default function AdminAssetScreen() {
 
       return true;
     });
-  }, [assets, statusFilter, categoryFilter, startDate, endDate, searchTerm]);
+  }, [assets, check, inventoryAsOf, statusFilter, categoryFilter, startDate, endDate, searchTerm]);
 
   const activeFilterCount =
+    (check ? 1 : 0) +
     (statusFilter !== 'ALL' ? 1 : 0) +
     (categoryFilter !== 'ALL' ? 1 : 0) +
     (startDate || endDate ? 1 : 0);
@@ -418,6 +426,7 @@ export default function AdminAssetScreen() {
 
   // Clear filters
   const handleResetFilters = () => {
+    if(check)clearCheck();
     hapticFeedback.selection();
     setSearchTerm('');
     setStatusFilter('ALL');
@@ -805,6 +814,7 @@ export default function AdminAssetScreen() {
       <View style={styles.body}>
         <ScrollView
           ref={scrollRef}
+          contentOffset={{ x: homeStatus === 'PENDING' ? screenWidth : 0, y: 0 }}
           horizontal
           pagingEnabled
           scrollEnabled={outerScrollEnabled}
@@ -842,6 +852,13 @@ export default function AdminAssetScreen() {
                     totalCount={assets.length}
                   />
 
+                  {check && (
+                    <TouchableOpacity accessibilityRole="button" accessibilityLabel="Clear asset health filter" onPress={clearCheck}
+                      style={{backgroundColor:theme.card,padding:14,marginHorizontal:16,borderRadius:12,flexDirection:'row',alignItems:'center',gap:10}}>
+                      <Text style={{color:theme.text,flex:1,fontWeight:'600'}}>{assetChecks[check]} ({filteredAssets.length})</Text>
+                      <Text style={{color:theme.primary}}>Clear</Text>
+                    </TouchableOpacity>
+                  )}
                   <AdminAssetFilterBar
                     searchTerm={searchTerm}
                     onSearchChange={setSearchTerm}

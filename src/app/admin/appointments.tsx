@@ -15,7 +15,7 @@ import {
   TextInput,
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useRouter, useFocusEffect } from 'expo-router';
+import { useRouter, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { Feather } from '@expo/vector-icons';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../hooks/useTheme';
@@ -67,6 +67,7 @@ const SORT_CYCLE: {
 export default function AdminAppointmentsScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
+  const { inbox } = useLocalSearchParams<{ inbox?: string }>();
   const { apiUrl, token, user, hasCapability } = useAuth();
   const { theme, isDark } = useTheme();
 
@@ -82,7 +83,7 @@ export default function AdminAppointmentsScreen() {
   const canEdit = hasCap('edit_appointment');
 
   // Tab State matching Website: Confirmed Appointments vs Client Requests
-  const [activeTab, setActiveTab] = useState<AppointmentViewTab>('SCHEDULED');
+  const [activeTab, setActiveTab] = useState<AppointmentViewTab>(inbox === 'requests' ? 'REQUESTS' : 'SCHEDULED');
   const [requests, setRequests] = useState<AppointmentRequest[]>([]);
   const [selectedRequest, setSelectedRequest] = useState<AppointmentRequest | null>(null);
   const [requestModalVisible, setRequestModalVisible] = useState(false);

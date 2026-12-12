@@ -21,7 +21,7 @@ import {
   ActivityIndicator,
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useRouter, useFocusEffect } from 'expo-router';
+import { useRouter, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useTabBarScroll } from '../../context/TabBarScrollContext';
 import { Feather } from '@expo/vector-icons';
 import { useAuth } from '../../context/AuthContext';
@@ -51,6 +51,7 @@ import { hapticFeedback } from '../../utils/haptics';
 
 export default function AdminLeavesScreen() {
   const router = useRouter();
+  const {status: homeStatus} = useLocalSearchParams<{status?:string}>();
   const { onScroll: onTabBarScroll, resetTabBar } = useTabBarScroll();
   const insets = useSafeAreaInsets();
   const fabBottomOffset = Math.max(insets.bottom + 14, 22);
@@ -88,7 +89,7 @@ export default function AdminLeavesScreen() {
 
   // Request filter states
   const [searchTerm, setSearchTerm] = useState('');
-  const [statusFilter, setStatusFilter] = useState('ALL');
+  const [statusFilter, setStatusFilter] = useState<string>(homeStatus && ['OPEN','PENDING','APPROVED'].includes(homeStatus) ? homeStatus : 'ALL');
   const [employeeFilter, setEmployeeFilter] = useState('');
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');

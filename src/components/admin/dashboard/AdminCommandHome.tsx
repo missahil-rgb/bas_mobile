@@ -1,6 +1,6 @@
 // Breadcrumb: bas_mobile/src/components/admin/dashboard/AdminCommandHome.tsx
 
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   View,
   Text,
@@ -8,8 +8,26 @@ import {
   TouchableOpacity,
   ScrollView,
   Image,
+  useWindowDimensions,
+  type StyleProp,
+  type ViewStyle,
 } from 'react-native';
 import { Feather } from '@expo/vector-icons';
+import Animated, {
+  Easing,
+  FadeInDown,
+  LinearTransition,
+  SlideInLeft,
+  SlideInRight,
+  type SharedValue,
+  useAnimatedReaction,
+  useAnimatedStyle,
+  useSharedValue,
+  withRepeat,
+  withSpring,
+  withTiming,
+  runOnJS,
+} from 'react-native-reanimated';
 import { useTheme } from '../../../hooks/useTheme';
 import { Brand } from '../../../constants/theme';
 import {
@@ -35,10 +53,215 @@ interface AdminCommandHomeProps {
   canSwitchPortal: boolean;
   onSwitchPortal: () => void;
   onOpenNotifications: () => void;
+  scrollY?: SharedValue<number>;
   shiftSection?: React.ReactNode;
   lastSyncedAt?: string;
   onNavigate: (route: string) => void;
 }
+
+const ScrollRevealSection: React.FC<{
+  scrollY?: SharedValue<number>;
+  parentOffsetY?: number;
+  windowHeight: number;
+  style?: StyleProp<ViewStyle>;
+  onReveal?: () => void;
+  children: React.ReactNode;
+}> = ({ scrollY, parentOffsetY = 0, windowHeight, style, onReveal, children }) => {
+  const revealed = useSharedValue(0);
+  const layoutY = useSharedValue(-1);
+
+  useAnimatedReaction(
+    () => ({
+      y: layoutY.value,
+      sy: scrollY ? scrollY.value : 0,
+    }),
+    ({ y, sy }) => {
+      if (revealed.value === 1 || y < 0) return;
+      const absoluteY = y + parentOffsetY;
+      if (absoluteY <= sy + windowHeight * 0.88) {
+        revealed.value = withTiming(1, {
+          duration: 520,
+          easing: Easing.out(Easing.cubic),
+        });
+        if (onReveal) {
+          runOnJS(onReveal)();
+        }
+      }
+    },
+    [windowHeight, parentOffsetY]
+  );
+
+  const animStyle = useAnimatedStyle(() => ({
+    opacity: revealed.value,
+    transform: [
+      { translateY: (1 - revealed.value) * 28 },
+      { scale: 0.95 + revealed.value * 0.05 },
+    ],
+  }));
+
+  return (
+    <Animated.View
+      onLayout={(e) => {
+        const y = e.nativeEvent.layout.y;
+        layoutY.value = y;
+        const currentScroll = scrollY ? scrollY.value : 0;
+        const absoluteY = y + parentOffsetY;
+        if (revealed.value === 0 && absoluteY <= currentScroll + windowHeight * 0.88) {
+          revealed.value = withTiming(1, {
+            duration: 520,
+            easing: Easing.out(Easing.cubic),
+          });
+          if (onReveal) {
+            onReveal();
+          }
+        }
+      }}
+      style={[style, animStyle]}
+    >
+      {children}
+    </Animated.View>
+  );
+};
+
+const AnimatedMeterBar: React.FC<{
+  percent: number;
+  color: string;
+  active: boolean;
+}> = ({ percent, color, active }) => {
+  const widthPct = useSharedValue(0);
+  const shimmerX = useSharedValue(-60);
+
+  useEffect(() => {
+    if (!active) return;
+    widthPct.value = 0;
+    widthPct.value = withTiming(Math.max(4, Math.min(100, percent)), {
+      duration: 1050,
+      easing: Easing.out(Easing.cubic),
+    });
+    shimmerX.value = -60;
+    shimmerX.value = withRepeat(
+      withTiming(260, { duration: 1800, easing: Easing.inOut(Easing.ease) }),
+      -1,
+      false
+    );
+  }, [percent, active, widthPct, shimmerX]);
+
+  const barStyle = useAnimatedStyle(() => ({
+    width: `${widthPct.value}%`,
+    backgroundColor: color,
+  }));
+
+  const shimmerStyle = useAnimatedStyle(() => ({
+    transform: [{ translateX: shimmerX.value }],
+  }));
+
+  return (
+    <Animated.View style={[styles.meterFill, { overflow: 'hidden' }, barStyle]}>
+      <Animated.View style={[styles.meterShimmer, shimmerStyle]} />
+    </Animated.View>
+  );
+};
+
+const AnimatedSegmentedBar: React.FC<{
+  presentPct: number;
+  absentPct: number;
+  leavePct: number;
+  active: boolean;
+  trackBg: string;
+}> = ({ presentPct, absentPct, leavePct, active, trackBg }) => {
+  const revealScale = useSharedValue(0.05);
+
+  useEffect(() => {
+    if (!active) return;
+    revealScale.value = 0.05;
+    revealScale.value = withTiming(1, {
+      duration: 1050,
+      easing: Easing.out(Easing.cubic),
+    });
+  }, [active, presentPct, absentPct, leavePct, revealScale]);
+
+  const fillStyle = useAnimatedStyle(() => ({
+    width: `${revealScale.value * 100}%`,
+  }));
+
+  return (
+    <View style={[styles.segmentedTrack, { backgroundColor: trackBg }]}>
+      <Animated.View style={[{ flexDirection: 'row', height: '100%' }, fillStyle]}>
+        {presentPct > 0 ? (
+          <View
+            style={[
+              styles.segmentedPiece,
+              { width: `${presentPct}%`, backgroundColor: '#10B981' },
+            ]}
+          />
+        ) : null}
+        {absentPct > 0 ? (
+          <View
+            style={[
+              styles.segmentedPiece,
+              { width: `${absentPct}%`, backgroundColor: '#EF4444' },
+            ]}
+          />
+        ) : null}
+        {leavePct > 0 ? (
+          <View
+            style={[
+              styles.segmentedPiece,
+              { width: `${leavePct}%`, backgroundColor: '#EAB308' },
+            ]}
+          />
+        ) : null}
+      </Animated.View>
+    </View>
+  );
+};
+
+const AnimatedKpiCard: React.FC<{
+  isActive: boolean;
+  isDark: boolean;
+  surfaceBg: string;
+  surfaceBorder: string;
+  onPress: () => void;
+  children: React.ReactNode;
+}> = ({ isActive, isDark, surfaceBg, surfaceBorder, onPress, children }) => {
+  const scale = useSharedValue(1);
+
+  useEffect(() => {
+    if (isActive) {
+      scale.value = withSpring(1.025, { damping: 14, stiffness: 180 });
+    } else {
+      scale.value = withSpring(1, { damping: 16, stiffness: 180 });
+    }
+  }, [isActive, scale]);
+
+  const cardAnimStyle = useAnimatedStyle(() => ({
+    transform: [{ scale: scale.value }],
+  }));
+
+  return (
+    <Animated.View style={[styles.kpiGridCardWrap, cardAnimStyle]}>
+      <TouchableOpacity
+        style={[
+          styles.kpiGridCard,
+          {
+            backgroundColor: isActive
+              ? isDark
+                ? 'rgba(249,115,22,0.12)'
+                : '#FFF7ED'
+              : surfaceBg,
+            borderColor: isActive ? Brand.orange : surfaceBorder,
+            borderWidth: isActive ? 1.8 : 1,
+          },
+          !isDark && !isActive && styles.cardShadow,
+        ]}
+        onPress={onPress}
+        activeOpacity={0.85}
+      >
+        {children}
+      </TouchableOpacity>
+    </Animated.View>
+  );
+};
 
 type HomeTab = 'OVERVIEW' | 'APPROVALS' | 'FINANCE';
 
@@ -68,13 +291,55 @@ export const AdminCommandHome: React.FC<AdminCommandHomeProps> = ({
   canSwitchPortal,
   onSwitchPortal,
   onOpenNotifications,
+  scrollY,
   shiftSection,
   lastSyncedAt,
   onNavigate,
 }) => {
   const { theme, isDark } = useTheme();
+  const { height: windowHeight } = useWindowDimensions();
   const [activeTab, setActiveTab] = useState<HomeTab>('OVERVIEW');
+  const [tabDirection, setTabDirection] = useState<'forward' | 'backward'>('forward');
   const [triageFilter, setTriageFilter] = useState<'ALL' | MdApprovalTab>('ALL');
+  const [highlightedKpi, setHighlightedKpi] = useState(0);
+  const [tabTrackWidth, setTabTrackWidth] = useState(0);
+  const [tabBodyOffsetY, setTabBodyOffsetY] = useState(0);
+  const [healthRevealed, setHealthRevealed] = useState(false);
+  const tabIndicatorX = useSharedValue(0);
+
+  useEffect(() => {
+    const timer = setInterval(() => {
+      setHighlightedKpi((prev) => (prev + 1) % 4);
+    }, 3500);
+    return () => clearInterval(timer);
+  }, []);
+
+  useEffect(() => {
+    if (tabTrackWidth <= 0) return;
+    const idx = activeTab === 'OVERVIEW' ? 0 : activeTab === 'APPROVALS' ? 1 : 2;
+    const itemWidth = (tabTrackWidth - 8) / 3;
+    tabIndicatorX.value = withSpring(idx * itemWidth, {
+      damping: 18,
+      stiffness: 190,
+      mass: 0.7,
+    });
+  }, [activeTab, tabTrackWidth, tabIndicatorX]);
+
+  const handleSelectTab = (nextTab: HomeTab) => {
+    if (nextTab === activeTab) return;
+    const order: Record<HomeTab, number> = { OVERVIEW: 0, APPROVALS: 1, FINANCE: 2 };
+    setTabDirection(order[nextTab] >= order[activeTab] ? 'forward' : 'backward');
+    setActiveTab(nextTab);
+  };
+
+  const tabEnteringAnimation =
+    tabDirection === 'forward'
+      ? SlideInRight.duration(280).easing(Easing.out(Easing.cubic))
+      : SlideInLeft.duration(280).easing(Easing.out(Easing.cubic));
+
+  const tabIndicatorStyle = useAnimatedStyle(() => ({
+    transform: [{ translateX: tabIndicatorX.value }],
+  }));
 
   const {
     financial,
@@ -159,7 +424,7 @@ export const AdminCommandHome: React.FC<AdminCommandHomeProps> = ({
   return (
     <View style={styles.root}>
       {/* 1. Minimalist Editorial Top Bar */}
-      <View style={styles.topBar}>
+      <Animated.View entering={FadeInDown.duration(320)} style={styles.topBar}>
         <TouchableOpacity
           style={styles.identityWrap}
           onPress={() => {
@@ -253,18 +518,43 @@ export const AdminCommandHome: React.FC<AdminCommandHomeProps> = ({
             ) : null}
           </TouchableOpacity>
         </View>
-      </View>
+      </Animated.View>
 
-      {/* Line bar above Shift Attendance + Shift Attendance at the top */}
+      {/* Shift Attendance at the top in a clean elevated card */}
       {shiftSection ? (
-        <View style={styles.shiftWrap}>
-          <View style={[styles.sectionDivider, { backgroundColor: surfaceBorder }]} />
+        <Animated.View
+          entering={FadeInDown.delay(60).duration(360)}
+          style={[
+            styles.shiftCard,
+            {
+              backgroundColor: surfaceBg,
+              borderColor: surfaceBorder,
+            },
+            !isDark && styles.cardShadow,
+          ]}
+        >
           {shiftSection}
-        </View>
+        </Animated.View>
       ) : null}
 
-      {/* 2. Segmented Tab Switcher */}
-      <View style={[styles.segmentTrack, { backgroundColor: mutedSurface }]}>
+      {/* 2. Segmented Tab Switcher with Sliding Pill */}
+      <Animated.View
+        entering={FadeInDown.delay(110).duration(360)}
+        onLayout={(e) => setTabTrackWidth(e.nativeEvent.layout.width)}
+        style={[styles.segmentTrack, { backgroundColor: mutedSurface }]}
+      >
+        {tabTrackWidth > 0 ? (
+          <Animated.View
+            style={[
+              styles.segmentSlidingBg,
+              {
+                width: (tabTrackWidth - 8) / 3,
+                backgroundColor: surfaceBg,
+              },
+              tabIndicatorStyle,
+            ]}
+          />
+        ) : null}
         {(
           [
             { key: 'OVERVIEW', label: 'Overview' },
@@ -282,16 +572,10 @@ export const AdminCommandHome: React.FC<AdminCommandHomeProps> = ({
           return (
             <TouchableOpacity
               key={tab.key}
-              style={[
-                styles.segmentItem,
-                active && [
-                  styles.segmentItemActive,
-                  { backgroundColor: surfaceBg },
-                ],
-              ]}
+              style={styles.segmentItem}
               onPress={() => {
                 hapticFeedback.selection();
-                setActiveTab(tab.key);
+                handleSelectTab(tab.key);
               }}
               activeOpacity={0.85}
             >
@@ -309,162 +593,186 @@ export const AdminCommandHome: React.FC<AdminCommandHomeProps> = ({
             </TouchableOpacity>
           );
         })}
-      </View>
+      </Animated.View>
 
       {/* ================= TAB 1: OVERVIEW ================= */}
       {activeTab === 'OVERVIEW' ? (
-        <View style={styles.tabBody}>
-          {/* Horizontal KPI Story Cards */}
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.kpiCarousel}
+        <Animated.View
+          key="tab-overview"
+          entering={tabEnteringAnimation}
+          layout={LinearTransition.springify().damping(18)}
+          onLayout={(e) => setTabBodyOffsetY(e.nativeEvent.layout.y)}
+          style={styles.tabBody}
+        >
+          {/* 2x2 Balanced Executive KPI Grid */}
+          <Animated.View
+            entering={FadeInDown.delay(150).duration(380)}
+            style={styles.kpiGrid}
           >
-            {/* Card 1: Revenue */}
-            <TouchableOpacity
-              style={[
-                styles.kpiStoryCard,
-                {
-                  backgroundColor: isDark ? '#1A1E2E' : '#EEF2FF',
-                  borderColor: isDark ? 'rgba(99,102,241,0.3)' : '#C7D2FE',
-                },
-              ]}
+            {/* 1. Cash Collected */}
+            <AnimatedKpiCard
+              isActive={highlightedKpi === 0}
+              isDark={isDark}
+              surfaceBg={surfaceBg}
+              surfaceBorder={surfaceBorder}
               onPress={() => {
                 hapticFeedback.selection();
-                setActiveTab('FINANCE');
+                setHighlightedKpi(0);
+                handleSelectTab('FINANCE');
               }}
-              activeOpacity={0.85}
             >
-              <View style={styles.kpiStoryTop}>
-                <Feather name="trending-up" size={16} color="#4F46E5" />
-                <Text style={[styles.kpiTag, { color: '#4F46E5' }]}>
-                  {efficiencyPct}% collected
-                </Text>
+              <View style={styles.kpiGridTop}>
+                <View style={[styles.kpiIconCircle, { backgroundColor: 'rgba(79,70,229,0.12)' }]}>
+                  <Feather name="trending-up" size={15} color="#4F46E5" />
+                </View>
+                <View style={[styles.kpiPill, { backgroundColor: 'rgba(79,70,229,0.1)' }]}>
+                  <Text style={[styles.kpiPillText, { color: '#4F46E5' }]}>
+                    {efficiencyPct}%
+                  </Text>
+                </View>
               </View>
-              <Text style={[styles.kpiValue, { color: theme.text }]}>
+              <Text style={[styles.kpiValue, { color: theme.text }]} numberOfLines={1}>
                 {formatInrCompact(cashHeadline)}
               </Text>
               <Text style={[styles.kpiLabel, { color: theme.textSecondary }]}>
                 Cash Collected
               </Text>
-            </TouchableOpacity>
+            </AnimatedKpiCard>
 
-            {/* Card 2: Staff Online */}
-            <TouchableOpacity
-              style={[
-                styles.kpiStoryCard,
-                {
-                  backgroundColor: isDark ? '#13241F' : '#ECFDF5',
-                  borderColor: isDark ? 'rgba(16,185,129,0.3)' : '#A7F3D0',
-                },
-              ]}
+            {/* 2. Staff Present Today */}
+            <AnimatedKpiCard
+              isActive={highlightedKpi === 1}
+              isDark={isDark}
+              surfaceBg={surfaceBg}
+              surfaceBorder={surfaceBorder}
               onPress={() => {
                 hapticFeedback.selection();
+                setHighlightedKpi(1);
                 onNavigate('/admin/attendance');
               }}
-              activeOpacity={0.85}
             >
-              <View style={styles.kpiStoryTop}>
-                <Feather name="users" size={16} color="#059669" />
-                <Text style={[styles.kpiTag, { color: '#059669' }]}>
-                  {workforce.attendanceRate}% rate
-                </Text>
+              <View style={styles.kpiGridTop}>
+                <View style={[styles.kpiIconCircle, { backgroundColor: 'rgba(16,185,129,0.12)' }]}>
+                  <Feather name="users" size={15} color="#059669" />
+                </View>
+                <View style={[styles.kpiPill, { backgroundColor: 'rgba(16,185,129,0.1)' }]}>
+                  <Text style={[styles.kpiPillText, { color: '#059669' }]}>
+                    {workforce.attendanceRate}%
+                  </Text>
+                </View>
               </View>
-              <Text style={[styles.kpiValue, { color: theme.text }]}>
-                {workforce.presentToday}/{workforce.activeEmployees || workforce.totalEmployees}
+              <Text style={[styles.kpiValue, { color: theme.text }]} numberOfLines={1}>
+                {workforce.presentToday}
+                <Text style={[styles.kpiValueSub, { color: theme.textMuted }]}>
+                  /{workforce.activeEmployees || workforce.totalEmployees}
+                </Text>
               </Text>
               <Text style={[styles.kpiLabel, { color: theme.textSecondary }]}>
                 Staff Present Today
               </Text>
-            </TouchableOpacity>
+            </AnimatedKpiCard>
 
-            {/* Card 3: Number of Clients (beside Staff Present Today) */}
-            <TouchableOpacity
-              style={[
-                styles.kpiStoryCard,
-                {
-                  backgroundColor: isDark ? '#10212B' : '#ECFEFF',
-                  borderColor: isDark ? 'rgba(6,182,212,0.3)' : '#A5F3FC',
-                },
-              ]}
+            {/* 3. Total Clients (beside Staff Present Today) */}
+            <AnimatedKpiCard
+              isActive={highlightedKpi === 2}
+              isDark={isDark}
+              surfaceBg={surfaceBg}
+              surfaceBorder={surfaceBorder}
               onPress={() => {
                 hapticFeedback.selection();
+                setHighlightedKpi(2);
                 onNavigate('/admin/clients');
               }}
-              activeOpacity={0.85}
             >
-              <View style={styles.kpiStoryTop}>
-                <Feather name="briefcase" size={16} color="#0891B2" />
-                <Text style={[styles.kpiTag, { color: '#0891B2' }]}>
-                  {growth.activeClients} active
-                </Text>
+              <View style={styles.kpiGridTop}>
+                <View style={[styles.kpiIconCircle, { backgroundColor: 'rgba(8,145,178,0.12)' }]}>
+                  <Feather name="briefcase" size={15} color="#0891B2" />
+                </View>
+                <View style={[styles.kpiPill, { backgroundColor: 'rgba(8,145,178,0.1)' }]}>
+                  <Text style={[styles.kpiPillText, { color: '#0891B2' }]}>
+                    {growth.activeClients} active
+                  </Text>
+                </View>
               </View>
-              <Text style={[styles.kpiValue, { color: theme.text }]}>
+              <Text style={[styles.kpiValue, { color: theme.text }]} numberOfLines={1}>
                 {growth.totalClients}
               </Text>
               <Text style={[styles.kpiLabel, { color: theme.textSecondary }]}>
                 Total Clients
               </Text>
-            </TouchableOpacity>
+            </AnimatedKpiCard>
 
-            {/* Card 3: Pending Approvals */}
-            <TouchableOpacity
-              style={[
-                styles.kpiStoryCard,
-                {
-                  backgroundColor: isDark ? '#271A1D' : '#FFF1F2',
-                  borderColor: isDark ? 'rgba(244,63,94,0.3)' : '#FECDD3',
-                },
-              ]}
+            {/* 4. Pending Decisions -> Opens Complaints in Approvals */}
+            <AnimatedKpiCard
+              isActive={highlightedKpi === 3}
+              isDark={isDark}
+              surfaceBg={surfaceBg}
+              surfaceBorder={surfaceBorder}
               onPress={() => {
                 hapticFeedback.selection();
+                setHighlightedKpi(3);
                 setTriageFilter('COMPLAINTS');
-                setActiveTab('APPROVALS');
+                handleSelectTab('APPROVALS');
               }}
-              activeOpacity={0.85}
             >
-              <View style={styles.kpiStoryTop}>
-                <Feather name="inbox" size={16} color="#E11D48" />
-                <Text style={[styles.kpiTag, { color: '#E11D48' }]}>
-                  {approvals.counts.COMPLAINTS} complaints
-                </Text>
+              <View style={styles.kpiGridTop}>
+                <View style={[styles.kpiIconCircle, { backgroundColor: 'rgba(225,29,72,0.12)' }]}>
+                  <Feather name="inbox" size={15} color="#E11D48" />
+                </View>
+                <View style={[styles.kpiPill, { backgroundColor: 'rgba(225,29,72,0.1)' }]}>
+                  <Text style={[styles.kpiPillText, { color: '#E11D48' }]}>
+                    {approvals.counts.COMPLAINTS} open
+                  </Text>
+                </View>
               </View>
-              <Text style={[styles.kpiValue, { color: theme.text }]}>
+              <Text style={[styles.kpiValue, { color: theme.text }]} numberOfLines={1}>
                 {approvals.totalPending}
               </Text>
               <Text style={[styles.kpiLabel, { color: theme.textSecondary }]}>
                 Pending Decisions
               </Text>
-            </TouchableOpacity>
+            </AnimatedKpiCard>
+          </Animated.View>
 
-            {/* Card 4: Task Queue */}
-            <View
-              style={[
-                styles.kpiStoryCard,
-                {
-                  backgroundColor: isDark ? '#261E14' : '#FFFBEB',
-                  borderColor: isDark ? 'rgba(245,158,11,0.3)' : '#FDE68A',
-                },
-              ]}
-            >
-              <View style={styles.kpiStoryTop}>
-                <Feather name="layers" size={16} color="#D97706" />
-                <Text style={[styles.kpiTag, { color: '#D97706' }]}>
-                  {deskAndDelegation?.taskQueue?.highPriorityWaiting || 0} urgent
+          {/* Compact Non-Clickable Open Task Queue Strip */}
+          <Animated.View
+            entering={FadeInDown.delay(200).duration(380)}
+            style={[
+              styles.queueStrip,
+              { backgroundColor: surfaceBg, borderColor: surfaceBorder },
+              !isDark && styles.cardShadow,
+            ]}
+          >
+            <View style={styles.queueStripLeft}>
+              <View style={[styles.kpiIconCircle, { backgroundColor: 'rgba(217,119,6,0.12)' }]}>
+                <Feather name="layers" size={15} color="#D97706" />
+              </View>
+              <View>
+                <Text style={[styles.queueStripTitle, { color: theme.text }]}>
+                  Open Task Queue
+                </Text>
+                <Text style={[styles.queueStripSub, { color: theme.textSecondary }]}>
+                  {deskAndDelegation?.taskQueue?.highPriorityWaiting || 0} high priority waiting
                 </Text>
               </View>
-              <Text style={[styles.kpiValue, { color: theme.text }]}>
-                {deskAndDelegation?.taskQueue?.totalInQueue || 0}
-              </Text>
-              <Text style={[styles.kpiLabel, { color: theme.textSecondary }]}>
-                Open Task Queue
-              </Text>
             </View>
-          </ScrollView>
+            <Text style={[styles.queueStripCount, { color: '#D97706' }]}>
+              {deskAndDelegation?.taskQueue?.totalInQueue || 0}
+            </Text>
+          </Animated.View>
 
-          {/* Company Health Progress Section (Monthly Basis) */}
-          <View style={[styles.sectionDivider, { backgroundColor: surfaceBorder }]} />
-          <View style={styles.openSection}>
+          {/* Company Health Progress Card (Monthly Basis) */}
+          <ScrollRevealSection
+            scrollY={scrollY}
+            parentOffsetY={tabBodyOffsetY}
+            windowHeight={windowHeight}
+            onReveal={() => setHealthRevealed(true)}
+            style={[
+              styles.sectionCard,
+              { backgroundColor: surfaceBg, borderColor: surfaceBorder },
+              !isDark && styles.cardShadow,
+            ]}
+          >
             <View style={styles.sectionHeaderRow}>
               <Text style={[styles.sectionTitle, { color: theme.text }]}>
                 Company Health
@@ -487,12 +795,7 @@ export const AdminCommandHome: React.FC<AdminCommandHomeProps> = ({
                   </Text>
                 </View>
                 <View style={[styles.meterTrack, { backgroundColor: mutedSurface }]}>
-                  <View
-                    style={[
-                      styles.meterFill,
-                      { width: `${Math.max(3, monthlyRevPct)}%`, backgroundColor: '#4F46E5' },
-                    ]}
-                  />
+                  <AnimatedMeterBar percent={monthlyRevPct} color="#4F46E5" active={healthRevealed} />
                 </View>
               </View>
 
@@ -505,32 +808,13 @@ export const AdminCommandHome: React.FC<AdminCommandHomeProps> = ({
                     {workforce.attendanceRate}%
                   </Text>
                 </View>
-                <View style={[styles.segmentedTrack, { backgroundColor: mutedSurface }]}>
-                  {presentBarPct > 0 ? (
-                    <View
-                      style={[
-                        styles.segmentedPiece,
-                        { width: `${presentBarPct}%`, backgroundColor: '#10B981' },
-                      ]}
-                    />
-                  ) : null}
-                  {absentBarPct > 0 ? (
-                    <View
-                      style={[
-                        styles.segmentedPiece,
-                        { width: `${absentBarPct}%`, backgroundColor: '#EF4444' },
-                      ]}
-                    />
-                  ) : null}
-                  {leaveBarPct > 0 ? (
-                    <View
-                      style={[
-                        styles.segmentedPiece,
-                        { width: `${leaveBarPct}%`, backgroundColor: '#EAB308' },
-                      ]}
-                    />
-                  ) : null}
-                </View>
+                <AnimatedSegmentedBar
+                  presentPct={presentBarPct}
+                  absentPct={absentBarPct}
+                  leavePct={leaveBarPct}
+                  active={healthRevealed}
+                  trackBg={mutedSurface}
+                />
                 <View style={styles.attLegendRow}>
                   <View style={styles.attLegendItem}>
                     <View style={[styles.attLegendDot, { backgroundColor: '#10B981' }]} />
@@ -563,23 +847,23 @@ export const AdminCommandHome: React.FC<AdminCommandHomeProps> = ({
                   </Text>
                 </View>
                 <View style={[styles.meterTrack, { backgroundColor: mutedSurface }]}>
-                  <View
-                    style={[
-                      styles.meterFill,
-                      {
-                        width: `${Math.max(3, monthlyWorkPct)}%`,
-                        backgroundColor: Brand.orange,
-                      },
-                    ]}
-                  />
+                  <AnimatedMeterBar percent={monthlyWorkPct} color={Brand.orange} active={healthRevealed} />
                 </View>
               </View>
             </View>
-          </View>
+          </ScrollRevealSection>
 
           {/* Attention */}
-          <View style={[styles.sectionDivider, { backgroundColor: surfaceBorder }]} />
-          <View style={styles.openSection}>
+          <ScrollRevealSection
+            scrollY={scrollY}
+            parentOffsetY={tabBodyOffsetY}
+            windowHeight={windowHeight}
+            style={[
+              styles.sectionCard,
+              { backgroundColor: surfaceBg, borderColor: surfaceBorder },
+              !isDark && styles.cardShadow,
+            ]}
+          >
             <View style={styles.sectionHeaderRow}>
               <Text style={[styles.sectionTitle, { color: theme.text }]}>
                 Attention
@@ -588,7 +872,7 @@ export const AdminCommandHome: React.FC<AdminCommandHomeProps> = ({
                 <TouchableOpacity
                   onPress={() => {
                     hapticFeedback.selection();
-                    setActiveTab('APPROVALS');
+                    handleSelectTab('APPROVALS');
                   }}
                 >
                   <Text style={styles.linkText}>See all ({approvals.totalPending})</Text>
@@ -645,11 +929,19 @@ export const AdminCommandHome: React.FC<AdminCommandHomeProps> = ({
                 })}
               </View>
             )}
-          </View>
+          </ScrollRevealSection>
 
           {/* Today's Appointments & Video Meetings */}
-          <View style={[styles.sectionDivider, { backgroundColor: surfaceBorder }]} />
-          <View style={styles.openSection}>
+          <ScrollRevealSection
+            scrollY={scrollY}
+            parentOffsetY={tabBodyOffsetY}
+            windowHeight={windowHeight}
+            style={[
+              styles.sectionCard,
+              { backgroundColor: surfaceBg, borderColor: surfaceBorder },
+              !isDark && styles.cardShadow,
+            ]}
+          >
             <View style={styles.sectionHeaderRow}>
               <Text style={[styles.sectionTitle, { color: theme.text }]}>
                 Today&apos;s Appointments &amp; Calls
@@ -729,13 +1021,20 @@ export const AdminCommandHome: React.FC<AdminCommandHomeProps> = ({
                 })}
               </View>
             )}
-          </View>
+          </ScrollRevealSection>
 
           {/* Low Score Employees Alert (Strictly < -20) */}
           {lowScoreEmployees.length > 0 ? (
-            <>
-              <View style={[styles.sectionDivider, { backgroundColor: surfaceBorder }]} />
-              <View style={styles.openSection}>
+            <ScrollRevealSection
+              scrollY={scrollY}
+              parentOffsetY={tabBodyOffsetY}
+              windowHeight={windowHeight}
+              style={[
+                styles.sectionCard,
+                { backgroundColor: surfaceBg, borderColor: surfaceBorder },
+                !isDark && styles.cardShadow,
+              ]}
+            >
               <View style={styles.sectionHeaderRow}>
                 <Text style={[styles.sectionTitle, { color: theme.text }]}>
                   Low Score Employees (&lt; -20)
@@ -777,13 +1076,20 @@ export const AdminCommandHome: React.FC<AdminCommandHomeProps> = ({
                   </View>
                 ))}
               </View>
-            </View>
-            </>
+            </ScrollRevealSection>
           ) : null}
 
           {/* Today's Timeline */}
-          <View style={[styles.sectionDivider, { backgroundColor: surfaceBorder }]} />
-          <View style={styles.openSection}>
+          <ScrollRevealSection
+            scrollY={scrollY}
+            parentOffsetY={tabBodyOffsetY}
+            windowHeight={windowHeight}
+            style={[
+              styles.sectionCard,
+              { backgroundColor: surfaceBg, borderColor: surfaceBorder },
+              !isDark && styles.cardShadow,
+            ]}
+          >
             <View style={styles.sectionHeaderRow}>
               <Text style={[styles.sectionTitle, { color: theme.text }]}>
                 Upcoming Schedule
@@ -838,13 +1144,18 @@ export const AdminCommandHome: React.FC<AdminCommandHomeProps> = ({
                 ))}
               </View>
             )}
-          </View>
-        </View>
+          </ScrollRevealSection>
+        </Animated.View>
       ) : null}
 
       {/* ================= TAB 2: APPROVALS ================= */}
       {activeTab === 'APPROVALS' ? (
-        <View style={styles.tabBody}>
+        <Animated.View
+          key="tab-approvals"
+          entering={tabEnteringAnimation}
+          layout={LinearTransition.springify().damping(18)}
+          style={styles.tabBody}
+        >
           <ScrollView
             horizontal
             showsHorizontalScrollIndicator={false}
@@ -885,66 +1196,83 @@ export const AdminCommandHome: React.FC<AdminCommandHomeProps> = ({
             })}
           </ScrollView>
 
-          <View
-            style={[
-              styles.sectionCard,
-              { backgroundColor: surfaceBg, borderColor: surfaceBorder },
-            ]}
-          >
-            {filteredApprovals.length === 0 ? (
-              <View style={[styles.clearStateBox, { backgroundColor: mutedSurface }]}>
-                <Feather name="check-circle" size={18} color="#10B981" />
-                <Text style={[styles.clearStateText, { color: theme.textSecondary }]}>
-                  Nothing pending in this category.
-                </Text>
-              </View>
-            ) : (
-              <View style={styles.attentionList}>
-                {filteredApprovals.slice(0, 12).map((item) => {
-                  const accent =
-                    item.urgency === 'high'
-                      ? '#EF4444'
-                      : item.urgency === 'medium'
-                        ? '#F59E0B'
-                        : '#3B82F6';
-                  return (
-                    <TouchableOpacity
-                      key={`${item.tab}-${item.id}`}
-                      style={[styles.attentionRow, { backgroundColor: mutedSurface }]}
-                      onPress={() => {
-                        hapticFeedback.selection();
-                        onNavigate(item.route);
-                      }}
-                      activeOpacity={0.8}
-                    >
-                      <View style={[styles.attentionDot, { backgroundColor: accent }]} />
-                      <View style={{ flex: 1 }}>
+          {filteredApprovals.length === 0 ? (
+            <View style={[styles.clearStateBox, { backgroundColor: mutedSurface }]}>
+              <Feather name="check-circle" size={18} color="#10B981" />
+              <Text style={[styles.clearStateText, { color: theme.textSecondary }]}>
+                Nothing pending in this category.
+              </Text>
+            </View>
+          ) : (
+            <View style={styles.approvalsListWrap}>
+              {filteredApprovals.slice(0, 12).map((item, idx, arr) => {
+                const accent =
+                  item.urgency === 'high'
+                    ? '#EF4444'
+                    : item.urgency === 'medium'
+                      ? '#F59E0B'
+                      : '#3B82F6';
+                const isLast = idx === arr.length - 1;
+                return (
+                  <TouchableOpacity
+                    key={`${item.tab}-${item.id}`}
+                    style={[
+                      styles.approvalsListRow,
+                      !isLast && {
+                        borderBottomWidth: 1,
+                        borderBottomColor: surfaceBorder,
+                      },
+                    ]}
+                    onPress={() => {
+                      hapticFeedback.selection();
+                      onNavigate(item.route);
+                    }}
+                    activeOpacity={0.75}
+                  >
+                    <View style={[styles.attentionDot, { backgroundColor: accent }]} />
+                    <View style={{ flex: 1 }}>
+                      <Text
+                        style={[styles.attentionTitle, { color: theme.text }]}
+                        numberOfLines={1}
+                      >
+                        {item.title}
+                      </Text>
+                      <Text
+                        style={[styles.attentionSub, { color: theme.textSecondary }]}
+                        numberOfLines={1}
+                      >
+                        {item.subtitle}
+                      </Text>
+                      {item.meta ? (
                         <Text
-                          style={[styles.attentionTitle, { color: theme.text }]}
+                          style={[styles.approvalsListMeta, { color: theme.textMuted }]}
                           numberOfLines={1}
                         >
-                          {item.title}
+                          {item.meta}
                         </Text>
-                        <Text
-                          style={[styles.attentionSub, { color: theme.textSecondary }]}
-                          numberOfLines={1}
-                        >
-                          {item.subtitle}
-                        </Text>
-                      </View>
-                      <Feather name="chevron-right" size={16} color={theme.textMuted} />
-                    </TouchableOpacity>
-                  );
-                })}
-              </View>
-            )}
-          </View>
-        </View>
+                      ) : null}
+                    </View>
+                    <View style={styles.approvalsListRight}>
+                      <Text style={[styles.approvalsListStatus, { color: accent }]}>
+                        {item.statusLabel}
+                      </Text>
+                    </View>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+          )}
+        </Animated.View>
       ) : null}
 
       {/* ================= TAB 3: FINANCE ================= */}
       {activeTab === 'FINANCE' ? (
-        <View style={styles.tabBody}>
+        <Animated.View
+          key="tab-finance"
+          entering={tabEnteringAnimation}
+          layout={LinearTransition.springify().damping(18)}
+          style={styles.tabBody}
+        >
           {/* Period Selector */}
           <View style={[styles.segmentTrack, { backgroundColor: mutedSurface }]}>
             {TIMEFRAMES.map((tf) => {
@@ -1116,7 +1444,7 @@ export const AdminCommandHome: React.FC<AdminCommandHomeProps> = ({
               </View>
             </View>
           ) : null}
-        </View>
+        </Animated.View>
       ) : null}
     </View>
   );
@@ -1126,16 +1454,91 @@ const styles = StyleSheet.create({
   root: {
     gap: 16,
   },
-  shiftWrap: {
-    gap: 12,
-    marginBottom: -4,
+  shiftCard: {
+    borderRadius: 18,
+    padding: 14,
+    borderWidth: 1,
   },
-  sectionDivider: {
-    height: 1,
+  cardShadow: {
+    shadowColor: '#0F172A',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.05,
+    shadowRadius: 8,
+    elevation: 2,
+  },
+  glowCardShadow: {
+    shadowColor: Brand.orange,
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.22,
+    shadowRadius: 12,
+    elevation: 4,
+  },
+  kpiGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 10,
+  },
+  kpiGridCardWrap: {
+    width: '48.5%',
+  },
+  kpiGridCard: {
     width: '100%',
+    borderRadius: 18,
+    padding: 14,
+    borderWidth: 1,
   },
-  openSection: {
-    paddingVertical: 2,
+  kpiGridTop: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 12,
+  },
+  kpiIconCircle: {
+    width: 32,
+    height: 32,
+    borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  kpiPill: {
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 999,
+  },
+  kpiPillText: {
+    fontSize: 10.5,
+    fontWeight: '800',
+  },
+  kpiValueSub: {
+    fontSize: 14,
+    fontWeight: '700',
+  },
+  queueStrip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    borderRadius: 16,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    borderWidth: 1,
+  },
+  queueStripLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  queueStripTitle: {
+    fontSize: 13.5,
+    fontWeight: '800',
+  },
+  queueStripSub: {
+    fontSize: 11,
+    fontWeight: '500',
+    marginTop: 1,
+  },
+  queueStripCount: {
+    fontSize: 20,
+    fontWeight: '900',
   },
   cleanListRow: {
     flexDirection: 'row',
@@ -1220,6 +1623,19 @@ const styles = StyleSheet.create({
     borderRadius: 14,
     padding: 4,
     gap: 4,
+    position: 'relative',
+  },
+  segmentSlidingBg: {
+    position: 'absolute',
+    top: 4,
+    bottom: 4,
+    left: 4,
+    borderRadius: 11,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.08,
+    shadowRadius: 3,
+    elevation: 2,
   },
   segmentItem: {
     flex: 1,
@@ -1318,6 +1734,12 @@ const styles = StyleSheet.create({
   },
   meterFill: {
     height: '100%',
+    borderRadius: 4,
+  },
+  meterShimmer: {
+    width: 48,
+    height: '100%',
+    backgroundColor: 'rgba(255,255,255,0.38)',
     borderRadius: 4,
   },
   monthBadge: {
@@ -1467,6 +1889,29 @@ const styles = StyleSheet.create({
   },
   filterChipsScroll: {
     gap: 8,
+  },
+  approvalsListWrap: {
+    paddingHorizontal: 2,
+  },
+  approvalsListRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 11,
+    paddingVertical: 13,
+  },
+  approvalsListMeta: {
+    fontSize: 10.5,
+    fontWeight: '500',
+    marginTop: 2,
+  },
+  approvalsListRight: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  approvalsListStatus: {
+    fontSize: 10.5,
+    fontWeight: '800',
   },
   filterChip: {
     paddingHorizontal: 13,
