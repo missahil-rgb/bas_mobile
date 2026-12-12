@@ -138,6 +138,7 @@ export interface DeactivationSummary {
     penalties?: any[];
     leaves?: any[];
   };
+  fallbackPeers?: { value: string; label: string }[];
 }
 
 const authHeaders = (token: string) => ({
@@ -331,6 +332,7 @@ export const adminEmployeeService = {
       hasDependencies: totalCount > 0,
       totalDependencies: totalCount,
       dependencies: deps,
+      fallbackPeers: Array.isArray(data?.fallbackPeers) ? data.fallbackPeers : [],
     };
   },
 

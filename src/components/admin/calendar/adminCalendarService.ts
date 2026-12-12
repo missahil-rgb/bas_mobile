@@ -67,7 +67,7 @@ export interface CalendarClientOption {
   lastName?: string | null;
   email?: string | null;
   phone?: string | null;
-  user?: { id?: string } | null;
+  user?: { id?: string; email?: string | null } | null;
 }
 
 export interface EventVisualStyle {
@@ -361,7 +361,7 @@ export const adminCalendarService = {
   },
 
   async getClients(apiUrl: string): Promise<CalendarClientOption[]> {
-    const res = await authFetch(`${apiUrl}/clients`);
+    const res = await authFetch(`${apiUrl}/clients?limit=1000`);
     if (!res.ok) return [];
     const json = await res.json().catch(() => []);
     const list = Array.isArray(json) ? json : Array.isArray(json?.data) ? json.data : [];

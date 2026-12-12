@@ -15,6 +15,7 @@ import {
   Modal,
   FlatList,
   ActivityIndicator,
+  Switch,
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Feather } from '@expo/vector-icons';
@@ -376,31 +377,29 @@ export default function AdminEmployeesScreen() {
   };
 
   // Confirm Deactivation from DeactivationModal
-  const handleConfirmDeactivation = async (emp: AdminEmployee, reason?: string) => {
-    if (!apiUrl || !token) return;
-    try {
-      await adminEmployeeService
-        .processDeactivation(apiUrl, token, emp.id, {
-          isForced: true,
-          forceReason: reason || 'Admin portal deactivation',
-        })
-        .catch(async () => {
-          await adminEmployeeService.updateEmployee(apiUrl, token, emp.id, {
-            status: 'INACTIVE',
-          });
-        });
-
-      setEmployees((prev) =>
-        prev.map((e) => (e.id === emp.id ? { ...e, status: 'INACTIVE' } : e))
-      );
-      if (selectedViewEmp?.id === emp.id) {
-        setSelectedViewEmp({ ...selectedViewEmp, status: 'INACTIVE' });
-      }
-      setDeactivationEmp(null);
-      Alert.alert('Deactivated', `${emp.firstName} ${emp.lastName} has been deactivated.`);
-    } catch (err: any) {
-      throw err;
+  const handleConfirmDeactivation = async (
+    emp: AdminEmployee,
+    options?: {
+      isForced?: boolean;
+      forceReason?: string;
+      reassignments?: Record<string, Record<string, string>>;
     }
+  ) => {
+    if (!apiUrl || !token) return;
+    await adminEmployeeService.processDeactivation(apiUrl, token, emp.id, {
+      isForced: Boolean(options?.isForced),
+      forceReason: options?.forceReason || 'Admin portal deactivation',
+      reassignments: options?.reassignments,
+    });
+
+    setEmployees((prev) =>
+      prev.map((e) => (e.id === emp.id ? { ...e, status: 'INACTIVE' } : e))
+    );
+    if (selectedViewEmp?.id === emp.id) {
+      setSelectedViewEmp({ ...selectedViewEmp, status: 'INACTIVE' });
+    }
+    setDeactivationEmp(null);
+    Alert.alert('Deactivated', `${emp.firstName} ${emp.lastName} has been deactivated.`);
   };
 
   // Submit Add or Edit Employee
@@ -984,7 +983,10 @@ export default function AdminEmployeesScreen() {
                   `${emp.firstName || ''} ${emp.lastName || ''}`.trim() || emp.name || 'Employee';
                 const deptName = getEmpDeptName(emp.department) || 'General';
                 const isActive = emp.status === 'ACTIVE';
-                const empId = emp.id ? String(emp.id).substring(0, 8).toUpperCase() : 'EMP';
+                const empId =
+                  (emp as any).displayId ||
+                  (emp as any).employeeCode ||
+                  (emp.id ? String(emp.id) : 'EMP');
                 const initials = (
                   String(emp.firstName?.[0] || emp.name?.[0] || 'E') +
                   String(emp.lastName?.[0] || '')
@@ -1101,40 +1103,30 @@ export default function AdminEmployeesScreen() {
                         <Text style={[styles.cardEditCleanText, { color: orangeAccent }]}>Edit</Text>
                       </TouchableOpacity>
 
-                      {/* Deactivate / Status Action Button */}
+                      {/* Status Toggle Switch */}
                       <View style={styles.cardFooterRight}>
-                        <TouchableOpacity
+                        <Text
                           style={[
-                            styles.cardDeactivateBtn,
-                            {
-                              borderColor: isActive ? 'rgba(239, 68, 68, 0.4)' : '#10b981',
-                              backgroundColor: isActive
-                                ? isDark
-                                  ? 'rgba(239, 68, 68, 0.12)'
-                                  : '#fef2f2'
-                                : isDark
-                                  ? 'rgba(16, 185, 129, 0.12)'
-                                  : '#ecfdf5',
-                            },
+                            styles.cardDeactivateText,
+                            { color: isActive ? '#10b981' : '#94a3b8', marginRight: 6 },
                           ]}
-                          onPress={() => handleToggleStatus(emp)}
-                          activeOpacity={0.7}
                         >
-                          <Feather
-                            name={isActive ? 'user-x' : 'user-check'}
-                            size={12}
-                            color={isActive ? '#ef4444' : '#10b981'}
-                            style={{ marginRight: 4 }}
-                          />
-                          <Text
-                            style={[
-                              styles.cardDeactivateText,
-                              { color: isActive ? '#ef4444' : '#10b981' },
-                            ]}
-                          >
-                            {isActive ? 'Deactivate' : 'Activate'}
-                          </Text>
-                        </TouchableOpacity>
+                          {isActive ? 'Active' : 'Inactive'}
+                        </Text>
+                        <Switch
+                          value={isActive}
+                          onValueChange={() => {
+                            hapticFeedback.selection();
+                            handleToggleStatus(emp);
+                          }}
+                          trackColor={{
+                            false: isDark ? '#334155' : '#cbd5e1',
+                            true: '#10b981',
+                          }}
+                          thumbColor="#ffffff"
+                          ios_backgroundColor={isDark ? '#334155' : '#cbd5e1'}
+                          style={{ transform: [{ scaleX: 0.85 }, { scaleY: 0.85 }] }}
+                        />
                       </View>
                     </View>
                   </View>

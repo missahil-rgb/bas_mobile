@@ -9,6 +9,7 @@ import {
   Modal,
   Platform,
   ActivityIndicator,
+  ScrollView,
 } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { Brand } from '../../../constants/theme';
@@ -189,8 +190,13 @@ export const StaffShiftWidget: React.FC<StaffShiftWidgetProps> = ({
 
   return (
     <View style={styles.container}>
-      {/* 1. Direct Section Header: Title, Live Status Badge & Verification Mode Picker */}
-      <View style={styles.sectionHeader}>
+      {/* 1. Direct Section Header: Title, Live Status Badge & Verification Mode Picker (horizontally slideable) */}
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        contentContainerStyle={styles.sectionHeader}
+        style={styles.sectionHeaderScroll}
+      >
         <View style={styles.sectionTitleRow}>
           <Feather name="check-circle" size={13} color={Brand.orange} />
           <Text style={[styles.sectionTitle, { color: isDark ? '#ffffff' : '#0f172a' }]}>
@@ -257,7 +263,7 @@ export const StaffShiftWidget: React.FC<StaffShiftWidgetProps> = ({
             <Feather name="chevron-down" size={10} color="#4f46e5" />
           </TouchableOpacity>
         </View>
-      </View>
+      </ScrollView>
 
       {/* 2. Direct Main Content (No Card Container): Status & Timings on Left, Tactile Dial on Right */}
       <View style={styles.directContentRow}>
@@ -554,12 +560,16 @@ const styles = StyleSheet.create({
   container: {
     marginBottom: 16,
   },
+  sectionHeaderScroll: {
+    marginBottom: 8,
+  },
   sectionHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: 8,
+    gap: 12,
     paddingHorizontal: 2,
+    minWidth: '100%',
   },
   sectionTitleRow: {
     flexDirection: 'row',

@@ -41,13 +41,14 @@ import {
   AdminSalaryComponentsModal,
   AdminPayrollSettingsModal,
 } from '../../components/admin/payroll';
+import { downloadSalaryStructurePdf } from '../../components/admin/payroll/salaryStructurePdfHelper';
 
 type ActiveMainTab = 'runs' | 'structures';
 
 export default function AdminPayrollScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
-  const { apiUrl, token } = useAuth();
+  const { apiUrl, token, workspaceConfig } = useAuth();
   const { theme, isDark } = useTheme();
 
   // Responsive viewport width for smooth dual-tab swipe
@@ -433,18 +434,9 @@ export default function AdminPayrollScreen() {
   };
 
   const handleDownloadStructure = async (structure: SalaryMaster) => {
-    if (!apiUrl || !token) return;
     setDownloadingStructureId(structure.id);
     try {
-      const empName = `${structure.employee?.firstName || ''} ${
-        structure.employee?.lastName || ''
-      }`.trim();
-      await adminPayrollService.downloadStructurePdf(
-        apiUrl,
-        token,
-        structure.id,
-        empName
-      );
+      await downloadSalaryStructurePdf(structure, { workspaceConfig });
     } catch (err: any) {
       Alert.alert(
         'Download Error',

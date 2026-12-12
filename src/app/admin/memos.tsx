@@ -630,7 +630,6 @@ export default function AdminMemosScreen() {
 
   const handleDownloadReceipt = useCallback(
     async (memo: AdminMemoRecord) => {
-      if ((memo.status || '').toUpperCase() !== 'COMPLETED') return;
       if (downloadingMemoId) return;
       setDownloadingMemoId(memo.id);
       try {

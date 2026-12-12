@@ -12,28 +12,21 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter, useFocusEffect } from 'expo-router';
 import { Feather } from '@expo/vector-icons';
-import { AdminHeader } from '../../components/admin';
-import { HomeGradientBackground } from '../../components/staff/home/HomeGradientBackground';
 import {
   MdTimeframe,
   MdDashboardSnapshot,
   fetchMdDashboardSnapshot,
-  MdExecutiveHeroCard,
-  MdRiskRadarStrip,
-  MdWorkforcePulseCard,
-  MdOperationsAndDeptCard,
-  MdGrowthAndPortfolioCard,
-  MdApprovalsAndFeedSection,
   MdSelfAttendanceSection,
+  AdminCommandHome,
 } from '../../components/admin/dashboard';
 import { SkeletonBox } from '../../components/common/Skeleton';
 import { useTheme } from '../../hooks/useTheme';
 import { useAuth } from '../../context/AuthContext';
-import { useChat } from '../../context/ChatContext';
 import { useNotifications } from '../../context/NotificationContext';
 import { useTabBarScroll } from '../../context/TabBarScrollContext';
 import { Brand } from '../../constants/theme';
 import { hapticFeedback } from '../../utils/haptics';
+import { buildFileUrl, getProductionFileUrl } from '../../utils/fileHelper';
 
 export default function AdminDashboardScreen() {
   const router = useRouter();
@@ -46,9 +39,11 @@ export default function AdminDashboardScreen() {
     hasCapability,
     refreshUser,
     refreshPermissions,
+    portal,
+    availablePortals,
+    switchPortal,
   } = useAuth();
-  const { totalUnreadCount: unreadChatCount } = useChat();
-  const { notifications } = useNotifications();
+  const { notifications, unreadCount: unreadNotifCount, markAllAsRead, openNotificationModal } = useNotifications();
   const { onScroll: onTabBarScroll } = useTabBarScroll();
 
   const [timeframe, setTimeframe] = useState<MdTimeframe>('MONTH');
@@ -57,6 +52,8 @@ export default function AdminDashboardScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [attendanceRefreshTick, setAttendanceRefreshTick] = useState(0);
+  const [imgError, setImgError] = useState(false);
+  const [triedProd, setTriedProd] = useState(false);
 
   const hasMountedRef = useRef(false);
   const notifCountRef = useRef(notifications.length);
@@ -148,12 +145,23 @@ export default function AdminDashboardScreen() {
     [router]
   );
 
-  const handleTimeframeChange = useCallback(
-    (tf: MdTimeframe) => {
-      setTimeframe(tf);
-    },
-    []
-  );
+  const handleOpenNotifications = useCallback(() => {
+    if (unreadNotifCount > 0) {
+      markAllAsRead().catch(() => {});
+    }
+    openNotificationModal();
+  }, [unreadNotifCount, markAllAsRead, openNotificationModal]);
+
+  const canSwitchPortal =
+    isAdministrator ||
+    availablePortals.includes('staff') ||
+    availablePortals.includes('employee');
+
+  const handleSwitchPortal = useCallback(async () => {
+    const targetPortal = portal === 'admin' ? 'staff' : 'admin';
+    await switchPortal(targetPortal);
+    router.replace(`/${targetPortal}` as any);
+  }, [portal, switchPortal, router]);
 
   const executiveName =
     user?.firstName && user?.lastName
@@ -168,24 +176,39 @@ export default function AdminDashboardScreen() {
     })
     : undefined;
 
+  const profilePictureUrl = React.useMemo(() => {
+    if (!user?.profilePicture || imgError) return null;
+    if (triedProd) return getProductionFileUrl(user.profilePicture);
+    return buildFileUrl(user.profilePicture, apiUrl);
+  }, [user?.profilePicture, apiUrl, imgError, triedProd]);
+
+  useEffect(() => {
+    setImgError(false);
+    setTriedProd(false);
+  }, [user?.profilePicture]);
+
+  const handleProfileImageError = useCallback(() => {
+    if (!triedProd) {
+      setTriedProd(true);
+    } else {
+      setImgError(true);
+    }
+  }, [triedProd]);
+
+  const canvasBg = isDark ? '#0B0E14' : '#F6F7FB';
+
   return (
     <SafeAreaView
       style={[
         styles.safeArea,
-        { backgroundColor: isDark ? theme.background : 'transparent' },
+        { backgroundColor: canvasBg },
       ]}
       edges={['top', 'left', 'right']}
     >
-      <HomeGradientBackground isDark={isDark} />
-      <AdminHeader
-        transparentBg={true}
-        pendingCount={snapshot?.approvals.totalPending ?? 0}
-      />
-
       <ScrollView
         style={[
           styles.container,
-          { backgroundColor: isDark ? theme.background : 'transparent' },
+          { backgroundColor: canvasBg },
         ]}
         contentContainerStyle={styles.content}
         showsVerticalScrollIndicator={false}
@@ -233,52 +256,26 @@ export default function AdminDashboardScreen() {
             </TouchableOpacity>
           </View>
         ) : snapshot ? (
-          <>
-            <MdSelfAttendanceSection
-              refreshSignal={attendanceRefreshTick}
-              onAttendanceChanged={() => loadSnapshot({ silent: true })}
-            />
-
-            <MdExecutiveHeroCard
-              executiveName={executiveName}
-              timeframe={timeframe}
-              onTimeframeChange={handleTimeframeChange}
-              financial={snapshot.financial}
-              pendingApprovalsCount={snapshot.approvals.totalPending}
-              onOpenPayments={() => handleNavigate('/admin/payments')}
-              onOpenMemos={() => handleNavigate('/admin/memos')}
-              lastSyncedAt={lastSyncedLabel}
-            />
-
-            <MdRiskRadarStrip
-              signals={snapshot.riskSignals}
-              onNavigate={handleNavigate}
-            />
-
-            <MdWorkforcePulseCard
-              workforce={snapshot.workforce}
-              onNavigate={handleNavigate}
-            />
-
-            <MdOperationsAndDeptCard
-              operations={snapshot.operations}
-              departments={snapshot.departments}
-              onNavigate={handleNavigate}
-            />
-
-            <MdGrowthAndPortfolioCard
-              growth={snapshot.growth}
-              unreadChatCount={unreadChatCount}
-              onNavigate={handleNavigate}
-            />
-
-            <MdApprovalsAndFeedSection
-              approvals={snapshot.approvals}
-              schedule={snapshot.schedule}
-              recentPayments={snapshot.recentPayments}
-              onNavigate={handleNavigate}
-            />
-          </>
+          <AdminCommandHome
+            executiveName={executiveName}
+            profilePictureUrl={profilePictureUrl}
+            onProfileImageError={handleProfileImageError}
+            timeframe={timeframe}
+            onTimeframeChange={setTimeframe}
+            snapshot={snapshot}
+            unreadNotifCount={unreadNotifCount}
+            canSwitchPortal={canSwitchPortal}
+            onSwitchPortal={handleSwitchPortal}
+            onOpenNotifications={handleOpenNotifications}
+            shiftSection={
+              <MdSelfAttendanceSection
+                refreshSignal={attendanceRefreshTick}
+                onAttendanceChanged={() => loadSnapshot({ silent: true })}
+              />
+            }
+            lastSyncedAt={lastSyncedLabel}
+            onNavigate={handleNavigate}
+          />
         ) : null}
       </ScrollView>
     </SafeAreaView>

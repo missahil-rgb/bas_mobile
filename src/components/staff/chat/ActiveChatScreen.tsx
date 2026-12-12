@@ -592,6 +592,14 @@ export const ActiveChatScreen: React.FC<ActiveChatScreenProps> = ({
 
   // Track expanded message IDs for long messages (View more / View less)
   const [expandedMessages, setExpandedMessages] = useState<Record<string, boolean>>({});
+  const [loadingOlder, setLoadingOlder] = useState(false);
+  const [hasMoreOlder, setHasMoreOlder] = useState(true);
+  const loadingOlderRef = useRef(false);
+  const hasMoreOlderRef = useRef(true);
+  const allCachedRef = useRef<Message[]>([]);
+  const hasScrolledInitialRef = useRef(false);
+  const hasLoadedOlderRef = useRef(false);
+  const CHAT_PAGE_SIZE = 50;
 
   // Delivery / read receipt sequence for ticks
   const [otherReadSequence, setOtherReadSequence] = useState<number>(() => {
@@ -719,12 +727,19 @@ export const ActiveChatScreen: React.FC<ActiveChatScreenProps> = ({
   useEffect(() => {
     let isMounted = true;
     isUserScrolling.current = false;
+    hasScrolledInitialRef.current = false;
+    hasLoadedOlderRef.current = false;
+    loadingOlderRef.current = false;
+    hasMoreOlderRef.current = true;
+    setLoadingOlder(false);
+    setHasMoreOlder(true);
 
     const loadAndSync = async () => {
-      // Step 1: Load old chats from local storage IMMEDIATELY (no blank screen, no reload delay!)
+      // Step 1: Load old chats from local storage IMMEDIATELY (only last 50)
       const cached = await chatStorageService.getMessages(conversation.id);
+      allCachedRef.current = cached;
       if (isMounted && cached.length > 0) {
-        setMessages(cached);
+        setMessages(cached.slice(-CHAT_PAGE_SIZE));
         setLoadingHistory(false);
       }
 
@@ -736,9 +751,27 @@ export const ActiveChatScreen: React.FC<ActiveChatScreenProps> = ({
           conversation.id
         );
         if (isMounted) {
+          allCachedRef.current = synced;
           if (synced && synced.length > 0) {
-            setMessages(synced);
+            if (!hasLoadedOlderRef.current) {
+              setMessages(synced.slice(-CHAT_PAGE_SIZE));
+            } else {
+              setMessages((prev) => {
+                const map = new Map<string, Message>();
+                for (const m of prev) map.set(m.id, m);
+                const oldestTime = prev[0] ? new Date(prev[0].createdAt).getTime() : 0;
+                for (const m of synced) {
+                  if (map.has(m.id) || new Date(m.createdAt).getTime() >= oldestTime) {
+                    map.set(m.id, m);
+                  }
+                }
+                return chatStorageService.sortMessages(Array.from(map.values()));
+              });
+            }
           }
+          const mayHaveMore = (synced?.length || 0) >= CHAT_PAGE_SIZE;
+          hasMoreOlderRef.current = mayHaveMore;
+          setHasMoreOlder(mayHaveMore);
           setLoadingHistory(false);
         }
         // Mark as read in background without blocking
@@ -761,7 +794,19 @@ export const ActiveChatScreen: React.FC<ActiveChatScreenProps> = ({
           conversation.id
         );
         if (isMounted && synced && synced.length > 0) {
-          setMessages(synced);
+          allCachedRef.current = synced;
+          setMessages((prev) => {
+            if (prev.length === 0) return synced.slice(-CHAT_PAGE_SIZE);
+            const map = new Map<string, Message>();
+            for (const m of prev) map.set(m.id, m);
+            const oldestTime = new Date(prev[0].createdAt).getTime();
+            for (const m of synced) {
+              if (map.has(m.id) || new Date(m.createdAt).getTime() >= oldestTime) {
+                map.set(m.id, m);
+              }
+            }
+            return chatStorageService.sortMessages(Array.from(map.values()));
+          });
         }
       } catch {
         // quiet ignore on background poll
@@ -774,9 +819,74 @@ export const ActiveChatScreen: React.FC<ActiveChatScreenProps> = ({
     };
   }, [conversation.id, apiUrl, token]);
 
-  // Ensure window opens directly at the last message on initial load
+  const handleLoadOlderMessages = useCallback(async () => {
+    if (
+      loadingHistory ||
+      loadingOlderRef.current ||
+      !hasMoreOlderRef.current ||
+      messages.length === 0
+    ) {
+      return;
+    }
+
+    const oldestMsg = messages[0];
+    if (!oldestMsg || oldestMsg.id.startsWith('temp-')) return;
+
+    loadingOlderRef.current = true;
+    setLoadingOlder(true);
+
+    try {
+      const cached = allCachedRef.current;
+      const idxInCache = cached.findIndex((m) => m.id === oldestMsg.id);
+
+      if (idxInCache > 0) {
+        const sliceStart = Math.max(0, idxInCache - CHAT_PAGE_SIZE);
+        const olderFromCache = cached.slice(sliceStart, idxInCache);
+        if (olderFromCache.length > 0) {
+          hasLoadedOlderRef.current = true;
+          setMessages((prev) => {
+            const existingIds = new Set(prev.map((m) => m.id));
+            const uniqueOlder = olderFromCache.filter((m) => !existingIds.has(m.id));
+            return [...uniqueOlder, ...prev];
+          });
+          return;
+        }
+      }
+
+      // Fetch 50 older messages from backend
+      const olderFromServer = await chatService.getHistory(
+        apiUrl,
+        token,
+        conversation.id,
+        CHAT_PAGE_SIZE,
+        oldestMsg.id
+      );
+
+      if (!Array.isArray(olderFromServer) || olderFromServer.length < CHAT_PAGE_SIZE) {
+        hasMoreOlderRef.current = false;
+        setHasMoreOlder(false);
+      }
+
+      if (Array.isArray(olderFromServer) && olderFromServer.length > 0) {
+        hasLoadedOlderRef.current = true;
+        setMessages((prev) => {
+          const existingIds = new Set(prev.map((m) => m.id));
+          const uniqueOlder = olderFromServer.filter((m) => !existingIds.has(m.id));
+          return [...uniqueOlder, ...prev];
+        });
+      }
+    } catch (err) {
+      console.warn('[ActiveChatScreen] Failed to load older messages:', err);
+    } finally {
+      loadingOlderRef.current = false;
+      setLoadingOlder(false);
+    }
+  }, [loadingHistory, messages, apiUrl, token, conversation.id]);
+
+  // Ensure window opens directly at the last message on initial load only
   useEffect(() => {
-    if (!loadingHistory && messages.length > 0) {
+    if (!loadingHistory && messages.length > 0 && !hasScrolledInitialRef.current) {
+      hasScrolledInitialRef.current = true;
       requestAnimationFrame(() => {
         scrollToBottom(false);
       });
@@ -1901,10 +2011,21 @@ export const ActiveChatScreen: React.FC<ActiveChatScreenProps> = ({
       String(nextMsg.senderId) === String(item.senderId) &&
       Math.abs(new Date(nextMsg.createdAt).getTime() - itemMs) < GROUP_GAP_MS;
 
+    const meetingLinkMatch =
+      !isDeleted && item.content
+        ? item.content.match(/\|\|MEETING_LINK\|\|([^\s]+)/)
+        : null;
+    const meetingJoinUrl = meetingLinkMatch ? meetingLinkMatch[1].trim() : null;
+    const displayContent =
+      meetingLinkMatch && item.content
+        ? item.content.replace(/\|\|MEETING_LINK\|\|[^\s]+/g, '').trim()
+        : item.content;
+
     const isLongMessage =
       !isDeleted &&
-      !!item.content &&
-      (item.content.length > 200 || item.content.split('\n').length > 5);
+      !meetingJoinUrl &&
+      !!displayContent &&
+      (displayContent.length > 200 || displayContent.split('\n').length > 5);
     const isExpanded = !!expandedMessages[item.id];
     const isSelectedForMenu =
       isOptionsModalOpen && selectedMessageForOptions?.id === item.id;
@@ -1926,7 +2047,8 @@ export const ActiveChatScreen: React.FC<ActiveChatScreenProps> = ({
       !isMediaBubble &&
       !isDocumentBubble &&
       !isAudioBubble &&
-      !!item.content &&
+      !meetingJoinUrl &&
+      !!displayContent &&
       !isLongMessage;
 
     const stableClientKey = clientKeyByMsgIdRef.current[item.id] || item.id;
@@ -1969,13 +2091,13 @@ export const ActiveChatScreen: React.FC<ActiveChatScreenProps> = ({
           borderBottomLeftRadius: isSameGroupWithNext ? 6 : 4,
         };
 
-    const renderMetaStamp = (overlay = false, inlineCorner = false) => (
+    const renderMetaStamp = (overlay = false, inlineFlow = false) => (
       <View
         style={[
           overlay
             ? styles.mediaTimeOverlay
-            : inlineCorner
-              ? styles.inlineMetaCorner
+            : inlineFlow
+              ? styles.inlineMetaFlow
               : styles.metaRow,
           isDocumentBubble && !overlay && styles.docMetaRow,
           isMediaBubble && !overlay && styles.mediaCaptionMetaRow,
@@ -2283,17 +2405,19 @@ export const ActiveChatScreen: React.FC<ActiveChatScreenProps> = ({
             )}
 
             {/* Message text content */}
-            {item.content ? (
+            {displayContent ? (
               <View
                 style={[
                   styles.textContentWrap,
                   isMediaBubble && styles.mediaCaptionWrap,
                   isDocumentBubble && styles.docCaptionWrap,
+                  isInlineTextStamp && styles.inlineTextMetaContainer,
                 ]}
               >
                 <Text
                   style={[
                     styles.messageText,
+                    isInlineTextStamp && styles.inlineMessageText,
                     {
                       color: isMe
                         ? OUTGOING_TEXT_COLOR
@@ -2306,13 +2430,10 @@ export const ActiveChatScreen: React.FC<ActiveChatScreenProps> = ({
                     isLongMessage && !isExpanded ? 5 : undefined
                   }
                 >
-                  {item.content}
-                  {isInlineTextStamp && (
-                    <Text style={styles.inlineMetaReserve}>
-                      {inlineReserveString}
-                    </Text>
-                  )}
+                  {displayContent}
                 </Text>
+
+                {isInlineTextStamp && renderMetaStamp(false, true)}
 
                 {isLongMessage && (
                   <TouchableOpacity
@@ -2341,11 +2462,43 @@ export const ActiveChatScreen: React.FC<ActiveChatScreenProps> = ({
                 )}
               </View>
             ) : null}
+
+            {/* Video Meeting Invite Join Button */}
+            {meetingJoinUrl ? (
+              <TouchableOpacity
+                activeOpacity={0.85}
+                onPress={async () => {
+                  try {
+                    await Linking.openURL(meetingJoinUrl);
+                  } catch {
+                    Alert.alert('Unable to open meeting link', meetingJoinUrl);
+                  }
+                }}
+                style={[
+                  styles.meetingJoinButton,
+                  isMe ? styles.meetingJoinButtonMe : styles.meetingJoinButtonOther,
+                ]}
+              >
+                <Feather
+                  name="video"
+                  size={15}
+                  color={isMe ? Brand.orange : '#FFFFFF'}
+                />
+                <Text
+                  style={[
+                    styles.meetingJoinButtonText,
+                    { color: isMe ? Brand.orange : '#FFFFFF' },
+                  ]}
+                >
+                  Join Meeting
+                </Text>
+              </TouchableOpacity>
+            ) : null}
           </>
         )}
 
-        {/* Inline tucked bottom-right stamp for text bubbles, or bottom row otherwise */}
-        {!hasOverlayTimestamp && renderMetaStamp(false, isInlineTextStamp)}
+        {/* Bottom timestamp row for non-inline bubbles */}
+        {!hasOverlayTimestamp && !isInlineTextStamp && renderMetaStamp(false, false)}
       </>
     );
 
@@ -2721,6 +2874,13 @@ export const ActiveChatScreen: React.FC<ActiveChatScreenProps> = ({
               }}
               keyExtractor={(item) => clientKeyByMsgIdRef.current[item.id] || item.id}
               renderItem={renderMessageItem}
+              ListHeaderComponent={
+                loadingOlder ? (
+                  <View style={styles.loadingOlderWrap}>
+                    <ActivityIndicator size="small" color={CHAT_ACCENT_TANGERINE} />
+                  </View>
+                ) : undefined
+              }
               ListFooterComponent={
                 activeTypingNames.length > 0 ? (
                   <TypingIndicatorBubble
@@ -2729,6 +2889,7 @@ export const ActiveChatScreen: React.FC<ActiveChatScreenProps> = ({
                   />
                 ) : undefined
               }
+              maintainVisibleContentPosition={{ minIndexForVisible: 0 }}
               contentContainerStyle={[
                 styles.flatListContent,
                 { paddingHorizontal: isCompactScreen ? 10 : 14 },
@@ -2745,6 +2906,13 @@ export const ActiveChatScreen: React.FC<ActiveChatScreenProps> = ({
                 const { contentOffset, layoutMeasurement, contentSize } = ev.nativeEvent;
                 contentHeightRef.current = contentSize.height;
                 contentHeightSV.value = contentSize.height;
+                if (
+                  contentOffset.y <= 140 &&
+                  isUserScrolling.current &&
+                  contentSize.height > layoutMeasurement.height + 40
+                ) {
+                  handleLoadOlderMessages();
+                }
                 const distanceFromBottom =
                   contentSize.height - (contentOffset.y + layoutMeasurement.height);
                 const nearBottom = distanceFromBottom <= 280;
@@ -3631,25 +3799,54 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontStyle: 'italic',
   },
+  inlineTextMetaContainer: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'flex-end',
+    justifyContent: 'flex-end',
+  },
+  inlineMessageText: {
+    flexShrink: 1,
+    marginRight: 'auto',
+  },
+  inlineMetaFlow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+    marginLeft: 8,
+    marginTop: 2,
+  },
+  loadingOlderWrap: {
+    paddingVertical: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  meetingJoinButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 7,
+    marginTop: 10,
+    paddingHorizontal: 14,
+    paddingVertical: 9,
+    borderRadius: 10,
+  },
+  meetingJoinButtonMe: {
+    backgroundColor: '#FFFFFF',
+  },
+  meetingJoinButtonOther: {
+    backgroundColor: Brand.orange,
+  },
+  meetingJoinButtonText: {
+    fontSize: 13.5,
+    fontWeight: '700',
+  },
   metaRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'flex-end',
     marginTop: 4,
     gap: 3,
-  },
-  inlineMetaCorner: {
-    position: 'absolute',
-    right: 11,
-    bottom: 8,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 3,
-  },
-  inlineMetaReserve: {
-    opacity: 0,
-    fontSize: 10.5,
-    letterSpacing: 0.2,
   },
   timeText: {
     fontSize: 10,

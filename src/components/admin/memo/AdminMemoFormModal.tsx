@@ -11,6 +11,7 @@ import {
   TextInput,
   ActivityIndicator,
   Platform,
+  Keyboard,
   KeyboardAvoidingView,
   Animated,
   FlatList,
@@ -813,6 +814,7 @@ export const AdminMemoFormModal: React.FC<AdminMemoFormModalProps> = ({
                 <TouchableOpacity
                   activeOpacity={0.78}
                   onPress={() => {
+                    Keyboard.dismiss();
                     hapticFeedback.selection();
                     setShowCalendar(true);
                   }}
@@ -1767,7 +1769,8 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     bottom: 0,
-    zIndex: 60,
+    zIndex: 100,
+    elevation: 24,
     justifyContent: 'center',
     paddingHorizontal: 16,
   },
