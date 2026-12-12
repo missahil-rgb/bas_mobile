@@ -1,7 +1,7 @@
 import React, { useState, useMemo, useCallback } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { Feather } from '@expo/vector-icons';
-import { Brand } from '../../../constants/theme';
+import { Brand, primaryAlpha } from '../../../constants/theme';
 import { useTheme } from '../../../hooks/useTheme';
 import {
   fmsService,
@@ -754,8 +754,8 @@ const FmsTaskCardComponent: React.FC<FmsTaskCardProps> = ({
 
   // Status Badge Rendering - Memoized
   const statusBadge = useMemo(() => {
-    let bg = isDark ? 'rgba(249, 115, 22, 0.12)' : '#fff7ed';
-    let text = isDark ? '#fb923c' : '#c2410c';
+    let bg = isDark ? primaryAlpha(0.12) : Brand.orangeBg;
+    let text = isDark ? Brand.lightOrange : Brand.deepOrange;
     let label = 'PENDING';
 
     if (rawStatus === 'COMPLETED') {
@@ -771,7 +771,7 @@ const FmsTaskCardComponent: React.FC<FmsTaskCardProps> = ({
       text = isDark ? '#f87171' : '#b91c1c';
       label = 'CANCELLED';
     } else {
-      bg = isDark ? 'rgba(249, 115, 22, 0.16)' : '#ffedd5';
+      bg = isDark ? primaryAlpha(0.16) : Brand.orangeBorder;
       text = Brand.orange;
       label = 'PENDING';
     }
@@ -1212,12 +1212,12 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   stepBadge: {
-    backgroundColor: 'rgba(249, 115, 22, 0.12)',
+    backgroundColor: primaryAlpha(0.12),
     paddingHorizontal: 8,
     paddingVertical: 3,
     borderRadius: 6,
     borderWidth: 1,
-    borderColor: 'rgba(249, 115, 22, 0.25)',
+    borderColor: primaryAlpha(0.25),
     marginTop: 2,
   },
   stepBadgeText: {

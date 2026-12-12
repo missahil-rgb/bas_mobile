@@ -17,7 +17,7 @@ import {
 import { Feather } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../../../hooks/useTheme';
-import { Brand } from '../../../constants/theme';
+import { Brand, primaryAlpha } from '../../../constants/theme';
 import { useBottomSheetDismiss } from '../../../hooks/useBottomSheetDismiss';
 import { useKeyboardOffset } from '../../../hooks/useKeyboardOffset';
 import { hapticFeedback } from '../../../utils/haptics';
@@ -373,8 +373,8 @@ export const AdminHelpFiltersModal: React.FC<AdminHelpFiltersModalProps> = ({
                           borderBottomColor: isDark ? '#1f1f1f' : '#f1f5f9',
                           backgroundColor: selected
                             ? isDark
-                              ? 'rgba(249, 115, 22, 0.12)'
-                              : '#fff7ed'
+                              ? primaryAlpha(0.12)
+                              : Brand.orangeBg
                             : 'transparent',
                         },
                       ]}
@@ -547,7 +547,7 @@ export const AdminHelpFiltersModal: React.FC<AdminHelpFiltersModalProps> = ({
                               backgroundColor: selected
                                 ? isDark
                                   ? 'rgba(232, 92, 35, 0.16)'
-                                  : '#fff7ed'
+                                  : Brand.orangeBg
                                 : isDark
                                   ? '#1a1a1a'
                                   : '#f8fafc',

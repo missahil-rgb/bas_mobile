@@ -4,7 +4,7 @@ import React from 'react';
 import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { useTheme } from '../../../hooks/useTheme';
-import { Brand } from '../../../constants/theme';
+import { Brand, primaryAlpha } from '../../../constants/theme';
 import { hapticFeedback } from '../../../utils/haptics';
 import {
   HolidayStats,
@@ -104,8 +104,8 @@ export const AdminHolidayHeaderCard: React.FC<AdminHolidayHeaderCardProps> = ({
           style={[
             styles.nextBanner,
             {
-              backgroundColor: isDark ? 'rgba(249, 115, 22, 0.1)' : '#fff7ed',
-              borderColor: isDark ? 'rgba(249, 115, 22, 0.28)' : '#fed7aa',
+              backgroundColor: isDark ? primaryAlpha(0.1) : Brand.orangeBg,
+              borderColor: isDark ? primaryAlpha(0.28) : '#fed7aa',
             },
           ]}
         >

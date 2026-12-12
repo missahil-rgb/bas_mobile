@@ -18,7 +18,7 @@ import { Feather } from '@expo/vector-icons';
 import { useRouter, useFocusEffect } from 'expo-router';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../hooks/useTheme';
-import { Brand } from '../../constants/theme';
+import { Brand, primaryAlpha } from '../../constants/theme';
 import { SkeletonLoader } from '../../components/common';
 import {
   LeaveType,
@@ -589,7 +589,7 @@ const styles = StyleSheet.create({
         elevation: 6,
       },
       web: {
-        boxShadow: '0 6px 20px rgba(249, 115, 22, 0.4)',
+        boxShadow: `0 6px 20px ${primaryAlpha(0.4)}`,
       },
     }),
   },

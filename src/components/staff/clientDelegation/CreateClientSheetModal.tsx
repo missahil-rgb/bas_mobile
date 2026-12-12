@@ -14,7 +14,7 @@ import {
   Platform,
 } from 'react-native';
 import { Feather } from '@expo/vector-icons';
-import { Brand } from '../../../constants/theme';
+import { Brand, primaryAlpha } from '../../../constants/theme';
 import { useTheme } from '../../../hooks/useTheme';
 import {
   ClientItem,
@@ -201,8 +201,8 @@ export const CreateClientSheetModal: React.FC<CreateClientSheetModalProps> = ({
                   styles.headerIconBox,
                   {
                     backgroundColor: isDark
-                      ? 'rgba(249, 115, 22, 0.15)'
-                      : '#fff7ed',
+                      ? primaryAlpha(0.15)
+                      : Brand.orangeBg,
                   },
                 ]}
               >
@@ -370,7 +370,7 @@ export const CreateClientSheetModal: React.FC<CreateClientSheetModalProps> = ({
                             styles.typeChip,
                             {
                               backgroundColor: isSelected
-                                ? isDark ? 'rgba(249, 115, 22, 0.2)' : '#fff7ed'
+                                ? isDark ? primaryAlpha(0.2) : Brand.orangeBg
                                 : isDark ? '#121212' : '#ffffff',
                               borderColor: isSelected
                                 ? Brand.orange

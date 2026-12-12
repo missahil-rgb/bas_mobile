@@ -20,7 +20,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Feather } from '@expo/vector-icons';
 import { useTheme } from '../../../hooks/useTheme';
-import { Brand } from '../../../constants/theme';
+import { Brand, primaryAlpha } from '../../../constants/theme';
 import { useKeyboardOffset } from '../../../hooks/useKeyboardOffset';
 import { hapticFeedback } from '../../../utils/haptics';
 import { AdminEmployee } from '../../../services/adminEmployeeService';
@@ -498,12 +498,12 @@ export const AdminOfficeDocFormModal: React.FC<AdminOfficeDocFormModalProps> = (
                             ? 'rgba(16, 185, 129, 0.16)'
                             : '#ecfdf5'
                           : isDark
-                            ? 'rgba(249, 115, 22, 0.16)'
-                            : '#fff7ed',
+                            ? primaryAlpha(0.16)
+                            : Brand.orangeBg,
                       borderColor:
                         flow === 'INWARD'
                           ? 'rgba(16, 185, 129, 0.35)'
-                          : 'rgba(249, 115, 22, 0.35)',
+                          : primaryAlpha(0.35),
                     },
                   ]}
                 >
@@ -992,8 +992,8 @@ export const AdminOfficeDocFormModal: React.FC<AdminOfficeDocFormModalProps> = (
                     { borderBottomColor: isDark ? '#1a1a1a' : '#f1f5f9' },
                     isSelected && {
                       backgroundColor: isDark
-                        ? 'rgba(249, 115, 22, 0.12)'
-                        : '#fff7ed',
+                        ? primaryAlpha(0.12)
+                        : Brand.orangeBg,
                     },
                   ]}
                   onPress={() => {

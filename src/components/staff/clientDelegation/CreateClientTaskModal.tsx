@@ -13,7 +13,7 @@ import {
   Platform,
 } from 'react-native';
 import { Feather } from '@expo/vector-icons';
-import { Brand } from '../../../constants/theme';
+import { Brand, primaryAlpha } from '../../../constants/theme';
 import { useTheme } from '../../../hooks/useTheme';
 import {
   ConsumerSheet,
@@ -283,8 +283,8 @@ export const CreateClientTaskModal: React.FC<CreateClientTaskModalProps> = ({
                   styles.headerIconBox,
                   {
                     backgroundColor: isDark
-                      ? 'rgba(249, 115, 22, 0.15)'
-                      : '#fff7ed',
+                      ? primaryAlpha(0.15)
+                      : Brand.orangeBg,
                   },
                 ]}
               >
@@ -395,7 +395,7 @@ export const CreateClientTaskModal: React.FC<CreateClientTaskModalProps> = ({
                           styles.clientRow,
                           {
                             backgroundColor: isSelected
-                              ? isDark ? 'rgba(249, 115, 22, 0.15)' : '#fff7ed'
+                              ? isDark ? primaryAlpha(0.15) : Brand.orangeBg
                               : isDark ? '#181818' : '#ffffff',
                             borderColor: isSelected ? Brand.orange : isDark ? '#262626' : '#e2e8f0',
                           },
@@ -451,7 +451,7 @@ export const CreateClientTaskModal: React.FC<CreateClientTaskModalProps> = ({
                     styles.clientRow,
                     {
                       backgroundColor: !selectedSheetId
-                        ? isDark ? 'rgba(249, 115, 22, 0.15)' : '#fff7ed'
+                        ? isDark ? primaryAlpha(0.15) : Brand.orangeBg
                         : isDark ? '#181818' : '#ffffff',
                       borderColor: !selectedSheetId ? Brand.orange : isDark ? '#262626' : '#e2e8f0',
                     },
@@ -495,7 +495,7 @@ export const CreateClientTaskModal: React.FC<CreateClientTaskModalProps> = ({
                         styles.clientRow,
                         {
                           backgroundColor: isSelected
-                            ? isDark ? 'rgba(249, 115, 22, 0.15)' : '#fff7ed'
+                            ? isDark ? primaryAlpha(0.15) : Brand.orangeBg
                             : isDark ? '#181818' : '#ffffff',
                           borderColor: isSelected ? Brand.orange : isDark ? '#262626' : '#e2e8f0',
                         },
@@ -662,7 +662,7 @@ export const CreateClientTaskModal: React.FC<CreateClientTaskModalProps> = ({
                           case 'CRITICAL':
                             return { bg: '#fee2e2', text: '#ef4444' };
                           case 'HIGH':
-                            return { bg: '#ffedd5', text: '#ea580c' };
+                            return { bg: Brand.orangeBorder, text: Brand.darkOrange };
                           case 'MEDIUM':
                             return { bg: '#eff6ff', text: '#3b82f6' };
                           default:
@@ -678,7 +678,7 @@ export const CreateClientTaskModal: React.FC<CreateClientTaskModalProps> = ({
                             styles.priorityBtn,
                             {
                               backgroundColor: isSelected
-                                ? isDark ? 'rgba(249, 115, 22, 0.15)' : pTheme.bg
+                                ? isDark ? primaryAlpha(0.15) : pTheme.bg
                                 : isDark ? '#1a1a1a' : '#ffffff',
                               borderColor: isSelected ? Brand.orange : isDark ? '#262626' : '#e2e8f0',
                             },

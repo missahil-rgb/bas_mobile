@@ -16,7 +16,7 @@ import {
 import { Feather } from '@expo/vector-icons';
 import { useTheme } from '../../../hooks/useTheme';
 import { useBottomSheetDismiss } from '../../../hooks/useBottomSheetDismiss';
-import { Brand } from '../../../constants/theme';
+import { Brand, primaryAlpha } from '../../../constants/theme';
 import { AdminUser, adminUserService } from './adminUserService';
 import { hapticFeedback } from '../../../utils/haptics';
 
@@ -125,7 +125,7 @@ export const ResetPasswordModal: React.FC<ResetPasswordModalProps> = ({
           {/* Modal Header */}
           <View style={[styles.headerRow, { borderBottomColor: isDark ? '#262626' : '#f3f4f6' }]}>
             <View style={styles.headerLeft}>
-              <View style={[styles.iconBadge, { backgroundColor: isDark ? 'rgba(249, 115, 22, 0.15)' : '#fff7ed' }]}>
+              <View style={[styles.iconBadge, { backgroundColor: isDark ? primaryAlpha(0.15) : Brand.orangeBg }]}>
                 <Feather name="key" size={18} color={Brand.orange} />
               </View>
               <View>
@@ -165,7 +165,7 @@ export const ResetPasswordModal: React.FC<ResetPasswordModalProps> = ({
             ) : null}
 
             {/* Info Notice */}
-            <View style={[styles.infoCard, { backgroundColor: isDark ? 'rgba(249, 115, 22, 0.08)' : '#fffaf5', borderColor: isDark ? 'rgba(249, 115, 22, 0.2)' : '#fed7aa' }]}>
+            <View style={[styles.infoCard, { backgroundColor: isDark ? primaryAlpha(0.08) : Brand.orangeTint, borderColor: isDark ? primaryAlpha(0.2) : '#fed7aa' }]}>
               <Feather name="info" size={16} color={Brand.orange} style={{ marginTop: 2 }} />
               <View style={{ flex: 1 }}>
                 <Text style={[styles.infoTitle, { color: isDark ? '#fed7aa' : '#9a3412' }]}>
@@ -191,7 +191,7 @@ export const ResetPasswordModal: React.FC<ResetPasswordModalProps> = ({
                   styles.toggleOption,
                   {
                     backgroundColor: useDefaultPassword
-                      ? (isDark ? 'rgba(249, 115, 22, 0.12)' : '#fff7ed')
+                      ? (isDark ? primaryAlpha(0.12) : Brand.orangeBg)
                       : (isDark ? '#1a1a1a' : '#f9fafb'),
                     borderColor: useDefaultPassword ? Brand.orange : (isDark ? '#262626' : '#e5e7eb'),
                   },
@@ -223,7 +223,7 @@ export const ResetPasswordModal: React.FC<ResetPasswordModalProps> = ({
                   styles.toggleOption,
                   {
                     backgroundColor: !useDefaultPassword
-                      ? (isDark ? 'rgba(249, 115, 22, 0.12)' : '#fff7ed')
+                      ? (isDark ? primaryAlpha(0.12) : Brand.orangeBg)
                       : (isDark ? '#1a1a1a' : '#f9fafb'),
                     borderColor: !useDefaultPassword ? Brand.orange : (isDark ? '#262626' : '#e5e7eb'),
                     marginTop: 10,

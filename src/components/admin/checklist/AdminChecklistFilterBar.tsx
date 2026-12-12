@@ -11,7 +11,7 @@ import {
 } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { useTheme } from '../../../hooks/useTheme';
-import { Brand } from '../../../constants/theme';
+import { Brand, primaryAlpha } from '../../../constants/theme';
 import { ChecklistGroup } from './adminChecklistService';
 import { ChecklistScreenMode } from './AdminChecklistHeaderCard';
 import { hapticFeedback } from '../../../utils/haptics';
@@ -140,8 +140,8 @@ export const AdminChecklistFilterBar: React.FC<AdminChecklistFilterBarProps> = (
               backgroundColor:
                 activeAdvancedCount > 0
                   ? isDark
-                    ? 'rgba(249, 115, 22, 0.16)'
-                    : '#fff7ed'
+                    ? primaryAlpha(0.16)
+                    : Brand.orangeBg
                   : isDark
                     ? '#141414'
                     : '#ffffff',
@@ -189,8 +189,8 @@ export const AdminChecklistFilterBar: React.FC<AdminChecklistFilterBarProps> = (
               styles.resetBtn,
               {
                 backgroundColor: isDark
-                  ? 'rgba(249, 115, 22, 0.16)'
-                  : '#fff7ed',
+                  ? primaryAlpha(0.16)
+                  : Brand.orangeBg,
                 borderColor: Brand.orange,
               },
             ]}
@@ -383,8 +383,8 @@ export const AdminChecklistFilterBar: React.FC<AdminChecklistFilterBarProps> = (
                   {
                     backgroundColor: active
                       ? isDark
-                        ? 'rgba(249, 115, 22, 0.16)'
-                        : '#fff7ed'
+                        ? primaryAlpha(0.16)
+                        : Brand.orangeBg
                       : isDark
                         ? '#141414'
                         : '#ffffff',

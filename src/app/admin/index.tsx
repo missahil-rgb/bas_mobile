@@ -12,6 +12,7 @@ import { SkeletonBox } from '../../components/common/Skeleton';
 import { MdSelfAttendanceSection } from '../../components/admin/dashboard/MdSelfAttendanceSection';
 import { HomeOverview } from '../../components/admin/dashboard/HomeOverview';
 import { AdminHome, fetchAdminHome, openHomeItem } from '../../services/adminHome';
+import { Brand } from '@/constants/theme';
 
 export default function AdminDashboardScreen() {
   const { apiUrl, user } = useAuth();
@@ -206,7 +207,7 @@ const styles = StyleSheet.create({
   title: { fontSize: 23, fontWeight: '700', letterSpacing: -0.6, marginTop: 14, marginBottom: 4 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   logo: {
-    backgroundColor: '#EA580C',
+    backgroundColor: Brand.darkOrange,
     width: 29,
     height: 29,
     borderRadius: 9,

@@ -3,7 +3,7 @@
 import React, { useRef } from 'react';
 import { View, StyleSheet, Animated, PanResponder } from 'react-native';
 import { Feather } from '@expo/vector-icons';
-import { Brand } from '../../../constants/theme';
+import { Brand, primaryAlpha } from '../../../constants/theme';
 import { triggerVibration } from './chatNotificationHelper';
 
 interface SwipeableMessageRowProps {
@@ -121,9 +121,9 @@ const styles = StyleSheet.create({
     width: 32,
     height: 32,
     borderRadius: 16,
-    backgroundColor: 'rgba(249, 115, 22, 0.15)',
+    backgroundColor: primaryAlpha(0.15),
     borderWidth: 1,
-    borderColor: 'rgba(249, 115, 22, 0.3)',
+    borderColor: primaryAlpha(0.3),
     alignItems: 'center',
     justifyContent: 'center',
     zIndex: 1,

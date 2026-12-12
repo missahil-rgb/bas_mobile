@@ -2,6 +2,7 @@ import React from 'react';
 import { View, StyleSheet } from 'react-native';
 import { StatCard } from '../../common/ui/StatCard';
 import { AdminOverviewStats } from '../../admin/types';
+import { Brand, primaryAlpha } from '@/constants/theme';
 
 interface AdminStatsGridProps {
   stats?: AdminOverviewStats;
@@ -49,9 +50,9 @@ export const AdminStatsGrid: React.FC<AdminStatsGridProps> = ({ stats }) => {
           value={data.pendingLeaves + data.pendingReimbursements}
           subtitle="Leaves & claims"
           icon="clock"
-          iconColor="#f97316"
-          iconBgLight="#fff7ed"
-          iconBgDark="rgba(249, 115, 22, 0.18)"
+          iconColor={Brand.orange}
+          iconBgLight={Brand.orangeBg}
+          iconBgDark={primaryAlpha(0.18)}
           badge="Action Req"
           badgeColor="rgba(239,68,68,0.18)"
         />

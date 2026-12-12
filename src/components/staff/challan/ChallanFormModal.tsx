@@ -909,7 +909,7 @@ export const ChallanFormModal: React.FC<ChallanFormModalProps> = ({
                         : 'rgba(234, 88, 12, 0.08)'
                       : calculatedBalance === 0
                       ? '#ecfdf5'
-                      : '#fff7ed',
+                      : Brand.orangeBg,
                     borderColor: isDark
                       ? calculatedBalance === 0
                         ? 'rgba(16, 185, 129, 0.2)'
@@ -926,7 +926,7 @@ export const ChallanFormModal: React.FC<ChallanFormModalProps> = ({
                       styles.balanceBoxLabel,
                       {
                         color:
-                          calculatedBalance === 0 ? '#10b981' : '#ea580c',
+                          calculatedBalance === 0 ? '#10b981' : Brand.darkOrange,
                       },
                     ]}
                   >
@@ -939,7 +939,7 @@ export const ChallanFormModal: React.FC<ChallanFormModalProps> = ({
                       styles.balanceBoxValue,
                       {
                         color:
-                          calculatedBalance === 0 ? '#10b981' : '#ea580c',
+                          calculatedBalance === 0 ? '#10b981' : Brand.darkOrange,
                       },
                     ]}
                   >

@@ -10,6 +10,7 @@ import {
   formatInrCompact,
 } from './adminDashboardService';
 import { hapticFeedback } from '../../../utils/haptics';
+import { Brand, primaryAlpha } from '@/constants/theme';
 
 interface MdOperationsAndDeptCardProps {
   operations: MdOperationsOverview;
@@ -46,10 +47,10 @@ export const MdOperationsAndDeptCard: React.FC<MdOperationsAndDeptCardProps> = (
               <View
                 style={[
                   styles.iconBox,
-                  { backgroundColor: isDark ? 'rgba(249,115,22,0.18)' : '#FFF7ED' },
+                  { backgroundColor: isDark ? primaryAlpha(0.18) : Brand.orangeBg },
                 ]}
               >
-                <Feather name="cpu" size={16} color="#F97316" />
+                <Feather name="cpu" size={16} color={Brand.orange} />
               </View>
               <View>
                 <Text style={[styles.title, { color: theme.text }]}>
@@ -94,7 +95,7 @@ export const MdOperationsAndDeptCard: React.FC<MdOperationsAndDeptCardProps> = (
                   <View
                     style={[
                       styles.barFill,
-                      { width: `${memoDonePct}%`, backgroundColor: '#F97316' },
+                      { width: `${memoDonePct}%`, backgroundColor: Brand.orange },
                     ]}
                   />
                 </View>
@@ -363,7 +364,7 @@ const styles = StyleSheet.create({
   linkText: {
     fontSize: 12,
     fontWeight: '800',
-    color: '#F97316',
+    color: Brand.orange,
   },
   engineList: {
     gap: 10,

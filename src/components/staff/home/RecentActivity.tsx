@@ -1,7 +1,7 @@
 import React from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, Platform } from 'react-native';
 import { Feather } from '@expo/vector-icons';
-import { Brand } from '../../../constants/theme';
+import { Brand, primaryAlpha } from '../../../constants/theme';
 import { COMPANY_NAME } from '../../../config/api';
 import { useTheme } from '../../../hooks/useTheme';
 
@@ -16,7 +16,7 @@ export const RecentActivity: React.FC = () => {
       time: '15 mins ago',
       status: 'PENDING',
       statusColor: Brand.orange,
-      statusBg: isDark ? 'rgba(249,115,22,0.18)' : '#fff7ed',
+      statusBg: isDark ? primaryAlpha(0.18) : Brand.orangeBg,
     },
     {
       id: '2',

@@ -11,7 +11,7 @@ import {
 } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { useTheme } from '../../../hooks/useTheme';
-import { Brand } from '../../../constants/theme';
+import { Brand, primaryAlpha } from '../../../constants/theme';
 import { hapticFeedback } from '../../../utils/haptics';
 import { FmsSortOrder } from './adminFmsService';
 
@@ -129,8 +129,8 @@ export const AdminFmsFilterBar: React.FC<AdminFmsFilterBarProps> = ({
                 backgroundColor:
                   sortOrder !== 'desc'
                     ? isDark
-                      ? 'rgba(249, 115, 22, 0.14)'
-                      : '#fff7ed'
+                      ? primaryAlpha(0.14)
+                      : Brand.orangeBg
                     : isDark
                       ? '#141414'
                       : '#ffffff',
@@ -182,8 +182,8 @@ export const AdminFmsFilterBar: React.FC<AdminFmsFilterBarProps> = ({
               {
                 backgroundColor: hasDateFilter
                   ? isDark
-                    ? 'rgba(249, 115, 22, 0.14)'
-                    : '#fff7ed'
+                    ? primaryAlpha(0.14)
+                    : Brand.orangeBg
                   : isDark
                     ? '#141414'
                     : '#ffffff',

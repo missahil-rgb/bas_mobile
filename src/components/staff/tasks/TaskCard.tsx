@@ -1,7 +1,7 @@
 import React from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, Platform } from 'react-native';
 import { Feather } from '@expo/vector-icons';
-import { Brand } from '../../../constants/theme';
+import { Brand, primaryAlpha } from '../../../constants/theme';
 import { useTheme } from '../../../hooks/useTheme';
 
 export interface TaskItem {
@@ -44,7 +44,7 @@ export const TaskCard: React.FC<TaskCardProps> = ({ task, onToggleStatus }) => {
         return { text: '#dc2626', bg: isDark ? 'rgba(220,38,38,0.2)' : '#fee2e2', label: 'Overdue' };
       case 'PENDING':
       default:
-        return { text: Brand.orange, bg: isDark ? 'rgba(249,115,22,0.2)' : '#fff7ed', label: 'Pending' };
+        return { text: Brand.orange, bg: isDark ? primaryAlpha(0.2) : Brand.orangeBg, label: 'Pending' };
     }
   };
 

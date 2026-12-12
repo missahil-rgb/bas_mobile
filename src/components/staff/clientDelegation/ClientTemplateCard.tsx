@@ -2,7 +2,7 @@
 import React from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, Alert, Platform } from 'react-native';
 import { Feather } from '@expo/vector-icons';
-import { Brand } from '../../../constants/theme';
+import { Brand, primaryAlpha } from '../../../constants/theme';
 import { useTheme } from '../../../hooks/useTheme';
 import { ConsumerSheet } from '../../../services/consumerDelegationService';
 
@@ -136,7 +136,7 @@ const styles = StyleSheet.create({
     width: 38,
     height: 38,
     borderRadius: 10,
-    backgroundColor: 'rgba(249, 115, 22, 0.12)',
+    backgroundColor: primaryAlpha(0.12),
     alignItems: 'center',
     justifyContent: 'center',
     marginRight: 10,

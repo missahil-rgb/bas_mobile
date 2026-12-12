@@ -17,7 +17,7 @@ import {
 } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { useTheme } from '../../../hooks/useTheme';
-import { Brand } from '../../../constants/theme';
+import { Brand, primaryAlpha } from '../../../constants/theme';
 import { useBottomSheetDismiss } from '../../../hooks/useBottomSheetDismiss';
 import { hapticFeedback } from '../../../utils/haptics';
 import {
@@ -163,8 +163,8 @@ const MatrixCategoryHeader = React.memo<MatrixCategoryHeaderProps>(
                       ? 'rgba(239, 68, 68, 0.14)'
                       : '#fef2f2'
                     : isDark
-                    ? 'rgba(249, 115, 22, 0.14)'
-                    : '#fff7ed',
+                    ? primaryAlpha(0.14)
+                    : Brand.orangeBg,
                 },
               ]}
             >
@@ -1018,8 +1018,8 @@ export const AdminRolePermissionsModal: React.FC<
                           backgroundColor:
                             newCapCategory.trim().toUpperCase() === cat
                               ? isDark
-                                ? 'rgba(249, 115, 22, 0.2)'
-                                : '#fff7ed'
+                                ? primaryAlpha(0.2)
+                                : Brand.orangeBg
                               : isDark
                               ? '#1e1e1e'
                               : '#f1f5f9',

@@ -14,7 +14,7 @@ import {
   Modal,
 } from 'react-native';
 import { Feather } from '@expo/vector-icons';
-import { Brand } from '../../constants/theme';
+import { Brand, primaryAlpha } from '../../constants/theme';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../hooks/useTheme';
 import {
@@ -220,7 +220,7 @@ export const LoginForm: React.FC<LoginFormProps> = ({ onLoginSuccess }) => {
                 { backgroundColor: theme.card, borderColor: theme.border },
                 isIdentifierFocused && [
                   styles.inputWrapperFocused,
-                  { backgroundColor: isDark ? 'rgba(249,115,22,0.08)' : '#fffaf5' },
+                  { backgroundColor: isDark ? primaryAlpha(0.08) : Brand.orangeTint },
                 ],
               ]}
             >
@@ -280,7 +280,7 @@ export const LoginForm: React.FC<LoginFormProps> = ({ onLoginSuccess }) => {
                 { backgroundColor: theme.card, borderColor: theme.border },
                 isPasswordFocused && [
                   styles.inputWrapperFocused,
-                  { backgroundColor: isDark ? 'rgba(249,115,22,0.08)' : '#fffaf5' },
+                  { backgroundColor: isDark ? primaryAlpha(0.08) : Brand.orangeTint },
                 ],
               ]}
             >
@@ -642,7 +642,7 @@ const styles = StyleSheet.create({
   },
   inputWrapperFocused: {
     borderColor: Brand.orange,
-    backgroundColor: '#fffaf5',
+    backgroundColor: Brand.orangeTint,
     ...Platform.select({
       ios: {
         shadowColor: Brand.orange,
@@ -654,7 +654,7 @@ const styles = StyleSheet.create({
         elevation: 2,
       },
       web: {
-        boxShadow: '0 0 0 3px rgba(249, 115, 22, 0.12)',
+        boxShadow: `0 0 0 3px ${primaryAlpha(0.12)}`,
       },
     }),
   },
@@ -713,7 +713,7 @@ const styles = StyleSheet.create({
         elevation: 6,
       },
       web: {
-        boxShadow: '0 8px 24px rgba(249, 115, 22, 0.38)',
+        boxShadow: `0 8px 24px ${primaryAlpha(0.38)}`,
       },
     }),
   },

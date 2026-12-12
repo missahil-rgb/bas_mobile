@@ -971,7 +971,7 @@ export const LogActivityModal: React.FC<LogActivityModalProps> = ({
                         isSelected && {
                           backgroundColor: isDark
                             ? 'rgba(234, 88, 12, 0.15)'
-                            : '#fff7ed',
+                            : Brand.orangeBg,
                         },
                       ]}
                       onPress={() => {

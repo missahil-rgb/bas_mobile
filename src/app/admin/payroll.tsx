@@ -23,7 +23,7 @@ import { useRouter, useFocusEffect } from 'expo-router';
 import { Feather } from '@expo/vector-icons';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../hooks/useTheme';
-import { Brand } from '../../constants/theme';
+import { Brand, primaryAlpha } from '../../constants/theme';
 import { SkeletonLoader } from '../../components/common';
 import { hapticFeedback } from '../../utils/haptics';
 import {
@@ -480,8 +480,8 @@ export default function AdminPayrollScreen() {
             styles.emptyIconCircle,
             {
               backgroundColor: isDark
-                ? 'rgba(249, 115, 22, 0.12)'
-                : '#fff7ed',
+                ? primaryAlpha(0.12)
+                : Brand.orangeBg,
             },
           ]}
         >
@@ -740,8 +740,8 @@ export default function AdminPayrollScreen() {
                   backgroundColor:
                     activeMainTab === 'runs'
                       ? isDark
-                        ? 'rgba(249, 115, 22, 0.18)'
-                        : '#fff7ed'
+                        ? primaryAlpha(0.18)
+                        : Brand.orangeBg
                       : isDark
                       ? '#222222'
                       : '#f1f5f9',
@@ -810,8 +810,8 @@ export default function AdminPayrollScreen() {
                   backgroundColor:
                     activeMainTab === 'structures'
                       ? isDark
-                        ? 'rgba(249, 115, 22, 0.18)'
-                        : '#fff7ed'
+                        ? primaryAlpha(0.18)
+                        : Brand.orangeBg
                       : isDark
                       ? '#222222'
                       : '#f1f5f9',

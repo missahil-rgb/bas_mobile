@@ -15,7 +15,7 @@ import {
 } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { useTheme } from '../../../hooks/useTheme';
-import { Brand } from '../../../constants/theme';
+import { Brand, primaryAlpha } from '../../../constants/theme';
 import { useBottomSheetDismiss } from '../../../hooks/useBottomSheetDismiss';
 import {
   AdminDepartment,
@@ -282,8 +282,8 @@ export const AddDepartmentMemberModal: React.FC<AddDepartmentMemberModalProps> =
                       {
                         backgroundColor: isSelected
                           ? isDark
-                            ? 'rgba(249, 115, 22, 0.12)'
-                            : '#fff7ed'
+                            ? primaryAlpha(0.12)
+                            : Brand.orangeBg
                           : isDark
                             ? '#1a1a1a'
                             : '#ffffff',

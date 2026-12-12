@@ -17,7 +17,7 @@ import {
 } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { useTheme } from '../../../hooks/useTheme';
-import { Brand } from '../../../constants/theme';
+import { Brand, primaryAlpha } from '../../../constants/theme';
 import { HelpTicket, HelpChatMessage, helpService } from './helpService';
 import { buildFileUrl } from '../../../utils/fileHelper';
 import { downloadFileToDevice } from '../../../utils/fileDownloadHelper';
@@ -446,8 +446,8 @@ export const HelpTicketDetailModal: React.FC<HelpTicketDetailModalProps> = ({
                     styles.personIconBg,
                     {
                       backgroundColor: isDark
-                        ? 'rgba(249, 115, 22, 0.15)'
-                        : '#fff7ed',
+                        ? primaryAlpha(0.15)
+                        : Brand.orangeBg,
                     },
                   ]}
                 >
@@ -1383,7 +1383,7 @@ const styles = StyleSheet.create({
     width: 32,
     height: 32,
     borderRadius: 10,
-    backgroundColor: 'rgba(249, 115, 22, 0.12)',
+    backgroundColor: primaryAlpha(0.12),
     alignItems: 'center',
     justifyContent: 'center',
   },

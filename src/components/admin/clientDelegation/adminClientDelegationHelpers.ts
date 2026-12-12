@@ -1,6 +1,6 @@
 // Breadcrumb: bas_mobile/src/components/admin/clientDelegation/adminClientDelegationHelpers.ts
 
-import { Brand } from '../../../constants/theme';
+import { Brand, primaryAlpha } from '../../../constants/theme';
 import {
   ClientItem,
   ConsumerDelegation,
@@ -185,8 +185,8 @@ export const getClientTaskStatusTheme = (
     case 'PENDING':
     default:
       return {
-        bg: isDark ? 'rgba(249, 115, 22, 0.14)' : '#fff7ed',
-        border: isDark ? 'rgba(249, 115, 22, 0.35)' : '#fed7aa',
+        bg: isDark ? primaryAlpha(0.14) : Brand.orangeBg,
+        border: isDark ? primaryAlpha(0.35) : '#fed7aa',
         color: Brand.orange,
         icon: 'clock',
         label: 'PENDING',

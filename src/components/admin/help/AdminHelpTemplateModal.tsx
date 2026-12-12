@@ -527,7 +527,7 @@ export const AdminHelpTemplateModal: React.FC<AdminHelpTemplateModalProps> = ({
                     {
                       backgroundColor: isDark
                         ? 'rgba(232, 92, 35, 0.14)'
-                        : '#fff7ed',
+                        : Brand.orangeBg,
                       borderColor: isDark
                         ? 'rgba(232, 92, 35, 0.35)'
                         : '#fed7aa',

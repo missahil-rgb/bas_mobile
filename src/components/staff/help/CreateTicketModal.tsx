@@ -17,7 +17,7 @@ import {
 import { Feather } from '@expo/vector-icons';
 import * as DocumentPicker from 'expo-document-picker';
 import { useTheme } from '../../../hooks/useTheme';
-import { Brand } from '../../../constants/theme';
+import { Brand, primaryAlpha } from '../../../constants/theme';
 import { useBottomSheetDismiss } from '../../../hooks/useBottomSheetDismiss';
 import {
   HelpCategory,
@@ -538,8 +538,8 @@ export const CreateTicketModal: React.FC<CreateTicketModalProps> = ({
                           {
                             backgroundColor: isSelected
                               ? isDark
-                                ? 'rgba(249, 115, 22, 0.15)'
-                                : '#fff7ed'
+                                ? primaryAlpha(0.15)
+                                : Brand.orangeBg
                               : isDark
                                 ? '#1a1a1a'
                                 : '#f8fafc',

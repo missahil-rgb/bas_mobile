@@ -1,9 +1,93 @@
 import '@/global.css';
 import { Platform } from 'react-native';
 
+/**
+ * ============================================================================
+ * CENTRAL APP BRAND COLOR
+ * Change PRIMARY_COLOR below to any hex color to re-theme the entire app.
+ * All shades, tints, borders, and alpha variants derive automatically.
+ * ============================================================================
+ */
+export const PRIMARY_COLOR = '#F97316';
+
+function hexToRgb(hex: string): { r: number; g: number; b: number } {
+  const clean = hex.replace('#', '').trim();
+  const full =
+    clean.length === 3
+      ? clean
+          .split('')
+          .map((c) => c + c)
+          .join('')
+      : clean;
+  const num = parseInt(full, 16);
+  if (Number.isNaN(num)) {
+    return { r: 249, g: 115, b: 22 };
+  }
+  return {
+    r: (num >> 16) & 255,
+    g: (num >> 8) & 255,
+    b: num & 255,
+  };
+}
+
+function rgbToHex(r: number, g: number, b: number): string {
+  const clamp = (n: number) => Math.max(0, Math.min(255, Math.round(n)));
+  return (
+    '#' +
+    [clamp(r), clamp(g), clamp(b)]
+      .map((x) => x.toString(16).padStart(2, '0'))
+      .join('')
+  );
+}
+
+function mixHex(hexA: string, hexB: string, weightB: number): string {
+  const a = hexToRgb(hexA);
+  const b = hexToRgb(hexB);
+  const wA = 1 - weightB;
+  return rgbToHex(
+    a.r * wA + b.r * weightB,
+    a.g * wA + b.g * weightB,
+    a.b * wA + b.b * weightB
+  );
+}
+
+const isDefaultOrange = PRIMARY_COLOR.trim().toUpperCase() === '#F97316';
+const PRIMARY_RGB = hexToRgb(PRIMARY_COLOR);
+
+/**
+ * Returns `rgba(r, g, b, alpha)` for the active PRIMARY_COLOR.
+ */
+export function primaryAlpha(alpha: number): string {
+  return `rgba(${PRIMARY_RGB.r}, ${PRIMARY_RGB.g}, ${PRIMARY_RGB.b}, ${alpha})`;
+}
+
+const PRIMARY_DARK = isDefaultOrange
+  ? '#EA580C'
+  : mixHex(PRIMARY_COLOR, '#000000', 0.14);
+const PRIMARY_LIGHT = isDefaultOrange
+  ? '#FB923C'
+  : mixHex(PRIMARY_COLOR, '#FFFFFF', 0.25);
+const PRIMARY_DEEP = isDefaultOrange
+  ? '#C2410C'
+  : mixHex(PRIMARY_COLOR, '#000000', 0.28);
+const PRIMARY_BG = isDefaultOrange
+  ? '#FFF7ED'
+  : mixHex(PRIMARY_COLOR, '#FFFFFF', 0.94);
+const PRIMARY_BORDER = isDefaultOrange
+  ? '#FFEDD5'
+  : mixHex(PRIMARY_COLOR, '#FFFFFF', 0.85);
+const PRIMARY_TINT = isDefaultOrange
+  ? '#FFFAF5'
+  : mixHex(PRIMARY_COLOR, '#FFFFFF', 0.97);
+
 export const Brand = {
-  orange: '#F97316',
-  darkOrange: '#EA580C',
+  orange: PRIMARY_COLOR,
+  darkOrange: PRIMARY_DARK,
+  lightOrange: PRIMARY_LIGHT,
+  deepOrange: PRIMARY_DEEP,
+  orangeBg: PRIMARY_BG,
+  orangeBorder: PRIMARY_BORDER,
+  orangeTint: PRIMARY_TINT,
   navy: '#0f172a',
   navyCard: '#1e293b',
   slate: '#64748b',
@@ -18,7 +102,7 @@ export const Brand = {
   yellow: '#eab308',
   border: '#e2e8f0',
   inputBg: '#f8fafc',
-} as const;
+};
 
 export const Colors = {
   light: {
@@ -37,9 +121,9 @@ export const Colors = {
     tabBarBorder: '#f1f5f9',
     headerBg: '#ffffff',
     headerBorder: '#f1f5f9',
-    primary: '#F97316',
-    primaryDark: '#EA580C',
-    primaryLight: '#fff7ed',
+    primary: PRIMARY_COLOR,
+    primaryDark: PRIMARY_DARK,
+    primaryLight: PRIMARY_BG,
   },
   dark: {
     text: '#ffffff',
@@ -57,11 +141,11 @@ export const Colors = {
     tabBarBorder: '#1c1c1c',
     headerBg: '#000000',
     headerBorder: '#1c1c1c',
-    primary: '#F97316',
-    primaryDark: '#EA580C',
-    primaryLight: 'rgba(249, 115, 22, 0.15)',
+    primary: PRIMARY_COLOR,
+    primaryDark: PRIMARY_DARK,
+    primaryLight: primaryAlpha(0.15),
   },
-} as const;
+};
 
 export type ThemeColors = {
   [K in keyof typeof Colors.light]: string;

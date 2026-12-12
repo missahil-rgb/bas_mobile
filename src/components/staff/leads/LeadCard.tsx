@@ -4,7 +4,7 @@ import React from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, Linking, Alert } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { useTheme } from '../../../hooks/useTheme';
-import { Brand } from '../../../constants/theme';
+import { Brand, primaryAlpha } from '../../../constants/theme';
 import { CrmLead, crmLeadService } from '../../../services/crmLeadService';
 
 export interface LeadCardProps {
@@ -219,7 +219,7 @@ export const LeadCard: React.FC<LeadCardProps> = ({
           {/* Quick Convert for QUALIFIED / CONTACTED */}
           {isQualifiable && (
             <TouchableOpacity
-              style={[styles.convertBtn, { backgroundColor: isDark ? 'rgba(249, 115, 22, 0.15)' : '#fff7ed', borderColor: Brand.orange }]}
+              style={[styles.convertBtn, { backgroundColor: isDark ? primaryAlpha(0.15) : Brand.orangeBg, borderColor: Brand.orange }]}
               onPress={onConvert}
               activeOpacity={0.8}
             >

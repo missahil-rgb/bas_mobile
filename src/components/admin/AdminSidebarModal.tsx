@@ -13,7 +13,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { Feather } from '@expo/vector-icons';
-import { Brand } from '../../constants/theme';
+import { Brand, primaryAlpha } from '../../constants/theme';
 import { COMPANY_NAME } from '../../config/api';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../hooks/useTheme';
@@ -125,7 +125,7 @@ export const AdminSidebarModal: React.FC<AdminSidebarModalProps> = ({
             <View>
               <Text style={[styles.brandTitle, { color: theme.text }]}>{COMPANY_NAME} BAS</Text>
               <View style={styles.roleBadgeRow}>
-                <View style={[styles.roleBadge, { backgroundColor: isDark ? 'rgba(249,115,22,0.2)' : '#fff7ed' }]}>
+                <View style={[styles.roleBadge, { backgroundColor: isDark ? primaryAlpha(0.2) : Brand.orangeBg }]}>
                   <Text style={[styles.roleBadgeText, { color: Brand.orange }]}>ADMIN CONSOLE</Text>
                 </View>
               </View>
@@ -205,7 +205,7 @@ export const AdminSidebarModal: React.FC<AdminSidebarModalProps> = ({
                         onPress={() => handleItemPress(item)}
                         activeOpacity={0.7}
                       >
-                        <View style={[styles.iconBox, { backgroundColor: isDark ? 'rgba(249,115,22,0.15)' : '#fff7ed' }]}>
+                        <View style={[styles.iconBox, { backgroundColor: isDark ? primaryAlpha(0.15) : Brand.orangeBg }]}>
                           <Feather name={item.icon as any} size={16} color={Brand.orange} />
                         </View>
 
@@ -215,7 +215,7 @@ export const AdminSidebarModal: React.FC<AdminSidebarModalProps> = ({
                               {item.label}
                             </Text>
                             {item.badge && (
-                              <View style={[styles.itemBadge, { backgroundColor: isDark ? 'rgba(249,115,22,0.2)' : '#fff7ed' }]}>
+                              <View style={[styles.itemBadge, { backgroundColor: isDark ? primaryAlpha(0.2) : Brand.orangeBg }]}>
                                 <Text style={[styles.itemBadgeText, { color: Brand.orange }]}>
                                   {item.badge}
                                 </Text>

@@ -18,7 +18,7 @@ import {
 } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { useTheme } from '../../../hooks/useTheme';
-import { Brand } from '../../../constants/theme';
+import { Brand, primaryAlpha } from '../../../constants/theme';
 import {
   ClientItem,
   consumerDelegationService,
@@ -254,8 +254,8 @@ export const AdminClientSheetModal: React.FC<AdminClientSheetModalProps> = ({
                   styles.headerIconBox,
                   {
                     backgroundColor: isDark
-                      ? 'rgba(249,115,22,0.14)'
-                      : '#fff7ed',
+                      ? primaryAlpha(0.14)
+                      : Brand.orangeBg,
                   },
                 ]}
               >
@@ -498,8 +498,8 @@ export const AdminClientSheetModal: React.FC<AdminClientSheetModalProps> = ({
                             {
                               backgroundColor: active
                                 ? isDark
-                                  ? 'rgba(249,115,22,0.18)'
-                                  : '#fff7ed'
+                                  ? primaryAlpha(0.18)
+                                  : Brand.orangeBg
                                 : isDark
                                   ? '#121212'
                                   : '#ffffff',
@@ -728,8 +728,8 @@ export const AdminClientSheetModal: React.FC<AdminClientSheetModalProps> = ({
                         {
                           backgroundColor: selected
                             ? isDark
-                              ? 'rgba(249,115,22,0.14)'
-                              : '#fff7ed'
+                              ? primaryAlpha(0.14)
+                              : Brand.orangeBg
                             : isDark
                               ? '#1a1a1a'
                               : '#ffffff',

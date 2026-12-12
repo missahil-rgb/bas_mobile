@@ -141,7 +141,7 @@ export const ProposalCard: React.FC<ProposalCardProps> = ({
               style={[
                 styles.entityBadge,
                 {
-                  backgroundColor: isDark ? 'rgba(234, 88, 12, 0.15)' : '#fff7ed',
+                  backgroundColor: isDark ? 'rgba(234, 88, 12, 0.15)' : Brand.orangeBg,
                   borderColor: isDark ? 'rgba(234, 88, 12, 0.3)' : '#fed7aa',
                 },
               ]}
@@ -150,7 +150,7 @@ export const ProposalCard: React.FC<ProposalCardProps> = ({
               <Text
                 style={[
                   styles.entityNameText,
-                  { color: isDark ? '#fdba74' : '#c2410c' },
+                  { color: isDark ? '#fdba74' : Brand.deepOrange },
                 ]}
                 numberOfLines={1}
               >

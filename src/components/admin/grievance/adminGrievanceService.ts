@@ -1,6 +1,7 @@
 // Breadcrumb: bas_mobile/src/components/admin/grievance/adminGrievanceService.ts
 
 import { uploadMultipart } from '../../../utils/uploadHelper';
+import { Brand } from '@/constants/theme';
 
 export type GrievanceStatus =
   | 'OPEN'
@@ -475,11 +476,11 @@ export const adminGrievanceService = {
       case 'HIGH':
         return {
           label: 'High',
-          color: '#ea580c',
-          bg: '#fff7ed',
+          color: Brand.darkOrange,
+          bg: Brand.orangeBg,
           darkBg: 'rgba(234, 88, 12, 0.15)',
-          border: '#ffedd5',
-          dot: '#ea580c',
+          border: Brand.orangeBorder,
+          dot: Brand.darkOrange,
         };
       case 'MEDIUM':
         return {

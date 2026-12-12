@@ -14,7 +14,7 @@ import {
   Animated,
 } from 'react-native';
 import { Feather } from '@expo/vector-icons';
-import { Brand } from '../../../constants/theme';
+import { Brand, primaryAlpha } from '../../../constants/theme';
 import { useTheme } from '../../../hooks/useTheme';
 import { useBottomSheetDismiss } from '../../../hooks/useBottomSheetDismiss';
 import {
@@ -273,8 +273,8 @@ export const CreateDelegationModal: React.FC<CreateDelegationModalProps> = ({
                         {
                           backgroundColor: isSelected
                             ? isDark
-                              ? 'rgba(249, 115, 22, 0.20)'
-                              : '#fff7ed'
+                              ? primaryAlpha(0.20)
+                              : Brand.orangeBg
                             : isDark
                             ? '#1a1a1a'
                             : '#f8fafc',
@@ -319,8 +319,8 @@ export const CreateDelegationModal: React.FC<CreateDelegationModalProps> = ({
                           {
                             backgroundColor: isSelected
                               ? isDark
-                                ? 'rgba(249, 115, 22, 0.20)'
-                                : '#fff7ed'
+                                ? primaryAlpha(0.20)
+                                : Brand.orangeBg
                               : isDark
                               ? '#1a1a1a'
                               : '#f8fafc',
@@ -365,8 +365,8 @@ export const CreateDelegationModal: React.FC<CreateDelegationModalProps> = ({
                         {
                           backgroundColor: isSelected
                             ? isDark
-                              ? 'rgba(249, 115, 22, 0.20)'
-                              : '#fff7ed'
+                              ? primaryAlpha(0.20)
+                              : Brand.orangeBg
                             : isDark
                             ? '#1a1a1a'
                             : '#f8fafc',
@@ -410,8 +410,8 @@ export const CreateDelegationModal: React.FC<CreateDelegationModalProps> = ({
                     {
                       backgroundColor: !selectedSheetId
                         ? isDark
-                          ? 'rgba(249, 115, 22, 0.20)'
-                          : '#fff7ed'
+                          ? primaryAlpha(0.20)
+                          : Brand.orangeBg
                         : isDark
                         ? '#1a1a1a'
                         : '#f8fafc',
@@ -445,8 +445,8 @@ export const CreateDelegationModal: React.FC<CreateDelegationModalProps> = ({
                         {
                           backgroundColor: isSelected
                             ? isDark
-                              ? 'rgba(249, 115, 22, 0.20)'
-                              : '#fff7ed'
+                              ? primaryAlpha(0.20)
+                              : Brand.orangeBg
                             : isDark
                             ? '#1a1a1a'
                             : '#f8fafc',

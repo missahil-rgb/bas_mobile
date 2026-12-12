@@ -15,7 +15,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Feather } from '@expo/vector-icons';
-import { Brand } from '../../constants/theme';
+import { Brand, primaryAlpha } from '../../constants/theme';
 import { SkeletonLoader } from '../../components/common';
 import { useTheme } from '../../hooks/useTheme';
 import { useAuth } from '../../context/AuthContext';
@@ -773,8 +773,8 @@ export default function StaffCalendarScreen() {
               {
                 backgroundColor: isSameDay(selectedDate, new Date())
                   ? isDark
-                    ? 'rgba(249,115,22,0.2)'
-                    : '#fff7ed'
+                    ? primaryAlpha(0.2)
+                    : Brand.orangeBg
                   : theme.card,
                 borderColor: isSameDay(selectedDate, new Date())
                   ? Brand.orange
@@ -1113,8 +1113,8 @@ export default function StaffCalendarScreen() {
                   backgroundColor:
                     activeFilter === 'ALL'
                       ? isDark
-                        ? 'rgba(249,115,22,0.2)'
-                        : '#fff7ed'
+                        ? primaryAlpha(0.2)
+                        : Brand.orangeBg
                       : theme.card,
                   borderColor:
                     activeFilter === 'ALL' ? Brand.orange : theme.border,
@@ -1143,8 +1143,8 @@ export default function StaffCalendarScreen() {
                   backgroundColor:
                     activeFilter === 'TASKS'
                       ? isDark
-                        ? 'rgba(249,115,22,0.2)'
-                        : '#fff7ed'
+                        ? primaryAlpha(0.2)
+                        : Brand.orangeBg
                       : theme.card,
                   borderColor:
                     activeFilter === 'TASKS' ? Brand.orange : theme.border,
@@ -1173,8 +1173,8 @@ export default function StaffCalendarScreen() {
                   backgroundColor:
                     activeFilter === 'LEAVES_OFFS'
                       ? isDark
-                        ? 'rgba(249,115,22,0.2)'
-                        : '#fff7ed'
+                        ? primaryAlpha(0.2)
+                        : Brand.orangeBg
                       : theme.card,
                   borderColor:
                     activeFilter === 'LEAVES_OFFS' ? Brand.orange : theme.border,
@@ -1205,8 +1205,8 @@ export default function StaffCalendarScreen() {
                   backgroundColor:
                     activeFilter === 'PERSONAL'
                       ? isDark
-                        ? 'rgba(249,115,22,0.2)'
-                        : '#fff7ed'
+                        ? primaryAlpha(0.2)
+                        : Brand.orangeBg
                       : theme.card,
                   borderColor:
                     activeFilter === 'PERSONAL' ? Brand.orange : theme.border,
@@ -1397,9 +1397,9 @@ export default function StaffCalendarScreen() {
               styles.addDayEventBtn,
               {
                 backgroundColor: isDark
-                  ? 'rgba(249,115,22,0.15)'
-                  : '#fff7ed',
-                borderColor: isDark ? 'rgba(249,115,22,0.3)' : '#fed7aa',
+                  ? primaryAlpha(0.15)
+                  : Brand.orangeBg,
+                borderColor: isDark ? primaryAlpha(0.3) : '#fed7aa',
               },
             ]}
             activeOpacity={0.7}
@@ -1445,8 +1445,8 @@ export default function StaffCalendarScreen() {
                 {
                   borderColor: Brand.orange,
                   backgroundColor: isDark
-                    ? 'rgba(249,115,22,0.12)'
-                    : '#fff7ed',
+                    ? primaryAlpha(0.12)
+                    : Brand.orangeBg,
                 },
               ]}
               activeOpacity={0.8}
@@ -1500,8 +1500,8 @@ export default function StaffCalendarScreen() {
                           styles.allDayPill,
                           {
                             backgroundColor: isDark
-                              ? 'rgba(249,115,22,0.15)'
-                              : '#fff7ed',
+                              ? primaryAlpha(0.15)
+                              : Brand.orangeBg,
                           },
                         ]}
                       >
@@ -1566,8 +1566,8 @@ export default function StaffCalendarScreen() {
                             styles.priorityPill,
                             {
                               backgroundColor: isDark
-                                ? 'rgba(249,115,22,0.15)'
-                                : '#fff7ed',
+                                ? primaryAlpha(0.15)
+                                : Brand.orangeBg,
                             },
                           ]}
                         >

@@ -9,7 +9,7 @@ import {
 } from 'react-native';
 import { Feather, MaterialCommunityIcons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
-import { Brand } from '../../../constants/theme';
+import { Brand, primaryAlpha } from '../../../constants/theme';
 import { useTheme } from '../../../hooks/useTheme';
 
 interface StaffAttendanceClockProps {
@@ -107,7 +107,7 @@ export const StaffAttendanceClock: React.FC<StaffAttendanceClockProps> = ({
         <View
           style={[
             styles.chip,
-            { backgroundColor: isDark ? 'rgba(249,115,22,0.1)' : '#fff7ed', borderColor: 'rgba(249,115,22,0.25)' },
+            { backgroundColor: isDark ? primaryAlpha(0.1) : Brand.orangeBg, borderColor: primaryAlpha(0.25) },
           ]}
         >
           <Feather name="wifi" size={11} color={Brand.orange} />
@@ -331,8 +331,8 @@ export const StaffAttendanceClock: React.FC<StaffAttendanceClockProps> = ({
                       {
                         backgroundColor: isSelected
                           ? isDark
-                            ? 'rgba(249,115,22,0.15)'
-                            : '#fff7ed'
+                            ? primaryAlpha(0.15)
+                            : Brand.orangeBg
                           : isDark
                             ? '#222222'
                             : '#f8fafc',

@@ -11,7 +11,7 @@ import {
   Modal,
 } from 'react-native';
 import { Feather } from '@expo/vector-icons';
-import { Brand } from '../../../constants/theme';
+import { Brand, primaryAlpha } from '../../../constants/theme';
 import { useTheme } from '../../../hooks/useTheme';
 import {
   AttendanceMode,
@@ -238,7 +238,7 @@ export const AttendancePunchHero: React.FC<AttendancePunchHeroProps> = ({
       border: isDark ? '#2e384d' : '#e2e8f0',
       outerBorder: isDark ? 'rgba(255, 255, 255, 0.05)' : '#f1f5f9',
       iconColor: Brand.orange,
-      iconBg: isDark ? 'rgba(249, 115, 22, 0.12)' : '#fff7ed',
+      iconBg: isDark ? primaryAlpha(0.12) : Brand.orangeBg,
       titleColor: isDark ? '#ffffff' : '#0f172a',
       badgeColor: isDark ? '#94a3b8' : '#64748b',
       badgeBg: isDark ? 'rgba(255, 255, 255, 0.06)' : '#f1f5f9',
@@ -295,8 +295,8 @@ export const AttendancePunchHero: React.FC<AttendancePunchHeroProps> = ({
                   {
                     backgroundColor: isSelected
                       ? isDark
-                        ? 'rgba(249, 115, 22, 0.18)'
-                        : '#fff7ed'
+                        ? primaryAlpha(0.18)
+                        : Brand.orangeBg
                       : isDark
                         ? '#1a1a1a'
                         : '#f8fafc',
@@ -380,8 +380,8 @@ export const AttendancePunchHero: React.FC<AttendancePunchHeroProps> = ({
               style={[
                 styles.gpsBanner,
                 {
-                  backgroundColor: isDark ? 'rgba(249,115,22,0.1)' : '#fff7ed',
-                  borderColor: isDark ? 'rgba(249,115,22,0.25)' : '#fed7aa',
+                  backgroundColor: isDark ? primaryAlpha(0.1) : Brand.orangeBg,
+                  borderColor: isDark ? primaryAlpha(0.25) : '#fed7aa',
                 },
               ]}
             >
@@ -389,7 +389,7 @@ export const AttendancePunchHero: React.FC<AttendancePunchHeroProps> = ({
               <Text
                 style={[
                   styles.gpsBannerText,
-                  { color: isDark ? '#fdba74' : '#c2410c' },
+                  { color: isDark ? '#fdba74' : Brand.deepOrange },
                 ]}
               >
                 Acquiring high-precision live GPS location...
@@ -1102,7 +1102,7 @@ const styles = StyleSheet.create({
     borderRadius: 10,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: 'rgba(249, 115, 22, 0.14)',
+    backgroundColor: primaryAlpha(0.14),
   },
   shiftCardTitle: {
     fontSize: 13,

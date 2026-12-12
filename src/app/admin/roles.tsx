@@ -29,7 +29,7 @@ import { useRouter, useFocusEffect } from 'expo-router';
 import { Feather } from '@expo/vector-icons';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../hooks/useTheme';
-import { Brand } from '../../constants/theme';
+import { Brand, primaryAlpha } from '../../constants/theme';
 import { SkeletonLoader } from '../../components/common';
 import { hapticFeedback } from '../../utils/haptics';
 import {
@@ -485,7 +485,7 @@ export default function AdminRolesScreen() {
     return renderStatusBox({
       icon: 'shield',
       iconColor: Brand.orange,
-      iconBg: isDark ? 'rgba(249, 115, 22, 0.12)' : '#fff7ed',
+      iconBg: isDark ? primaryAlpha(0.12) : Brand.orangeBg,
       title: hasFilters ? 'No Matching Roles' : 'No Roles Defined',
       subtitle: hasFilters
         ? `No ${
@@ -542,7 +542,7 @@ export default function AdminRolesScreen() {
     return renderStatusBox({
       icon: 'users',
       iconColor: Brand.orange,
-      iconBg: isDark ? 'rgba(249, 115, 22, 0.12)' : '#fff7ed',
+      iconBg: isDark ? primaryAlpha(0.12) : Brand.orangeBg,
       title: 'No Users Found',
       subtitle: userSearch
         ? `No accounts matched "${userSearch}". Try another name or username.`
@@ -654,8 +654,8 @@ export default function AdminRolesScreen() {
                   backgroundColor:
                     activeMainTab === 'roles'
                       ? isDark
-                        ? 'rgba(249, 115, 22, 0.18)'
-                        : '#fff7ed'
+                        ? primaryAlpha(0.18)
+                        : Brand.orangeBg
                       : isDark
                       ? '#222222'
                       : '#f1f5f9',
@@ -724,8 +724,8 @@ export default function AdminRolesScreen() {
                   backgroundColor:
                     activeMainTab === 'users'
                       ? isDark
-                        ? 'rgba(249, 115, 22, 0.18)'
-                        : '#fff7ed'
+                        ? primaryAlpha(0.18)
+                        : Brand.orangeBg
                       : isDark
                       ? '#222222'
                       : '#f1f5f9',

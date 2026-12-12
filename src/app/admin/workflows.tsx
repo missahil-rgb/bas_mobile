@@ -28,7 +28,7 @@ import { useRouter, useFocusEffect } from 'expo-router';
 import { Feather } from '@expo/vector-icons';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../hooks/useTheme';
-import { Brand } from '../../constants/theme';
+import { Brand, primaryAlpha } from '../../constants/theme';
 import { SkeletonLoader } from '../../components/common';
 import { DateRangeCalendar } from '../../components/common/DateRangeCalendar';
 import { hapticFeedback } from '../../utils/haptics';
@@ -788,8 +788,8 @@ export default function AdminFmsWorkflowsScreen() {
                   backgroundColor:
                     viewMode === 'ACTIVE'
                       ? isDark
-                        ? 'rgba(249, 115, 22, 0.18)'
-                        : '#fff7ed'
+                        ? primaryAlpha(0.18)
+                        : Brand.orangeBg
                       : isDark
                         ? '#222222'
                         : '#f1f5f9',
@@ -859,8 +859,8 @@ export default function AdminFmsWorkflowsScreen() {
                   backgroundColor:
                     viewMode === 'DRAFT'
                       ? isDark
-                        ? 'rgba(249, 115, 22, 0.18)'
-                        : '#fff7ed'
+                        ? primaryAlpha(0.18)
+                        : Brand.orangeBg
                       : isDark
                         ? '#222222'
                         : '#f1f5f9',
@@ -1123,7 +1123,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 8,
     borderRadius: 9,
-    backgroundColor: 'rgba(249, 115, 22, 0.12)',
+    backgroundColor: primaryAlpha(0.12),
   },
   retryText: {
     fontSize: 12,

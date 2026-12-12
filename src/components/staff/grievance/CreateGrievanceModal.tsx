@@ -47,7 +47,7 @@ const CATEGORIES: { key: GrievanceCategory; label: string; icon: string }[] = [
 const PRIORITIES: { key: GrievancePriority; label: string; color: string }[] = [
   { key: 'LOW', label: 'Low', color: '#10b981' },
   { key: 'MEDIUM', label: 'Medium', color: '#3b82f6' },
-  { key: 'HIGH', label: 'High', color: '#ea580c' },
+  { key: 'HIGH', label: 'High', color: Brand.darkOrange },
   { key: 'URGENT', label: 'Urgent', color: '#dc2626' },
 ];
 

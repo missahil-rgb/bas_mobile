@@ -2,6 +2,7 @@ import React from 'react';
 import { View, Text, StyleSheet, Platform } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { useTheme } from '../../hooks/useTheme';
+import { Brand, primaryAlpha } from '@/constants/theme';
 
 interface StatCardProps {
   title: string;
@@ -52,7 +53,7 @@ export const StatCard: React.FC<StatCardProps> = ({
           <View
             style={[
               styles.badge,
-              { backgroundColor: badgeColor || (isDark ? 'rgba(249,115,22,0.2)' : '#fff7ed') },
+              { backgroundColor: badgeColor || (isDark ? primaryAlpha(0.2) : Brand.orangeBg) },
             ]}
           >
             <Text style={[styles.badgeText, { color: iconColor }]}>{badge}</Text>

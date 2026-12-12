@@ -16,7 +16,7 @@ import {
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { Feather } from '@expo/vector-icons';
-import { Brand } from '../../constants/theme';
+import { Brand, primaryAlpha } from '../../constants/theme';
 import { useAuth } from '../../context/AuthContext';
 import { useChat } from '../../context/ChatContext';
 import { useTabBarScroll } from '../../context/TabBarScrollContext';
@@ -110,12 +110,12 @@ export default function AdminSettingsScreen() {
 
   // Professional Orange Accent Tokens (Harmonized with Employee settings)
   const orangeAccent = Brand.orange; // #F97316
-  const orangeIconColor = isDark ? '#fb923c' : '#ea580c';
-  const avatarBorderColor = isDark ? 'rgba(249, 115, 22, 0.45)' : '#fed7aa';
-  const avatarFallbackBg = isDark ? 'rgba(249, 115, 22, 0.12)' : '#fff7ed';
-  const pillBg = isDark ? 'rgba(249, 115, 22, 0.10)' : '#fff7ed';
-  const pillBorder = isDark ? 'rgba(249, 115, 22, 0.22)' : '#ffedd5';
-  const pillText = isDark ? '#fb923c' : '#c2410c';
+  const orangeIconColor = isDark ? Brand.lightOrange : Brand.darkOrange;
+  const avatarBorderColor = isDark ? primaryAlpha(0.45) : '#fed7aa';
+  const avatarFallbackBg = isDark ? primaryAlpha(0.12) : Brand.orangeBg;
+  const pillBg = isDark ? primaryAlpha(0.10) : Brand.orangeBg;
+  const pillBorder = isDark ? primaryAlpha(0.22) : Brand.orangeBorder;
+  const pillText = isDark ? Brand.lightOrange : Brand.deepOrange;
 
   const handleLogout = async () => {
     const performSignOut = async () => {
@@ -497,8 +497,8 @@ export default function AdminSettingsScreen() {
                         style={[
                           styles.badgePill,
                           {
-                            backgroundColor: isDark ? '#1C1E21' : '#fff7ed',
-                            borderColor: isDark ? 'transparent' : '#ffedd5',
+                            backgroundColor: isDark ? '#1C1E21' : Brand.orangeBg,
+                            borderColor: isDark ? 'transparent' : Brand.orangeBorder,
                           },
                         ]}
                       >

@@ -30,7 +30,7 @@ import { useRouter, useFocusEffect } from 'expo-router';
 import { Feather } from '@expo/vector-icons';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../hooks/useTheme';
-import { Brand } from '../../constants/theme';
+import { Brand, primaryAlpha } from '../../constants/theme';
 import { SkeletonLoader } from '../../components/common';
 import { hapticFeedback } from '../../utils/haptics';
 import {
@@ -553,7 +553,7 @@ export default function AdminHolidaysScreen() {
     return renderStatusCard({
       icon: 'sun',
       color: Brand.orange,
-      bg: isDark ? 'rgba(249, 115, 22, 0.12)' : '#fff7ed',
+      bg: isDark ? primaryAlpha(0.12) : Brand.orangeBg,
       title: hasActiveFilters
         ? 'No Matching Holidays'
         : `No Holidays Scheduled in ${year}`,
@@ -701,8 +701,8 @@ export default function AdminHolidaysScreen() {
                   backgroundColor:
                     activeView === 'list'
                       ? isDark
-                        ? 'rgba(249, 115, 22, 0.18)'
-                        : '#fff7ed'
+                        ? primaryAlpha(0.18)
+                        : Brand.orangeBg
                       : isDark
                       ? '#222222'
                       : '#f1f5f9',
@@ -771,8 +771,8 @@ export default function AdminHolidaysScreen() {
                   backgroundColor:
                     activeView === 'calendar'
                       ? isDark
-                        ? 'rgba(249, 115, 22, 0.18)'
-                        : '#fff7ed'
+                        ? primaryAlpha(0.18)
+                        : Brand.orangeBg
                       : isDark
                       ? '#222222'
                       : '#f1f5f9',
@@ -908,8 +908,8 @@ export default function AdminHolidaysScreen() {
                             backgroundColor:
                               showDayFilter || selectedWeekday !== 'all'
                                 ? isDark
-                                  ? 'rgba(249, 115, 22, 0.16)'
-                                  : '#fff7ed'
+                                  ? primaryAlpha(0.16)
+                                  : Brand.orangeBg
                                 : isDark
                                 ? '#141414'
                                 : '#ffffff',
@@ -961,8 +961,8 @@ export default function AdminHolidaysScreen() {
                               {
                                 backgroundColor: active
                                   ? isDark
-                                    ? 'rgba(249, 115, 22, 0.16)'
-                                    : '#fff7ed'
+                                    ? primaryAlpha(0.16)
+                                    : Brand.orangeBg
                                   : isDark
                                   ? '#141414'
                                   : '#ffffff',
@@ -1297,10 +1297,10 @@ export default function AdminHolidaysScreen() {
                           styles.todayPill,
                           {
                             backgroundColor: isDark
-                              ? 'rgba(249, 115, 22, 0.14)'
-                              : '#fff7ed',
+                              ? primaryAlpha(0.14)
+                              : Brand.orangeBg,
                             borderColor: isDark
-                              ? 'rgba(249, 115, 22, 0.35)'
+                              ? primaryAlpha(0.35)
                               : '#fed7aa',
                           },
                         ]}

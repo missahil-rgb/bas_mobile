@@ -20,7 +20,7 @@ import {
 import { useRouter } from 'expo-router';
 import { Feather } from '@expo/vector-icons';
 import { useTheme } from '../../../hooks/useTheme';
-import { Brand } from '../../../constants/theme';
+import { Brand, primaryAlpha } from '../../../constants/theme';
 import { hapticFeedback } from '../../../utils/haptics';
 import { Calendar as CommonCalendar } from '../../common/Calendar';
 import {
@@ -60,7 +60,7 @@ const EVENT_TYPE_OPTIONS: {
 }[] = [
   { label: 'Personal', color: '#A855F7', icon: 'user' },
   { label: 'Meeting', color: '#3B82F6', icon: 'briefcase' },
-  { label: 'Work', color: '#F97316', icon: 'globe' },
+  { label: 'Work', color: Brand.orange, icon: 'globe' },
 ];
 
 const ASSIGNEE_TYPES: { key: AdminEventAssigneeType; label: string }[] = [
@@ -224,7 +224,7 @@ export const AdminEventModal: React.FC<AdminEventModalProps> = ({
     const typeColors: Record<AdminEventCategory, string> = {
       Personal: '#A855F7',
       Meeting: '#3B82F6',
-      Work: '#F97316',
+      Work: Brand.orange,
     };
 
     const finalStart = new Date(selectedDate);
@@ -705,10 +705,10 @@ export const AdminEventModal: React.FC<AdminEventModalProps> = ({
                     styles.assignBox,
                     {
                       backgroundColor: isDark
-                        ? 'rgba(249,115,22,0.08)'
-                        : '#fff7ed',
+                        ? primaryAlpha(0.08)
+                        : Brand.orangeBg,
                       borderColor: isDark
-                        ? 'rgba(249,115,22,0.28)'
+                        ? primaryAlpha(0.28)
                         : '#fed7aa',
                     },
                   ]}
@@ -937,8 +937,8 @@ export const AdminEventModal: React.FC<AdminEventModalProps> = ({
                             {
                               backgroundColor: active
                                 ? isDark
-                                  ? 'rgba(249,115,22,0.14)'
-                                  : '#fff7ed'
+                                  ? primaryAlpha(0.14)
+                                  : Brand.orangeBg
                                 : inputBg,
                               borderColor: active ? t.color : borderColor,
                             },
@@ -1058,8 +1058,8 @@ export const AdminEventModal: React.FC<AdminEventModalProps> = ({
                           borderBottomColor: borderColor,
                           backgroundColor: selected
                             ? isDark
-                              ? 'rgba(249,115,22,0.12)'
-                              : '#fff7ed'
+                              ? primaryAlpha(0.12)
+                              : Brand.orangeBg
                             : 'transparent',
                         },
                       ]}

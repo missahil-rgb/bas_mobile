@@ -34,7 +34,7 @@ import { Feather, Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
 import * as DocumentPicker from 'expo-document-picker';
 import * as FileSystem from 'expo-file-system/legacy';
-import { Brand } from '../../../constants/theme';
+import { Brand, primaryAlpha } from '../../../constants/theme';
 import { SkeletonLoader } from '../../common';
 import { useTheme } from '../../../hooks/useTheme';
 import {
@@ -2833,7 +2833,7 @@ export const ActiveChatScreen: React.FC<ActiveChatScreenProps> = ({
                 <View
                   style={[
                     styles.emptyIconCircle,
-                    { backgroundColor: isDark ? '#141414' : '#fff7ed' },
+                    { backgroundColor: isDark ? '#141414' : Brand.orangeBg },
                   ]}
                 >
                   <Feather
@@ -3788,7 +3788,7 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(0, 0, 0, 0.16)',
   },
   viewMoreBtnOther: {
-    backgroundColor: 'rgba(249, 115, 22, 0.1)',
+    backgroundColor: primaryAlpha(0.1),
   },
   viewMoreText: {
     fontSize: 11.5,

@@ -16,7 +16,7 @@ import {
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Feather } from '@expo/vector-icons';
 import { useLocalSearchParams, useNavigation, useRouter } from 'expo-router';
-import { Brand } from '../../constants/theme';
+import { Brand, primaryAlpha } from '../../constants/theme';
 import { useTheme } from '../../hooks/useTheme';
 import { useAuth } from '../../context/AuthContext';
 import { useChat } from '../../context/ChatContext';
@@ -395,8 +395,8 @@ export default function AdminChatScreen() {
                 activeTab === 'CHATS'
                   ? {
                       backgroundColor: isDark
-                        ? 'rgba(249, 115, 22, 0.16)'
-                        : '#FFF7ED',
+                        ? primaryAlpha(0.16)
+                        : Brand.orangeBg,
                       borderColor: isDark
                         ? 'rgba(251, 146, 60, 0.45)'
                         : '#FED7AA',
@@ -419,8 +419,8 @@ export default function AdminChatScreen() {
                     color:
                       activeTab === 'CHATS'
                         ? isDark
-                          ? '#FB923C'
-                          : '#EA580C'
+                          ? Brand.lightOrange
+                          : Brand.darkOrange
                         : isDark
                           ? theme.textSecondary
                           : '#4B5563',
@@ -439,8 +439,8 @@ export default function AdminChatScreen() {
                 activeTab === 'GROUPS'
                   ? {
                       backgroundColor: isDark
-                        ? 'rgba(249, 115, 22, 0.16)'
-                        : '#FFF7ED',
+                        ? primaryAlpha(0.16)
+                        : Brand.orangeBg,
                       borderColor: isDark
                         ? 'rgba(251, 146, 60, 0.45)'
                         : '#FED7AA',
@@ -463,8 +463,8 @@ export default function AdminChatScreen() {
                     color:
                       activeTab === 'GROUPS'
                         ? isDark
-                          ? '#FB923C'
-                          : '#EA580C'
+                          ? Brand.lightOrange
+                          : Brand.darkOrange
                         : isDark
                           ? theme.textSecondary
                           : '#4B5563',
@@ -492,7 +492,7 @@ export default function AdminChatScreen() {
                 <View
                   style={[
                     styles.emptyIconCircle,
-                    { backgroundColor: isDark ? '#141414' : '#FFF7ED' },
+                    { backgroundColor: isDark ? '#141414' : Brand.orangeBg },
                   ]}
                 >
                   <Feather

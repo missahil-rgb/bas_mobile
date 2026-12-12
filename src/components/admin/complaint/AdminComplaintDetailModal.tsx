@@ -15,7 +15,7 @@ import {
 } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { useTheme } from '../../../hooks/useTheme';
-import { Brand } from '../../../constants/theme';
+import { Brand, primaryAlpha } from '../../../constants/theme';
 import { useBottomSheetDismiss } from '../../../hooks/useBottomSheetDismiss';
 import { downloadFileToDevice } from '../../../utils/fileDownloadHelper';
 import { hapticFeedback } from '../../../utils/haptics';
@@ -244,10 +244,10 @@ export const AdminComplaintDetailModal: React.FC<
                     styles.avatarBox,
                     {
                       backgroundColor: isDark
-                        ? 'rgba(249, 115, 22, 0.15)'
-                        : '#fff7ed',
+                        ? primaryAlpha(0.15)
+                        : Brand.orangeBg,
                       borderColor: isDark
-                        ? 'rgba(249, 115, 22, 0.3)'
+                        ? primaryAlpha(0.3)
                         : '#fed7aa',
                     },
                   ]}
@@ -488,8 +488,8 @@ export const AdminComplaintDetailModal: React.FC<
                   style={[
                     styles.confirmBox,
                     {
-                      backgroundColor: isDark ? '#1c1917' : '#fff7ed',
-                      borderColor: isDark ? 'rgba(249, 115, 22, 0.35)' : '#fed7aa',
+                      backgroundColor: isDark ? '#1c1917' : Brand.orangeBg,
+                      borderColor: isDark ? primaryAlpha(0.35) : '#fed7aa',
                     },
                   ]}
                 >

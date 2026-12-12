@@ -4,7 +4,7 @@ import React from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, Switch } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { useTheme } from '../../../hooks/useTheme';
-import { Brand } from '../../../constants/theme';
+import { Brand, primaryAlpha } from '../../../constants/theme';
 import { hapticFeedback } from '../../../utils/haptics';
 import {
   NotificationEvent,
@@ -47,8 +47,8 @@ export const AdminNotificationEventCard: React.FC<
             styles.iconBox,
             {
               backgroundColor: isDark
-                ? 'rgba(249, 115, 22, 0.14)'
-                : '#fff7ed',
+                ? primaryAlpha(0.14)
+                : Brand.orangeBg,
             },
           ]}
         >
@@ -158,8 +158,8 @@ export const AdminNotificationEventCard: React.FC<
                       styles.ruleIconBox,
                       {
                         backgroundColor: isDark
-                          ? 'rgba(249, 115, 22, 0.14)'
-                          : '#fff7ed',
+                          ? primaryAlpha(0.14)
+                          : Brand.orangeBg,
                       },
                     ]}
                   >
@@ -207,8 +207,8 @@ export const AdminNotificationEventCard: React.FC<
                                       ? 'rgba(59, 130, 246, 0.14)'
                                       : '#eff6ff'
                                     : isDark
-                                    ? 'rgba(249, 115, 22, 0.14)'
-                                    : '#fff7ed',
+                                    ? primaryAlpha(0.14)
+                                    : Brand.orangeBg,
                               },
                             ]}
                           >

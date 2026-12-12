@@ -16,7 +16,7 @@ import {
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter, useFocusEffect } from 'expo-router';
 import { Feather } from '@expo/vector-icons';
-import { Brand } from '../../constants/theme';
+import { Brand, primaryAlpha } from '../../constants/theme';
 import { SkeletonLoader } from '../../components/common';
 import { useTheme } from '../../hooks/useTheme';
 import { useAuth } from '../../context/AuthContext';
@@ -262,7 +262,7 @@ export default function ClientDelegationScreen() {
             style={[
               styles.emptyIconCircle,
               {
-                backgroundColor: isDark ? 'rgba(249, 115, 22, 0.12)' : '#fff7ed',
+                backgroundColor: isDark ? primaryAlpha(0.12) : Brand.orangeBg,
               },
             ]}
           >
@@ -313,7 +313,7 @@ export default function ClientDelegationScreen() {
           style={[
             styles.emptyIconCircle,
             {
-              backgroundColor: isDark ? 'rgba(249, 115, 22, 0.12)' : '#fff7ed',
+              backgroundColor: isDark ? primaryAlpha(0.12) : Brand.orangeBg,
             },
           ]}
         >

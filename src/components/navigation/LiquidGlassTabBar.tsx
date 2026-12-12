@@ -15,7 +15,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Feather } from '@expo/vector-icons';
-import { Brand } from '../../constants/theme';
+import { Brand, primaryAlpha } from '../../constants/theme';
 import { useTheme } from '../../context/ThemeContext';
 import { useTabBarScroll } from '../../context/TabBarScrollContext';
 import { GlassView, isLiquidGlassAvailable } from 'expo-glass-effect';
@@ -700,7 +700,7 @@ const styles = StyleSheet.create({
     zIndex: 1,
     ...Platform.select({
       ios: {
-        shadowColor: 'rgba(249, 115, 22, 0.3)',
+        shadowColor: primaryAlpha(0.3),
         shadowOffset: { width: 0, height: 3 },
         shadowOpacity: 0.16,
         shadowRadius: 6,
@@ -709,7 +709,7 @@ const styles = StyleSheet.create({
         elevation: 3,
       },
       web: {
-        boxShadow: '0 3px 8px rgba(249, 115, 22, 0.15)',
+        boxShadow: `0 3px 8px ${primaryAlpha(0.15)}`,
       },
     }),
   },

@@ -12,7 +12,7 @@ import {
 } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { useTheme } from '../../../hooks/useTheme';
-import { Brand } from '../../../constants/theme';
+import { Brand, primaryAlpha } from '../../../constants/theme';
 
 export type HelpSubTab = 'pending' | 'accepted' | 'completed';
 
@@ -213,7 +213,7 @@ export const HelpFilterBar: React.FC<HelpFilterBarProps> = ({
                   styles.tabDot,
                   {
                     backgroundColor:
-                      activeSubTab === 'pending' ? '#f97316' : '#94a3b8',
+                      activeSubTab === 'pending' ? Brand.orange : '#94a3b8',
                   },
                 ]}
               />
@@ -241,7 +241,7 @@ export const HelpFilterBar: React.FC<HelpFilterBarProps> = ({
                   {
                     backgroundColor:
                       activeSubTab === 'pending'
-                        ? 'rgba(249, 115, 22, 0.15)'
+                        ? primaryAlpha(0.15)
                         : isDark
                         ? 'rgba(255, 255, 255, 0.05)'
                         : 'rgba(0, 0, 0, 0.04)',
@@ -254,7 +254,7 @@ export const HelpFilterBar: React.FC<HelpFilterBarProps> = ({
                     {
                       color:
                         activeSubTab === 'pending'
-                          ? '#f97316'
+                          ? Brand.orange
                           : isDark
                           ? '#737373'
                           : '#94a3b8',
@@ -456,7 +456,7 @@ export const HelpFilterBar: React.FC<HelpFilterBarProps> = ({
                   styles.tabDot,
                   {
                     backgroundColor:
-                      activeSubTab === 'pending' ? '#f97316' : '#94a3b8',
+                      activeSubTab === 'pending' ? Brand.orange : '#94a3b8',
                   },
                 ]}
               />
@@ -484,7 +484,7 @@ export const HelpFilterBar: React.FC<HelpFilterBarProps> = ({
                   {
                     backgroundColor:
                       activeSubTab === 'pending'
-                        ? 'rgba(249, 115, 22, 0.15)'
+                        ? primaryAlpha(0.15)
                         : isDark
                         ? 'rgba(255, 255, 255, 0.05)'
                         : 'rgba(0, 0, 0, 0.04)',
@@ -497,7 +497,7 @@ export const HelpFilterBar: React.FC<HelpFilterBarProps> = ({
                     {
                       color:
                         activeSubTab === 'pending'
-                          ? '#f97316'
+                          ? Brand.orange
                           : isDark
                           ? '#737373'
                           : '#94a3b8',

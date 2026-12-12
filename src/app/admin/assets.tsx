@@ -25,7 +25,7 @@ import { useRouter, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { Feather } from '@expo/vector-icons';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../hooks/useTheme';
-import { Brand } from '../../constants/theme';
+import { Brand, primaryAlpha } from '../../constants/theme';
 import { SkeletonLoader } from '../../components/common';
 import {
   Asset,
@@ -467,8 +467,8 @@ export default function AdminAssetScreen() {
             styles.emptyIconCircle,
             {
               backgroundColor: isDark
-                ? 'rgba(249, 115, 22, 0.15)'
-                : '#fff7ed',
+                ? primaryAlpha(0.15)
+                : Brand.orangeBg,
             },
           ]}
         >
@@ -705,8 +705,8 @@ export default function AdminAssetScreen() {
                   backgroundColor:
                     activeMainTab === 'inventory'
                       ? isDark
-                        ? 'rgba(249, 115, 22, 0.18)'
-                        : '#fff7ed'
+                        ? primaryAlpha(0.18)
+                        : Brand.orangeBg
                       : isDark
                       ? '#222222'
                       : '#f1f5f9',
@@ -770,8 +770,8 @@ export default function AdminAssetScreen() {
                   backgroundColor:
                     activeMainTab === 'requests'
                       ? isDark
-                        ? 'rgba(249, 115, 22, 0.18)'
-                        : '#fff7ed'
+                        ? primaryAlpha(0.18)
+                        : Brand.orangeBg
                       : isDark
                       ? '#222222'
                       : '#f1f5f9',

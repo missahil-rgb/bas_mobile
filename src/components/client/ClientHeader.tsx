@@ -1,7 +1,7 @@
 import React from 'react';
 import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { Feather } from '@expo/vector-icons';
-import { Brand } from '../../constants/theme';
+import { Brand, primaryAlpha } from '../../constants/theme';
 import { useAuth } from '../../hooks/useAuth';
 import { useTheme } from '../../hooks/useTheme';
 
@@ -36,7 +36,7 @@ export const ClientHeader: React.FC<ClientHeaderProps> = ({
         <View
           style={[
             styles.avatar,
-            { backgroundColor: isDark ? 'rgba(249,115,22,0.2)' : '#fff7ed' },
+            { backgroundColor: isDark ? primaryAlpha(0.2) : Brand.orangeBg },
           ]}
         >
           <Feather name="briefcase" size={18} color={Brand.orange} />
@@ -48,7 +48,7 @@ export const ClientHeader: React.FC<ClientHeaderProps> = ({
             <View
               style={[
                 styles.badge,
-                { backgroundColor: isDark ? 'rgba(249,115,22,0.2)' : '#fff7ed' },
+                { backgroundColor: isDark ? primaryAlpha(0.2) : Brand.orangeBg },
               ]}
             >
               <Text style={[styles.badgeText, { color: Brand.orange }]}>CLIENT</Text>

@@ -96,8 +96,8 @@ export const LeadHeaderCard: React.FC<LeadHeaderCardProps> = ({ stats, onNewLead
         <View style={[styles.gridRow, { marginTop: 6 }]}>
           <View style={styles.gridCol}>
             <Text style={styles.statText}>
-              <Text style={[styles.statLabel, { color: '#fb923c' }]}>Qualified: </Text>
-              <Text style={[styles.statBold, { color: '#fb923c' }]}>{stats.qualified}</Text>
+              <Text style={[styles.statLabel, { color: Brand.lightOrange }]}>Qualified: </Text>
+              <Text style={[styles.statBold, { color: Brand.lightOrange }]}>{stats.qualified}</Text>
             </Text>
           </View>
           <View style={[styles.gridCol, styles.gridColRight]}>

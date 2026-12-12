@@ -410,7 +410,7 @@ export default function StaffChatScreen() {
                 <View
                   style={[
                     styles.emptyIconCircle,
-                    { backgroundColor: isDark ? '#141414' : '#fff7ed' },
+                    { backgroundColor: isDark ? '#141414' : Brand.orangeBg },
                   ]}
                 >
                   <Feather name="message-square" size={34} color={Brand.orange} />

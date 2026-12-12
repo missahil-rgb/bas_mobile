@@ -16,6 +16,7 @@ import { ChatProvider } from '../context/ChatContext';
 import { TabBarScrollProvider } from '../context/TabBarScrollContext';
 import { AnimatedSplashScreen } from '../components/common/AnimatedSplashScreen';
 import { setupNotificationChannels } from '../components/staff/chat/chatNotificationHelper';
+import { Brand } from '@/constants/theme';
 
 // Instruct expo-splash-screen to keep the native splash visible until React is mounted
 SplashScreen.preventAutoHideAsync().catch(() => { });
@@ -26,7 +27,7 @@ SplashScreen.preventAutoHideAsync().catch(() => { });
 export function ErrorBoundary({ error, retry }: { error: Error; retry: () => void }) {
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: '#0f172a', alignItems: 'center', justifyContent: 'center', padding: 24 }}>
-      <Feather name="alert-circle" size={48} color="#f97316" style={{ marginBottom: 16 }} />
+      <Feather name="alert-circle" size={48} color={Brand.orange} style={{ marginBottom: 16 }} />
       <Text style={{ color: '#ffffff', fontSize: 18, fontWeight: '700', marginBottom: 8, textAlign: 'center' }}>
         Unable to load screen
       </Text>
@@ -35,7 +36,7 @@ export function ErrorBoundary({ error, retry }: { error: Error; retry: () => voi
       </Text>
       <TouchableOpacity
         onPress={retry}
-        style={{ backgroundColor: '#f97316', paddingHorizontal: 24, paddingVertical: 12, borderRadius: 10 }}
+        style={{ backgroundColor: Brand.orange, paddingHorizontal: 24, paddingVertical: 12, borderRadius: 10 }}
       >
         <Text style={{ color: '#ffffff', fontWeight: '700', fontSize: 14 }}>Try Again</Text>
       </TouchableOpacity>
@@ -69,7 +70,7 @@ class AppErrorBoundary extends Component<{ children: React.ReactNode }, { hasErr
     if (this.state.hasError) {
       return (
         <SafeAreaView style={{ flex: 1, backgroundColor: '#0f172a', alignItems: 'center', justifyContent: 'center', padding: 24 }}>
-          <Feather name="alert-triangle" size={48} color="#f97316" style={{ marginBottom: 16 }} />
+          <Feather name="alert-triangle" size={48} color={Brand.orange} style={{ marginBottom: 16 }} />
           <Text style={{ color: '#ffffff', fontSize: 20, fontWeight: 'bold', marginBottom: 8, textAlign: 'center' }}>
             Application Notice
           </Text>
@@ -78,7 +79,7 @@ class AppErrorBoundary extends Component<{ children: React.ReactNode }, { hasErr
           </Text>
           <TouchableOpacity
             onPress={this.handleReset}
-            style={{ backgroundColor: '#f97316', paddingHorizontal: 24, paddingVertical: 12, borderRadius: 10 }}
+            style={{ backgroundColor: Brand.orange, paddingHorizontal: 24, paddingVertical: 12, borderRadius: 10 }}
           >
             <Text style={{ color: '#ffffff', fontWeight: '700', fontSize: 14 }}>Reload Application</Text>
           </TouchableOpacity>

@@ -23,7 +23,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as DocumentPicker from 'expo-document-picker';
 import * as ImagePicker from 'expo-image-picker';
 import { useTheme } from '../../../hooks/useTheme';
-import { Brand } from '../../../constants/theme';
+import { Brand, primaryAlpha } from '../../../constants/theme';
 import { useBottomSheetDismiss } from '../../../hooks/useBottomSheetDismiss';
 import { useKeyboardOffset } from '../../../hooks/useKeyboardOffset';
 import {
@@ -1379,10 +1379,10 @@ export const CreateComplaintModal: React.FC<CreateComplaintModalProps> = ({
                             styles.uploadTrigger,
                             {
                               backgroundColor: isDark
-                                ? 'rgba(249, 115, 22, 0.12)'
-                                : '#fff7ed',
+                                ? primaryAlpha(0.12)
+                                : Brand.orangeBg,
                               borderColor: isDark
-                                ? 'rgba(249, 115, 22, 0.35)'
+                                ? primaryAlpha(0.35)
                                 : '#fed7aa',
                             },
                           ]}
@@ -1784,7 +1784,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 6,
     paddingVertical: 2,
     borderRadius: 6,
-    backgroundColor: 'rgba(249, 115, 22, 0.15)',
+    backgroundColor: primaryAlpha(0.15),
   },
   alphaTagText: {
     fontSize: 10,

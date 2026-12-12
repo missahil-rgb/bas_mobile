@@ -16,7 +16,7 @@ import {
 } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { router } from 'expo-router';
-import { Brand } from '../../constants/theme';
+import { Brand, primaryAlpha } from '../../constants/theme';
 import { SkeletonLoader } from '../../components/common';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../hooks/useTheme';
@@ -617,8 +617,8 @@ export const NotificationModal: React.FC<NotificationModalProps> = ({
                     styles.markAllBtn,
                     {
                       backgroundColor: isDark
-                        ? 'rgba(249,115,22,0.15)'
-                        : '#fff7ed',
+                        ? primaryAlpha(0.15)
+                        : Brand.orangeBg,
                     },
                   ]}
                   activeOpacity={0.7}
@@ -703,7 +703,7 @@ export const NotificationModal: React.FC<NotificationModalProps> = ({
                         {
                           backgroundColor: !item.isRead
                             ? isDark
-                              ? 'rgba(249, 115, 22, 0.08)'
+                              ? primaryAlpha(0.08)
                               : '#fff8f1'
                             : 'transparent',
                         },

@@ -13,7 +13,7 @@ import {
   Modal,
 } from 'react-native';
 import { Feather } from '@expo/vector-icons';
-import { Brand } from '../../../constants/theme';
+import { Brand, primaryAlpha } from '../../../constants/theme';
 import { useTheme } from '../../../hooks/useTheme';
 import {
   AttendanceRecord,
@@ -1081,8 +1081,8 @@ export const AttendanceCalendarView: React.FC<AttendanceCalendarViewProps> = ({
                   styles.viewMoreDetailBtn,
                   {
                     backgroundColor: isDark
-                      ? 'rgba(249, 115, 22, 0.12)'
-                      : '#fff7ed',
+                      ? primaryAlpha(0.12)
+                      : Brand.orangeBg,
                     borderColor: Brand.orange,
                   },
                 ]}
@@ -1453,7 +1453,7 @@ const styles = StyleSheet.create({
     width: 22,
     height: 22,
     borderRadius: 11,
-    backgroundColor: 'rgba(249, 115, 22, 0.12)',
+    backgroundColor: primaryAlpha(0.12),
     justifyContent: 'center',
     alignItems: 'center',
   },

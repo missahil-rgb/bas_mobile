@@ -13,7 +13,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Feather } from '@expo/vector-icons';
-import { Brand } from '../../constants/theme';
+import { Brand, primaryAlpha } from '../../constants/theme';
 import { useTheme } from '../../hooks/useTheme';
 import { useAuth } from '../../context/AuthContext';
 import { useTabBarScroll } from '../../context/TabBarScrollContext';
@@ -163,7 +163,7 @@ export default function ClientSupportScreen() {
           </View>
 
           <TouchableOpacity
-            style={[styles.callBtn, { backgroundColor: isDark ? 'rgba(249,115,22,0.2)' : '#fff7ed' }]}
+            style={[styles.callBtn, { backgroundColor: isDark ? primaryAlpha(0.2) : Brand.orangeBg }]}
             onPress={() => Alert.alert('Direct Line', 'Connecting to Relationship Manager line: +91 98110 XXXXX')}
           >
             <Feather name="phone-call" size={16} color={Brand.orange} />

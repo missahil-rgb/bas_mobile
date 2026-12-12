@@ -19,7 +19,7 @@ import {
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Feather } from '@expo/vector-icons';
-import { Brand } from '../../constants/theme';
+import { Brand, primaryAlpha } from '../../constants/theme';
 import { useTheme } from '../../hooks/useTheme';
 import { useAuth } from '../../context/AuthContext';
 import { useTabBarScroll } from '../../context/TabBarScrollContext';
@@ -93,14 +93,14 @@ const EmployeeDirectoryAvatar: React.FC<EmployeeDirectoryAvatarProps> = ({
         {
           backgroundColor: isActive
             ? isDark
-              ? 'rgba(249, 115, 22, 0.12)'
-              : '#fff7ed'
+              ? primaryAlpha(0.12)
+              : Brand.orangeBg
             : isDark
               ? 'rgba(239, 68, 68, 0.12)'
               : '#fef2f2',
           borderColor: isActive
             ? isDark
-              ? 'rgba(249, 115, 22, 0.35)'
+              ? primaryAlpha(0.35)
               : '#fed7aa'
             : '#fca5a5',
         },
@@ -160,10 +160,10 @@ export default function AdminEmployeesScreen() {
 
   // Tokens matching Staff Portal
   const orangeAccent = Brand.orange;
-  const orangeIconColor = isDark ? '#fb923c' : '#ea580c';
-  const pillBg = isDark ? 'rgba(249, 115, 22, 0.10)' : '#fff7ed';
-  const pillBorder = isDark ? 'rgba(249, 115, 22, 0.22)' : '#ffedd5';
-  const pillText = isDark ? '#fb923c' : '#c2410c';
+  const orangeIconColor = isDark ? Brand.lightOrange : Brand.darkOrange;
+  const pillBg = isDark ? primaryAlpha(0.10) : Brand.orangeBg;
+  const pillBorder = isDark ? primaryAlpha(0.22) : Brand.orangeBorder;
+  const pillText = isDark ? Brand.lightOrange : Brand.deepOrange;
   const iconColor = isDark ? '#ffffff' : '#000000';
 
   // 1. Fetch Employees & Departments
@@ -461,7 +461,7 @@ export default function AdminEmployeesScreen() {
           <View
             style={[
               styles.headerIconBox,
-              { backgroundColor: isDark ? 'rgba(249, 115, 22, 0.15)' : '#fff7ed' },
+              { backgroundColor: isDark ? primaryAlpha(0.15) : Brand.orangeBg },
             ]}
           >
             <Feather name="users" size={18} color={orangeIconColor} />
@@ -474,7 +474,7 @@ export default function AdminEmployeesScreen() {
               <View
                 style={[
                   styles.adminBadge,
-                  { backgroundColor: isDark ? 'rgba(249, 115, 22, 0.18)' : '#fff7ed' },
+                  { backgroundColor: isDark ? primaryAlpha(0.18) : Brand.orangeBg },
                 ]}
               >
                 <Text style={[styles.adminBadgeText, { color: orangeAccent }]}>ADMIN</Text>
@@ -524,8 +524,8 @@ export default function AdminEmployeesScreen() {
           style={[
             styles.splitBorderCard,
             {
-              backgroundColor: isDark ? '#1a1614' : '#fff7ed',
-              borderColor: isDark ? 'rgba(249, 115, 22, 0.28)' : '#fed7aa',
+              backgroundColor: isDark ? '#1a1614' : Brand.orangeBg,
+              borderColor: isDark ? primaryAlpha(0.28) : '#fed7aa',
             },
           ]}
         >
@@ -534,7 +534,7 @@ export default function AdminEmployeesScreen() {
             <View
               style={[
                 styles.titleIconWrap,
-                { backgroundColor: isDark ? 'rgba(249, 115, 22, 0.16)' : '#ffedd5' },
+                { backgroundColor: isDark ? primaryAlpha(0.16) : Brand.orangeBorder },
               ]}
             >
               <Feather name="grid" size={12} color={orangeAccent} />
@@ -552,7 +552,7 @@ export default function AdminEmployeesScreen() {
                 <View
                   style={[
                     styles.metricIconWrap,
-                    { backgroundColor: isDark ? 'rgba(249, 115, 22, 0.12)' : '#ffedd5' },
+                    { backgroundColor: isDark ? primaryAlpha(0.12) : Brand.orangeBorder },
                   ]}
                 >
                   <Feather name="users" size={14} color={iconColor} />
@@ -594,7 +594,7 @@ export default function AdminEmployeesScreen() {
             <View
               style={[
                 styles.orangeStraightDivider,
-                { backgroundColor: isDark ? 'rgba(249, 115, 22, 0.3)' : '#fed7aa' },
+                { backgroundColor: isDark ? primaryAlpha(0.3) : '#fed7aa' },
               ]}
             />
 
@@ -689,14 +689,14 @@ export default function AdminEmployeesScreen() {
                   {
                     backgroundColor: activeTab === 'ACTIVE'
                       ? isDark
-                        ? 'rgba(249, 115, 22, 0.20)'
-                        : '#fff7ed'
+                        ? primaryAlpha(0.20)
+                        : Brand.orangeBg
                       : isDark
                         ? '#262626'
                         : '#f1f5f9',
                     borderColor: activeTab === 'ACTIVE'
                       ? isDark
-                        ? 'rgba(249, 115, 22, 0.40)'
+                        ? primaryAlpha(0.40)
                         : '#fed7aa'
                       : 'transparent',
                   },

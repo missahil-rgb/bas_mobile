@@ -12,7 +12,7 @@ import {
   ScrollView,
 } from 'react-native';
 import { Feather } from '@expo/vector-icons';
-import { Brand } from '../../../constants/theme';
+import { Brand, primaryAlpha } from '../../../constants/theme';
 import { useTheme } from '../../../hooks/useTheme';
 import { useAuth } from '../../../context/AuthContext';
 import {
@@ -174,12 +174,12 @@ export const StaffShiftWidget: React.FC<StaffShiftWidgetProps> = ({
     return {
       bg: isDark ? '#161922' : '#ffffff',
       border: isDark ? '#334155' : '#cbd5e1',
-      outerBorder: isDark ? 'rgba(249, 115, 22, 0.14)' : '#fff7ed',
+      outerBorder: isDark ? primaryAlpha(0.14) : Brand.orangeBg,
       iconColor: Brand.orange,
-      iconBg: isDark ? 'rgba(249, 115, 22, 0.12)' : '#fff7ed',
+      iconBg: isDark ? primaryAlpha(0.12) : Brand.orangeBg,
       titleColor: isDark ? '#ffffff' : '#0f172a',
       badgeColor: Brand.orange,
-      badgeBg: isDark ? 'rgba(249, 115, 22, 0.12)' : '#fff7ed',
+      badgeBg: isDark ? primaryAlpha(0.12) : Brand.orangeBg,
       badgeText: 'READY',
       iconName: 'log-in' as keyof typeof Feather.glyphMap,
       title: 'PUNCH IN',
@@ -846,7 +846,7 @@ const styles = StyleSheet.create({
   },
   modeOptionActive: {
     borderColor: Brand.orange,
-    backgroundColor: 'rgba(249,115,22,0.06)',
+    backgroundColor: primaryAlpha(0.06),
   },
   modeOptionLeft: {
     flexDirection: 'row',

@@ -24,7 +24,7 @@ import { useRouter, useFocusEffect } from 'expo-router';
 import { Feather } from '@expo/vector-icons';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../hooks/useTheme';
-import { Brand } from '../../constants/theme';
+import { Brand, primaryAlpha } from '../../constants/theme';
 import {
   AttendanceRecord,
   AttendanceEmployee,
@@ -619,8 +619,8 @@ export default function AdminAttendanceScreen() {
                   backgroundColor:
                     activeTab === 'today'
                       ? isDark
-                        ? 'rgba(249, 115, 22, 0.18)'
-                        : '#fff7ed'
+                        ? primaryAlpha(0.18)
+                        : Brand.orangeBg
                       : isDark
                         ? '#222222'
                         : '#f1f5f9',
@@ -690,8 +690,8 @@ export default function AdminAttendanceScreen() {
                   backgroundColor:
                     activeTab === 'records'
                       ? isDark
-                        ? 'rgba(249, 115, 22, 0.18)'
-                        : '#fff7ed'
+                        ? primaryAlpha(0.18)
+                        : Brand.orangeBg
                       : isDark
                         ? '#222222'
                         : '#f1f5f9',
@@ -924,8 +924,8 @@ export default function AdminAttendanceScreen() {
                       styles.emptyIconCircle,
                       {
                         backgroundColor: isDark
-                          ? 'rgba(249, 115, 22, 0.15)'
-                          : '#fff7ed',
+                          ? primaryAlpha(0.15)
+                          : Brand.orangeBg,
                       },
                     ]}
                   >
@@ -1004,8 +1004,8 @@ export default function AdminAttendanceScreen() {
                       backgroundColor:
                         activePreset !== 'ALL'
                           ? isDark
-                            ? 'rgba(249, 115, 22, 0.18)'
-                            : '#fff7ed'
+                            ? primaryAlpha(0.18)
+                            : Brand.orangeBg
                           : isDark
                             ? '#141414'
                             : '#ffffff',
@@ -1329,8 +1329,8 @@ export default function AdminAttendanceScreen() {
                       styles.emptyIconCircle,
                       {
                         backgroundColor: isDark
-                          ? 'rgba(249, 115, 22, 0.15)'
-                          : '#fff7ed',
+                          ? primaryAlpha(0.15)
+                          : Brand.orangeBg,
                       },
                     ]}
                   >

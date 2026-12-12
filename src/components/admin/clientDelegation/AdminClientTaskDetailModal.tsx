@@ -17,7 +17,7 @@ import {
 } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { useTheme } from '../../../hooks/useTheme';
-import { Brand } from '../../../constants/theme';
+import { Brand, primaryAlpha } from '../../../constants/theme';
 import {
   ConsumerDelegation,
   ConsumerSheet,
@@ -260,7 +260,7 @@ export const AdminClientTaskDetailModal: React.FC<
                   styles.headerIconBox,
                   {
                     backgroundColor: isSubmitted
-                      ? 'rgba(249,115,22,0.14)'
+                      ? primaryAlpha(0.14)
                       : 'rgba(59,130,246,0.14)',
                   },
                 ]}
@@ -626,10 +626,10 @@ export const AdminClientTaskDetailModal: React.FC<
                   styles.verifyBox,
                   {
                     backgroundColor: isDark
-                      ? 'rgba(249,115,22,0.08)'
-                      : '#fff7ed',
+                      ? primaryAlpha(0.08)
+                      : Brand.orangeBg,
                     borderColor: isDark
-                      ? 'rgba(249,115,22,0.28)'
+                      ? primaryAlpha(0.28)
                       : '#fed7aa',
                   },
                 ]}

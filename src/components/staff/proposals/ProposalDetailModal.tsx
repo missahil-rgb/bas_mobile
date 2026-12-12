@@ -273,7 +273,7 @@ export const ProposalDetailModal: React.FC<ProposalDetailModalProps> = ({
                   <View
                     style={[
                       styles.entityTypeBadge,
-                      { backgroundColor: isDark ? '#431407' : '#ffedd5' },
+                      { backgroundColor: isDark ? '#431407' : Brand.orangeBorder },
                     ]}
                   >
                     <Text style={[styles.entityTypeLabel, { color: Brand.orange }]}>

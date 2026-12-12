@@ -190,7 +190,7 @@ export const AttendanceDetailModal: React.FC<AttendanceDetailModalProps> = ({
               <View
                 style={[
                   styles.headerIconWrap,
-                  { backgroundColor: isDark ? '#1f1a16' : '#fff7ed' },
+                  { backgroundColor: isDark ? '#1f1a16' : Brand.orangeBg },
                 ]}
               >
                 <Feather name="calendar" size={16} color={Brand.orange} />

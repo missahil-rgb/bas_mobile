@@ -20,7 +20,7 @@ import {
 import { Feather } from '@expo/vector-icons';
 import { useTheme } from '../../../hooks/useTheme';
 import { useBottomSheetDismiss } from '../../../hooks/useBottomSheetDismiss';
-import { Brand } from '../../../constants/theme';
+import { Brand, primaryAlpha } from '../../../constants/theme';
 import { Calendar } from '../../common/Calendar';
 import {
   ClientItem,
@@ -293,8 +293,8 @@ export const AdminClientTaskFormModal: React.FC<
                     styles.headerIconBox,
                     {
                       backgroundColor: isDark
-                        ? 'rgba(249,115,22,0.14)'
-                        : '#fff7ed',
+                        ? primaryAlpha(0.14)
+                        : Brand.orangeBg,
                     },
                   ]}
                 >
@@ -518,8 +518,8 @@ export const AdminClientTaskFormModal: React.FC<
                           {
                             backgroundColor: active
                               ? isDark
-                                ? 'rgba(249,115,22,0.16)'
-                                : '#fff7ed'
+                                ? primaryAlpha(0.16)
+                                : Brand.orangeBg
                               : isDark
                                 ? '#1a1a1a'
                                 : '#ffffff',
@@ -1007,8 +1007,8 @@ export const AdminClientTaskFormModal: React.FC<
                             {
                               backgroundColor: active
                                 ? isDark
-                                  ? 'rgba(249,115,22,0.14)'
-                                  : '#fff7ed'
+                                  ? primaryAlpha(0.14)
+                                  : Brand.orangeBg
                                 : isDark
                                   ? '#1a1a1a'
                                   : '#ffffff',
@@ -1118,8 +1118,8 @@ export const AdminClientTaskFormModal: React.FC<
                                   {
                                     backgroundColor: isSelected
                                       ? isDark
-                                        ? 'rgba(249,115,22,0.14)'
-                                        : '#fff7ed'
+                                        ? primaryAlpha(0.14)
+                                        : Brand.orangeBg
                                       : isDark
                                         ? '#1a1a1a'
                                         : '#ffffff',
@@ -1209,8 +1209,8 @@ export const AdminClientTaskFormModal: React.FC<
                                 {
                                   backgroundColor: isSelected
                                     ? isDark
-                                      ? 'rgba(249,115,22,0.14)'
-                                      : '#fff7ed'
+                                      ? primaryAlpha(0.14)
+                                      : Brand.orangeBg
                                     : isDark
                                       ? '#1a1a1a'
                                       : '#ffffff',

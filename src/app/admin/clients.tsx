@@ -477,7 +477,7 @@ export default function AdminClientsScreen() {
           <TouchableOpacity
             style={[
               styles.clearEmptyBtn,
-              { backgroundColor: isDark ? '#1a1a1a' : '#fff7ed' },
+              { backgroundColor: isDark ? '#1a1a1a' : Brand.orangeBg },
             ]}
             onPress={() => {
               hapticFeedback.selection();

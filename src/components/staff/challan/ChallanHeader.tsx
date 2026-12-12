@@ -5,6 +5,7 @@ import { View, Text, StyleSheet, TouchableOpacity, Platform } from 'react-native
 import { Feather } from '@expo/vector-icons';
 import { useTheme } from '../../../hooks/useTheme';
 import { ChallanStats } from './challanService';
+import { Brand } from '@/constants/theme';
 
 interface ChallanHeaderProps {
   stats: ChallanStats;
@@ -112,7 +113,7 @@ export const ChallanHeader: React.FC<ChallanHeaderProps> = ({
                       styles.meterSegment,
                       {
                         width: `${Math.max(6, balancePct)}%`,
-                        backgroundColor: '#ea580c',
+                        backgroundColor: Brand.darkOrange,
                       },
                     ]}
                   />
@@ -173,7 +174,7 @@ export const ChallanHeader: React.FC<ChallanHeaderProps> = ({
                 {
                   color:
                     totalBalance > 0
-                      ? '#ea580c'
+                      ? Brand.darkOrange
                       : totalBalance < 0
                       ? '#ef4444'
                       : '#10b981',

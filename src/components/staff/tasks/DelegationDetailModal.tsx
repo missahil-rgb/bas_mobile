@@ -14,7 +14,7 @@ import {
 } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import * as DocumentPicker from 'expo-document-picker';
-import { Brand } from '../../../constants/theme';
+import { Brand, primaryAlpha } from '../../../constants/theme';
 import { useTheme } from '../../../hooks/useTheme';
 import { useBottomSheetDismiss } from '../../../hooks/useBottomSheetDismiss';
 import { Calendar } from '../../common/Calendar';
@@ -255,7 +255,7 @@ export const DelegationDetailModal: React.FC<DelegationDetailModalProps> = ({
     setProofFiles((prev) => prev.filter((_, i) => i !== index));
   };
 
-  const orangeIconColor = isDark ? '#fb923c' : '#ea580c';
+  const orangeIconColor = isDark ? Brand.lightOrange : Brand.darkOrange;
   const effectiveDueDateStr = task ? getEffectiveDueDate(task) : undefined;
 
   // Determine user relation to task
@@ -723,8 +723,8 @@ export const DelegationDetailModal: React.FC<DelegationDetailModalProps> = ({
       color = isDark ? '#f87171' : '#b91c1c';
       label = 'Returned';
     } else if (status === 'PENDING') {
-      bg = isDark ? 'rgba(249, 115, 22, 0.12)' : '#fff7ed';
-      color = isDark ? '#fb923c' : '#c2410c';
+      bg = isDark ? primaryAlpha(0.12) : Brand.orangeBg;
+      color = isDark ? Brand.lightOrange : Brand.deepOrange;
       label = 'Pending';
     }
 
@@ -743,8 +743,8 @@ export const DelegationDetailModal: React.FC<DelegationDetailModalProps> = ({
       bg = isDark ? 'rgba(239, 68, 68, 0.15)' : '#fee2e2';
       color = isDark ? '#f87171' : '#b91c1c';
     } else if (priority === 'HIGH') {
-      bg = isDark ? 'rgba(249, 115, 22, 0.15)' : '#ffedd5';
-      color = isDark ? '#fb923c' : '#c2410c';
+      bg = isDark ? primaryAlpha(0.15) : Brand.orangeBorder;
+      color = isDark ? Brand.lightOrange : Brand.deepOrange;
     } else if (priority === 'MEDIUM') {
       bg = isDark ? 'rgba(234, 179, 8, 0.15)' : '#fef9c3';
       color = isDark ? '#facc15' : '#854d0e';
@@ -970,8 +970,8 @@ export const DelegationDetailModal: React.FC<DelegationDetailModalProps> = ({
                                     : isSubNotDone
                                     ? '#ef4444'
                                     : isDark
-                                    ? '#fb923c'
-                                    : '#c2410c',
+                                    ? Brand.lightOrange
+                                    : Brand.deepOrange,
                                 },
                               ]}
                             >
@@ -1314,7 +1314,7 @@ export const DelegationDetailModal: React.FC<DelegationDetailModalProps> = ({
                                   <View
                                     style={[
                                       styles.fileIconBadge,
-                                      { backgroundColor: isDark ? 'rgba(249, 115, 22, 0.15)' : '#fff7ed' },
+                                      { backgroundColor: isDark ? primaryAlpha(0.15) : Brand.orangeBg },
                                     ]}
                                   >
                                     <Feather name="file-text" size={16} color={Brand.orange} />
@@ -1776,10 +1776,10 @@ export const DelegationDetailModal: React.FC<DelegationDetailModalProps> = ({
                       )}
                     </TouchableOpacity>
                   ) : (
-                    <View style={[styles.completedBanner, { backgroundColor: isDark ? 'rgba(249, 115, 22, 0.12)' : '#fff7ed' }]}>
+                    <View style={[styles.completedBanner, { backgroundColor: isDark ? primaryAlpha(0.12) : Brand.orangeBg }]}>
                       <Feather name="clock" size={18} color={Brand.orange} />
                       <View style={styles.alertTextBox}>
-                        <Text style={[styles.alertTitle, { color: isDark ? '#fb923c' : '#c2410c' }]}>
+                        <Text style={[styles.alertTitle, { color: isDark ? Brand.lightOrange : Brand.deepOrange }]}>
                           Awaiting Acceptance
                         </Text>
                         <Text style={[styles.alertDesc, { color: isDark ? '#fed7aa' : '#9a3412' }]}>

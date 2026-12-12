@@ -1,6 +1,7 @@
 // Breadcrumb: bas_mobile/src/components/admin/clients/adminClientService.ts
 
 import { authFetch } from '../../../utils/authFetch';
+import { Brand, primaryAlpha } from '@/constants/theme';
 
 export type ClientStatusType = 'ACTIVE' | 'INACTIVE';
 export type ClientStatusFilter = 'ACTIVE' | 'INACTIVE' | 'ALL';
@@ -214,11 +215,11 @@ export const getClientLevelTheme = (level?: string | null) => {
       return {
         label: 'BRONZE',
         color: '#9a3412',
-        darkColor: '#fb923c',
-        bg: '#ffedd5',
-        darkBg: 'rgba(249, 115, 22, 0.14)',
+        darkColor: Brand.lightOrange,
+        bg: Brand.orangeBorder,
+        darkBg: primaryAlpha(0.14),
         border: '#fed7aa',
-        darkBorder: 'rgba(249, 115, 22, 0.3)',
+        darkBorder: primaryAlpha(0.3),
       };
     case 'BLACKLISTED':
       return {

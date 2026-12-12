@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, Modal } from 'react-native';
 import { Feather, MaterialCommunityIcons, FontAwesome5 } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
-import { Brand } from '../../../constants/theme';
+import { Brand, primaryAlpha } from '../../../constants/theme';
 import { useTheme } from '../../../hooks/useTheme';
 
 export interface LeaveBreakdownItem {
@@ -44,7 +44,7 @@ export const StaffMetricTiles: React.FC<StaffMetricTilesProps> = ({
         >
           <View style={[styles.accentLine, { backgroundColor: Brand.orange }]} />
           <View style={styles.tileHeader}>
-            <View style={[styles.iconWrap, { backgroundColor: isDark ? 'rgba(249,115,22,0.15)' : '#fff7ed' }]}>
+            <View style={[styles.iconWrap, { backgroundColor: isDark ? primaryAlpha(0.15) : Brand.orangeBg }]}>
               <MaterialCommunityIcons name="chart-pie" size={16} color={Brand.orange} />
             </View>
             {leaveBreakdown.length > 0 && (
@@ -308,7 +308,7 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   breakdownPill: {
-    backgroundColor: 'rgba(249,115,22,0.1)',
+    backgroundColor: primaryAlpha(0.1),
     paddingHorizontal: 8,
     paddingVertical: 3,
     borderRadius: 6,

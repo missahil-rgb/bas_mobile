@@ -18,7 +18,7 @@ import { Feather } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as DocumentPicker from 'expo-document-picker';
 import { useTheme } from '../../../hooks/useTheme';
-import { Brand } from '../../../constants/theme';
+import { Brand, primaryAlpha } from '../../../constants/theme';
 import { useBottomSheetDismiss } from '../../../hooks/useBottomSheetDismiss';
 import {
   AdminGrievance,
@@ -307,11 +307,11 @@ export const AdminGrievanceDetailModal: React.FC<AdminGrievanceDetailModalProps>
                     styles.avatarBox,
                     {
                       backgroundColor: isDark
-                        ? 'rgba(249, 115, 22, 0.15)'
-                        : '#fff7ed',
+                        ? primaryAlpha(0.15)
+                        : Brand.orangeBg,
                       borderColor: isDark
-                        ? 'rgba(249, 115, 22, 0.3)'
-                        : '#ffedd5',
+                        ? primaryAlpha(0.3)
+                        : Brand.orangeBorder,
                     },
                   ]}
                 >
@@ -648,14 +648,14 @@ export const AdminGrievanceDetailModal: React.FC<AdminGrievanceDetailModalProps>
                           {
                             backgroundColor: isAdmin
                               ? isDark
-                                ? 'rgba(249, 115, 22, 0.12)'
-                                : '#fff7ed'
+                                ? primaryAlpha(0.12)
+                                : Brand.orangeBg
                               : isDark
                               ? '#1a1a1a'
                               : '#f1f5f9',
                             borderColor: isAdmin
                               ? isDark
-                                ? 'rgba(249, 115, 22, 0.25)'
+                                ? primaryAlpha(0.25)
                                 : '#fed7aa'
                               : isDark
                               ? '#262626'

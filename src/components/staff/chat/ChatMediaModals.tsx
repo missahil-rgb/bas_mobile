@@ -34,6 +34,7 @@ import {
   CHAT_ACCENT_TANGERINE,
   FoldedFileIcon,
 } from './ChatVisualPrimitives';
+import { Brand } from '@/constants/theme';
 
 export type AttachmentKind = 'image' | 'video' | 'audio' | 'document';
 
@@ -193,7 +194,7 @@ export function getDocumentBadgeMeta(
     return { ext, color: '#ffffff', bgColor: '#2563eb' };
   }
   if (['PPT', 'PPTX', 'ODP'].includes(ext)) {
-    return { ext, color: '#ffffff', bgColor: '#ea580c' };
+    return { ext, color: '#ffffff', bgColor: Brand.darkOrange };
   }
   // Neutral grey for images, videos, archives, text & other generic files sent as documents
   return { ext: ext || 'FILE', color: '#ffffff', bgColor: '#6b7280' };

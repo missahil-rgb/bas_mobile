@@ -3,7 +3,7 @@
 import React from 'react';
 import { View, Text, StyleSheet, Platform } from 'react-native';
 import { useTheme } from '../../../hooks/useTheme';
-import { Brand } from '../../../constants/theme';
+import { Brand, primaryAlpha } from '../../../constants/theme';
 
 export interface HelpHeaderCardProps {
   pendingCount: number;
@@ -39,8 +39,8 @@ export const HelpHeaderCard: React.FC<HelpHeaderCardProps> = ({
               backgroundColor:
                 pendingCount > 0
                   ? isDark
-                    ? 'rgba(249, 115, 22, 0.08)'
-                    : 'rgba(249, 115, 22, 0.04)'
+                    ? primaryAlpha(0.08)
+                    : primaryAlpha(0.04)
                   : isDark
                   ? 'rgba(59, 130, 246, 0.08)'
                   : 'rgba(59, 130, 246, 0.04)',
@@ -128,7 +128,7 @@ export const HelpHeaderCard: React.FC<HelpHeaderCardProps> = ({
             </View>
 
             <View style={[styles.statCol, styles.statColRight]}>
-              <View style={[styles.dot, { backgroundColor: '#f97316' }]} />
+              <View style={[styles.dot, { backgroundColor: Brand.orange }]} />
               <Text
                 style={[
                   styles.statLabel,
@@ -136,7 +136,7 @@ export const HelpHeaderCard: React.FC<HelpHeaderCardProps> = ({
                 ]}
               >
                 Pending:{' '}
-                <Text style={[styles.statValue, { color: '#f97316' }]}>
+                <Text style={[styles.statValue, { color: Brand.orange }]}>
                   {pendingCount}
                 </Text>
               </Text>

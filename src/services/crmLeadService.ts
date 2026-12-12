@@ -1,3 +1,4 @@
+import { Brand, primaryAlpha } from '@/constants/theme';
 // Breadcrumb: bas_mobile/src/services/crmLeadService.ts
 
 export type LeadStatus = 'NEW' | 'CONTACTED' | 'QUALIFIED' | 'DISQUALIFIED' | 'CONVERTED';
@@ -304,9 +305,9 @@ export const crmLeadService = {
       case 'QUALIFIED':
         return {
           label: 'Qualified',
-          color: '#f97316',
-          bg: 'rgba(249, 115, 22, 0.12)',
-          border: 'rgba(249, 115, 22, 0.25)',
+          color: Brand.orange,
+          bg: primaryAlpha(0.12),
+          border: primaryAlpha(0.25),
         };
       case 'DISQUALIFIED':
         return {

@@ -2,7 +2,7 @@ import React from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, Platform } from 'react-native';
 import { Feather, MaterialCommunityIcons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
-import { Brand } from '../../../constants/theme';
+import { Brand, primaryAlpha } from '../../../constants/theme';
 import { useTheme } from '../../../hooks/useTheme';
 
 export const StaffQuickHub: React.FC = () => {
@@ -68,8 +68,8 @@ export const StaffQuickHub: React.FC = () => {
       style={[
         styles.borderCard,
         {
-          backgroundColor: isDark ? '#1a1614' : '#fff7ed',
-          borderColor: isDark ? 'rgba(249, 115, 22, 0.28)' : '#fed7aa',
+          backgroundColor: isDark ? '#1a1614' : Brand.orangeBg,
+          borderColor: isDark ? primaryAlpha(0.28) : '#fed7aa',
         },
       ]}
     >
@@ -77,10 +77,10 @@ export const StaffQuickHub: React.FC = () => {
         <View
           style={[
             styles.titleIconWrap,
-            { backgroundColor: isDark ? 'rgba(249, 115, 22, 0.16)' : '#ffedd5' },
+            { backgroundColor: isDark ? primaryAlpha(0.16) : Brand.orangeBorder },
           ]}
         >
-          <Feather name="grid" size={12} color="#f97316" />
+          <Feather name="grid" size={12} color={Brand.orange} />
         </View>
         <Text style={[styles.title, { color: isDark ? '#e2e8f0' : '#431407' }]}>
           QUICK SERVICES HUB
@@ -120,7 +120,7 @@ const styles = StyleSheet.create({
     marginBottom: 20,
     ...Platform.select({
       ios: {
-        shadowColor: '#ea580c',
+        shadowColor: Brand.darkOrange,
         shadowOffset: { width: 0, height: 3 },
         shadowOpacity: 0.08,
         shadowRadius: 8,

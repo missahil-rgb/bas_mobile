@@ -18,7 +18,7 @@ import {
 import { Feather } from '@expo/vector-icons';
 import { Calendar } from '../../common/Calendar';
 import { useTheme } from '../../../hooks/useTheme';
-import { Brand } from '../../../constants/theme';
+import { Brand, primaryAlpha } from '../../../constants/theme';
 import { useBottomSheetDismiss } from '../../../hooks/useBottomSheetDismiss';
 import {
   CrmContact,
@@ -410,8 +410,8 @@ export const CreateContactModal: React.FC<CreateContactModalProps> = ({
                         {
                           backgroundColor: isSel
                             ? isDark
-                              ? 'rgba(249, 115, 22, 0.15)'
-                              : '#fff7ed'
+                              ? primaryAlpha(0.15)
+                              : Brand.orangeBg
                             : isDark
                             ? '#1a1a1a'
                             : '#f8fafc',
@@ -650,8 +650,8 @@ export const CreateContactModal: React.FC<CreateContactModalProps> = ({
                           borderBottomColor: isDark ? '#1f1f1f' : '#f1f5f9',
                           backgroundColor: isSelected
                             ? isDark
-                              ? 'rgba(249, 115, 22, 0.15)'
-                              : '#fff7ed'
+                              ? primaryAlpha(0.15)
+                              : Brand.orangeBg
                             : 'transparent',
                         },
                       ]}

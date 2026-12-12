@@ -14,7 +14,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { Feather } from '@expo/vector-icons';
-import { Brand } from '../../constants/theme';
+import { Brand, primaryAlpha } from '../../constants/theme';
 import { SkeletonLoader } from '../../components/common';
 import { useTheme } from '../../hooks/useTheme';
 import { useAuth } from '../../context/AuthContext';
@@ -540,14 +540,14 @@ export default function StaffFmsScreen() {
           style={[
             styles.filterBtn,
             hasDateRange && {
-              backgroundColor: isDark ? 'rgba(249, 115, 22, 0.15)' : '#fff7ed',
+              backgroundColor: isDark ? primaryAlpha(0.15) : Brand.orangeBg,
               borderColor: Brand.orange,
             },
             {
               backgroundColor: hasDateRange
                 ? isDark
-                  ? 'rgba(249, 115, 22, 0.15)'
-                  : '#fff7ed'
+                  ? primaryAlpha(0.15)
+                  : Brand.orangeBg
                 : isDark
                 ? '#141414'
                 : '#ffffff',
@@ -608,7 +608,7 @@ export default function StaffFmsScreen() {
             style={[
               styles.activeDateTag,
               {
-                backgroundColor: isDark ? 'rgba(249,115,22,0.12)' : '#fff7ed',
+                backgroundColor: isDark ? primaryAlpha(0.12) : Brand.orangeBg,
                 borderColor: Brand.orange,
               },
             ]}

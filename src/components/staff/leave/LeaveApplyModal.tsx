@@ -14,7 +14,7 @@ import {
 } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import * as DocumentPicker from 'expo-document-picker';
-import { Brand } from '../../../constants/theme';
+import { Brand, primaryAlpha } from '../../../constants/theme';
 import { useTheme } from '../../../hooks/useTheme';
 import { useBottomSheetDismiss } from '../../../hooks/useBottomSheetDismiss';
 import { FileAttachment } from '../../../utils/uploadHelper';
@@ -504,8 +504,8 @@ export const LeaveApplyModal: React.FC<LeaveApplyModalProps> = ({
                         {
                           backgroundColor: isSelected
                             ? isDark
-                              ? 'rgba(249,115,22,0.16)'
-                              : '#fff7ed'
+                              ? primaryAlpha(0.16)
+                              : Brand.orangeBg
                             : theme.headerBg,
                           borderColor: isSelected
                             ? Brand.orange
@@ -630,8 +630,8 @@ export const LeaveApplyModal: React.FC<LeaveApplyModalProps> = ({
                         backgroundColor:
                           halfDayType === 'FIRST_HALF'
                             ? isDark
-                              ? 'rgba(249,115,22,0.18)'
-                              : '#fff7ed'
+                              ? primaryAlpha(0.18)
+                              : Brand.orangeBg
                             : theme.headerBg,
                         borderColor:
                           halfDayType === 'FIRST_HALF'
@@ -673,8 +673,8 @@ export const LeaveApplyModal: React.FC<LeaveApplyModalProps> = ({
                         backgroundColor:
                           halfDayType === 'SECOND_HALF'
                             ? isDark
-                              ? 'rgba(249,115,22,0.18)'
-                              : '#fff7ed'
+                              ? primaryAlpha(0.18)
+                              : Brand.orangeBg
                             : theme.headerBg,
                         borderColor:
                           halfDayType === 'SECOND_HALF'

@@ -11,7 +11,7 @@ import {
 } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { useTheme } from '../../../hooks/useTheme';
-import { Brand } from '../../../constants/theme';
+import { Brand, primaryAlpha } from '../../../constants/theme';
 import { hapticFeedback } from '../../../utils/haptics';
 import { OfficeDocFlowFilter } from './adminOfficeDocService';
 
@@ -126,8 +126,8 @@ export const AdminOfficeDocFilterBar: React.FC<AdminOfficeDocFilterBarProps> = (
             {
               backgroundColor: hasDateFilter
                 ? isDark
-                  ? 'rgba(249, 115, 22, 0.16)'
-                  : '#fff7ed'
+                  ? primaryAlpha(0.16)
+                  : Brand.orangeBg
                 : isDark
                   ? '#141414'
                   : '#ffffff',
@@ -164,7 +164,7 @@ export const AdminOfficeDocFilterBar: React.FC<AdminOfficeDocFilterBarProps> = (
             style={[
               styles.chip,
               {
-                backgroundColor: isDark ? 'rgba(249, 115, 22, 0.16)' : '#fff7ed',
+                backgroundColor: isDark ? primaryAlpha(0.16) : Brand.orangeBg,
                 borderColor: Brand.orange,
               },
             ]}

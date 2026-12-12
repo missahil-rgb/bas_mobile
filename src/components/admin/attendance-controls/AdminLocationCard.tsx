@@ -4,7 +4,7 @@ import React from 'react';
 import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { useTheme } from '../../../hooks/useTheme';
-import { Brand } from '../../../constants/theme';
+import { Brand, primaryAlpha } from '../../../constants/theme';
 import { hapticFeedback } from '../../../utils/haptics';
 import {
   OfficeLocation,
@@ -39,8 +39,8 @@ export const AdminLocationCard: React.FC<AdminLocationCardProps> = ({
               styles.iconBox,
               {
                 backgroundColor: isDark
-                  ? 'rgba(249, 115, 22, 0.16)'
-                  : '#fff7ed',
+                  ? primaryAlpha(0.16)
+                  : Brand.orangeBg,
               },
             ]}
           >
@@ -153,8 +153,8 @@ export const AdminLocationCard: React.FC<AdminLocationCardProps> = ({
           style={[
             styles.radiusPill,
             {
-              backgroundColor: isDark ? 'rgba(249, 115, 22, 0.16)' : '#fff7ed',
-              borderColor: isDark ? 'rgba(249, 115, 22, 0.3)' : '#fed7aa',
+              backgroundColor: isDark ? primaryAlpha(0.16) : Brand.orangeBg,
+              borderColor: isDark ? primaryAlpha(0.3) : '#fed7aa',
             },
           ]}
         >

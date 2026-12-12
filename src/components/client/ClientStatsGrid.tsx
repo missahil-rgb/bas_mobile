@@ -2,6 +2,7 @@ import React from 'react';
 import { View, StyleSheet } from 'react-native';
 import { StatCard } from '../../common/ui/StatCard';
 import { ClientOverviewStats } from '../../client/types';
+import { Brand, primaryAlpha } from '@/constants/theme';
 
 interface ClientStatsGridProps {
   stats?: ClientOverviewStats;
@@ -34,9 +35,9 @@ export const ClientStatsGrid: React.FC<ClientStatsGridProps> = ({ stats }) => {
           value={data.pendingAmount}
           subtitle={`${data.pendingInvoicesCount} invoice pending`}
           icon="file-text"
-          iconColor="#f97316"
-          iconBgLight="#fff7ed"
-          iconBgDark="rgba(249, 115, 22, 0.18)"
+          iconColor={Brand.orange}
+          iconBgLight={Brand.orangeBg}
+          iconBgDark={primaryAlpha(0.18)}
           badge="Due Soon"
           badgeColor="rgba(239,68,68,0.18)"
         />

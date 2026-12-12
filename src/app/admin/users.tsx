@@ -18,7 +18,7 @@ import { useRouter, useFocusEffect } from 'expo-router';
 import { Feather } from '@expo/vector-icons';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../hooks/useTheme';
-import { Brand } from '../../constants/theme';
+import { Brand, primaryAlpha } from '../../constants/theme';
 import { SkeletonLoader } from '../../components/common';
 import { hapticFeedback } from '../../utils/haptics';
 import {
@@ -332,7 +332,7 @@ export default function AdminUsersScreen() {
         <View
           style={[
             styles.emptyIconCircle,
-            { backgroundColor: isDark ? 'rgba(249, 115, 22, 0.12)' : '#fff7ed' },
+            { backgroundColor: isDark ? primaryAlpha(0.12) : Brand.orangeBg },
           ]}
         >
           <Feather name="users" size={28} color={Brand.orange} />

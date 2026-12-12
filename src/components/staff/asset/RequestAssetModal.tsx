@@ -304,7 +304,7 @@ export const RequestAssetModal: React.FC<RequestAssetModalProps> = ({
                           isSelected && {
                             backgroundColor: isDark
                               ? 'rgba(234, 88, 12, 0.15)'
-                              : '#fff7ed',
+                              : Brand.orangeBg,
                           },
                         ]}
                         onPress={() => {
@@ -665,7 +665,7 @@ const styles = StyleSheet.create({
     borderRadius: 14,
     alignItems: 'center',
     justifyContent: 'center',
-    shadowColor: '#ea580c',
+    shadowColor: Brand.darkOrange,
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.25,
     shadowRadius: 6,

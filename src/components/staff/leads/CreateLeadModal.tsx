@@ -18,7 +18,7 @@ import {
 import { Feather } from '@expo/vector-icons';
 import { Country, State, City } from 'country-state-city';
 import { useTheme } from '../../../hooks/useTheme';
-import { Brand } from '../../../constants/theme';
+import { Brand, primaryAlpha } from '../../../constants/theme';
 import { useBottomSheetDismiss } from '../../../hooks/useBottomSheetDismiss';
 import {
   CrmLead,
@@ -974,7 +974,7 @@ export const CreateLeadModal: React.FC<CreateLeadModalProps> = ({
                   style={[
                     styles.customCityOption,
                     {
-                      backgroundColor: isDark ? '#1a1a1a' : '#fff7ed',
+                      backgroundColor: isDark ? '#1a1a1a' : Brand.orangeBg,
                       borderColor: Brand.orange,
                     },
                   ]}
@@ -1025,8 +1025,8 @@ export const CreateLeadModal: React.FC<CreateLeadModalProps> = ({
                           borderBottomColor: isDark ? '#1f1f1f' : '#f1f5f9',
                           backgroundColor: isSelected
                             ? isDark
-                              ? 'rgba(249, 115, 22, 0.12)'
-                              : '#fff7ed'
+                              ? primaryAlpha(0.12)
+                              : Brand.orangeBg
                             : 'transparent',
                         },
                       ]}

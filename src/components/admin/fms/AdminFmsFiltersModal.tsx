@@ -13,7 +13,7 @@ import {
 } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { useTheme } from '../../../hooks/useTheme';
-import { Brand } from '../../../constants/theme';
+import { Brand, primaryAlpha } from '../../../constants/theme';
 import { useBottomSheetDismiss } from '../../../hooks/useBottomSheetDismiss';
 import { DateRangeCalendar } from '../../common/DateRangeCalendar';
 import { hapticFeedback } from '../../../utils/haptics';
@@ -120,8 +120,8 @@ export const AdminFmsFiltersModal: React.FC<AdminFmsFiltersModalProps> = ({
                   styles.headerIconBox,
                   {
                     backgroundColor: isDark
-                      ? 'rgba(249, 115, 22, 0.15)'
-                      : '#fff7ed',
+                      ? primaryAlpha(0.15)
+                      : Brand.orangeBg,
                   },
                 ]}
               >

@@ -11,7 +11,7 @@ import {
   Platform,
 } from 'react-native';
 import { Feather } from '@expo/vector-icons';
-import { Brand } from '../../../constants/theme';
+import { Brand, primaryAlpha } from '../../../constants/theme';
 import { useTheme } from '../../../hooks/useTheme';
 import { useAuth } from '../../../context/AuthContext';
 import { useTabBarScroll } from '../../../context/TabBarScrollContext';
@@ -72,8 +72,8 @@ export const DelegationTab: React.FC<DelegationTabProps> = ({
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
 
   // Professional Orange Accent Tokens
-  const orangeIconColor = isDark ? '#fb923c' : '#ea580c';
-  const pillBg = isDark ? 'rgba(249, 115, 22, 0.10)' : '#fff7ed';
+  const orangeIconColor = isDark ? Brand.lightOrange : Brand.darkOrange;
+  const pillBg = isDark ? primaryAlpha(0.10) : Brand.orangeBg;
 
   const fetchDelegations = useCallback(async (isRefresh = false) => {
     if (!token || !apiUrl) {
@@ -296,8 +296,8 @@ export const DelegationTab: React.FC<DelegationTabProps> = ({
       bg = isDark ? 'rgba(239, 68, 68, 0.15)' : '#fee2e2';
       color = isDark ? '#f87171' : '#b91c1c';
     } else if (priority === 'HIGH') {
-      bg = isDark ? 'rgba(249, 115, 22, 0.15)' : '#ffedd5';
-      color = isDark ? '#fb923c' : '#c2410c';
+      bg = isDark ? primaryAlpha(0.15) : Brand.orangeBorder;
+      color = isDark ? Brand.lightOrange : Brand.deepOrange;
     } else if (priority === 'MEDIUM') {
       bg = isDark ? 'rgba(234, 179, 8, 0.15)' : '#fef9c3';
       color = isDark ? '#facc15' : '#854d0e';
@@ -341,8 +341,8 @@ export const DelegationTab: React.FC<DelegationTabProps> = ({
       color = isDark ? '#f87171' : '#b91c1c';
       label = 'Overdue';
     } else if (status === 'PENDING') {
-      bg = isDark ? 'rgba(249, 115, 22, 0.12)' : '#fff7ed';
-      color = isDark ? '#fb923c' : '#c2410c';
+      bg = isDark ? primaryAlpha(0.12) : Brand.orangeBg;
+      color = isDark ? Brand.lightOrange : Brand.deepOrange;
       label = 'Pending';
     }
 
@@ -405,8 +405,8 @@ export const DelegationTab: React.FC<DelegationTabProps> = ({
             {
               backgroundColor: hasDateRange
                 ? isDark
-                  ? 'rgba(249, 115, 22, 0.18)'
-                  : '#fff7ed'
+                  ? primaryAlpha(0.18)
+                  : Brand.orangeBg
                 : isDark
                   ? '#141414'
                   : '#f1f5f9',
@@ -445,7 +445,7 @@ export const DelegationTab: React.FC<DelegationTabProps> = ({
             style={[
               styles.activeDateTag,
               {
-                backgroundColor: isDark ? 'rgba(249, 115, 22, 0.15)' : '#fff7ed',
+                backgroundColor: isDark ? primaryAlpha(0.15) : Brand.orangeBg,
                 borderColor: Brand.orange,
               },
             ]}
@@ -619,8 +619,8 @@ export const DelegationTab: React.FC<DelegationTabProps> = ({
                               ? 'rgba(168, 85, 247, 0.15)'
                               : '#f3e8ff'
                             : isDark
-                            ? 'rgba(249, 115, 22, 0.12)'
-                            : '#fff7ed',
+                            ? primaryAlpha(0.12)
+                            : Brand.orangeBg,
                         },
                       ]}
                     >

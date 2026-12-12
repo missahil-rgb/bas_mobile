@@ -16,7 +16,7 @@ import {
 } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { useTheme } from '../../../hooks/useTheme';
-import { Brand } from '../../../constants/theme';
+import { Brand, primaryAlpha } from '../../../constants/theme';
 import { useBottomSheetDismiss } from '../../../hooks/useBottomSheetDismiss';
 import {
   SalaryComponent,
@@ -541,9 +541,9 @@ export const AdminSalaryStructureModal: React.FC<AdminSalaryStructureModalProps>
                       style={[
                         styles.addCompBtn,
                         {
-                          backgroundColor: isDark ? '#1a1a1a' : '#fff7ed',
+                          backgroundColor: isDark ? '#1a1a1a' : Brand.orangeBg,
                           borderColor: isDark
-                            ? 'rgba(249, 115, 22, 0.35)'
+                            ? primaryAlpha(0.35)
                             : '#fed7aa',
                         },
                       ]}
@@ -848,8 +848,8 @@ export const AdminSalaryStructureModal: React.FC<AdminSalaryStructureModalProps>
                           {
                             backgroundColor: isSel
                               ? isDark
-                                ? 'rgba(249,115,22,0.12)'
-                                : '#fff7ed'
+                                ? primaryAlpha(0.12)
+                                : Brand.orangeBg
                               : 'transparent',
                             borderBottomColor: isDark ? '#262626' : '#f1f5f9',
                           },

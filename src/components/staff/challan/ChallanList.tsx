@@ -119,13 +119,13 @@ export const ChallanList: React.FC<ChallanListProps> = ({
             const balanceColor = isPaid
               ? '#10b981'
               : isDue
-              ? '#ea580c'
+              ? Brand.darkOrange
               : '#ef4444';
 
             const stripeColor = isPaid
               ? '#10b981'
               : isDue
-              ? '#ea580c'
+              ? Brand.darkOrange
               : '#ef4444';
 
             return (

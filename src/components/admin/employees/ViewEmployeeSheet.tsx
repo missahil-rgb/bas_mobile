@@ -15,7 +15,7 @@ import {
   Animated,
 } from 'react-native';
 import { Feather } from '@expo/vector-icons';
-import { Brand } from '../../../constants/theme';
+import { Brand, primaryAlpha } from '../../../constants/theme';
 import { useTheme } from '../../../hooks/useTheme';
 import { useBottomSheetDismiss } from '../../../hooks/useBottomSheetDismiss';
 import { AdminEmployee } from '../../../services/adminEmployeeService';
@@ -76,9 +76,9 @@ export const ViewEmployeeSheet: React.FC<ViewEmployeeSheetProps> = ({
   if (!activeEmp) return null;
 
   const orangeAccent = Brand.orange; // #F97316
-  const pillBg = isDark ? 'rgba(249, 115, 22, 0.12)' : '#fff7ed';
-  const pillBorder = isDark ? 'rgba(249, 115, 22, 0.25)' : '#ffedd5';
-  const pillText = isDark ? '#fb923c' : '#c2410c';
+  const pillBg = isDark ? primaryAlpha(0.12) : Brand.orangeBg;
+  const pillBorder = isDark ? primaryAlpha(0.25) : Brand.orangeBorder;
+  const pillText = isDark ? Brand.lightOrange : Brand.deepOrange;
 
   const fullName =
     `${activeEmp.firstName || ''} ${activeEmp.lastName || ''}`.trim() || activeEmp.name || 'Employee';
@@ -171,7 +171,7 @@ export const ViewEmployeeSheet: React.FC<ViewEmployeeSheetProps> = ({
                 style={[
                   styles.navTag,
                   {
-                    backgroundColor: isDark ? 'rgba(249, 115, 22, 0.15)' : '#fff7ed',
+                    backgroundColor: isDark ? primaryAlpha(0.15) : Brand.orangeBg,
                   },
                 ]}
               >
@@ -222,8 +222,8 @@ export const ViewEmployeeSheet: React.FC<ViewEmployeeSheetProps> = ({
                     style={[
                       styles.initialsBox,
                       {
-                        backgroundColor: isDark ? 'rgba(249, 115, 22, 0.15)' : '#fff7ed',
-                        borderColor: isDark ? 'rgba(249, 115, 22, 0.3)' : '#ffedd5',
+                        backgroundColor: isDark ? primaryAlpha(0.15) : Brand.orangeBg,
+                        borderColor: isDark ? primaryAlpha(0.3) : Brand.orangeBorder,
                       },
                     ]}
                   >

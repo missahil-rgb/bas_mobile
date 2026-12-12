@@ -4,7 +4,7 @@ import React, { useState, useMemo } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, ScrollView } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { useTheme } from '../../../hooks/useTheme';
-import { Brand } from '../../../constants/theme';
+import { Brand, primaryAlpha } from '../../../constants/theme';
 import {
   MdDeskAndDelegation,
   MdApprovalsInbox,
@@ -112,7 +112,7 @@ export const MdDeskAndModulesSection: React.FC<MdDeskAndModulesSectionProps> = (
         label: 'Work Memos',
         icon: 'clipboard',
         route: '/admin/memos',
-        color: '#F97316',
+        color: Brand.orange,
         category: 'OPERATIONS',
       },
       {
@@ -264,7 +264,7 @@ export const MdDeskAndModulesSection: React.FC<MdDeskAndModulesSectionProps> = (
         label: 'Complaints',
         icon: 'alert-triangle',
         route: '/admin/complaints',
-        color: '#EA580C',
+        color: Brand.darkOrange,
         category: 'FINANCE',
         badgeCount: approvalCounts.COMPLAINTS,
       },
@@ -326,7 +326,7 @@ export const MdDeskAndModulesSection: React.FC<MdDeskAndModulesSectionProps> = (
         label: 'Help Slips',
         icon: 'help-circle',
         route: '/admin/help',
-        color: '#F97316',
+        color: Brand.orange,
         category: 'ADMIN',
         badgeCount: approvalCounts.HELP,
       },
@@ -569,8 +569,8 @@ export const MdDeskAndModulesSection: React.FC<MdDeskAndModulesSectionProps> = (
                 styles.iconBox,
                 {
                   backgroundColor: isDark
-                    ? 'rgba(249,115,22,0.16)'
-                    : 'rgba(249,115,22,0.1)',
+                    ? primaryAlpha(0.16)
+                    : primaryAlpha(0.1),
                 },
               ]}
             >

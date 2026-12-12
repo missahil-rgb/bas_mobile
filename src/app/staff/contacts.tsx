@@ -331,7 +331,7 @@ export default function StaffContactsScreen() {
               <View
                 style={[
                   styles.emptyIconCircle,
-                  { backgroundColor: isDark ? '#261b11' : '#fff7ed' },
+                  { backgroundColor: isDark ? '#261b11' : Brand.orangeBg },
                 ]}
               >
                 <Feather name="users" size={28} color={Brand.orange} />

@@ -19,7 +19,7 @@ import { Feather } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as DocumentPicker from 'expo-document-picker';
 import { useTheme } from '../../../hooks/useTheme';
-import { Brand } from '../../../constants/theme';
+import { Brand, primaryAlpha } from '../../../constants/theme';
 import { useBottomSheetDismiss } from '../../../hooks/useBottomSheetDismiss';
 import {
   GrievancePriority,
@@ -48,7 +48,7 @@ const CATEGORIES = [
 const PRIORITIES: { value: GrievancePriority; label: string; color: string }[] = [
   { value: 'LOW', label: 'Low', color: '#16a34a' },
   { value: 'MEDIUM', label: 'Medium', color: '#d97706' },
-  { value: 'HIGH', label: 'High', color: '#ea580c' },
+  { value: 'HIGH', label: 'High', color: Brand.darkOrange },
   { value: 'URGENT', label: 'Urgent', color: '#dc2626' },
 ];
 
@@ -240,8 +240,8 @@ export const AdminCreateGrievanceModal: React.FC<AdminCreateGrievanceModalProps>
                   styles.headerIconBox,
                   {
                     backgroundColor: isDark
-                      ? 'rgba(249, 115, 22, 0.15)'
-                      : '#fff7ed',
+                      ? primaryAlpha(0.15)
+                      : Brand.orangeBg,
                   },
                 ]}
               >

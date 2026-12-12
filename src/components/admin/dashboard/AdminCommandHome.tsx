@@ -29,7 +29,7 @@ import Animated, {
   runOnJS,
 } from 'react-native-reanimated';
 import { useTheme } from '../../../hooks/useTheme';
-import { Brand } from '../../../constants/theme';
+import { Brand, primaryAlpha } from '../../../constants/theme';
 import {
   MdDashboardSnapshot,
   MdTimeframe,
@@ -246,8 +246,8 @@ const AnimatedKpiCard: React.FC<{
           {
             backgroundColor: isActive
               ? isDark
-                ? 'rgba(249,115,22,0.12)'
-                : '#FFF7ED'
+                ? primaryAlpha(0.12)
+                : Brand.orangeBg
               : surfaceBg,
             borderColor: isActive ? Brand.orange : surfaceBorder,
             borderWidth: isActive ? 1.8 : 1,
@@ -478,10 +478,10 @@ export const AdminCommandHome: React.FC<AdminCommandHomeProps> = ({
                 styles.circleIconBtn,
                 {
                   backgroundColor: isDark
-                    ? 'rgba(249,115,22,0.16)'
-                    : '#FFF7ED',
+                    ? primaryAlpha(0.16)
+                    : Brand.orangeBg,
                   borderColor: isDark
-                    ? 'rgba(249,115,22,0.35)'
+                    ? primaryAlpha(0.35)
                     : '#FED7AA',
                 },
               ]}
@@ -1817,7 +1817,7 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   reviewPill: {
-    backgroundColor: 'rgba(249,115,22,0.14)',
+    backgroundColor: primaryAlpha(0.14),
     paddingHorizontal: 10,
     paddingVertical: 5,
     borderRadius: 8,

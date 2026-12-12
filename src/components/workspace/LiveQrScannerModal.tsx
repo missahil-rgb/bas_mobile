@@ -15,7 +15,7 @@ import {
 } from 'react-native';
 import { CameraView, useCameraPermissions, BarcodeScanningResult } from 'expo-camera';
 import { Feather } from '@expo/vector-icons';
-import { Brand } from '../../constants/theme';
+import { Brand, primaryAlpha } from '../../constants/theme';
 
 interface LiveQrScannerModalProps {
   visible: boolean;
@@ -262,7 +262,7 @@ const styles = StyleSheet.create({
     width: 64,
     height: 64,
     borderRadius: 20,
-    backgroundColor: 'rgba(249, 115, 22, 0.15)',
+    backgroundColor: primaryAlpha(0.15),
     justifyContent: 'center',
     alignItems: 'center',
     marginBottom: 16,

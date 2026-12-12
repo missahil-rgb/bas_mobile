@@ -10,7 +10,7 @@ import {
 } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { useTheme } from '../../../hooks/useTheme';
-import { Brand } from '../../../constants/theme';
+import { Brand, primaryAlpha } from '../../../constants/theme';
 import { AdminDepartment } from './adminDepartmentService';
 import { hapticFeedback } from '../../../utils/haptics';
 import { buildFileUrl } from '../../../utils/fileHelper';
@@ -72,8 +72,8 @@ const getDeptIconAndColors = (name: string, isDark: boolean) => {
   return {
     icon: 'briefcase' as const,
     color: Brand.orange,
-    bg: isDark ? 'rgba(249, 115, 22, 0.12)' : '#fff7ed',
-    border: isDark ? 'rgba(249, 115, 22, 0.25)' : '#fed7aa',
+    bg: isDark ? primaryAlpha(0.12) : Brand.orangeBg,
+    border: isDark ? primaryAlpha(0.25) : '#fed7aa',
   };
 };
 

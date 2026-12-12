@@ -15,6 +15,7 @@ import {
   resolveAttachmentDisplayName,
 } from './ChatMediaModals';
 import { ProfilePhotoPreviewData } from './ProfilePhotoPreviewModal';
+import { Brand, primaryAlpha } from '@/constants/theme';
 
 const AVATAR_PASTEL_PALETTES = [
   { bg: '#E0E7FF', fg: '#3730A3', darkBg: '#1E1B4B', darkFg: '#C7D2FE' }, // Lavender
@@ -37,12 +38,12 @@ const ROLE_PILL_STYLES: Record<
   }
 > = {
   Admin: {
-    bg: '#FFF7ED',
+    bg: Brand.orangeBg,
     border: '#FED7AA',
-    text: '#EA580C',
-    darkBg: 'rgba(249, 115, 22, 0.18)',
+    text: Brand.darkOrange,
+    darkBg: primaryAlpha(0.18),
     darkBorder: 'rgba(251, 146, 60, 0.45)',
-    darkText: '#FB923C',
+    darkText: Brand.lightOrange,
   },
   Client: {
     bg: '#EFF6FF',
@@ -378,7 +379,7 @@ export const ChatConversationRow: React.FC<ChatConversationRowProps> = ({
               styles.time,
               {
                 color: hasUnread
-                  ? '#F97316'
+                  ? Brand.orange
                   : isDark
                     ? theme.textMuted
                     : '#94A3B8',
@@ -586,7 +587,7 @@ const styles = StyleSheet.create({
     minWidth: 20,
     height: 20,
     borderRadius: 10,
-    backgroundColor: '#F97316',
+    backgroundColor: Brand.orange,
     paddingHorizontal: 5,
     alignItems: 'center',
     justifyContent: 'center',

@@ -15,7 +15,7 @@ import {
 } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { useTheme } from '../../../hooks/useTheme';
-import { Brand } from '../../../constants/theme';
+import { Brand, primaryAlpha } from '../../../constants/theme';
 import { useBottomSheetDismiss } from '../../../hooks/useBottomSheetDismiss';
 import { Calendar } from '../../common/Calendar';
 import {
@@ -841,8 +841,8 @@ export const AdminChecklistMasterModal: React.FC<AdminChecklistMasterModalProps>
                           styles.empRow,
                           selected && {
                             backgroundColor: isDark
-                              ? 'rgba(249,115,22,0.18)'
-                              : '#fff7ed',
+                              ? primaryAlpha(0.18)
+                              : Brand.orangeBg,
                           },
                         ]}
                         onPress={() => {

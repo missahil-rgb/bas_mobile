@@ -1,3 +1,4 @@
+import { Brand, primaryAlpha } from '@/constants/theme';
 // Breadcrumb: bas_mobile/src/components/admin/asset/adminAssetService.ts
 
 export const AssetCategory = {
@@ -612,9 +613,9 @@ export const adminAssetService = {
       case 'POOR':
         return {
           label: 'Poor',
-          color: '#f97316',
-          bg: 'rgba(249, 115, 22, 0.12)',
-          border: 'rgba(249, 115, 22, 0.28)',
+          color: Brand.orange,
+          bg: primaryAlpha(0.12),
+          border: primaryAlpha(0.28),
         };
       case 'DAMAGED':
         return {

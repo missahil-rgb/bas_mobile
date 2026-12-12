@@ -8,6 +8,7 @@ import { useNotifications } from '../../../context/NotificationContext';
 import { useTheme } from '../../../hooks/useTheme';
 import type { AdminHome } from '../../../services/adminHome';
 import { HomeInbox } from './HomeInbox';
+import { Brand } from '@/constants/theme';
 
 const money = new Intl.NumberFormat('en-IN', {
   style: 'currency',
@@ -413,7 +414,7 @@ export function HomeOverview({ data, navigate, retry, onInboxLayout, showInbox }
                     flex: 1,
                     height: Math.max(2, (n / max) * 64),
                     borderRadius: 4,
-                    backgroundColor: i === 6 ? '#EA580C' : t.border,
+                    backgroundColor: i === 6 ? Brand.darkOrange : t.border,
                   }}
                 />
               ))}

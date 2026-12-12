@@ -24,7 +24,7 @@ import * as ImagePicker from 'expo-image-picker';
 import * as WebBrowser from 'expo-web-browser';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../hooks/useTheme';
-import { Brand } from '../../constants/theme';
+import { Brand, primaryAlpha } from '../../constants/theme';
 import { SkeletonLoader } from '../../components/common';
 import { buildFileUrl, getProductionFileUrl } from '../../utils/fileHelper';
 import { downloadFileToDevice } from '../../utils/fileDownloadHelper';
@@ -314,7 +314,7 @@ export default function StaffProfileScreen() {
     if (ext === 'xls' || ext === 'xlsx' || ext === 'csv') {
       return { icon: 'grid' as const, color: '#10b981', bg: isDark ? 'rgba(16,185,129,0.15)' : '#d1fae5' };
     }
-    return { icon: 'file' as const, color: Brand.orange, bg: isDark ? 'rgba(249,115,22,0.15)' : '#ffedd5' };
+    return { icon: 'file' as const, color: Brand.orange, bg: isDark ? primaryAlpha(0.15) : Brand.orangeBorder };
   };
 
   const getCleanMimeType = (filename: string, rawMime?: string | null) => {
@@ -880,12 +880,12 @@ export default function StaffProfileScreen() {
 
   // Professional Orange Accent Tokens (Balanced in both light and dark modes)
   const orangeAccent = Brand.orange; // #F97316
-  const orangeIconColor = isDark ? '#fb923c' : '#ea580c';
-  const avatarBorderColor = isDark ? 'rgba(249, 115, 22, 0.45)' : '#fed7aa';
-  const avatarFallbackBg = isDark ? 'rgba(249, 115, 22, 0.12)' : '#fff7ed';
-  const pillBg = isDark ? 'rgba(249, 115, 22, 0.10)' : '#fff7ed';
-  const pillBorder = isDark ? 'rgba(249, 115, 22, 0.22)' : '#ffedd5';
-  const pillText = isDark ? '#fb923c' : '#c2410c';
+  const orangeIconColor = isDark ? Brand.lightOrange : Brand.darkOrange;
+  const avatarBorderColor = isDark ? primaryAlpha(0.45) : '#fed7aa';
+  const avatarFallbackBg = isDark ? primaryAlpha(0.12) : Brand.orangeBg;
+  const pillBg = isDark ? primaryAlpha(0.10) : Brand.orangeBg;
+  const pillBorder = isDark ? primaryAlpha(0.22) : Brand.orangeBorder;
+  const pillText = isDark ? Brand.lightOrange : Brand.deepOrange;
 
   const fallbackSettingsRoute =
     portal === 'admin'
@@ -1066,7 +1066,7 @@ export default function StaffProfileScreen() {
                   styles.secondaryActionBtn,
                   {
                     backgroundColor: isDark ? 'rgba(255, 255, 255, 0.05)' : '#ffffff',
-                    borderColor: isDark ? 'rgba(249, 115, 22, 0.3)' : '#fed7aa',
+                    borderColor: isDark ? primaryAlpha(0.3) : '#fed7aa',
                   },
                 ]}
               >
@@ -1196,7 +1196,7 @@ export default function StaffProfileScreen() {
                 <View style={styles.headingAccentBar} />
                 <Text style={[styles.sectionHeading, { color: textMutedColor }]}>EMPLOYMENT & VERIFIED DOCUMENTS</Text>
                 {documents.length > 0 && (
-                  <View style={[styles.docCountBadge, { backgroundColor: isDark ? 'rgba(249,115,22,0.18)' : '#fff7ed' }]}>
+                  <View style={[styles.docCountBadge, { backgroundColor: isDark ? primaryAlpha(0.18) : Brand.orangeBg }]}>
                     <Text style={[styles.docCountText, { color: Brand.orange }]}>{documents.length}</Text>
                   </View>
                 )}
@@ -1219,7 +1219,7 @@ export default function StaffProfileScreen() {
               </View>
             ) : documents.length === 0 ? (
               <View style={[styles.emptyDocsBox, { backgroundColor: inputBg, borderColor: dividerColor }]}>
-                <View style={[styles.emptyDocsIconCircle, { backgroundColor: isDark ? 'rgba(249,115,22,0.12)' : '#fff7ed' }]}>
+                <View style={[styles.emptyDocsIconCircle, { backgroundColor: isDark ? primaryAlpha(0.12) : Brand.orangeBg }]}>
                   <Feather name="file-text" size={24} color={Brand.orange} />
                 </View>
                 <Text style={[styles.emptyDocsTitle, { color: textColor }]}>No Documents Uploaded</Text>
@@ -1291,7 +1291,7 @@ export default function StaffProfileScreen() {
                             style={[
                               styles.docActionBtn,
                               styles.downloadActionBtn,
-                              { backgroundColor: isDark ? 'rgba(249,115,22,0.18)' : '#fff7ed' },
+                              { backgroundColor: isDark ? primaryAlpha(0.18) : Brand.orangeBg },
                             ]}
                             onPress={() => handleDownloadDocument(doc)}
                             disabled={isDownloading}
@@ -1573,7 +1573,7 @@ export default function StaffProfileScreen() {
                             styles.typeChip,
                             {
                               backgroundColor: isSelected
-                                ? isDark ? 'rgba(249,115,22,0.2)' : '#fff7ed'
+                                ? isDark ? primaryAlpha(0.2) : Brand.orangeBg
                                 : inputBg,
                               borderColor: isSelected ? Brand.orange : dividerColor,
                             },
@@ -1613,7 +1613,7 @@ export default function StaffProfileScreen() {
                   >
                     {selectedFile ? (
                       <View style={styles.fileSelectedRow}>
-                        <View style={[styles.fileIconBox, { backgroundColor: isDark ? 'rgba(249,115,22,0.18)' : '#fff7ed' }]}>
+                        <View style={[styles.fileIconBox, { backgroundColor: isDark ? primaryAlpha(0.18) : Brand.orangeBg }]}>
                           <Feather name="file-text" size={20} color={Brand.orange} />
                         </View>
                         <View style={{ flex: 1 }}>
@@ -1633,7 +1633,7 @@ export default function StaffProfileScreen() {
                       </View>
                     ) : (
                       <View style={styles.fileEmptyContent}>
-                        <View style={[styles.fileUploadIconCircle, { backgroundColor: isDark ? 'rgba(249,115,22,0.14)' : '#fff7ed' }]}>
+                        <View style={[styles.fileUploadIconCircle, { backgroundColor: isDark ? primaryAlpha(0.14) : Brand.orangeBg }]}>
                           <Feather name="upload-cloud" size={24} color={Brand.orange} />
                         </View>
                         <Text style={[styles.fileUploadPrompt, { color: textColor }]}>
@@ -1763,7 +1763,7 @@ export default function StaffProfileScreen() {
               <View
                 style={[
                   styles.photoActionIconBox,
-                  { backgroundColor: isDark ? 'rgba(249, 115, 22, 0.15)' : '#fff7ed' },
+                  { backgroundColor: isDark ? primaryAlpha(0.15) : Brand.orangeBg },
                 ]}
               >
                 <Feather name="image" size={18} color={orangeAccent} />
@@ -2403,7 +2403,7 @@ const styles = StyleSheet.create({
   },
   downloadActionBtn: {
     borderWidth: 1,
-    borderColor: 'rgba(249,115,22,0.3)',
+    borderColor: primaryAlpha(0.3),
   },
 
   /* Upload Modal Styles */

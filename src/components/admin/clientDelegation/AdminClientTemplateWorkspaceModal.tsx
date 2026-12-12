@@ -17,7 +17,7 @@ import {
 } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { useTheme } from '../../../hooks/useTheme';
-import { Brand } from '../../../constants/theme';
+import { Brand, primaryAlpha } from '../../../constants/theme';
 import { Calendar } from '../../common/Calendar';
 import {
   ClientItem,
@@ -262,8 +262,8 @@ export const AdminClientTemplateWorkspaceModal: React.FC<
                   styles.headerIconBox,
                   {
                     backgroundColor: isDark
-                      ? 'rgba(249,115,22,0.14)'
-                      : '#fff7ed',
+                      ? primaryAlpha(0.14)
+                      : Brand.orangeBg,
                   },
                 ]}
               >
@@ -508,8 +508,8 @@ export const AdminClientTemplateWorkspaceModal: React.FC<
                               {
                                 backgroundColor: active
                                   ? isDark
-                                    ? 'rgba(249,115,22,0.16)'
-                                    : '#fff7ed'
+                                    ? primaryAlpha(0.16)
+                                    : Brand.orangeBg
                                   : isDark
                                     ? '#121212'
                                     : '#ffffff',
@@ -807,8 +807,8 @@ export const AdminClientTemplateWorkspaceModal: React.FC<
                           {
                             backgroundColor: active
                               ? isDark
-                                ? 'rgba(249,115,22,0.14)'
-                                : '#fff7ed'
+                                ? primaryAlpha(0.14)
+                                : Brand.orangeBg
                               : isDark
                                 ? '#1a1a1a'
                                 : '#ffffff',

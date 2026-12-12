@@ -8,7 +8,7 @@ import {
   TouchableOpacity,
 } from 'react-native';
 import { Feather } from '@expo/vector-icons';
-import { Brand } from '../../../constants/theme';
+import { Brand, primaryAlpha } from '../../../constants/theme';
 import { useTheme } from '../../../hooks/useTheme';
 
 export type AttendanceFilterChip =
@@ -114,8 +114,8 @@ export const AttendanceMonthSelector: React.FC<AttendanceMonthSelectorProps> = (
           style={[
             styles.monthRow,
             {
-              backgroundColor: isDark ? 'rgba(249, 115, 22, 0.12)' : '#fff7ed',
-              borderColor: isDark ? '#c2410c' : '#fed7aa',
+              backgroundColor: isDark ? primaryAlpha(0.12) : Brand.orangeBg,
+              borderColor: isDark ? Brand.deepOrange : '#fed7aa',
             },
           ]}
         >
@@ -205,9 +205,9 @@ export const AttendanceMonthSelector: React.FC<AttendanceMonthSelectorProps> = (
                   styles.todayTag,
                   {
                     backgroundColor: isDark
-                      ? 'rgba(249, 115, 22, 0.2)'
-                      : '#fff7ed',
-                    borderColor: isDark ? '#c2410c' : '#fed7aa',
+                      ? primaryAlpha(0.2)
+                      : Brand.orangeBg,
+                    borderColor: isDark ? Brand.deepOrange : '#fed7aa',
                   },
                 ]}
               >

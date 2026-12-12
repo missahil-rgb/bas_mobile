@@ -1,6 +1,7 @@
 // Breadcrumb: bas_mobile/src/components/admin/calendar/adminCalendarService.ts
 
 import { authFetch } from '../../../utils/authFetch';
+import { Brand, primaryAlpha } from '@/constants/theme';
 
 export type AdminCalendarView = 'MONTH' | 'WEEK' | 'DAY';
 
@@ -288,10 +289,10 @@ export const getEventVisuals = (
     case 'WORK':
       return {
         label: 'Work',
-        accent: '#f97316',
-        chipBg: isDark ? 'rgba(249, 115, 22, 0.18)' : '#ffedd5',
+        accent: Brand.orange,
+        chipBg: isDark ? primaryAlpha(0.18) : Brand.orangeBorder,
         chipText: isDark ? '#fed7aa' : '#9a3412',
-        badgeBg: isDark ? 'rgba(249, 115, 22, 0.26)' : 'rgba(249, 115, 22, 0.16)',
+        badgeBg: isDark ? primaryAlpha(0.26) : primaryAlpha(0.16),
         icon: 'globe',
       };
     case 'PERSONAL':

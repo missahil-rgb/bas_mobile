@@ -9,7 +9,7 @@ import {
 } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
-import { Brand } from '../../../constants/theme';
+import { Brand, primaryAlpha } from '../../../constants/theme';
 import { useTheme } from '../../../hooks/useTheme';
 
 interface StaffAgendaTimelineProps {
@@ -45,7 +45,7 @@ export const StaffAgendaTimeline: React.FC<StaffAgendaTimelineProps> = ({
       case 'HOLIDAY':
         return { color: '#10b981', bg: isDark ? 'rgba(16,185,129,0.15)' : '#ecfdf5', icon: 'sun' as const };
       case 'WORK':
-        return { color: Brand.orange, bg: isDark ? 'rgba(249,115,22,0.15)' : '#fff7ed', icon: 'briefcase' as const };
+        return { color: Brand.orange, bg: isDark ? primaryAlpha(0.15) : Brand.orangeBg, icon: 'briefcase' as const };
       default:
         return { color: '#8b5cf6', bg: isDark ? 'rgba(139,92,246,0.15)' : '#faf5ff', icon: 'calendar' as const };
     }

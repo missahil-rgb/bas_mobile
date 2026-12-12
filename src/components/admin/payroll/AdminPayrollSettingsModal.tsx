@@ -17,7 +17,7 @@ import {
 } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { useTheme } from '../../../hooks/useTheme';
-import { Brand } from '../../../constants/theme';
+import { Brand, primaryAlpha } from '../../../constants/theme';
 import { useBottomSheetDismiss } from '../../../hooks/useBottomSheetDismiss';
 import {
   PayrollPolicy,
@@ -679,8 +679,8 @@ export const AdminPayrollSettingsModal: React.FC<
                           {
                             backgroundColor: selected
                               ? isDark
-                                ? 'rgba(249,115,22,0.12)'
-                                : '#fff7ed'
+                                ? primaryAlpha(0.12)
+                                : Brand.orangeBg
                               : isDark
                               ? '#1a1a1a'
                               : '#f8fafc',
@@ -795,7 +795,7 @@ export const AdminPayrollSettingsModal: React.FC<
                     {
                       backgroundColor: isDark
                         ? 'rgba(245, 158, 11, 0.08)'
-                        : '#fff7ed',
+                        : Brand.orangeBg,
                       borderColor: isDark
                         ? 'rgba(245, 158, 11, 0.25)'
                         : '#fed7aa',

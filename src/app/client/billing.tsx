@@ -11,7 +11,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Feather } from '@expo/vector-icons';
-import { Brand } from '../../constants/theme';
+import { Brand, primaryAlpha } from '../../constants/theme';
 import { useTheme } from '../../hooks/useTheme';
 import { useAuth } from '../../context/AuthContext';
 import { useTabBarScroll } from '../../context/TabBarScrollContext';
@@ -140,7 +140,7 @@ export default function ClientBillingScreen() {
         }
       >
         {/* Outstanding Banner */}
-        <View style={[styles.dueBanner, { backgroundColor: isDark ? 'rgba(249,115,22,0.15)' : '#fff7ed', borderColor: '#f97316' }]}>
+        <View style={[styles.dueBanner, { backgroundColor: isDark ? primaryAlpha(0.15) : Brand.orangeBg, borderColor: Brand.orange }]}>
           <View>
             <Text style={styles.dueLabel}>TOTAL OUTSTANDING DUE</Text>
             <Text style={[styles.dueAmount, { color: theme.text }]}>₹28,500.00</Text>
@@ -197,7 +197,7 @@ export default function ClientBillingScreen() {
                   </TouchableOpacity>
                 ) : (
                   <TouchableOpacity
-                    style={[styles.actionBtn, { backgroundColor: '#f97316' }]}
+                    style={[styles.actionBtn, { backgroundColor: Brand.orange }]}
                     onPress={() => handlePay(inv)}
                   >
                     <Feather name="credit-card" size={13} color="#ffffff" />
@@ -255,7 +255,7 @@ const styles = StyleSheet.create({
   dueLabel: {
     fontSize: 10,
     fontWeight: '800',
-    color: '#f97316',
+    color: Brand.orange,
     letterSpacing: 0.5,
   },
   dueAmount: {
@@ -268,7 +268,7 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   payBtn: {
-    backgroundColor: '#f97316',
+    backgroundColor: Brand.orange,
     paddingHorizontal: 18,
     paddingVertical: 10,
     borderRadius: 12,

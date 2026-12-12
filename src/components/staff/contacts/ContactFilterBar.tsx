@@ -109,7 +109,7 @@ export const ContactFilterBar: React.FC<ContactFilterBarProps> = ({
             styles.genderBtn,
             {
               backgroundColor: isFilterActive
-                ? (isDark ? '#2a1a0f' : '#fff7ed')
+                ? (isDark ? '#2a1a0f' : Brand.orangeBg)
                 : (isDark ? '#141414' : '#ffffff'),
               borderColor: isFilterActive
                 ? Brand.orange
@@ -228,7 +228,7 @@ export const ContactFilterBar: React.FC<ContactFilterBarProps> = ({
                       styles.optionItem,
                       {
                         backgroundColor: isSelected
-                          ? (isDark ? '#2a170d' : '#fff7ed')
+                          ? (isDark ? '#2a170d' : Brand.orangeBg)
                           : (isDark ? '#202020' : '#f8fafc'),
                         borderColor: isSelected
                           ? Brand.orange

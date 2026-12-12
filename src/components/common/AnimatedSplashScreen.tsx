@@ -12,6 +12,7 @@ import {
 } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { Brand, primaryAlpha } from '@/constants/theme';
 
 interface AnimatedSplashScreenProps {
   onFinish: () => void;
@@ -253,7 +254,7 @@ const styles = StyleSheet.create({
     marginBottom: 20,
     ...Platform.select({
       ios: {
-        shadowColor: '#f97316',
+        shadowColor: Brand.orange,
         shadowOffset: { width: 0, height: 6 },
         shadowOpacity: 0.14,
         shadowRadius: 14,
@@ -262,7 +263,7 @@ const styles = StyleSheet.create({
         elevation: 4,
       },
       web: {
-        filter: 'drop-shadow(0 6px 14px rgba(249, 115, 22, 0.12))',
+        filter: `drop-shadow(0 6px 14px ${primaryAlpha(0.12)})`,
       },
     }),
   },
@@ -284,7 +285,7 @@ const styles = StyleSheet.create({
     width: TEXT_WIDTH * 0.4,
     height: 2.5,
     borderRadius: 1.5,
-    backgroundColor: '#f97316',
+    backgroundColor: Brand.orange,
     marginTop: 14,
   },
 });

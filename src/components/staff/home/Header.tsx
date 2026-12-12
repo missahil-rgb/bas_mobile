@@ -2,7 +2,7 @@ import React, { useEffect, useState, useMemo } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, Image } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
-import { Brand } from '../../../constants/theme';
+import { Brand, primaryAlpha } from '../../../constants/theme';
 import { COMPANY_NAME, APP_NAME } from '../../../config/api';
 import { useAuth } from '../../../hooks/useAuth';
 import { useTheme } from '../../../hooks/useTheme';
@@ -54,7 +54,7 @@ export const Header: React.FC<HeaderProps> = ({
       case 'staff':
       default:
         return {
-          bg: isDark ? 'rgba(249,115,22,0.2)' : '#ffedd5',
+          bg: isDark ? primaryAlpha(0.2) : Brand.orangeBorder,
           text: Brand.orange,
           label: 'STAFF',
         };
@@ -103,7 +103,7 @@ export const Header: React.FC<HeaderProps> = ({
           borderBottomColor: transparentBg
             ? isDark
               ? 'rgba(255, 255, 255, 0.08)'
-              : 'rgba(249, 115, 22, 0.14)'
+              : primaryAlpha(0.14)
             : theme.headerBorder,
         },
       ]}
@@ -175,10 +175,10 @@ export const Header: React.FC<HeaderProps> = ({
                 styles.iconBtn,
                 {
                   backgroundColor: isDark
-                    ? 'rgba(249,115,22,0.15)'
-                    : '#fff7ed',
+                    ? primaryAlpha(0.15)
+                    : Brand.orangeBg,
                   borderColor: isDark
-                    ? 'rgba(249,115,22,0.35)'
+                    ? primaryAlpha(0.35)
                     : '#fed7aa',
                 },
               ]}

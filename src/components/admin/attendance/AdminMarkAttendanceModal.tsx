@@ -15,7 +15,7 @@ import {
 } from 'react-native';
 import { Feather, FontAwesome5 } from '@expo/vector-icons';
 import { useTheme } from '../../../hooks/useTheme';
-import { Brand } from '../../../constants/theme';
+import { Brand, primaryAlpha } from '../../../constants/theme';
 import { useBottomSheetDismiss } from '../../../hooks/useBottomSheetDismiss';
 import { DateRangeCalendar, DateRange } from '../../common/DateRangeCalendar';
 import {
@@ -285,8 +285,8 @@ export const AdminMarkAttendanceModal: React.FC<AdminMarkAttendanceModalProps> =
                   styles.headerIconBox,
                   {
                     backgroundColor: isDark
-                      ? 'rgba(249, 115, 22, 0.15)'
-                      : '#fff7ed',
+                      ? primaryAlpha(0.15)
+                      : Brand.orangeBg,
                   },
                 ]}
               >
@@ -866,8 +866,8 @@ export const AdminMarkAttendanceModal: React.FC<AdminMarkAttendanceModalProps> =
                           backgroundColor:
                             emp.id === employeeId
                               ? isDark
-                                ? 'rgba(249, 115, 22, 0.15)'
-                                : '#fff7ed'
+                                ? primaryAlpha(0.15)
+                                : Brand.orangeBg
                               : 'transparent',
                         },
                       ]}

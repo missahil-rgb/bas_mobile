@@ -4,7 +4,7 @@ import React from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, Platform } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { useTheme } from '../../../hooks/useTheme';
-import { Brand } from '../../../constants/theme';
+import { Brand, primaryAlpha } from '../../../constants/theme';
 import { hapticFeedback } from '../../../utils/haptics';
 import { TallyConnection, adminTallyService } from './adminTallyService';
 
@@ -54,8 +54,8 @@ export const AdminTallyCard: React.FC<AdminTallyCardProps> = ({
               styles.avatarBox,
               {
                 backgroundColor: isDark
-                  ? 'rgba(249, 115, 22, 0.15)'
-                  : '#fff7ed',
+                  ? primaryAlpha(0.15)
+                  : Brand.orangeBg,
               },
             ]}
           >
@@ -190,14 +190,14 @@ export const AdminTallyCard: React.FC<AdminTallyCardProps> = ({
                   ? 'rgba(16, 185, 129, 0.16)'
                   : '#ecfdf5'
                 : isDark
-                ? 'rgba(249, 115, 22, 0.14)'
-                : '#fff7ed',
+                ? primaryAlpha(0.14)
+                : Brand.orangeBg,
               borderColor: isCopied
                 ? isDark
                   ? 'rgba(16, 185, 129, 0.35)'
                   : '#a7f3d0'
                 : isDark
-                ? 'rgba(249, 115, 22, 0.35)'
+                ? primaryAlpha(0.35)
                 : '#fed7aa',
             },
           ]}

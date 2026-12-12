@@ -502,7 +502,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
-    backgroundColor: '#fff7ed',
+    backgroundColor: Brand.orangeBg,
     padding: 12,
     borderRadius: 12,
     marginBottom: 14,

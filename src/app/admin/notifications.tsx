@@ -30,7 +30,7 @@ import { useRouter, useFocusEffect } from 'expo-router';
 import { Feather } from '@expo/vector-icons';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../hooks/useTheme';
-import { Brand } from '../../constants/theme';
+import { Brand, primaryAlpha } from '../../constants/theme';
 import { SkeletonLoader } from '../../components/common';
 import { hapticFeedback } from '../../utils/haptics';
 import {
@@ -476,7 +476,7 @@ export default function AdminNotificationsScreen() {
     return renderStatusCard({
       icon: 'bell',
       color: Brand.orange,
-      bg: isDark ? 'rgba(249, 115, 22, 0.12)' : '#fff7ed',
+      bg: isDark ? primaryAlpha(0.12) : Brand.orangeBg,
       title: isFiltered ? 'No Events Matched' : 'No Notification Events',
       subtitle: isFiltered
         ? 'Adjust your search or category filter to view other notification triggers.'
@@ -516,7 +516,7 @@ export default function AdminNotificationsScreen() {
     return renderStatusCard({
       icon: 'file-text',
       color: Brand.orange,
-      bg: isDark ? 'rgba(249, 115, 22, 0.12)' : '#fff7ed',
+      bg: isDark ? primaryAlpha(0.12) : Brand.orangeBg,
       title: isFiltered ? 'No Templates Matched' : 'No Templates Yet',
       subtitle: isFiltered
         ? 'Try clearing your channel filter or search query.'
@@ -640,8 +640,8 @@ export default function AdminNotificationsScreen() {
                   backgroundColor:
                     activeTab === 'controls'
                       ? isDark
-                        ? 'rgba(249, 115, 22, 0.18)'
-                        : '#fff7ed'
+                        ? primaryAlpha(0.18)
+                        : Brand.orangeBg
                       : isDark
                       ? '#222222'
                       : '#f1f5f9',
@@ -710,8 +710,8 @@ export default function AdminNotificationsScreen() {
                   backgroundColor:
                     activeTab === 'templates'
                       ? isDark
-                        ? 'rgba(249, 115, 22, 0.18)'
-                        : '#fff7ed'
+                        ? primaryAlpha(0.18)
+                        : Brand.orangeBg
                       : isDark
                       ? '#222222'
                       : '#f1f5f9',

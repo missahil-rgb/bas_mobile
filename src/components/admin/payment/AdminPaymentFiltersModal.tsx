@@ -15,7 +15,7 @@ import {
 } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { useTheme } from '../../../hooks/useTheme';
-import { Brand } from '../../../constants/theme';
+import { Brand, primaryAlpha } from '../../../constants/theme';
 import { useBottomSheetDismiss } from '../../../hooks/useBottomSheetDismiss';
 import { useKeyboardOffset } from '../../../hooks/useKeyboardOffset';
 import { hapticFeedback } from '../../../utils/haptics';
@@ -285,8 +285,8 @@ export const AdminPaymentFiltersModal: React.FC<
                       backgroundColor:
                         clientFilter === 'ALL'
                           ? isDark
-                            ? 'rgba(249, 115, 22, 0.14)'
-                            : '#fff7ed'
+                            ? primaryAlpha(0.14)
+                            : Brand.orangeBg
                           : 'transparent',
                     },
                   ]}
@@ -322,8 +322,8 @@ export const AdminPaymentFiltersModal: React.FC<
                           borderBottomColor: isDark ? '#262626' : '#e2e8f0',
                           backgroundColor: selected
                             ? isDark
-                              ? 'rgba(249, 115, 22, 0.14)'
-                              : '#fff7ed'
+                              ? primaryAlpha(0.14)
+                              : Brand.orangeBg
                             : 'transparent',
                         },
                       ]}

@@ -19,7 +19,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Feather } from '@expo/vector-icons';
 import { useTheme } from '../../../hooks/useTheme';
-import { Brand } from '../../../constants/theme';
+import { Brand, primaryAlpha } from '../../../constants/theme';
 import { useKeyboardOffset } from '../../../hooks/useKeyboardOffset';
 import { hapticFeedback } from '../../../utils/haptics';
 import { AdminEmployee } from '../../../services/adminEmployeeService';
@@ -735,8 +735,8 @@ export const AdminVisitorFormModal: React.FC<AdminVisitorFormModalProps> = ({
                     { borderBottomColor: isDark ? '#1a1a1a' : '#f1f5f9' },
                     isSelected && {
                       backgroundColor: isDark
-                        ? 'rgba(249, 115, 22, 0.12)'
-                        : '#fff7ed',
+                        ? primaryAlpha(0.12)
+                        : Brand.orangeBg,
                     },
                   ]}
                   onPress={() => {

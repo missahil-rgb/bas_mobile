@@ -102,7 +102,7 @@ export const FollowupFilterBar: React.FC<FollowupFilterBarProps> = ({
                 backgroundColor: hasDateFilter
                   ? isDark
                     ? '#2a170d'
-                    : '#fff7ed'
+                    : Brand.orangeBg
                   : isDark
                   ? '#1a1a1a'
                   : '#ffffff',

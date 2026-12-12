@@ -11,7 +11,7 @@ import {
   ScrollView,
 } from 'react-native';
 import { Feather } from '@expo/vector-icons';
-import { Brand } from '../../constants/theme';
+import { Brand, primaryAlpha } from '../../constants/theme';
 import { useTheme } from '../../hooks/useTheme';
 
 export interface DateRange {
@@ -255,8 +255,8 @@ export const DateRangeCalendar: React.FC<DateRangeCalendarProps> = ({
                   styles.iconBadge,
                   {
                     backgroundColor: isDark
-                      ? 'rgba(249, 115, 22, 0.15)'
-                      : '#fff7ed',
+                      ? primaryAlpha(0.15)
+                      : Brand.orangeBg,
                   },
                 ]}
               >
@@ -515,8 +515,8 @@ export const DateRangeCalendar: React.FC<DateRangeCalendarProps> = ({
                       styles.dayCellBetween,
                       {
                         backgroundColor: isDark
-                          ? 'rgba(249, 115, 22, 0.18)'
-                          : '#ffedd5',
+                          ? primaryAlpha(0.18)
+                          : Brand.orangeBorder,
                       },
                     ],
                     isStart &&
@@ -524,8 +524,8 @@ export const DateRangeCalendar: React.FC<DateRangeCalendarProps> = ({
                         styles.dayCellStartRange,
                         {
                           backgroundColor: isDark
-                            ? 'rgba(249, 115, 22, 0.18)'
-                            : '#ffedd5',
+                            ? primaryAlpha(0.18)
+                            : Brand.orangeBorder,
                         },
                       ],
                     isEnd &&
@@ -533,8 +533,8 @@ export const DateRangeCalendar: React.FC<DateRangeCalendarProps> = ({
                         styles.dayCellEndRange,
                         {
                           backgroundColor: isDark
-                            ? 'rgba(249, 115, 22, 0.18)'
-                            : '#ffedd5',
+                            ? primaryAlpha(0.18)
+                            : Brand.orangeBorder,
                         },
                       ],
                   ]}

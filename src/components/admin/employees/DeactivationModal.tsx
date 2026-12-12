@@ -17,7 +17,7 @@ import {
   FlatList,
 } from 'react-native';
 import { Feather } from '@expo/vector-icons';
-import { Brand } from '../../../constants/theme';
+import { Brand, primaryAlpha } from '../../../constants/theme';
 import { useTheme } from '../../../hooks/useTheme';
 import { useBottomSheetDismiss } from '../../../hooks/useBottomSheetDismiss';
 import {
@@ -166,7 +166,7 @@ export const DeactivationModal: React.FC<DeactivationModalProps> = ({
   const textColor = isDark ? '#ffffff' : '#0f172a';
   const textMutedColor = isDark ? '#94a3b8' : '#64748b';
   const orangeAccent = Brand.orange;
-  const orangeIconColor = isDark ? '#fb923c' : '#ea580c';
+  const orangeIconColor = isDark ? Brand.lightOrange : Brand.darkOrange;
 
   const fullName =
     `${activeEmp.firstName || ''} ${activeEmp.lastName || ''}`.trim() || activeEmp.name || 'Employee';
@@ -490,8 +490,8 @@ export const DeactivationModal: React.FC<DeactivationModalProps> = ({
 
                     {deps.fmsTasks && deps.fmsTasks.length > 0 && (
                       <View style={[styles.depCard, { backgroundColor: cardBg, borderColor: dividerColor }]}>
-                        <View style={[styles.depIconWrap, { backgroundColor: 'rgba(249, 115, 22, 0.12)' }]}>
-                          <Feather name="git-commit" size={16} color="#f97316" />
+                        <View style={[styles.depIconWrap, { backgroundColor: primaryAlpha(0.12) }]}>
+                          <Feather name="git-commit" size={16} color={Brand.orange} />
                         </View>
                         <View style={styles.depContent}>
                           <Text style={[styles.depCount, { color: textColor }]}>
@@ -590,8 +590,8 @@ export const DeactivationModal: React.FC<DeactivationModalProps> = ({
                                           borderColor: assignedPeerId ? Brand.orange : dividerColor,
                                           backgroundColor: assignedPeerId
                                             ? isDark
-                                              ? 'rgba(249, 115, 22, 0.15)'
-                                              : '#fff7ed'
+                                              ? primaryAlpha(0.15)
+                                              : Brand.orangeBg
                                             : isDark
                                               ? '#262626'
                                               : '#f1f5f9',

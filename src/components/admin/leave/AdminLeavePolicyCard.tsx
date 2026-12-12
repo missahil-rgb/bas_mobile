@@ -4,7 +4,7 @@ import React from 'react';
 import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { Feather, FontAwesome5 } from '@expo/vector-icons';
 import { useTheme } from '../../../hooks/useTheme';
-import { Brand } from '../../../constants/theme';
+import { Brand, primaryAlpha } from '../../../constants/theme';
 import { LeaveType } from '../../staff/leave/leaveService';
 
 export interface AdminLeavePolicyCardProps {
@@ -306,10 +306,10 @@ export const AdminLeavePolicyCard: React.FC<AdminLeavePolicyCardProps> = ({
               styles.ruleTag,
               {
                 backgroundColor: isDark
-                  ? 'rgba(249, 115, 22, 0.1)'
-                  : '#fff7ed',
+                  ? primaryAlpha(0.1)
+                  : Brand.orangeBg,
                 borderColor: isDark
-                  ? 'rgba(249, 115, 22, 0.25)'
+                  ? primaryAlpha(0.25)
                   : '#fed7aa',
               },
             ]}
@@ -318,7 +318,7 @@ export const AdminLeavePolicyCard: React.FC<AdminLeavePolicyCardProps> = ({
             <Text
               style={[
                 styles.ruleTagText,
-                { color: isDark ? '#fb923c' : '#c2410c' },
+                { color: isDark ? Brand.lightOrange : Brand.deepOrange },
               ]}
             >
               Doc Required

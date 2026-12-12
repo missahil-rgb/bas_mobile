@@ -11,7 +11,7 @@ import {
 } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { useTheme } from '../../../hooks/useTheme';
-import { Brand } from '../../../constants/theme';
+import { Brand, primaryAlpha } from '../../../constants/theme';
 import { DateRangeCalendar, DateRange } from '../../common/DateRangeCalendar';
 import {
   PenaltyStatusFilter,
@@ -125,7 +125,7 @@ export const AdminPenaltyFilterBar: React.FC<AdminPenaltyFilterBarProps> = ({
             styles.calendarBtn,
             {
               backgroundColor: isDateActive
-                ? (isDark ? 'rgba(249, 115, 22, 0.15)' : '#fff7ed')
+                ? (isDark ? primaryAlpha(0.15) : Brand.orangeBg)
                 : (isDark ? '#141414' : '#ffffff'),
               borderColor: isDateActive
                 ? Brand.orange
@@ -152,8 +152,8 @@ export const AdminPenaltyFilterBar: React.FC<AdminPenaltyFilterBarProps> = ({
             style={[
               styles.activeDatePill,
               {
-                backgroundColor: isDark ? 'rgba(249, 115, 22, 0.12)' : '#fff7ed',
-                borderColor: isDark ? 'rgba(249, 115, 22, 0.25)' : '#fed7aa',
+                backgroundColor: isDark ? primaryAlpha(0.12) : Brand.orangeBg,
+                borderColor: isDark ? primaryAlpha(0.25) : '#fed7aa',
               },
             ]}
           >

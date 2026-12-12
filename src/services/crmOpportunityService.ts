@@ -1,3 +1,4 @@
+import { Brand } from '@/constants/theme';
 // Breadcrumb: bas_mobile/src/services/crmOpportunityService.ts
 
 export type OpportunityStatus = 'OPEN' | 'WON' | 'LOST';
@@ -98,7 +99,7 @@ export const FALLBACK_PIPELINE_STAGES: CrmStage[] = [
   { id: 'stg-2', name: 'Contact Made', orderIndex: 2, color: '#6366f1' },
   { id: 'stg-3', name: 'Needs Defined', orderIndex: 3, color: '#8b5cf6' },
   { id: 'stg-4', name: 'Proposal Sent', orderIndex: 4, color: '#f59e0b' },
-  { id: 'stg-5', name: 'In Negotiation', orderIndex: 5, color: '#f97316' },
+  { id: 'stg-5', name: 'In Negotiation', orderIndex: 5, color: Brand.orange },
   { id: 'stg-6', name: 'Final Review', orderIndex: 6, color: '#10b981' },
 ];
 

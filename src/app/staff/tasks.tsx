@@ -10,7 +10,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLocalSearchParams } from 'expo-router';
 import { Feather } from '@expo/vector-icons';
-import { Brand } from '../../constants/theme';
+import { Brand, primaryAlpha } from '../../constants/theme';
 import { useTheme } from '../../hooks/useTheme';
 import { useAuth } from '../../context/AuthContext';
 import { useTabBarScroll } from '../../context/TabBarScrollContext';
@@ -107,7 +107,7 @@ export default function StaffTasksScreen() {
   }, [fetchAllPendingCounts, params?._t]);
 
   const orangeAccent = Brand.orange; // #F97316
-  const activeTabColor = isDark ? '#fb923c' : Brand.orange;
+  const activeTabColor = isDark ? Brand.lightOrange : Brand.orange;
 
   const tabsConfig = useMemo(
     () => [
@@ -256,14 +256,14 @@ export default function StaffTasksScreen() {
                         {
                           backgroundColor: isActive
                             ? isDark
-                              ? 'rgba(249, 115, 22, 0.20)'
-                              : '#fff7ed'
+                              ? primaryAlpha(0.20)
+                              : Brand.orangeBg
                             : isDark
                               ? '#262626'
                               : '#f1f5f9',
                           borderColor: isActive
                             ? isDark
-                              ? 'rgba(249, 115, 22, 0.40)'
+                              ? primaryAlpha(0.40)
                               : '#fed7aa'
                             : 'transparent',
                         },

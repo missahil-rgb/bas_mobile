@@ -11,7 +11,7 @@ import {
 } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { useTheme } from '../../../hooks/useTheme';
-import { Brand } from '../../../constants/theme';
+import { Brand, primaryAlpha } from '../../../constants/theme';
 import {
   AttendanceRecord,
   adminAttendanceService,
@@ -187,8 +187,8 @@ export const AdminAttendanceTable: React.FC<AdminAttendanceTableProps> = ({
                           styles.avatarFallback,
                           {
                             backgroundColor: isDark
-                              ? 'rgba(249, 115, 22, 0.15)'
-                              : '#fff7ed',
+                              ? primaryAlpha(0.15)
+                              : Brand.orangeBg,
                           },
                         ]}
                       >
@@ -351,8 +351,8 @@ export const AdminAttendanceTable: React.FC<AdminAttendanceTableProps> = ({
                       styles.actionBtn,
                       {
                         backgroundColor: isDark
-                          ? 'rgba(249, 115, 22, 0.12)'
-                          : '#fff7ed',
+                          ? primaryAlpha(0.12)
+                          : Brand.orangeBg,
                       },
                     ]}
                     onPress={() => {

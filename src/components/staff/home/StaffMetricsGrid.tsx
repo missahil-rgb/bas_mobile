@@ -12,7 +12,7 @@ import {
 } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
-import { Brand } from '../../../constants/theme';
+import { Brand, primaryAlpha } from '../../../constants/theme';
 import { useTheme } from '../../../hooks/useTheme';
 
 export interface ScoreDateRange {
@@ -230,7 +230,7 @@ export const StaffMetricsGrid: React.FC<StaffMetricsGridProps> = ({
   }, [displayLeaves, computedTotalQuota, computedTotalUsed]);
 
   // Category bar colors palette
-  const barColors = ['#f97316', '#10b981', '#3b82f6', '#8b5cf6', '#ec4899'];
+  const barColors = [Brand.orange, '#10b981', '#3b82f6', '#8b5cf6', '#ec4899'];
 
   const todayDateStr = new Date().toLocaleDateString('en-US', {
     day: 'numeric',
@@ -247,8 +247,8 @@ export const StaffMetricsGrid: React.FC<StaffMetricsGridProps> = ({
         style={[
           styles.sharedBorderCard,
           {
-            backgroundColor: isDark ? '#1a1614' : '#fff7ed',
-            borderColor: isDark ? 'rgba(249, 115, 22, 0.28)' : '#fed7aa',
+            backgroundColor: isDark ? '#1a1614' : Brand.orangeBg,
+            borderColor: isDark ? primaryAlpha(0.28) : '#fed7aa',
           },
         ]}
       >
@@ -428,7 +428,7 @@ export const StaffMetricsGrid: React.FC<StaffMetricsGridProps> = ({
             <View
               style={[
                 styles.metricIconWrap,
-                { backgroundColor: isDark ? 'rgba(249, 115, 22, 0.12)' : '#fff7ed' },
+                { backgroundColor: isDark ? primaryAlpha(0.12) : Brand.orangeBg },
               ]}
             >
               <Feather name="check-square" size={13} color={Brand.orange} />
@@ -720,7 +720,7 @@ export const StaffMetricsGrid: React.FC<StaffMetricsGridProps> = ({
           <View style={[styles.stripDiv, { backgroundColor: isDark ? '#262d3d' : '#e2e8f0' }]} />
           <View style={styles.stripCol}>
             <Text style={[styles.stripLbl, { color: isDark ? '#64748b' : '#94a3b8' }]}>USED</Text>
-            <Text style={[styles.stripVal, { color: '#f97316' }]}>{computedTotalUsed}d</Text>
+            <Text style={[styles.stripVal, { color: Brand.orange }]}>{computedTotalUsed}d</Text>
           </View>
           <View style={[styles.stripDiv, { backgroundColor: isDark ? '#262d3d' : '#e2e8f0' }]} />
           <View style={styles.stripCol}>
@@ -986,7 +986,7 @@ export const StaffMetricsGrid: React.FC<StaffMetricsGridProps> = ({
                               ? { backgroundColor: isDark ? 'rgba(16, 185, 129, 0.15)' : '#ecfdf5' }
                               : t.isDelayed
                               ? { backgroundColor: isDark ? 'rgba(239, 68, 68, 0.15)' : '#fef2f2' }
-                              : { backgroundColor: isDark ? 'rgba(249, 115, 22, 0.15)' : '#fff7ed' },
+                              : { backgroundColor: isDark ? primaryAlpha(0.15) : Brand.orangeBg },
                           ]}
                         >
                           <Text
@@ -1045,7 +1045,7 @@ const styles = StyleSheet.create({
     marginBottom: 4,
     ...Platform.select({
       ios: {
-        shadowColor: '#ea580c',
+        shadowColor: Brand.darkOrange,
         shadowOffset: { width: 0, height: 3 },
         shadowOpacity: 0.08,
         shadowRadius: 8,
@@ -1073,7 +1073,7 @@ const styles = StyleSheet.create({
   },
   orangeStraightDivider: {
     width: 1.5,
-    backgroundColor: '#f97316', // Brand orange straight single line
+    backgroundColor: Brand.orange, // Brand orange straight single line
     borderRadius: 1,
     alignSelf: 'stretch',
     marginHorizontal: 12,

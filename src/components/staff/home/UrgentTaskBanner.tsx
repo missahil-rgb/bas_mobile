@@ -1,7 +1,7 @@
 import React from 'react';
 import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { Feather } from '@expo/vector-icons';
-import { Brand } from '../../../constants/theme';
+import { Brand, primaryAlpha } from '../../../constants/theme';
 import { useTheme } from '../../../hooks/useTheme';
 
 interface UrgentTaskBannerProps {
@@ -35,8 +35,8 @@ export const UrgentTaskBanner: React.FC<UrgentTaskBannerProps> = ({ task, onPres
       style={[
         styles.card,
         {
-          backgroundColor: isDark ? '#18120c' : '#fff7ed',
-          borderColor: isDark ? 'rgba(249,115,22,0.3)' : '#ffedd5',
+          backgroundColor: isDark ? '#18120c' : Brand.orangeBg,
+          borderColor: isDark ? primaryAlpha(0.3) : Brand.orangeBorder,
         },
       ]}
       onPress={onPress}
@@ -102,7 +102,7 @@ const styles = StyleSheet.create({
     width: 38,
     height: 38,
     borderRadius: 12,
-    backgroundColor: 'rgba(249,115,22,0.15)',
+    backgroundColor: primaryAlpha(0.15),
     justifyContent: 'center',
     alignItems: 'center',
     marginRight: 10,
@@ -117,7 +117,7 @@ const styles = StyleSheet.create({
     marginBottom: 3,
   },
   alertBadge: {
-    backgroundColor: 'rgba(249,115,22,0.18)',
+    backgroundColor: primaryAlpha(0.18),
     paddingHorizontal: 6,
     paddingVertical: 2,
     borderRadius: 4,

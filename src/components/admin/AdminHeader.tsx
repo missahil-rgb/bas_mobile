@@ -4,7 +4,7 @@ import React, { useMemo, useState } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, Image } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
-import { Brand } from '../../constants/theme';
+import { Brand, primaryAlpha } from '../../constants/theme';
 import { COMPANY_NAME, APP_NAME } from '../../config/api';
 import { useAuth } from '../../hooks/useAuth';
 import { useTheme } from '../../hooks/useTheme';
@@ -77,7 +77,7 @@ export const AdminHeader: React.FC<AdminHeaderProps> = ({
           borderBottomColor: transparentBg
             ? isDark
               ? 'rgba(255, 255, 255, 0.08)'
-              : 'rgba(249, 115, 22, 0.14)'
+              : primaryAlpha(0.14)
             : theme.headerBorder,
         },
       ]}
@@ -151,10 +151,10 @@ export const AdminHeader: React.FC<AdminHeaderProps> = ({
                 styles.iconBtn,
                 {
                   backgroundColor: isDark
-                    ? 'rgba(249,115,22,0.15)'
-                    : '#fff7ed',
+                    ? primaryAlpha(0.15)
+                    : Brand.orangeBg,
                   borderColor: isDark
-                    ? 'rgba(249,115,22,0.35)'
+                    ? primaryAlpha(0.35)
                     : '#fed7aa',
                 },
               ]}

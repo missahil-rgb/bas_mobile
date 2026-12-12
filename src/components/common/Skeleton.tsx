@@ -12,6 +12,7 @@ import {
   ScrollView,
 } from 'react-native';
 import { useTheme } from '../../hooks/useTheme';
+import { primaryAlpha } from '@/constants/theme';
 
 export interface SkeletonBoxProps {
   width?: DimensionValue;
@@ -206,7 +207,7 @@ export const HomeSkeleton: React.FC<{ style?: StyleProp<ViewStyle> }> = ({ style
         style={{
           padding: 16,
           marginBottom: 16,
-          borderColor: isDark ? 'rgba(249,115,22,0.28)' : '#fed7aa',
+          borderColor: isDark ? primaryAlpha(0.28) : '#fed7aa',
         }}
       >
         <View style={styles.rowBetween}>
@@ -238,7 +239,7 @@ export const HomeSkeleton: React.FC<{ style?: StyleProp<ViewStyle> }> = ({ style
         style={{
           padding: 16,
           marginBottom: 20,
-          borderColor: isDark ? 'rgba(249,115,22,0.28)' : '#fed7aa',
+          borderColor: isDark ? primaryAlpha(0.28) : '#fed7aa',
         }}
       >
         <SkeletonBox width={150} height={14} style={{ marginBottom: 16 }} />

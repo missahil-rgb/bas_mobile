@@ -18,7 +18,7 @@ import {
 } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { useTheme } from '../../../hooks/useTheme';
-import { Brand } from '../../../constants/theme';
+import { Brand, primaryAlpha } from '../../../constants/theme';
 import { Calendar } from '../../common/Calendar';
 import { useBottomSheetDismiss } from '../../../hooks/useBottomSheetDismiss';
 import { useKeyboardOffset } from '../../../hooks/useKeyboardOffset';
@@ -408,12 +408,12 @@ export const AdminParcelFormModal: React.FC<AdminParcelFormModalProps> = ({
                           ? 'rgba(16, 185, 129, 0.14)'
                           : '#ecfdf5'
                         : isDark
-                          ? 'rgba(249, 115, 22, 0.14)'
-                          : '#fff7ed',
+                          ? primaryAlpha(0.14)
+                          : Brand.orangeBg,
                     borderColor:
                       flow === 'INWARD'
                         ? 'rgba(16, 185, 129, 0.3)'
-                        : 'rgba(249, 115, 22, 0.3)',
+                        : primaryAlpha(0.3),
                   },
                 ]}
               >
@@ -546,8 +546,8 @@ export const AdminParcelFormModal: React.FC<AdminParcelFormModalProps> = ({
                             { borderBottomColor: inputBorder },
                             active && {
                               backgroundColor: isDark
-                                ? 'rgba(249, 115, 22, 0.14)'
-                                : '#fff7ed',
+                                ? primaryAlpha(0.14)
+                                : Brand.orangeBg,
                             },
                           ]}
                           onPress={() => {
@@ -1087,8 +1087,8 @@ export const AdminParcelFormModal: React.FC<AdminParcelFormModalProps> = ({
                         {
                           backgroundColor: active
                             ? isDark
-                              ? 'rgba(249,115,22,0.14)'
-                              : '#fff7ed'
+                              ? primaryAlpha(0.14)
+                              : Brand.orangeBg
                             : inputBg,
                           borderColor: active ? Brand.orange : inputBorder,
                         },

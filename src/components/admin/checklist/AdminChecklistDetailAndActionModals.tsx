@@ -15,7 +15,7 @@ import {
 } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { useTheme } from '../../../hooks/useTheme';
-import { Brand } from '../../../constants/theme';
+import { Brand, primaryAlpha } from '../../../constants/theme';
 import {
   ChecklistEmployeeRef,
   ChecklistGroup,
@@ -535,7 +535,7 @@ export const AdminChecklistBulkModal: React.FC<BulkModalProps> = ({
                       key={emp.id}
                       style={[
                         styles.empItem,
-                        active && { backgroundColor: 'rgba(249,115,22,0.16)' },
+                        active && { backgroundColor: primaryAlpha(0.16) },
                       ]}
                       onPress={() => setPrimaryEmpId(emp.id)}
                     >

@@ -4,7 +4,7 @@ import React from 'react';
 import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { useTheme } from '../../../hooks/useTheme';
-import { Brand } from '../../../constants/theme';
+import { Brand, primaryAlpha } from '../../../constants/theme';
 import {
   ReimbursementClaim,
   CATEGORY_LABELS,
@@ -75,8 +75,8 @@ export const ReimbursementCard: React.FC<ReimbursementCardProps> = ({
         };
       default:
         return {
-          bg: isDark ? 'rgba(249, 115, 22, 0.15)' : '#fff7ed',
-          border: isDark ? 'rgba(249, 115, 22, 0.3)' : '#ffedd5',
+          bg: isDark ? primaryAlpha(0.15) : Brand.orangeBg,
+          border: isDark ? primaryAlpha(0.3) : Brand.orangeBorder,
           text: Brand.orange,
           label: 'Pending Approval',
           icon: 'clock' as const,
