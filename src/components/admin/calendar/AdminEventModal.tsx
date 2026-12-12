@@ -186,6 +186,7 @@ export const AdminEventModal: React.FC<AdminEventModalProps> = ({
     }
     if (assigneeType === 'CLIENT') {
       return clients.filter((cli) => {
+        if (!cli.user && !cli.userId) return false;
         if (!q) return true;
         return getClientDisplayName(cli).toLowerCase().includes(q);
       });

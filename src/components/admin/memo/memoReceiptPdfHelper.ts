@@ -2,14 +2,13 @@
 // Generates a single-page A4 Work Memo PDF matching the Portal View & Print format
 // (ORIGINAL COPY top half + dashed scissor cut line + OFFICE COPY bottom half).
 
-import { Alert, Platform } from 'react-native';
+import { Alert, Platform, Share } from 'react-native';
 import * as FileSystem from 'expo-file-system/legacy';
 import {
   COMPANY_ADDRESS,
   COMPANY_CONTACT_NUMBER,
   COMPANY_FULL_NAME,
 } from '../../../config/api';
-import { downloadFileToDevice } from '../../../utils/fileDownloadHelper';
 import { AppWorkspaceConfig } from '../../../utils/storage';
 import { AdminMemoRecord } from './adminMemoService';
 
@@ -1021,18 +1020,55 @@ export async function downloadMemoReceiptPdf(
       return false;
     }
 
-    const tempUri = `${FileSystem.cacheDirectory}${fileName}`;
     const base64Pdf = encodeBytesToBase64(pdfBytes);
-    await FileSystem.writeAsStringAsync(tempUri, base64Pdf, {
+
+    if (Platform.OS === 'android') {
+      const permissions =
+        await FileSystem.StorageAccessFramework.requestDirectoryPermissionsAsync();
+      if (!permissions.granted) {
+        Alert.alert(
+          'Notice',
+          'Download was cancelled because directory permission was not granted.'
+        );
+        return false;
+      }
+
+      const createdFileUri =
+        await FileSystem.StorageAccessFramework.createFileAsync(
+          permissions.directoryUri,
+          fileName,
+          'application/pdf'
+        );
+
+      await FileSystem.StorageAccessFramework.writeAsStringAsync(
+        createdFileUri,
+        base64Pdf,
+        {
+          encoding: FileSystem.EncodingType.Base64,
+        }
+      );
+
+      Alert.alert(
+        'Download Complete',
+        `"${fileName}" has been saved successfully to your selected folder.`
+      );
+      return true;
+    }
+
+    const docUri = `${FileSystem.documentDirectory}${fileName}`;
+    await FileSystem.writeAsStringAsync(docUri, base64Pdf, {
       encoding: FileSystem.EncodingType.Base64,
     });
-
-    return await downloadFileToDevice({
-      urlOrPath: tempUri,
-      fileName,
-      mimeType: 'application/pdf',
-      showSuccessAlert: true,
-    });
+    Alert.alert('Download Complete', `"${fileName}" is ready.`, [
+      { text: 'OK', style: 'cancel' },
+      {
+        text: 'Share / Save to Files',
+        onPress: () => {
+          Share.share({ title: fileName, url: docUri }).catch(() => {});
+        },
+      },
+    ]);
+    return true;
   } catch (err: any) {
     Alert.alert(
       'Download Failed',

@@ -311,7 +311,7 @@ export const AdminPaymentFiltersModal: React.FC<
                   )}
                 </TouchableOpacity>
 
-                {filteredClients.slice(0, 40).map((c) => {
+                {filteredClients.map((c) => {
                   const selected = clientFilter === c.id;
                   return (
                     <TouchableOpacity
@@ -340,7 +340,6 @@ export const AdminPaymentFiltersModal: React.FC<
                               ? '#e5e5e5'
                               : '#0f172a',
                         }}
-                        numberOfLines={1}
                       >
                         {c.displayName}
                       </Text>

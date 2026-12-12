@@ -155,6 +155,63 @@ export interface MdRiskSignal {
   icon: 'alert-octagon' | 'alert-triangle' | 'clock' | 'check-square' | 'trending-down' | 'shield';
 }
 
+export interface MdDeskAndDelegation {
+  taskQueue: {
+    available: boolean;
+    totalInQueue: number;
+    highPriorityWaiting: number;
+    allocatedToday: number;
+    completedToday: number;
+  };
+  appointments: {
+    available: boolean;
+    todayCount: number;
+    pendingCount: number;
+  };
+  meetings: {
+    available: boolean;
+    liveCount: number;
+    todayCount: number;
+  };
+  parcels: {
+    available: boolean;
+    pendingCount: number;
+    totalCount: number;
+  };
+  referrals: {
+    available: boolean;
+    pendingCount: number;
+    totalCount: number;
+  };
+  nextHoliday: {
+    name: string;
+    date: string;
+  } | null;
+}
+
+export interface MdTodayAgendaItem {
+  id: string;
+  type: 'TASK' | 'APPOINTMENT' | 'MEETING';
+  title: string;
+  subtitle: string;
+  timeLabel: string;
+  isLive?: boolean;
+  route: string;
+}
+
+export interface MdLowScoreEmployee {
+  id: string;
+  name: string;
+  role?: string;
+  score: number;
+  totalTasks: number;
+}
+
+export interface MdMonthlyHealth {
+  revenueCollectionPct: number;
+  workCompletionPct: number;
+}
+
 export interface MdDashboardSnapshot {
   timeframe: MdTimeframe;
   fetchedAt: string;
@@ -164,6 +221,10 @@ export interface MdDashboardSnapshot {
   departments: MdDepartmentRow[];
   growth: MdGrowthAndPortfolio;
   approvals: MdApprovalsInbox;
+  deskAndDelegation: MdDeskAndDelegation;
+  todayAgenda: MdTodayAgendaItem[];
+  lowScoreEmployees: MdLowScoreEmployee[];
+  monthlyHealth: MdMonthlyHealth;
   riskSignals: MdRiskSignal[];
   schedule: MdScheduleEvent[];
   recentPayments: MdRecentPayment[];
@@ -324,6 +385,12 @@ export async function fetchMdDashboardSnapshot(
     end: bounds.calendarEnd,
   });
 
+  const monthBounds = timeframe === 'MONTH' ? bounds : getDateBounds('MONTH');
+  const monthQs = new URLSearchParams();
+  if (monthBounds.fromDate) monthQs.set('fromDate', monthBounds.fromDate);
+  if (monthBounds.toDate) monthQs.set('toDate', monthBounds.toDate);
+  const monthSuffix = monthQs.toString() ? `?${monthQs.toString()}` : '';
+
   const [
     overviewRes,
     departmentsRes,
@@ -345,6 +412,15 @@ export async function fetchMdDashboardSnapshot(
     gstRes,
     visitorsRes,
     calendarRes,
+    taskQueueStatsRes,
+    appointmentsRes,
+    meetingsRes,
+    parcelsRes,
+    referralsRes,
+    holidaysRes,
+    adminScoreRes,
+    monthlyOverviewRes,
+    monthlyFmsSummaryRes,
   ] = await Promise.all([
     fetchJsonSafe(
       `${base}/analytical-dashboards/overview${analyticalSuffix}`,
@@ -420,6 +496,27 @@ export async function fetchMdDashboardSnapshot(
       token,
       hasCap('view_calendar')
     ),
+    fetchJsonSafe(`${base}/tasks/queue/stats`, token, true),
+    fetchJsonSafe(`${base}/appointments`, token, hasCap('list_appointments')),
+    fetchJsonSafe(`${base}/meetings`, token, hasCap('list_meetings')),
+    fetchJsonSafe(`${base}/parcels`, token, hasCap('list_parcels')),
+    fetchJsonSafe(`${base}/referrals`, token, hasCap('list_referrals')),
+    fetchJsonSafe(`${base}/holidays`, token, true),
+    fetchJsonSafe(`${base}/admin-score/overview`, token, true),
+    timeframe === 'MONTH'
+      ? Promise.resolve({ ok: false, data: null })
+      : fetchJsonSafe(
+          `${base}/analytical-dashboards/overview${monthSuffix}`,
+          token,
+          hasCap('view_analytical_dashboard_overview')
+        ),
+    timeframe === 'MONTH'
+      ? Promise.resolve({ ok: false, data: null })
+      : fetchJsonSafe(
+          `${base}/dashboard/work-status/summary${monthSuffix}`,
+          token,
+          hasCap('view_work_status_dashboard_summary')
+        ),
   ]);
 
   // 1. Payments calculation (live inflows + today/month/total)
@@ -875,7 +972,170 @@ export async function fetchMdDashboardSnapshot(
       route: '/admin/approvals',
       icon: 'check-square',
     },
+    ...(parseNum(taskQueueStatsRes.data?.data?.totalInQueue ?? taskQueueStatsRes.data?.totalInQueue) > 0
+      ? [
+          {
+            id: 'open_task_queue',
+            label: 'Task Queue Pool',
+            count: parseNum(
+              taskQueueStatsRes.data?.data?.totalInQueue ??
+                taskQueueStatsRes.data?.totalInQueue
+            ),
+            sublabel: `${parseNum(
+              taskQueueStatsRes.data?.data?.unassignedHighPriority ??
+                taskQueueStatsRes.data?.unassignedHighPriority
+            )} high priority`,
+            severity: (parseNum(
+              taskQueueStatsRes.data?.data?.unassignedHighPriority ??
+                taskQueueStatsRes.data?.unassignedHighPriority
+            ) > 0
+              ? 'warning'
+              : 'info') as 'warning' | 'info',
+            route: '/admin/delegation',
+            icon: 'clock' as const,
+          },
+        ]
+      : []),
   ];
+
+  // 8b. Desk, Delegation, Logistics & Holidays
+  const tqRaw = taskQueueStatsRes.data?.data || taskQueueStatsRes.data;
+  const taskQueue = {
+    available: Boolean(taskQueueStatsRes.ok && tqRaw),
+    totalInQueue: parseNum(tqRaw?.totalInQueue),
+    highPriorityWaiting: parseNum(tqRaw?.unassignedHighPriority),
+    allocatedToday: parseNum(tqRaw?.totalAllocatedToday),
+    completedToday: parseNum(tqRaw?.completedToday),
+  };
+
+  const apptList = safeArray(appointmentsRes.data);
+  const appointments = {
+    available: appointmentsRes.ok,
+    todayCount: apptList.filter((a: any) => {
+      const dt = a.scheduledDate || a.appointmentDate || a.date || a.startTime;
+      if (!dt) return false;
+      const d = new Date(dt);
+      return !isNaN(d.getTime()) && toLocalYmd(d) === bounds.todayStr;
+    }).length,
+    pendingCount: apptList.filter((a: any) =>
+      ['PENDING', 'SCHEDULED', 'REQUESTED'].includes(String(a.status || '').toUpperCase())
+    ).length,
+  };
+
+  const meetingList = safeArray(meetingsRes.data);
+  const meetings = {
+    available: meetingsRes.ok,
+    liveCount: meetingList.filter((m: any) =>
+      ['LIVE', 'STARTED', 'IN_PROGRESS'].includes(String(m.status || '').toUpperCase())
+    ).length,
+    todayCount: meetingList.filter((m: any) => {
+      const dt = m.scheduledAt || m.startTime || m.createdAt;
+      if (!dt) return false;
+      const d = new Date(dt);
+      return !isNaN(d.getTime()) && toLocalYmd(d) === bounds.todayStr;
+    }).length,
+  };
+
+  const parcelList = safeArray(parcelsRes.data);
+  const parcels = {
+    available: parcelsRes.ok,
+    totalCount: parcelList.length,
+    pendingCount: parcelList.filter(
+      (p: any) =>
+        !['COLLECTED', 'DELIVERED', 'COMPLETED', 'HANDED_OVER'].includes(
+          String(p.status || '').toUpperCase()
+        )
+    ).length,
+  };
+
+  const referralList = safeArray(referralsRes.data);
+  const referrals = {
+    available: referralsRes.ok,
+    totalCount: referralList.length,
+    pendingCount: referralList.filter((r: any) =>
+      ['PENDING', 'SUBMITTED', 'NEW', 'IN_REVIEW'].includes(
+        String(r.status || '').toUpperCase()
+      )
+    ).length,
+  };
+
+  const holidayList = safeArray(holidaysRes.data)
+    .filter((h: any) => {
+      const d = new Date(h.date || h.startDate || 0);
+      return !isNaN(d.getTime()) && toLocalYmd(d) >= bounds.todayStr;
+    })
+    .sort((a: any, b: any) => {
+      const da = new Date(a.date || a.startDate || 0).getTime();
+      const db = new Date(b.date || b.startDate || 0).getTime();
+      return da - db;
+    });
+  const nextHoliday = holidayList[0]
+    ? {
+        name: String(holidayList[0].name || holidayList[0].title || 'Holiday'),
+        date: String(holidayList[0].date || holidayList[0].startDate || ''),
+      }
+    : null;
+
+  const deskAndDelegation: MdDeskAndDelegation = {
+    taskQueue,
+    appointments,
+    meetings,
+    parcels,
+    referrals,
+    nextHoliday,
+  };
+
+  // 8c. Today's Appointments & Video Meetings
+  const todayAgenda: MdTodayAgendaItem[] = [];
+
+  for (const a of apptList) {
+    const rawDate = a.scheduledDate || a.appointmentDate || a.date || a.startTime;
+    if (!rawDate) continue;
+    const dt = new Date(rawDate);
+    if (isNaN(dt.getTime()) || toLocalYmd(dt) !== bounds.todayStr) continue;
+    const clientName = a.client ? getPersonDisplayName(a.client, '') : a.visitorName || '';
+    todayAgenda.push({
+      id: `appt-${a.id}`,
+      type: 'APPOINTMENT',
+      title: String(a.title || a.purpose || a.subject || 'Appointment'),
+      subtitle: clientName || String(a.status || 'Scheduled'),
+      timeLabel: formatTimeLabel(dt.toISOString()) || 'Today',
+      route: '/admin/appointments',
+    });
+  }
+
+  for (const m of meetingList) {
+    const status = String(m.status || '').toUpperCase();
+    const isLive = ['LIVE', 'STARTED', 'IN_PROGRESS'].includes(status);
+    const rawDate = m.scheduledAt || m.startTime || m.createdAt;
+    const dt = rawDate ? new Date(rawDate) : null;
+    const isTodayMeeting = dt && !isNaN(dt.getTime()) && toLocalYmd(dt) === bounds.todayStr;
+    if (!isLive && !isTodayMeeting) continue;
+    todayAgenda.push({
+      id: `meet-${m.id}`,
+      type: 'MEETING',
+      title: String(m.title || 'Video Meeting'),
+      subtitle: isLive ? 'Live now' : String(m.hostName || m.status || 'Scheduled'),
+      timeLabel: isLive ? 'LIVE' : formatTimeLabel(dt?.toISOString()) || 'Today',
+      isLive,
+      route: '/admin/video',
+    });
+  }
+
+  // 8d. Employees with Low Scores (strictly below -20)
+  const scoreEmployees = safeArray(
+    adminScoreRes.data?.data?.employees ?? adminScoreRes.data?.employees
+  );
+  const lowScoreEmployees: MdLowScoreEmployee[] = scoreEmployees
+    .filter((emp: any) => Number(emp?.overallScore) < -20)
+    .sort((a: any, b: any) => Number(a.overallScore) - Number(b.overallScore))
+    .map((emp: any) => ({
+      id: String(emp.id || emp.dbId),
+      name: String(emp.name || 'Employee'),
+      role: emp.role ? String(emp.role) : undefined,
+      score: Math.round(Number(emp.overallScore) * 10) / 10,
+      totalTasks: parseNum(emp.totalTasks),
+    }));
 
   // 9. Calendar Schedule (Today + Next 7 Days)
   const rawCalendar = safeArray(calendarRes.data);
@@ -901,6 +1161,46 @@ export async function fetchMdDashboardSnapshot(
       };
     });
 
+  // 8e. Monthly Company Health (always on monthly basis)
+  const monthOvRaw =
+    timeframe === 'MONTH'
+      ? overviewRes.data?.data
+      : monthlyOverviewRes.data?.data;
+  const monthFinRaw = monthOvRaw?.financial;
+  const monthOvSum = monthOvRaw?.summary;
+  const monthFmsData =
+    timeframe === 'MONTH'
+      ? fmsData
+      : monthlyFmsSummaryRes.data?.data;
+
+  const monthlyRevenueCollectionPct = monthFinRaw
+    ? Math.max(0, Math.min(100, Math.round(parseNum(monthFinRaw.collectionEfficiency))))
+    : Math.max(0, Math.min(100, Math.round(collectionEfficiency)));
+
+  const mMemoDone = monthOvSum
+    ? parseNum(monthOvSum.completedMemos)
+    : memoStats.done;
+  const mMemoTotal = monthOvSum
+    ? Math.max(0, parseNum(monthOvSum.totalMemos) - parseNum(monthOvSum.cancelledMemos))
+    : Math.max(0, memoStats.total - memoStats.cancelled);
+
+  const mFmsDone = parseNum(monthFmsData?.tasks?.completed);
+  const mFmsTotal = Math.max(
+    0,
+    parseNum(monthFmsData?.tasks?.total) - parseNum(monthFmsData?.tasks?.cancelled)
+  );
+  const workDoneTotal = mMemoDone + mFmsDone;
+  const workActiveTotal = mMemoTotal + mFmsTotal;
+  const workCompletionPct =
+    workActiveTotal > 0
+      ? Math.max(0, Math.min(100, Math.round((workDoneTotal / workActiveTotal) * 100)))
+      : 0;
+
+  const monthlyHealth: MdMonthlyHealth = {
+    revenueCollectionPct: monthlyRevenueCollectionPct,
+    workCompletionPct,
+  };
+
   return {
     timeframe,
     fetchedAt: new Date().toISOString(),
@@ -914,6 +1214,10 @@ export async function fetchMdDashboardSnapshot(
       counts: inboxCounts,
       items: inboxItems,
     },
+    deskAndDelegation,
+    todayAgenda,
+    lowScoreEmployees,
+    monthlyHealth,
     riskSignals,
     schedule,
     recentPayments,
