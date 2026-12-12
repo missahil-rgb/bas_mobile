@@ -14,7 +14,7 @@ import {
   Alert,
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useRouter, useFocusEffect } from 'expo-router';
+import { useRouter, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { Feather } from '@expo/vector-icons';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../hooks/useTheme';
@@ -38,6 +38,7 @@ import { hapticFeedback } from '../../utils/haptics';
 export default function AdminReimbursementsScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
+  const {status: homeStatus} = useLocalSearchParams<{status?:string}>();
   const { apiUrl, token } = useAuth();
   const { theme, isDark } = useTheme();
 
@@ -48,7 +49,7 @@ export default function AdminReimbursementsScreen() {
 
   // Filter states
   const [searchTerm, setSearchTerm] = useState('');
-  const [statusFilter, setStatusFilter] = useState('ALL');
+  const [statusFilter, setStatusFilter] = useState<string>(homeStatus && ['OPEN','PENDING','APPROVED'].includes(homeStatus) ? homeStatus : 'ALL');
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
 

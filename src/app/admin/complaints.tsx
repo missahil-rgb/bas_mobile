@@ -15,7 +15,7 @@ import {
   ActivityIndicator,
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useRouter, useFocusEffect } from 'expo-router';
+import { useRouter, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { Feather } from '@expo/vector-icons';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../hooks/useTheme';
@@ -45,6 +45,7 @@ const PAGE_SIZE = 20;
 export default function AdminComplaintsScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
+  const {status: homeStatus} = useLocalSearchParams<{status?:string}>();
   const { apiUrl, token, user, isAdministrator, hasCapability } = useAuth();
   const { theme, isDark } = useTheme();
 
@@ -82,7 +83,7 @@ export default function AdminComplaintsScreen() {
   // Filters
   const [searchTerm, setSearchTerm] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
-  const [statusFilter, setStatusFilter] = useState('ALL');
+  const [statusFilter, setStatusFilter] = useState<string>(homeStatus && ['OPEN','PENDING','APPROVED'].includes(homeStatus) ? homeStatus : 'ALL');
   const [deptFilter, setDeptFilter] = useState('ALL');
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');

@@ -22,7 +22,7 @@ import {
   ActivityIndicator,
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useRouter, useFocusEffect } from 'expo-router';
+import { useRouter, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { Feather } from '@expo/vector-icons';
 import * as FileSystem from 'expo-file-system/legacy';
 import {
@@ -83,6 +83,7 @@ const csvEscape = (val: unknown): string => {
 export default function AdminMemosScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
+  const { queue } = useLocalSearchParams<{ queue?: string }>();
   const { apiUrl, token, user, hasCapability, workspaceConfig } = useAuth();
   const { theme, isDark } = useTheme();
 
@@ -125,11 +126,11 @@ export default function AdminMemosScreen() {
   const [workflows, setWorkflows] = useState<AdminFmsTemplateOption[]>([]);
 
   // Filters
-  const [activeTab, setActiveTab] = useState<AdminMemoTab>('ALL');
+  const [activeTab, setActiveTab] = useState<AdminMemoTab>(queue === 'transfer' ? 'NOT_TRANSFERRED' : 'ALL');
   const [searchTerm, setSearchTerm] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
   const [statusFilter, setStatusFilter] =
-    useState<AdminMemoStatusFilter>('ALL');
+    useState<AdminMemoStatusFilter>(queue === 'overdue' ? 'OVERDUE' : 'ALL');
   const [priorityFilters, setPriorityFilters] = useState<string[]>([]);
   const [workTypeFilters, setWorkTypeFilters] = useState<string[]>([]);
   const [workflowFilters, setWorkflowFilters] = useState<string[]>([]);
