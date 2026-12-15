@@ -1,5 +1,6 @@
 import { authFetch } from '../utils/authFetch';
 import type { AdminHome, InboxKind } from './adminHome';
+import { getEffectiveDueDate } from '../components/admin/delegation/adminDelegationService';
 
 type Row = {
   id?: string;
@@ -259,78 +260,175 @@ export async function loadHomeModules(
       overdue: tasks.overdue,
     });
   });
-  read('list_memos', 'Memos', '/memos?page=1&limit=1', (body) => {
-    const m = body.stats ?? summary(body).stats;
-    if (!m || ![m.total, m.cancelled, m.done, m.overdue].every(Number.isFinite))
-      throw new Error('Missing memo totals');
-    home.work.push({
-      route: 'memos',
-      label: 'Work memos',
-      due: m.total - m.cancelled,
-      done: m.done,
-      overdue: m.overdue,
-    });
-    if (m.notTransferred)
-      group('Memos awaiting transfer', 'memos?queue=transfer', 'Issues', [], m.notTransferred);
+  read(
+    'view_all_tasks',
+    'Checklists',
+    '/checklist/tasks?' + new URLSearchParams({ startDate: today, endDate: today, limit: '1000' }),
+    (body) => {
+      const raw = body.data as any;
+      const list: any[] = Array.isArray(raw)
+        ? raw
+        : Array.isArray(raw?.tasks)
+          ? raw.tasks
+          : Array.isArray(raw?.data)
+            ? raw.data
+            : Array.isArray(raw?.items)
+              ? raw.items
+              : [];
+      let due = 0;
+      let done = 0;
+      let overdue = 0;
+      for (const r of list) {
+        const st = String(r.status || '').toUpperCase();
+        if (['CANCELLED', 'SHIFTED', 'MISSED'].includes(st)) continue;
+        due += 1;
+        if (st === 'COMPLETED') done += 1;
+        const schedMs = Date.parse(r.scheduledAt ?? '');
+        if (
+          Number.isFinite(schedMs) &&
+          schedMs < now &&
+          ['PENDING', 'IN_PROGRESS', 'TRANSFER_REQUESTED', 'PENDING_REVIEW'].includes(st)
+        ) {
+          overdue += 1;
+        }
+      }
+      home.work.push({
+        route: 'checklists',
+        label: 'Checklists',
+        due,
+        done,
+        overdue,
+      });
+    },
+  );
+  read(
+    'list_memos',
+    'Memos',
+    '/memos?' + new URLSearchParams({ page: '1', limit: '1', startDate: today, endDate: today }),
+    (body) => {
+      const m = body.stats ?? summary(body).stats;
+      if (!m || ![m.total, m.cancelled, m.done, m.overdue].every(Number.isFinite))
+        throw new Error('Missing memo totals');
+      home.work.push({
+        route: 'memos',
+        label: 'Work memos',
+        due: Math.max(0, m.total - m.cancelled),
+        done: m.done,
+        overdue: m.overdue,
+      });
+      if (m.notTransferred)
+        group('Memos awaiting transfer', 'memos?queue=transfer', 'Issues', [], m.notTransferred);
+    },
+  );
+          read(
+            'view_all_delegations',
+            'Delegations',
+            '/delegation/all?' +
+            new URLSearchParams({
+              page: '1',
+              limit: '500',
+              from: new Date(start).toISOString(),
+              to: new Date(end).toISOString(),
+            }),
+            (body) => {
+              const rawData = (body as any)?.data;
+              const list: any[] = Array.isArray(body)
+                ? body
+                : Array.isArray(rawData)
+                  ? rawData
+                  : Array.isArray(rawData?.data)
+                    ? rawData.data
+                    : Array.isArray(rawData?.items)
+                      ? rawData.items
+                      : Array.isArray((body as any)?.items)
+                        ? (body as any).items
+                        : [];
+              let due = 0;
+              let done = 0;
+              let overdue = 0;
+              for (const r of list) {
+                const st = String(r.status || '').toUpperCase().replace(/\s+/g, '_');
+                if (st === 'CANCELLED') continue;
+                const effDue = getEffectiveDueDate(r) ?? r.dueDate;
+                const dueMs = Date.parse(effDue ?? '');
+                if (Number.isFinite(dueMs)) {
+                  const dueDay = officeDate(dueMs);
+                  if (dueDay === today) {
+                    due += 1;
+                    if (st === 'COMPLETED') done += 1;
+                  }
+                  if (dueMs < now && !['COMPLETED', 'SUBMITTED'].includes(st)) {
+                    overdue += 1;
+                  }
+                }
+              }
+  home.work.push({
+    route: 'delegation',
+    label: 'Delegations',
+    due,
+    done,
+    overdue,
   });
-  read(
-    'view_calendar',
-    'Calendar',
-    '/calendar?' +
-      new URLSearchParams({ start: new Date(start).toISOString(), end: new Date(end).toISOString() }),
-    (body) => {
-      for (const r of rows(body)) {
-        if (!r.start || !r.title || !(Date.parse(r.start) <= end)) continue;
-        const allDay = !!(r.isAllDay || r.allDay);
-        if (!allDay && Date.parse(r.end ?? r.start) < now) continue;
-        home.agenda.push({ title: r.title, start: r.start, route: 'calendar', allDay });
-      }
-      home.agenda.sort((a, b) => Date.parse(a.start) - Date.parse(b.start));
-    },
+},
   );
-  const month = today.slice(0, 7);
-  const first = Math.min(start - 6 * DAY, Date.parse(month + '-01T00:00:00+05:30'));
-  read(
-    'list_payments',
-    'Collections',
-    '/payments?' +
-      new URLSearchParams({
-        startDate: new Date(first).toISOString(),
-        endDate: new Date(end).toISOString(),
-      }),
-    (body) => {
-      const sums = new Map<string, number>();
-      let monthly = 0;
-      for (const payment of rows(body)) {
-        if (payment.status !== 'COMPLETED') continue;
-        const cents = Math.round(Number(payment.amount) * 100);
-        if (!Number.isFinite(cents) || !payment.createdAt) throw new Error('Incomplete payment');
-        const key = officeDate(Date.parse(payment.createdAt));
-        if (key.startsWith(month) && key <= today) monthly += cents;
-        sums.set(key, (sums.get(key) ?? 0) + cents);
-      }
-      const daily = Array.from(
-        { length: 7 },
-        (_, i) => (sums.get(officeDate(start - (6 - i) * DAY)) ?? 0) / 100,
-      );
-      home.finance = { today: daily[6], month: monthly / 100, daily };
-    },
-  );
-  await Promise.all(
-    Array.from({ length: 4 }, async () => {
-      while (jobs.length) await jobs.shift()?.();
-    }),
-  );
-  if (signal.aborted) throw new Error('Dashboard request cancelled.');
-  if (expired) throw new Error('Session expired. Please sign in again.');
-  if (!home.sections.length && home.unavailable.length)
-    throw new Error('Unable to load dashboard modules. Check your server connection and retry.');
-  home.groups.sort(
-    (a, b) =>
-      Number(b.urgent) - Number(a.urgent) ||
-      (a.since ?? '~').localeCompare(b.since ?? '~') ||
-      a.label.localeCompare(b.label),
-  );
-  home.work.sort((a, b) => b.overdue - a.overdue || a.label.localeCompare(b.label));
-  return home;
+read(
+  'view_calendar',
+  'Calendar',
+  '/calendar?' +
+  new URLSearchParams({ start: new Date(start).toISOString(), end: new Date(end).toISOString() }),
+  (body) => {
+    for (const r of rows(body)) {
+      if (!r.start || !r.title || !(Date.parse(r.start) <= end)) continue;
+      const allDay = !!(r.isAllDay || r.allDay);
+      if (!allDay && Date.parse(r.end ?? r.start) < now) continue;
+      home.agenda.push({ title: r.title, start: r.start, route: 'calendar', allDay });
+    }
+    home.agenda.sort((a, b) => Date.parse(a.start) - Date.parse(b.start));
+  },
+);
+const month = today.slice(0, 7);
+const first = Math.min(start - 6 * DAY, Date.parse(month + '-01T00:00:00+05:30'));
+read(
+  'list_payments',
+  'Collections',
+  '/payments?' +
+  new URLSearchParams({
+    startDate: new Date(first).toISOString(),
+    endDate: new Date(end).toISOString(),
+  }),
+  (body) => {
+    const sums = new Map<string, number>();
+    let monthly = 0;
+    for (const payment of rows(body)) {
+      if (payment.status !== 'COMPLETED') continue;
+      const cents = Math.round(Number(payment.amount) * 100);
+      if (!Number.isFinite(cents) || !payment.createdAt) throw new Error('Incomplete payment');
+      const key = officeDate(Date.parse(payment.createdAt));
+      if (key.startsWith(month) && key <= today) monthly += cents;
+      sums.set(key, (sums.get(key) ?? 0) + cents);
+    }
+    const daily = Array.from(
+      { length: 7 },
+      (_, i) => (sums.get(officeDate(start - (6 - i) * DAY)) ?? 0) / 100,
+    );
+    home.finance = { today: daily[6], month: monthly / 100, daily };
+  },
+);
+await Promise.all(
+  Array.from({ length: 4 }, async () => {
+    while (jobs.length) await jobs.shift()?.();
+  }),
+);
+if (signal.aborted) throw new Error('Dashboard request cancelled.');
+if (expired) throw new Error('Session expired. Please sign in again.');
+if (!home.sections.length && home.unavailable.length)
+  throw new Error('Unable to load dashboard modules. Check your server connection and retry.');
+home.groups.sort(
+  (a, b) =>
+    Number(b.urgent) - Number(a.urgent) ||
+    (a.since ?? '~').localeCompare(b.since ?? '~') ||
+    a.label.localeCompare(b.label),
+);
+home.work.sort((a, b) => b.overdue - a.overdue || a.label.localeCompare(b.label));
+return home;
 }

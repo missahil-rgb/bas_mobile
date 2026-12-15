@@ -2,7 +2,7 @@
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTheme } from '../../../hooks/useTheme';
-import { AppState, AppStateStatus, Platform, Pressable, Text } from 'react-native';
+import { AppState, AppStateStatus, Platform, Pressable, Text, View } from 'react-native';
 import { StaffShiftWidget } from '../../staff/home/StaffShiftWidget';
 import { attendanceService } from '../../staff/attendance/attendanceService';
 import { useAuth } from '../../../context/AuthContext';
@@ -359,22 +359,24 @@ export const MdSelfAttendanceSection: React.FC<MdSelfAttendanceSectionProps> = (
         </Text>
       </Pressable>
       {expanded && (
-        <StaffShiftWidget
-          userName={userName}
-          ipAddress={ipAddress}
-          onRefreshIp={refreshIpAddress}
-          currentDateDisplay={currentDateDisplay}
-          selectedMarkMode={selectedMarkMode}
-          allowedModes={allowedModes}
-          onSelectMode={(mode) => setSelectedMarkMode(mode)}
-          todaysAttendance={todaysAttendance}
-          actionLoading={actionLoading}
-          attendanceError={attendanceError}
-          onClockAction={triggerClockAction}
-          showCheckoutConfirm={showCheckoutConfirm}
-          onCancelCheckout={() => setShowCheckoutConfirm(false)}
-          onConfirmCheckout={executeClockAction}
-        />
+        <View style={{ marginTop: 12 }}>
+          <StaffShiftWidget
+            userName={userName}
+            ipAddress={ipAddress}
+            onRefreshIp={refreshIpAddress}
+            currentDateDisplay={currentDateDisplay}
+            selectedMarkMode={selectedMarkMode}
+            allowedModes={allowedModes}
+            onSelectMode={(mode) => setSelectedMarkMode(mode)}
+            todaysAttendance={todaysAttendance}
+            actionLoading={actionLoading}
+            attendanceError={attendanceError}
+            onClockAction={triggerClockAction}
+            showCheckoutConfirm={showCheckoutConfirm}
+            onCancelCheckout={() => setShowCheckoutConfirm(false)}
+            onConfirmCheckout={executeClockAction}
+          />
+        </View>
       )}
     </>
   );

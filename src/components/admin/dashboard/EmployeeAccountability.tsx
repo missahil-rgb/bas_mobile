@@ -42,6 +42,10 @@ export function EmployeeAccountability({
   const [overdueStaff, setOverdueStaff] = useState<OverdueDoerRow[]>([]);
   const [error, setError] = useState<string | null>(null);
 
+  const asOfDay = new Date(Date.parse(asOf || new Date().toISOString()) + 330 * 60000)
+    .toISOString()
+    .slice(0, 10);
+
   useEffect(() => {
     if (!token || !apiUrl) return;
     const controller = new AbortController();
@@ -122,7 +126,7 @@ export function EmployeeAccountability({
       active = false;
       controller.abort();
     };
-  }, [apiUrl, token, canDoer, asOf]);
+  }, [apiUrl, token, canDoer, asOfDay]);
 
   if (!token || !apiUrl) return null;
 
@@ -136,9 +140,14 @@ export function EmployeeAccountability({
   return (
     <View style={[s.section, { borderTopColor: t.border }]}>
       <View style={s.headingRow}>
-        <Text style={[s.heading, { color: t.text }]}>Employee Accountability</Text>
+        <View style={s.headingLeft}>
+          <View style={[s.secIconWrap, { backgroundColor: danger + (isDark ? '22' : '14') }]}>
+            <Feather name="shield" size={14} color={danger} />
+          </View>
+          <Text style={[s.heading, { color: t.text }]}>Employee Accountability</Text>
+        </View>
         <Pressable hitSlop={10} onPress={() => navigate('employees')}>
-          <Text style={{ fontSize: 13, fontWeight: '600', color: accent }}>View all ›</Text>
+          <Text style={{ fontSize: 12.5, fontWeight: '700', color: accent }}>View all ›</Text>
         </Pressable>
       </View>
 
@@ -256,12 +265,14 @@ export function EmployeeAccountability({
 
             {activeRows.length > 4 && (
               <Pressable
+                accessibilityRole="button"
                 onPress={() => setExpanded(!expanded)}
                 style={[s.footer, { borderColor: t.border }]}
               >
                 <Text style={[s.tabText, { color: accent }]}>
-                  {expanded ? 'Show less' : `Show all ${activeRows.length}`}
+                  {expanded ? 'Show fewer' : `View all ${activeRows.length} staff`}
                 </Text>
+                <Feather name={expanded ? 'chevron-up' : 'chevron-down'} size={16} color={accent} />
               </Pressable>
             )}
           </>
@@ -277,9 +288,22 @@ const s = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: 10,
+    marginBottom: 12,
   },
-  heading: { fontSize: 17, fontWeight: '700', letterSpacing: -0.4 },
+  headingLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 9,
+    flex: 1,
+  },
+  secIconWrap: {
+    width: 28,
+    height: 28,
+    borderRadius: 9,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  heading: { fontSize: 16.5, fontWeight: '700', letterSpacing: -0.3 },
   card: { paddingVertical: 4, gap: 8 },
   tabsRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 4 },
   tabChip: {
@@ -308,6 +332,9 @@ const s = StyleSheet.create({
   footer: {
     borderTopWidth: StyleSheet.hairlineWidth,
     paddingTop: 12,
+    flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
   },
 });

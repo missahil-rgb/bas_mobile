@@ -104,14 +104,14 @@ function Dashboard() {
   return (
     <SafeAreaView
       edges={['top', 'left', 'right']}
-      style={{ flex: 1, backgroundColor: isDark ? '#0B0E14' : '#FDF2F8' }}
+      style={{ flex: 1, backgroundColor: isDark ? '#0B0E14' : '#FFFAF0' }}
     >
       <ScrollView
         ref={scroll}
         onScroll={onScroll}
         scrollEventThrottle={16}
         showsVerticalScrollIndicator={false}
-        style={{ flex: 1, backgroundColor: isDark ? '#0B0E14' : '#FDF2F8' }}
+        style={{ flex: 1, backgroundColor: isDark ? '#0B0E14' : '#FFFAF0' }}
         contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 8, paddingBottom: 115 }}
         refreshControl={
           <RefreshControl
@@ -123,49 +123,66 @@ function Dashboard() {
         }
       >
         <View style={styles.row}>
-          <View style={styles.logo}>
-            <Feather name="layers" color="#fff" size={17} />
+          <View style={styles.brandPill}>
+            <View style={styles.logo}>
+              <Feather name="layers" color="#fff" size={15} />
+            </View>
+            <Text style={[styles.brandText, { color: theme.text }]}>Admin</Text>
           </View>
-          <Text style={{ fontSize: 17, fontWeight: '900', letterSpacing: 1, color: theme.text }}>Admin</Text>
           <View style={{ flex: 1 }} />
           {staff && (
             <Pressable
               accessibilityLabel="Switch to staff portal"
-              style={styles.button}
+              style={[
+                styles.iconAction,
+                {
+                  backgroundColor: isDark ? 'rgba(255,255,255,0.07)' : 'rgba(18,22,31,0.05)',
+                  borderColor: isDark ? 'rgba(255,255,255,0.08)' : 'rgba(18,22,31,0.06)',
+                },
+              ]}
               onPress={async () => {
                 await switchPortal('staff');
                 router.replace('/staff');
               }}
             >
-              <Feather name="repeat" size={18} color={theme.text} />
+              <Feather name="repeat" size={17} color={theme.text} />
             </Pressable>
           )}
           <Pressable
             accessibilityLabel={unreadCount + ' unread notifications'}
             onPress={openNotificationModal}
-            style={styles.button}
+            style={[
+              styles.iconAction,
+              {
+                backgroundColor: isDark ? 'rgba(255,255,255,0.07)' : 'rgba(18,22,31,0.05)',
+                borderColor: isDark ? 'rgba(255,255,255,0.08)' : 'rgba(18,22,31,0.06)',
+              },
+            ]}
           >
-            <Feather name="bell" size={21} color={theme.text} />
+            <Feather name="bell" size={18} color={theme.text} />
             {unreadCount > 0 && <Text style={styles.badge}>{unreadCount > 99 ? '99+' : unreadCount}</Text>}
           </Pressable>
           <Pressable
             accessibilityLabel="My profile"
             onPress={() => router.push('/profile')}
-            style={styles.button}
+            style={styles.avatarWrap}
           >
             {uri ? (
-              <Image source={{ uri }} style={styles.avatar} onError={() => setAttempt((a) => a + 1)} />
+              <Image source={{ uri }} style={styles.avatarImg} onError={() => setAttempt((a) => a + 1)} />
             ) : (
-              <Text style={[styles.avatar, { backgroundColor: theme.text, color: theme.card }]}>
-                {name.slice(0, 2).toUpperCase()}
-              </Text>
+              <View style={[styles.avatarInitial, { backgroundColor: Brand.orange }]}>
+                <Text style={styles.avatarInitialText}>
+                  {name.slice(0, 2).toUpperCase()}
+                </Text>
+              </View>
             )}
+            <View style={[styles.onlineDot, { borderColor: isDark ? '#0B0E14' : '#ffffff' }]} />
           </Pressable>
         </View>
         <Text style={[styles.title, { color: theme.text }]}>
           Good {greet}, {name}
         </Text>
-        <Text style={{ color: theme.textSecondary, fontSize: 13, marginBottom: 14 }}>
+        <Text style={[styles.dateSubhead, { color: theme.textSecondary }]}>
           {now.toLocaleDateString('en-IN', {
             weekday: 'long',
             day: 'numeric',
@@ -204,36 +221,75 @@ function Dashboard() {
   );
 }
 const styles = StyleSheet.create({
-  title: { fontSize: 23, fontWeight: '700', letterSpacing: -0.6, marginTop: 14, marginBottom: 4 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  title: { fontSize: 25, fontWeight: '800', letterSpacing: -0.7, marginTop: 16, marginBottom: 3 },
+  dateSubhead: { fontSize: 12.5, fontWeight: '600', letterSpacing: 0.1, marginBottom: 16 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingTop: 4 },
+  brandPill: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  brandText: { fontSize: 18, fontWeight: '800', letterSpacing: -0.3 },
   logo: {
     backgroundColor: Brand.darkOrange,
-    width: 29,
-    height: 29,
-    borderRadius: 9,
+    width: 30,
+    height: 30,
+    borderRadius: 10,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  button: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
-  avatar: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    textAlign: 'center',
-    lineHeight: 36,
-    fontWeight: '700',
+  iconAction: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  avatarWrap: {
+    position: 'relative',
+  },
+  avatarImg: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    borderWidth: 2,
+    borderColor: Brand.orange,
+  },
+  avatarInitial: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 2,
+    borderColor: Brand.orange,
+  },
+  avatarInitialText: {
+    color: '#ffffff',
+    fontSize: 15,
+    fontWeight: '900',
+  },
+  onlineDot: {
+    width: 10,
+    height: 10,
+    borderRadius: 5,
+    backgroundColor: '#10b981',
+    position: 'absolute',
+    bottom: 0,
+    right: 0,
+    borderWidth: 1.5,
+    borderColor: '#ffffff',
   },
   badge: {
     position: 'absolute',
-    top: 0,
-    right: 0,
-    backgroundColor: '#C43724',
+    top: -3,
+    right: -3,
+    backgroundColor: '#DC2626',
     color: 'white',
-    fontSize: 10,
-    fontWeight: '700',
-    paddingHorizontal: 5,
-    lineHeight: 17,
-    borderRadius: 10,
+    fontSize: 9.5,
+    fontWeight: '800',
+    minWidth: 17,
+    paddingHorizontal: 4,
+    textAlign: 'center',
+    lineHeight: 16,
+    borderRadius: 9,
     overflow: 'hidden',
   },
 });

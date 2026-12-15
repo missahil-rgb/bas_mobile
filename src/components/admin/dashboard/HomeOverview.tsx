@@ -1,14 +1,14 @@
 import { DepartmentPerformance } from './DepartmentPerformance';
 import { EmployeeAccountability } from './EmployeeAccountability';
-import { homeCounts, type InboxFilter } from '../../../services/adminHomeCounts';
+import { MonthlyAttendanceOverview } from './MonthlyAttendanceOverview';
+import { homeCounts } from '../../../services/adminHomeCounts';
 import React, { useState } from 'react';
-import { Modal, ScrollView, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { Modal, Platform, ScrollView, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { useNotifications } from '../../../context/NotificationContext';
 import { useTheme } from '../../../hooks/useTheme';
 import type { AdminHome } from '../../../services/adminHome';
-import { HomeInbox } from './HomeInbox';
-import { Brand } from '@/constants/theme';
+import { Brand, primaryAlpha } from '@/constants/theme';
 
 const money = new Intl.NumberFormat('en-IN', {
   style: 'currency',
@@ -50,13 +50,26 @@ export function HomeOverview({ data, navigate, retry, onInboxLayout, showInbox }
   const muted = [s.muted, { color: t.textSecondary }];
   const label = [s.label, { color: t.text }];
   const divider = { borderColor: t.border, borderBottomWidth: StyleSheet.hairlineWidth };
-  const sectionLine = <View style={{ height: 1, backgroundColor: t.border, marginTop: 20 }} />;
-  const heading = (title: string, detail?: string, go?: () => void) => (
-    <View style={[s.row, { marginTop: 18, marginBottom: 10 }]}>
+  const sectionLine = <View style={{ height: 1, backgroundColor: t.border, marginTop: 22 }} />;
+  const surfaceBg = isDark ? 'rgba(255,255,255,0.035)' : 'rgba(18,22,31,0.025)';
+  const surfaceBorder = isDark ? 'rgba(255,255,255,0.07)' : 'rgba(18,22,31,0.06)';
+  const heading = (
+    title: string,
+    detail?: string,
+    go?: () => void,
+    icon?: React.ComponentProps<typeof Feather>['name'],
+    iconTint?: string,
+  ) => (
+    <View style={[s.row, { marginTop: 18, marginBottom: 12 }]}>
+      {icon && (
+        <View style={[s.secIconWrap, { backgroundColor: (iconTint || accent) + (isDark ? '22' : '16') }]}>
+          <Feather name={icon} size={14} color={iconTint || accent} />
+        </View>
+      )}
       <Text style={[s.heading, { color: t.text }]}>{title}</Text>
       {detail && (
-        <Pressable hitSlop={10} disabled={!go} onPress={go}>
-          <Text style={{ fontSize: 13, fontWeight: '600', color: go ? accent : t.textSecondary }}>
+        <Pressable hitSlop={10} disabled={!go} onPress={go} style={go ? s.headerPill : undefined}>
+          <Text style={{ fontSize: 12.5, fontWeight: '700', color: go ? accent : t.textSecondary }}>
             {detail}
           </Text>
         </Pressable>
@@ -64,9 +77,7 @@ export function HomeOverview({ data, navigate, retry, onInboxLayout, showInbox }
     </View>
   );
   const overdue = work.filter((w) => w.overdue);
-  const [filter, setFilter] = useState<InboxFilter>('All');
   const { counts, loaded, missing, work: totals } = homeCounts(data);
-  const inboxEnabled = loaded || missing.length > 0;
   const warnings = notifications.filter((n) => !n.isRead && ['ERROR', 'WARNING'].includes(n.type));
   const alerts = [
     ...overdue.map((w) => ({
@@ -91,6 +102,7 @@ export function HomeOverview({ data, navigate, retry, onInboxLayout, showInbox }
     name: string;
     value: string;
     detail: string;
+    subDetail?: string;
     go: () => void;
     icon: React.ComponentProps<typeof Feather>['name'];
     tint: string;
@@ -107,19 +119,35 @@ export function HomeOverview({ data, navigate, retry, onInboxLayout, showInbox }
       tint: isDark ? '#93C5FD' : '#2563AC',
     });
   }
-  if (work.length) {
-    const allTime = data.source === 'modules';
+  const completionWork = work.filter((w) => ['checklists', 'memos', 'delegation'].includes(w.route));
+  const completionTotals = completionWork.reduce(
+    (sum, w) => ({ done: sum.done + w.done, due: sum.due + w.due }),
+    { done: 0, due: 0 },
+  );
+  const completionBreakdown = completionWork
+    .map((w) => {
+      const short =
+        w.route === 'checklists'
+          ? 'Checklists'
+          : w.route === 'memos'
+            ? 'Memos'
+            : 'Delegations';
+      return `${short} ${formatCount(w.done)}/${formatCount(w.due)}`;
+    })
+    .join(' · ');
+  if (completionWork.length || work.length) {
     metrics.push({
       name: 'Completion',
-      value: totals.due ? Math.floor((100 * totals.done) / totals.due) + '%' : '—',
-      detail: totals.due
-        ? formatCount(totals.done) +
-          ' of ' +
-          formatCount(totals.due) +
-          (allTime ? ' · all time' : ' due today')
-        : allTime
-          ? 'No work recorded'
-          : 'No work due today',
+      value: completionTotals.due
+        ? Math.floor((100 * completionTotals.done) / completionTotals.due) + '%'
+        : '—',
+      detail: completionTotals.due
+        ? formatCount(completionTotals.done) +
+        ' of ' +
+        formatCount(completionTotals.due) +
+        ' due today'
+        : 'No work due today',
+      subDetail: completionBreakdown || undefined,
       go: () => setWorkView('completion'),
       icon: 'check-circle',
       tint: isDark ? '#6EE7B7' : '#047857',
@@ -134,10 +162,7 @@ export function HomeOverview({ data, navigate, retry, onInboxLayout, showInbox }
         : counts.All
           ? 'Across ' + groups.length + (groups.length === 1 ? ' category' : ' categories')
           : 'Inbox clear',
-      go: () => {
-        setFilter('All');
-        showInbox();
-      },
+      go: () => showInbox(),
       icon: 'inbox',
       tint: accent,
     });
@@ -177,32 +202,47 @@ export function HomeOverview({ data, navigate, retry, onInboxLayout, showInbox }
       {!!alerts.length && (
         <>
           {sectionLine}
-          <View style={{ paddingTop: 16 }}>
+          <View
+            style={[
+              s.alertBanner,
+              {
+                backgroundColor: isDark ? 'rgba(252,165,165,0.08)' : 'rgba(180,35,24,0.05)',
+                borderColor: isDark ? 'rgba(252,165,165,0.18)' : 'rgba(180,35,24,0.14)',
+              },
+            ]}
+            onLayout={(e) => onInboxLayout(e.nativeEvent.layout.y)}
+          >
             <Pressable
               onPress={() => (alerts.length === 1 ? alerts[0].open() : setExpanded(!expanded))}
               style={s.row}
             >
-              <Feather name="alert-triangle" size={19} color={danger} />
-              <View style={{ flex: 1, gap: 4 }}>
+              <View style={[s.secIconWrap, { backgroundColor: danger + (isDark ? '26' : '18') }]}>
+                <Feather name="alert-triangle" size={14} color={danger} />
+              </View>
+              <View style={{ flex: 1, gap: 2 }}>
                 <Text style={[label, { color: danger }]}>
                   {alerts.length === 1 ? alerts[0].title : alerts.length + ' areas need attention'}
                 </Text>
                 {!expanded && alerts.length > 1 && (
-                  <Text style={{ color: danger, fontSize: 12 }}>{alerts[0].title}</Text>
+                  <Text style={{ color: danger, fontSize: 12, opacity: 0.85 }}>{alerts[0].title}</Text>
                 )}
               </View>
               <Feather
                 name={alerts.length === 1 ? 'chevron-right' : expanded ? 'chevron-up' : 'chevron-down'}
                 color={danger}
-                size={18}
+                size={17}
               />
             </Pressable>
             {expanded &&
               alerts.length > 1 &&
               alerts.map((a) => (
-                <Pressable key={a.title} onPress={a.open} style={[s.row, { paddingTop: 14 }]}>
+                <Pressable
+                  key={a.title}
+                  onPress={a.open}
+                  style={[s.row, s.alertChildRow, { borderTopColor: isDark ? 'rgba(252,165,165,0.14)' : 'rgba(180,35,24,0.1)' }]}
+                >
                   <Text style={[label, { flex: 1 }]}>{a.title}</Text>
-                  <Feather name="arrow-up-right" color={danger} size={16} />
+                  <Feather name="arrow-up-right" color={danger} size={15} />
                 </Pressable>
               ))}
           </View>
@@ -211,7 +251,7 @@ export function HomeOverview({ data, navigate, retry, onInboxLayout, showInbox }
       {metrics.length > 0 && (
         <View style={s.section}>
           {sectionLine}
-          {heading('Organization overview', unavailable.length ? 'Partial' : undefined)}
+          {heading('Organization overview', unavailable.length ? 'Partial' : undefined, undefined, 'grid', isDark ? '#93C5FD' : '#2563EB')}
           <View style={s.metrics}>
             {cardRows.map((row) => (
               <View key={row[0].name} style={s.metricRow}>
@@ -219,46 +259,57 @@ export function HomeOverview({ data, navigate, retry, onInboxLayout, showInbox }
                   <View
                     key={metric.name}
                     accessibilityLabel={[metric.name, metric.value, metric.detail].join(', ')}
-                    style={[card, s.metric, width < 390 && s.compactMetric]}
+                    style={[
+                      s.metricTile,
+                      {
+                        backgroundColor: isDark ? '#1a1614' : Brand.orangeBg,
+                        borderColor: isDark ? primaryAlpha(0.28) : '#fed7aa',
+                      },
+                      width < 390 && s.compactMetric,
+                    ]}
                   >
-                    <View style={{ minHeight: tallest }}>
-                      {/* Measure natural content, so the grid can also shrink after rotation. */}
-                      <View
-                        style={s.metricContent}
-                        onLayout={({ nativeEvent }) => {
-                          const height = Math.ceil(nativeEvent.layout.height);
-                          setContentHeights((prev) =>
-                            prev[metric.name] === height ? prev : { ...prev, [metric.name]: height },
-                          );
-                        }}
-                      >
-                        <View style={s.metricTop}>
-                          <View
-                            style={[
-                              s.metricIcon,
-                              { backgroundColor: metric.tint + (isDark ? '26' : '14') },
-                            ]}
-                          >
-                            <Feather name={metric.icon} color={metric.tint} size={16} />
-                          </View>
+                    <View style={s.metricContent}>
+                      <View style={s.metricTop}>
+                        <View
+                          style={[
+                            s.metricIcon,
+                            { backgroundColor: metric.tint + (isDark ? '26' : '16') },
+                          ]}
+                        >
+                          <Feather name={metric.icon} color={metric.tint} size={13} />
                         </View>
                         <Text
                           adjustsFontSizeToFit
                           numberOfLines={1}
-                          style={[s.metricText, s.metricValue, { color: metric.urgent ? danger : t.text }]}
+                          style={[s.metricValue, { color: metric.urgent ? danger : t.text }]}
                         >
                           {metric.value}
                         </Text>
-                        <Text style={[s.metricText, s.metricName, { color: t.text }]}>{metric.name}</Text>
-                        <Text style={[s.metricText, muted]}>{metric.detail}</Text>
                       </View>
+                      <Text style={[s.metricText, s.metricName, { color: t.text }]} numberOfLines={1}>
+                        {metric.name}
+                      </Text>
+                      <Text style={[s.metricText, muted]} numberOfLines={1}>
+                        {metric.detail}
+                      </Text>
+                      {metric.subDetail ? (
+                        <Text
+                          style={[
+                            s.metricText,
+                            { color: t.textSecondary, fontSize: 10.5, lineHeight: 14, marginTop: 2 },
+                          ]}
+                          numberOfLines={2}
+                        >
+                          {metric.subDetail}
+                        </Text>
+                      ) : null}
                     </View>
                   </View>
                 ))}
                 {row.length === 1 && (
                   <View
                     pointerEvents="none"
-                    style={[s.metric, card, width < 390 && s.compactMetric, { opacity: 0 }]}
+                    style={[s.metricTile, width < 390 && s.compactMetric, { opacity: 0 }]}
                   />
                 )}
               </View>
@@ -266,12 +317,12 @@ export function HomeOverview({ data, navigate, retry, onInboxLayout, showInbox }
           </View>
         </View>
       )}
-      {inboxEnabled && (
-        <View style={s.section} onLayout={(e) => onInboxLayout(e.nativeEvent.layout.y)}>
-          <HomeInbox data={data} navigate={navigate} filter={filter} onFilter={setFilter} />
-        </View>
-      )}
-      <DepartmentPerformance asOf={data.asOf} />
+
+      <View style={s.section}>
+        <MonthlyAttendanceOverview asOf={data.asOf} onChanged={retry} />
+      </View>
+
+      <DepartmentPerformance asOf={data.asOf} navigate={navigate} />
       {workView && (
         <Modal visible transparent animationType="fade" onRequestClose={() => setWorkView(null)}>
           <View
@@ -296,7 +347,7 @@ export function HomeOverview({ data, navigate, retry, onInboxLayout, showInbox }
                     : 'Completed out of records due today'}
               </Text>
               <ScrollView>
-                {(workView === 'overdue' ? overdue : work).map((w) => (
+                {(workView === 'overdue' ? overdue : completionWork).map((w) => (
                   <Pressable
                     key={w.route}
                     accessibilityRole="button"
@@ -328,82 +379,112 @@ export function HomeOverview({ data, navigate, retry, onInboxLayout, showInbox }
       {followUps && (
         <>
           {sectionLine}
-          <View style={{ paddingTop: 16 }}>
-            <View style={s.row}>
-              <Feather name="phone-outgoing" size={18} color={accent} />
-              <Text style={[s.heading, { color: t.text }]}>Upcoming sales follow-ups</Text>
-            </View>
-          {followUps.items.length ? (
-            <>
-              <View style={[s.row, divider, { marginTop: 16, paddingBottom: 15 }]}>
-                <View style={{ flex: 1, gap: 3 }}>
-                  <Text style={muted}>Due today</Text>
-                  <Text style={[s.number, { color: followUps.today ? accent : t.text }]}>
-                    {followUps.today}
-                  </Text>
-                </View>
+          <View>
+            {heading('Upcoming sales follow-ups', undefined, undefined, 'phone-outgoing', accent)}
+            {followUps.items.length ? (
+              <>
                 <View
-                  style={{ flex: 1, gap: 3, paddingLeft: 14, borderLeftWidth: 1, borderColor: t.border }}
+                  style={[
+                    s.kpiStrip,
+                    { backgroundColor: surfaceBg, borderColor: surfaceBorder },
+                  ]}
                 >
-                  <Text style={muted}>Next 6 days</Text>
-                  <Text style={[s.number, { color: t.text }]}>{followUps.later}</Text>
-                </View>
-              </View>
-              {followUps.items.map((item) => {
-                const dueDay = officeDay.format(new Date(item.dueAt));
-                const sameDay = dueDay === today;
-                const day = sameDay ? 'Today' : dueDay === tomorrow ? 'Tomorrow' : dueDay;
-                return (
-                  <View key={item.id} style={[s.row, divider, { paddingVertical: 13, flexWrap: 'wrap' }]}>
-                    <View style={{ flexBasis: 130, flexGrow: 1, flexShrink: 1, minWidth: 0, gap: 4 }}>
-                      <Text style={label}>{item.target}</Text>
-                      <Text style={muted}>
-                        {item.owner === 'Owner unavailable' ? item.owner : 'Assigned to ' + item.owner}
-                      </Text>
-                    </View>
-                    <View style={{ gap: 3 }}>
-                      <Text style={[label, { color: sameDay ? accent : t.text }]}>{day}</Text>
-                      <Text style={muted}>{time(item.dueAt)}</Text>
-                    </View>
+                  <View style={{ flex: 1, gap: 3 }}>
+                    <Text style={[muted, { fontWeight: '600' }]}>Due today</Text>
+                    <Text style={[s.number, { color: followUps.today ? accent : t.text }]}>
+                      {followUps.today}
+                    </Text>
                   </View>
-                );
-              })}
-              <Pressable
-                accessibilityRole="button"
-                onPress={() => navigate('web:CRM → Follow-ups')}
-                style={[s.row, { paddingTop: 14, minHeight: 44 }]}
-              >
-                <Feather name="monitor" size={16} color={accent} />
-                <Text style={[label, { flex: 1, color: accent }]}>Find all follow-ups in BAS web</Text>
-                <Feather name="chevron-right" size={16} color={accent} />
-              </Pressable>
-            </>
-          ) : (
-            <Text style={[muted, { marginTop: 12 }]}>
-              No sales follow-ups scheduled for the next 7 days.
-            </Text>
-          )}
+                  <View
+                    style={{ flex: 1, gap: 3, paddingLeft: 14, borderLeftWidth: 1, borderColor: t.border }}
+                  >
+                    <Text style={[muted, { fontWeight: '600' }]}>Next 6 days</Text>
+                    <Text style={[s.number, { color: t.text }]}>{followUps.later}</Text>
+                  </View>
+                </View>
+                {followUps.items.map((item) => {
+                  const dueDay = officeDay.format(new Date(item.dueAt));
+                  const sameDay = dueDay === today;
+                  const day = sameDay ? 'Today' : dueDay === tomorrow ? 'Tomorrow' : dueDay;
+                  return (
+                    <View key={item.id} style={[s.row, divider, { paddingVertical: 12, flexWrap: 'wrap' }]}>
+                      <View style={{ flexBasis: 130, flexGrow: 1, flexShrink: 1, minWidth: 0, gap: 3 }}>
+                        <Text style={label}>{item.target}</Text>
+                        <Text style={muted}>
+                          {item.owner === 'Owner unavailable' ? item.owner : 'Assigned to ' + item.owner}
+                        </Text>
+                      </View>
+                      <View style={{ alignItems: 'flex-end', gap: 3 }}>
+                        <View
+                          style={[
+                            s.dayBadge,
+                            {
+                              backgroundColor: sameDay
+                                ? accent + (isDark ? '24' : '16')
+                                : surfaceBg,
+                            },
+                          ]}
+                        >
+                          <Text style={[s.dayBadgeText, { color: sameDay ? accent : t.text }]}>{day}</Text>
+                        </View>
+                        <Text style={muted}>{time(item.dueAt)}</Text>
+                      </View>
+                    </View>
+                  );
+                })}
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={() => navigate('web:CRM → Follow-ups')}
+                  style={[s.row, { paddingTop: 14, minHeight: 42 }]}
+                >
+                  <Feather name="monitor" size={15} color={accent} />
+                  <Text style={[label, { flex: 1, color: accent, fontSize: 13 }]}>
+                    Find all follow-ups in BAS web
+                  </Text>
+                  <Feather name="chevron-right" size={15} color={accent} />
+                </Pressable>
+              </>
+            ) : (
+              <Text style={[muted, { marginTop: 4 }]}>
+                No sales follow-ups scheduled for the next 7 days.
+              </Text>
+            )}
           </View>
         </>
       )}
       {finance && (
         <>
           {sectionLine}
-          {heading('Collections', 'Payments ›', () => navigate('payments'))}
+          {heading('Collections', 'Payments ›', () => navigate('payments'), 'trending-up', '#10B981')}
           <Pressable
             onPress={() => navigate('payments')}
-            style={s.card}
+            style={[
+              s.financeBox,
+              {
+                backgroundColor: isDark ? '#1a1614' : Brand.orangeBg,
+                borderColor: isDark ? primaryAlpha(0.28) : '#fed7aa',
+              },
+            ]}
           >
-            <Text style={muted}>Confirmed this month</Text>
-            <Text
-              adjustsFontSizeToFit
-              numberOfLines={1}
-              style={[s.number, { fontSize: 29, color: t.text, marginTop: 5 }]}
-            >
-              {money.format(finance.month)}
-            </Text>
+            <View style={s.row}>
+              <View style={{ flex: 1 }}>
+                <Text style={[muted, { fontWeight: '600' }]}>Confirmed this month</Text>
+                <Text
+                  adjustsFontSizeToFit
+                  numberOfLines={1}
+                  style={[s.number, { fontSize: 28, color: t.text, marginTop: 3 }]}
+                >
+                  {money.format(finance.month)}
+                </Text>
+              </View>
+              <View style={[s.todayPill, { backgroundColor: isDark ? 'rgba(16,185,129,0.16)' : '#ECFDF5' }]}>
+                <Text style={{ fontSize: 11.5, fontWeight: '700', color: '#059669' }}>
+                  Today {money.format(finance.today)}
+                </Text>
+              </View>
+            </View>
             <View
-              style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 10, height: 66, marginTop: 12 }}
+              style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 9, height: 64, marginTop: 14 }}
             >
               {finance.daily.map((n, i) => (
                 <View
@@ -412,17 +493,19 @@ export function HomeOverview({ data, navigate, retry, onInboxLayout, showInbox }
                   accessibilityLabel={6 - i + ' days ago ' + money.format(n)}
                   style={{
                     flex: 1,
-                    height: Math.max(2, (n / max) * 64),
-                    borderRadius: 4,
-                    backgroundColor: i === 6 ? Brand.darkOrange : t.border,
+                    height: Math.max(4, (n / max) * 62),
+                    borderRadius: 6,
+                    backgroundColor:
+                      i === 6
+                        ? Brand.darkOrange
+                        : isDark
+                          ? 'rgba(255,255,255,0.14)'
+                          : 'rgba(18,22,31,0.12)',
                   }}
                 />
               ))}
             </View>
-            <View style={[s.row, { marginTop: 12 }]}>
-              <Text style={[muted, { flex: 1 }]}>Last 7 days</Text>
-              <Text style={label}>Today {money.format(finance.today)}</Text>
-            </View>
+            <Text style={[muted, { marginTop: 10 }]}>Last 7 days collection trend</Text>
           </Pressable>
         </>
       )}
@@ -430,12 +513,16 @@ export function HomeOverview({ data, navigate, retry, onInboxLayout, showInbox }
       {!!notifications.length && (
         <>
           {sectionLine}
-          {heading('Recent updates', 'Notifications ›', openNotificationModal)}
+          {heading('Recent updates', 'Notifications ›', openNotificationModal, 'bell', isDark ? '#A78BFA' : '#7C3AED')}
           <View style={card}>
-            {notifications.slice(0, 3).map((n) => (
+            {notifications.slice(0, 3).map((n, idx) => (
               <View
                 key={n.id}
-                style={[s.row, { paddingVertical: 10 }]}
+                style={[
+                  s.row,
+                  { paddingVertical: 10 },
+                  idx > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: t.border },
+                ]}
               >
                 <View
                   style={{
@@ -445,10 +532,10 @@ export function HomeOverview({ data, navigate, retry, onInboxLayout, showInbox }
                     backgroundColor: n.isRead ? t.border : t.primary,
                   }}
                 />
-                <Text style={[label, { flex: 1 }]} numberOfLines={2}>
+                <Text style={[label, { flex: 1, fontSize: 13.5 }]} numberOfLines={2}>
                   {n.title}
                 </Text>
-                <Text style={muted}>
+                <Text style={[muted, { fontWeight: '600' }]}>
                   {new Date(n.createdAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}
                 </Text>
               </View>
@@ -466,20 +553,57 @@ export function HomeOverview({ data, navigate, retry, onInboxLayout, showInbox }
 const s = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: 9 },
   card: { paddingVertical: 4 },
-
+  secIconWrap: {
+    width: 28,
+    height: 28,
+    borderRadius: 9,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  headerPill: {
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 8,
+  },
+  alertBanner: {
+    marginTop: 16,
+    borderWidth: 1,
+    borderRadius: 14,
+    padding: 13,
+    gap: 10,
+  },
+  alertChildRow: {
+    borderTopWidth: StyleSheet.hairlineWidth,
+    paddingTop: 10,
+  },
   section: { flexShrink: 0, width: '100%' },
-  metrics: { rowGap: 12 },
-  metricRow: { flexDirection: 'row', alignItems: 'stretch', columnGap: 12 },
-  metric: {
+  metrics: { rowGap: 10 },
+  metricRow: { flexDirection: 'row', alignItems: 'stretch', columnGap: 10 },
+  metricTile: {
     flexBasis: 0,
     flexGrow: 1,
     flexShrink: 1,
     minWidth: 0,
     alignItems: 'stretch',
     overflow: 'hidden',
-    paddingTop: 12,
-    paddingBottom: 10,
-    paddingHorizontal: 13,
+    borderWidth: 1,
+    borderRadius: 14,
+    paddingVertical: 12,
+    paddingHorizontal: 12,
+    ...Platform.select({
+      ios: {
+        shadowColor: Brand.darkOrange,
+        shadowOffset: { width: 0, height: 3 },
+        shadowOpacity: 0.08,
+        shadowRadius: 8,
+      },
+      android: {
+        elevation: 2,
+      },
+      web: {
+        boxShadow: '0 3px 12px rgba(234, 88, 12, 0.07)',
+      },
+    }),
   },
   metricContent: { flexShrink: 0, gap: 3 },
   compactMetric: { paddingHorizontal: 10 },
@@ -487,29 +611,72 @@ const s = StyleSheet.create({
   metricTop: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: 2,
+    gap: 8,
+    marginBottom: 4,
   },
-  metricIcon: { width: 30, height: 30, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
-  metricName: { fontSize: 13.5, fontWeight: '600', lineHeight: 18 },
+  metricIcon: { width: 26, height: 26, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
+  metricName: { fontSize: 13, fontWeight: '700', lineHeight: 17 },
   metricValue: {
-    fontSize: 24,
-    lineHeight: 28,
-    fontWeight: '700',
+    flexShrink: 1,
+    fontSize: 22,
+    lineHeight: 26,
+    fontWeight: '800',
     letterSpacing: -0.6,
     fontVariant: ['tabular-nums'],
   },
-  number: { fontSize: 24, fontWeight: '700', letterSpacing: -0.6, fontVariant: ['tabular-nums'] },
+  kpiStrip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderWidth: 1,
+    borderRadius: 12,
+    paddingVertical: 12,
+    paddingHorizontal: 14,
+    marginBottom: 4,
+  },
+  dayBadge: {
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 7,
+  },
+  dayBadgeText: {
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  financeBox: {
+    borderWidth: 1,
+    borderRadius: 14,
+    padding: 14,
+    ...Platform.select({
+      ios: {
+        shadowColor: Brand.darkOrange,
+        shadowOffset: { width: 0, height: 3 },
+        shadowOpacity: 0.08,
+        shadowRadius: 8,
+      },
+      android: {
+        elevation: 2,
+      },
+      web: {
+        boxShadow: '0 3px 12px rgba(234, 88, 12, 0.07)',
+      },
+    }),
+  },
+  todayPill: {
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 9,
+  },
+  number: { fontSize: 24, fontWeight: '800', letterSpacing: -0.6, fontVariant: ['tabular-nums'] },
   muted: { fontSize: 12, lineHeight: 17 },
   label: { fontSize: 14, fontWeight: '600', lineHeight: 19, fontVariant: ['tabular-nums'] },
   heading: {
     flexShrink: 1,
     flexGrow: 1,
     minWidth: 0,
-    fontSize: 17,
-    letterSpacing: -0.4,
+    fontSize: 16.5,
+    letterSpacing: -0.3,
     fontWeight: '700',
   },
-  track: { height: 6, borderRadius: 4, overflow: 'hidden' },
+  track: { height: 7, borderRadius: 4, overflow: 'hidden' },
   trackFill: { height: '100%', borderRadius: 4 },
 });

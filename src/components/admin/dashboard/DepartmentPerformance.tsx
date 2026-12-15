@@ -13,7 +13,13 @@ import {
 const periods = { month: 'This month', week: 'Last 7 days', all: 'All time' } as const;
 const reports = { workflow: 'Workflow steps', memo: 'Work memos' } as const;
 
-export function DepartmentPerformance({ asOf }: { asOf: string }) {
+export function DepartmentPerformance({
+  asOf,
+  navigate,
+}: {
+  asOf: string;
+  navigate: (route: string) => void;
+}) {
   const { apiUrl, token, hasCapability } = useAuth();
   const { theme: t, isDark } = useTheme();
   const workflows = hasCapability('view_work_status_department_report');
@@ -24,7 +30,10 @@ export function DepartmentPerformance({ asOf }: { asOf: string }) {
   const [attempt, retry] = useState(0);
   const [expanded, setExpanded] = useState(false);
   const [result, setResult] = useState<{ key: string; rows?: DepartmentResult[]; error?: string }>();
-  const key = [report, period, asOf, attempt].join('/');
+  const asOfDay = new Date(Date.parse(asOf || new Date().toISOString()) + 330 * 60000)
+    .toISOString()
+    .slice(0, 10);
+  const key = [report, period, asOfDay, attempt].join('/');
   const allowed = workflows || memos;
   useEffect(() => {
     if (!allowed || !token || !apiUrl) return;
@@ -50,21 +59,20 @@ export function DepartmentPerformance({ asOf }: { asOf: string }) {
       clearTimeout(timer);
       request.abort();
     };
-  }, [apiUrl, token, allowed, report, period, asOf, key]);
+  }, [apiUrl, token, allowed, report, period, asOfDay, key]);
   if (!allowed || !token || !apiUrl) return null;
   const current = result?.key === key ? result : undefined;
   const rows = current?.rows;
   const accent = isDark ? '#FDBA74' : '#A8430B';
   const danger = isDark ? '#FCA5A5' : '#B42318';
   const muted = [s.note, { color: t.textSecondary }];
-  const first = rows?.[0];
-  const peak = first?.overdue ?? 0;
-  const leaders = peak ? (rows?.filter((row) => row.overdue === peak) ?? []) : [];
   const subject = report === 'workflow' ? 'workflow steps' : 'work memos';
   return (
     <View style={[s.card, { borderTopColor: t.border }]}>
       <View style={s.line}>
-        <Feather name="bar-chart-2" color={accent} size={18} />
+        <View style={[s.secIconWrap, { backgroundColor: accent + (isDark ? '22' : '16') }]}>
+          <Feather name="bar-chart-2" color={accent} size={14} />
+        </View>
         <Text accessibilityRole="header" style={[s.heading, { color: t.text }]}>
           Department performance
         </Text>
@@ -121,62 +129,70 @@ export function DepartmentPerformance({ asOf }: { asOf: string }) {
           <Text style={muted}>
             {reports[report]} created in this period. Cancelled records are excluded.
           </Text>
-          {peak > 0 && (
-            <View style={[s.alert, { backgroundColor: danger + '10' }]}>
-              <Feather name="alert-circle" size={16} color={danger} />
-              <Text style={[s.note, { flex: 1, color: danger, fontWeight: '600' }]}>
-                {leaders.length === 1
-                  ? leaders[0].name + ' has ' + peak + ' overdue ' + (peak === 1 ? 'step' : 'steps') + '.'
-                  : leaders.length +
-                    ' groups each have ' +
-                    peak +
-                    ' overdue ' +
-                    (peak === 1 ? 'step' : 'steps') +
-                    '.'}
-              </Text>
-            </View>
-          )}
-          {rows.slice(0, expanded ? undefined : 4).map((row) => (
-            <View key={row.id} style={s.record}>
-              <View style={s.line}>
-                <Text style={[s.name, { color: t.text }]}>{row.name}</Text>
-                <Text style={[s.rate, { color: t.text }]}>{row.percent}%</Text>
-              </View>
-              <View
-                accessible
-                accessibilityRole="progressbar"
-                accessibilityLabel={row.name + ' completed'}
-                accessibilityValue={{ min: 0, max: row.total, now: row.completed }}
-                style={[s.track, { backgroundColor: t.border }]}
-              >
+          {rows.slice(0, expanded ? undefined : 3).map((row) => {
+            const isClickable = report === 'memo';
+            const targetRoute =
+              row.id && row.id !== 'unassigned'
+                ? `memos?departmentId=${encodeURIComponent(row.id)}`
+                : 'memos';
+            const content = (
+              <>
+                <View style={s.line}>
+                  <Text style={[s.name, { color: t.text }]}>{row.name}</Text>
+                  <Text style={[s.rate, { color: t.text }]}>{row.percent}%</Text>
+                  {isClickable && <Feather name="chevron-right" size={15} color={t.textSecondary} />}
+                </View>
                 <View
-                  style={[
-                    s.track,
-                    {
-                      width: `${row.percent}%`,
-                      backgroundColor: row.completed === row.total ? '#15976D' : t.primary,
-                    },
-                  ]}
-                />
+                  accessible
+                  accessibilityRole="progressbar"
+                  accessibilityLabel={row.name + ' completed'}
+                  accessibilityValue={{ min: 0, max: row.total, now: row.completed }}
+                  style={[s.track, { backgroundColor: t.border }]}
+                >
+                  <View
+                    style={[
+                      s.track,
+                      {
+                        width: `${row.percent}%`,
+                        backgroundColor: row.completed === row.total ? '#15976D' : t.primary,
+                      },
+                    ]}
+                  />
+                </View>
+                <Text style={muted}>
+                  {row.completed} of {row.total} completed · {row.pending} pending
+                  {!!row.overdue && (
+                    <Text style={{ color: danger, fontWeight: '600' }}>
+                      {', including ' + row.overdue + ' overdue'}
+                    </Text>
+                  )}
+                </Text>
+              </>
+            );
+            return isClickable ? (
+              <Pressable
+                key={row.id}
+                accessibilityRole="button"
+                accessibilityLabel={`${row.name}, ${row.percent}% completed`}
+                onPress={() => navigate(targetRoute)}
+                style={({ pressed }) => [s.record, pressed && { opacity: 0.7 }]}
+              >
+                {content}
+              </Pressable>
+            ) : (
+              <View key={row.id} style={s.record}>
+                {content}
               </View>
-              <Text style={muted}>
-                {row.completed} of {row.total} completed · {row.pending} pending
-                {!!row.overdue && (
-                  <Text style={{ color: danger, fontWeight: '600' }}>
-                    {', including ' + row.overdue + ' overdue'}
-                  </Text>
-                )}
-              </Text>
-            </View>
-          ))}
-          {rows.length > 4 && (
+            );
+          })}
+          {rows.length > 3 && (
             <Pressable
               accessibilityRole="button"
               onPress={() => setExpanded(!expanded)}
               style={[s.more, { borderColor: t.border }]}
             >
               <Text style={[s.control, { color: accent }]}>
-                {expanded ? 'Show fewer' : 'View all ' + rows.length + ' groups'}
+                {expanded ? 'Show fewer' : `View all ${rows.length} departments`}
               </Text>
               <Feather name={expanded ? 'chevron-up' : 'chevron-down'} size={16} color={accent} />
             </Pressable>
@@ -189,7 +205,14 @@ export function DepartmentPerformance({ asOf }: { asOf: string }) {
 const s = StyleSheet.create({
   card: { marginTop: 22, borderTopWidth: 1, paddingTop: 18, gap: 14 },
   line: { flexDirection: 'row', alignItems: 'center', gap: 9 },
-  heading: { flex: 1, fontSize: 17, fontWeight: '700', letterSpacing: -0.4 },
+  secIconWrap: {
+    width: 28,
+    height: 28,
+    borderRadius: 9,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  heading: { flex: 1, fontSize: 16.5, fontWeight: '700', letterSpacing: -0.3 },
   tabs: { flexDirection: 'row', padding: 4, borderRadius: 12, gap: 4 },
   tab: { flex: 1, minHeight: 40, justifyContent: 'center', padding: 6, borderRadius: 9 },
   control: { fontSize: 13, fontWeight: '600', textAlign: 'center' },
