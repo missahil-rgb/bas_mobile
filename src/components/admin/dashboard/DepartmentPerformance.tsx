@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { useAuth } from '../../../context/AuthContext';
 import { useTheme } from '../../../hooks/useTheme';
@@ -28,7 +28,6 @@ export function DepartmentPerformance({
   const report = workflows && memos ? choice : workflows ? 'workflow' : 'memo';
   const [period, setPeriod] = useState<Period>('month');
   const [attempt, retry] = useState(0);
-  const [expanded, setExpanded] = useState(false);
   const [result, setResult] = useState<{ key: string; rows?: DepartmentResult[]; error?: string }>();
   const asOfDay = new Date(Date.parse(asOf || new Date().toISOString()) + 330 * 60000)
     .toISOString()
@@ -87,7 +86,6 @@ export function DepartmentPerformance({
               style={[s.tab, report === value && { backgroundColor: t.card }]}
               onPress={() => {
                 select(value);
-                setExpanded(false);
               }}
             >
               <Text style={[s.control, { color: report === value ? t.text : t.textSecondary }]}>
@@ -106,7 +104,6 @@ export function DepartmentPerformance({
             style={[s.period, { borderColor: value === period ? accent : t.border }]}
             onPress={() => {
               setPeriod(value);
-              setExpanded(false);
             }}
           >
             <Text style={[s.control, { color: period === value ? accent : t.textSecondary }]}>
@@ -129,74 +126,69 @@ export function DepartmentPerformance({
           <Text style={muted}>
             {reports[report]} created in this period. Cancelled records are excluded.
           </Text>
-          {rows.slice(0, expanded ? undefined : 3).map((row) => {
-            const isClickable = report === 'memo';
-            const targetRoute =
-              row.id && row.id !== 'unassigned'
-                ? `memos?departmentId=${encodeURIComponent(row.id)}`
-                : 'memos';
-            const content = (
-              <>
-                <View style={s.line}>
-                  <Text style={[s.name, { color: t.text }]}>{row.name}</Text>
-                  <Text style={[s.rate, { color: t.text }]}>{row.percent}%</Text>
-                  {isClickable && <Feather name="chevron-right" size={15} color={t.textSecondary} />}
-                </View>
-                <View
-                  accessible
-                  accessibilityRole="progressbar"
-                  accessibilityLabel={row.name + ' completed'}
-                  accessibilityValue={{ min: 0, max: row.total, now: row.completed }}
-                  style={[s.track, { backgroundColor: t.border }]}
-                >
+          <ScrollView
+            nestedScrollEnabled
+            showsVerticalScrollIndicator={rows.length > 3}
+            style={rows.length > 3 ? s.listScroll : undefined}
+            contentContainerStyle={s.listContent}
+          >
+            {rows.map((row) => {
+              const isClickable = report === 'memo';
+              const targetRoute =
+                row.id && row.id !== 'unassigned'
+                  ? `memos?departmentId=${encodeURIComponent(row.id)}`
+                  : 'memos';
+              const content = (
+                <>
+                  <View style={s.line}>
+                    <Text style={[s.name, { color: t.text }]}>{row.name}</Text>
+                    <Text style={[s.rate, { color: t.text }]}>{row.percent}%</Text>
+                    {isClickable && <Feather name="chevron-right" size={15} color={t.textSecondary} />}
+                  </View>
                   <View
-                    style={[
-                      s.track,
-                      {
-                        width: `${row.percent}%`,
-                        backgroundColor: row.completed === row.total ? '#15976D' : t.primary,
-                      },
-                    ]}
-                  />
+                    accessible
+                    accessibilityRole="progressbar"
+                    accessibilityLabel={row.name + ' completed'}
+                    accessibilityValue={{ min: 0, max: row.total, now: row.completed }}
+                    style={[s.track, { backgroundColor: t.border }]}
+                  >
+                    <View
+                      style={[
+                        s.track,
+                        {
+                          width: `${row.percent}%`,
+                          backgroundColor: row.completed === row.total ? '#15976D' : t.primary,
+                        },
+                      ]}
+                    />
+                  </View>
+                  <Text style={muted}>
+                    {row.completed} of {row.total} completed · {row.pending} pending
+                    {!!row.overdue && (
+                      <Text style={{ color: danger, fontWeight: '600' }}>
+                        {', including ' + row.overdue + ' overdue'}
+                      </Text>
+                    )}
+                  </Text>
+                </>
+              );
+              return isClickable ? (
+                <Pressable
+                  key={row.id}
+                  accessibilityRole="button"
+                  accessibilityLabel={`${row.name}, ${row.percent}% completed`}
+                  onPress={() => navigate(targetRoute)}
+                  style={({ pressed }) => [s.record, pressed && { opacity: 0.7 }]}
+                >
+                  {content}
+                </Pressable>
+              ) : (
+                <View key={row.id} style={s.record}>
+                  {content}
                 </View>
-                <Text style={muted}>
-                  {row.completed} of {row.total} completed · {row.pending} pending
-                  {!!row.overdue && (
-                    <Text style={{ color: danger, fontWeight: '600' }}>
-                      {', including ' + row.overdue + ' overdue'}
-                    </Text>
-                  )}
-                </Text>
-              </>
-            );
-            return isClickable ? (
-              <Pressable
-                key={row.id}
-                accessibilityRole="button"
-                accessibilityLabel={`${row.name}, ${row.percent}% completed`}
-                onPress={() => navigate(targetRoute)}
-                style={({ pressed }) => [s.record, pressed && { opacity: 0.7 }]}
-              >
-                {content}
-              </Pressable>
-            ) : (
-              <View key={row.id} style={s.record}>
-                {content}
-              </View>
-            );
-          })}
-          {rows.length > 3 && (
-            <Pressable
-              accessibilityRole="button"
-              onPress={() => setExpanded(!expanded)}
-              style={[s.more, { borderColor: t.border }]}
-            >
-              <Text style={[s.control, { color: accent }]}>
-                {expanded ? 'Show fewer' : `View all ${rows.length} departments`}
-              </Text>
-              <Feather name={expanded ? 'chevron-up' : 'chevron-down'} size={16} color={accent} />
-            </Pressable>
-          )}
+              );
+            })}
+          </ScrollView>
         </>
       )}
     </View>
@@ -232,13 +224,10 @@ const s = StyleSheet.create({
   name: { flex: 1, fontSize: 14, fontWeight: '600' },
   rate: { fontSize: 15, fontWeight: '700', fontVariant: ['tabular-nums'] },
   track: { height: 7, borderRadius: 4, overflow: 'hidden' },
-  more: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-    paddingTop: 12,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    minHeight: 44,
+  listScroll: {
+    maxHeight: 280,
+  },
+  listContent: {
+    gap: 14,
   },
 });

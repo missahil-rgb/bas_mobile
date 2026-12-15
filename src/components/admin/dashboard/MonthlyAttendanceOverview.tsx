@@ -4,7 +4,6 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   ActivityIndicator,
   Alert,
-  Modal,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -79,11 +78,45 @@ function toYmd(raw?: string): string {
   }
 }
 
-function formatShort(raw?: string): string {
-  if (!raw) return '--';
-  const d = new Date(raw);
-  if (isNaN(d.getTime())) return raw;
-  return d.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
+function formatLeaveTypeCode(rawType: string): string {
+  const normalized = rawType.trim().toLowerCase().replace(/[_-]+/g, ' ');
+  if (!normalized) return 'Leave';
+  if (normalized === 'el' || normalized === 'emergency' || normalized.includes('emergency leave')) {
+    return 'EL';
+  }
+  if (normalized === 'sl' || normalized === 'sick' || normalized.includes('sick leave')) {
+    return 'SL';
+  }
+  if (normalized === 'cl' || normalized === 'casual' || normalized.includes('casual leave')) {
+    return 'CL';
+  }
+  return rawType.trim();
+}
+
+function parseYmdParts(ymd: string): { day: number; month: string; year: string } | null {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(ymd);
+  if (!match) return null;
+  const month = MONTH_NAMES[Number(match[2]) - 1];
+  if (!month) return null;
+  return { day: Number(match[3]), month, year: match[1] };
+}
+
+function formatLeaveDateRange(startRaw?: string, endRaw?: string): string {
+  const startYmd = toYmd(startRaw);
+  const endYmd = toYmd(endRaw || startRaw);
+  const startParts = parseYmdParts(startYmd);
+  if (!startParts) return '--';
+
+  const endParts = parseYmdParts(endYmd);
+  if (!endParts || startYmd === endYmd) {
+    return `${startParts.day} ${startParts.month} ${startParts.year}`;
+  }
+
+  if (startParts.year === endParts.year) {
+    return `${startParts.day} ${startParts.month} - ${endParts.day} ${endParts.month} ${endParts.year}`;
+  }
+
+  return `${startParts.day} ${startParts.month} ${startParts.year} - ${endParts.day} ${endParts.month} ${endParts.year}`;
 }
 
 const CACHE_TTL_MS = 60_000;
@@ -115,8 +148,6 @@ export function MonthlyAttendanceOverview({
   const [range, setRange] = useState<AttendanceRange>('month');
   const [activeTab, setActiveTab] = useState<StatusTab>('present');
   const [showList, setShowList] = useState(false);
-  const [showAllEmployees, setShowAllEmployees] = useState(false);
-  const [showLeaveRequests, setShowLeaveRequests] = useState(false);
 
   const cacheKey = apiUrl && token ? `${apiUrl.replace(/\/+$/, '')}:${token.slice(-12)}` : '';
   const initialCache =
@@ -142,8 +173,10 @@ export function MonthlyAttendanceOverview({
     };
   }, []);
 
-  const [selectedLeave, setSelectedLeave] = useState<PendingLeaveItem | null>(null);
-  const [approvingId, setApprovingId] = useState<string | null>(null);
+  const [leaveActionState, setLeaveActionState] = useState<{
+    id: string;
+    action: 'APPROVE' | 'REJECT';
+  } | null>(null);
 
   const loadData = useCallback(async () => {
     if (!apiUrl || !token || (!canAttendance && !canLeaves)) {
@@ -383,7 +416,7 @@ export function MonthlyAttendanceOverview({
         lr.employee.username ||
         'Employee'
         : 'Employee';
-      const leaveType = String(lr.leaveType?.name || lr.leaveType || 'Leave');
+      const leaveType = String(lr.leaveType?.name || lr.leaveType?.code || lr.leaveType || 'Leave');
 
       if (status === 'PENDING') {
         pending.push({
@@ -444,13 +477,16 @@ export function MonthlyAttendanceOverview({
     setSelectedYear(next.getFullYear());
     setSelectedMonth(next.getMonth());
     setRange('month');
-    setShowAllEmployees(false);
   };
 
-  const handleApproveLeave = async (item: PendingLeaveItem) => {
-    if (!apiUrl || !token || approvingId) return;
+  const handleLeaveAction = async (
+    item: PendingLeaveItem,
+    action: 'APPROVE' | 'REJECT',
+  ) => {
+    if (!apiUrl || !token || leaveActionState) return;
     const root = apiUrl.replace(/\/+$/, '').replace(/\/api$/, '');
-    setApprovingId(item.id);
+    const isApprove = action === 'APPROVE';
+    setLeaveActionState({ id: item.id, action });
     try {
       const res = await authFetch(`${root}/api/leave-requests/${item.id}/status`, {
         method: 'PATCH',
@@ -458,29 +494,32 @@ export function MonthlyAttendanceOverview({
           'Content-Type': 'application/json',
           Authorization: `Bearer ${token}`,
         },
-        body: JSON.stringify({ status: 'APPROVED' }),
+        body: JSON.stringify({ action }),
       });
       if (!res.ok) {
         const err = await res.json().catch(() => ({}));
-        throw new Error(err?.message || `Failed to approve (${res.status})`);
+        throw new Error(
+          err?.message || `Failed to ${isApprove ? 'approve' : 'reject'} (${res.status})`,
+        );
       }
+      const nextStatus = isApprove ? 'APPROVED' : 'REJECTED';
       setLeaveRequests((prev) => {
         const next = prev.map((lr) =>
-          String(lr.id) === item.id ? { ...lr, status: 'APPROVED' } : lr,
+          String(lr.id) === item.id ? { ...lr, status: nextStatus } : lr,
         );
         if (cachedOverview) {
           cachedOverview = { ...cachedOverview, leaveRequests: next };
         }
         return next;
       });
-      if (selectedLeave?.id === item.id) {
-        setSelectedLeave(null);
-      }
       onChanged?.();
     } catch (e: any) {
-      Alert.alert('Approval failed', e?.message || 'Unable to approve leave request.');
+      Alert.alert(
+        isApprove ? 'Approval failed' : 'Rejection failed',
+        e?.message || `Unable to ${isApprove ? 'approve' : 'reject'} leave request.`,
+      );
     } finally {
-      setApprovingId(null);
+      setLeaveActionState(null);
     }
   };
 
@@ -597,7 +636,6 @@ export function MonthlyAttendanceOverview({
               accessibilityState={{ selected: active }}
               onPress={() => {
                 setRange(opt.key);
-                setShowAllEmployees(false);
               }}
               style={[
                 styles.rangeChip,
@@ -719,7 +757,6 @@ export function MonthlyAttendanceOverview({
                     } else {
                       setActiveTab(cat.key);
                       setShowList(true);
-                      setShowAllEmployees(false);
                     }
                   }}
                   style={styles.barChartRow}
@@ -780,8 +817,12 @@ export function MonthlyAttendanceOverview({
                   No employees recorded for this category ({rangeLabel}).
                 </Text>
               ) : (
-                <>
-                  {activeEmployees.slice(0, showAllEmployees ? undefined : 5).map((emp, idx) => (
+                <ScrollView
+                  nestedScrollEnabled
+                  showsVerticalScrollIndicator={activeEmployees.length > 5}
+                  style={activeEmployees.length > 5 ? styles.empListScroll : undefined}
+                >
+                  {activeEmployees.map((emp, idx) => (
                     <View
                       key={emp.employeeId}
                       style={[
@@ -806,52 +847,22 @@ export function MonthlyAttendanceOverview({
                       )}
                     </View>
                   ))}
-                  {activeEmployees.length > 5 && (
-                    <Pressable
-                      accessibilityRole="button"
-                      onPress={() => setShowAllEmployees((prev) => !prev)}
-                      style={[styles.moreBtn, { borderColor: t.border }]}
-                    >
-                      <Text
-                        style={[
-                          styles.moreBtnText,
-                          { color: isDark ? '#FDBA74' : '#B45309' },
-                        ]}
-                      >
-                        {showAllEmployees
-                          ? 'Show fewer'
-                          : `View all ${activeEmployees.length} staff`}
-                      </Text>
-                      <Feather
-                        name={showAllEmployees ? 'chevron-up' : 'chevron-down'}
-                        size={16}
-                        color={isDark ? '#FDBA74' : '#B45309'}
-                      />
-                    </Pressable>
-                  )}
-                </>
+                </ScrollView>
               )}
             </View>
           )}
 
-          {/* Pending Leave Requests Dropdown with Direct View & Approve */}
+          {/* Pending Leave Requests with Direct Reject & Approve */}
           {pendingLeaves.length > 0 && (
             <View style={[styles.pendingWrap, { borderColor: t.border }]}>
-              <Pressable
-                onPress={() => setShowLeaveRequests((prev) => !prev)}
-                style={styles.pendingDropdownRow}
-              >
-                <Text style={[styles.pendingHeader, { color: t.text, marginBottom: 0 }]}>
-                  Leave Requests ({pendingLeaves.length})
-                </Text>
-                <Feather
-                  name={showLeaveRequests ? 'chevron-up' : 'chevron-down'}
-                  size={17}
-                  color={t.textSecondary}
-                />
-              </Pressable>
-              {showLeaveRequests &&
-                pendingLeaves.map((item, idx) => (
+              <Text style={[styles.pendingHeader, { color: t.text }]}>
+                Leave Requests ({pendingLeaves.length})
+              </Text>
+              {pendingLeaves.map((item, idx) => {
+                const isRowBusy = leaveActionState?.id === item.id;
+                const isRejecting = isRowBusy && leaveActionState?.action === 'REJECT';
+                const isApproving = isRowBusy && leaveActionState?.action === 'APPROVE';
+                return (
                   <View
                     key={item.id}
                     style={[
@@ -863,126 +874,77 @@ export function MonthlyAttendanceOverview({
                       <Text style={[styles.empName, { color: t.text }]} numberOfLines={1}>
                         {item.employeeName}
                       </Text>
-                      <Text style={[styles.empSub, { color: t.textSecondary }]} numberOfLines={1}>
-                        {item.leaveType} · {item.totalDays}d · {formatShort(item.startDate)}
+                      <Text style={[styles.empSub, { color: t.textSecondary }]} numberOfLines={2}>
+                        {formatLeaveTypeCode(item.leaveType)} {item.totalDays}d{' '}
+                        {formatLeaveDateRange(item.startDate, item.endDate)}
                       </Text>
+                      {item.reason && item.reason !== 'No reason provided' ? (
+                        <Text style={[styles.empSub, { color: t.textSecondary }]} numberOfLines={2}>
+                          {item.reason}
+                        </Text>
+                      ) : null}
                     </View>
-                    <View style={styles.leaveActions}>
-                      <Pressable
-                        onPress={() => setSelectedLeave(item)}
-                        style={[
-                          styles.actionPill,
-                          { borderColor: t.border, backgroundColor: isDark ? '#1e2430' : '#ffffff' },
-                        ]}
-                      >
-                        <Text style={[styles.actionPillText, { color: t.text }]}>View</Text>
-                      </Pressable>
-                      {canApproveLeave && (
+                    {canApproveLeave && (
+                      <View style={styles.leaveActions}>
                         <Pressable
-                          disabled={approvingId === item.id}
-                          onPress={() => handleApproveLeave(item)}
+                          disabled={!!leaveActionState}
+                          onPress={() => handleLeaveAction(item, 'REJECT')}
+                          style={[
+                            styles.actionPill,
+                            {
+                              backgroundColor: isDark ? 'rgba(239,68,68,0.18)' : '#FEF2F2',
+                              borderColor: isDark ? 'rgba(239,68,68,0.4)' : '#FECACA',
+                              opacity: isRowBusy ? 0.6 : 1,
+                            },
+                          ]}
+                        >
+                          {isRejecting ? (
+                            <ActivityIndicator size="small" color="#ef4444" />
+                          ) : (
+                            <Text
+                              style={[
+                                styles.actionPillText,
+                                { color: isDark ? '#FCA5A5' : '#B91C1C' },
+                              ]}
+                            >
+                              Reject
+                            </Text>
+                          )}
+                        </Pressable>
+                        <Pressable
+                          disabled={!!leaveActionState}
+                          onPress={() => handleLeaveAction(item, 'APPROVE')}
                           style={[
                             styles.actionPill,
                             {
                               backgroundColor: isDark ? 'rgba(16,185,129,0.2)' : '#ECFDF5',
                               borderColor: isDark ? 'rgba(16,185,129,0.4)' : '#A7F3D0',
-                              opacity: approvingId === item.id ? 0.6 : 1,
+                              opacity: isRowBusy ? 0.6 : 1,
                             },
                           ]}
                         >
-                          {approvingId === item.id ? (
+                          {isApproving ? (
                             <ActivityIndicator size="small" color="#10b981" />
                           ) : (
-                            <Text style={[styles.actionPillText, { color: '#047857' }]}>Approve</Text>
+                            <Text
+                              style={[
+                                styles.actionPillText,
+                                { color: isDark ? '#6EE7B7' : '#047857' },
+                              ]}
+                            >
+                              Approve
+                            </Text>
                           )}
                         </Pressable>
-                      )}
-                    </View>
+                      </View>
+                    )}
                   </View>
-                ))}
+                );
+              })}
             </View>
           )}
         </>
       )}
-
-      {/* Leave Request Detail Modal */}
-      <Modal
-        visible={!!selectedLeave}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setSelectedLeave(null)}
-      >
-        <View style={styles.modalBackdrop}>
-          <View style={[styles.modalCard, { backgroundColor: t.card, borderColor: t.border }]}>
-            <View style={styles.modalHeader}>
-              <Text style={[styles.sectionTitle, { color: t.text, flex: 1 }]}>
-                Leave Request
-              </Text>
-              <Pressable hitSlop={12} onPress={() => setSelectedLeave(null)}>
-                <Feather name="x" size={20} color={t.text} />
-              </Pressable>
-            </View>
-
-            {selectedLeave ? (
-              <ScrollView style={{ maxHeight: 320 }}>
-                <View style={{ gap: 10 }}>
-                  <View>
-                    <Text style={[styles.stripLbl, { color: t.textSecondary }]}>EMPLOYEE</Text>
-                    <Text style={[styles.empName, { color: t.text, marginTop: 2 }]}>
-                      {selectedLeave.employeeName}
-                    </Text>
-                  </View>
-                  <View>
-                    <Text style={[styles.stripLbl, { color: t.textSecondary }]}>TYPE &amp; DURATION</Text>
-                    <Text style={[styles.empName, { color: t.text, marginTop: 2 }]}>
-                      {selectedLeave.leaveType} · {selectedLeave.totalDays} day(s)
-                    </Text>
-                  </View>
-                  <View>
-                    <Text style={[styles.stripLbl, { color: t.textSecondary }]}>DATES</Text>
-                    <Text style={[styles.empSub, { color: t.text, marginTop: 2 }]}>
-                      {formatShort(selectedLeave.startDate)} – {formatShort(selectedLeave.endDate)}
-                    </Text>
-                  </View>
-                  <View>
-                    <Text style={[styles.stripLbl, { color: t.textSecondary }]}>REASON</Text>
-                    <Text style={[styles.empSub, { color: t.text, marginTop: 2 }]}>
-                      {selectedLeave.reason}
-                    </Text>
-                  </View>
-                </View>
-              </ScrollView>
-            ) : null}
-
-            {selectedLeave && canApproveLeave ? (
-              <View style={styles.modalFooter}>
-                <Pressable
-                  onPress={() => setSelectedLeave(null)}
-                  style={[styles.modalBtn, { borderColor: t.border }]}
-                >
-                  <Text style={[styles.actionPillText, { color: t.textSecondary }]}>Close</Text>
-                </Pressable>
-                <Pressable
-                  disabled={approvingId === selectedLeave.id}
-                  onPress={() => handleApproveLeave(selectedLeave)}
-                  style={[
-                    styles.modalBtn,
-                    { backgroundColor: '#10b981', borderColor: '#10b981' },
-                  ]}
-                >
-                  {approvingId === selectedLeave.id ? (
-                    <ActivityIndicator size="small" color="#ffffff" />
-                  ) : (
-                    <Text style={[styles.actionPillText, { color: '#ffffff' }]}>
-                      Approve Leave
-                    </Text>
-                  )}
-                </Pressable>
-              </View>
-            ) : null}
-          </View>
-        </View>
-      </Modal>
     </View>
   );
 }
@@ -1158,19 +1120,8 @@ const styles = StyleSheet.create({
     fontSize: 11.5,
     fontWeight: '600',
   },
-  moreBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    paddingTop: 12,
-    paddingBottom: 2,
-    marginTop: 4,
-  },
-  moreBtnText: {
-    fontSize: 13,
-    fontWeight: '600',
+  empListScroll: {
+    maxHeight: 280,
   },
   pendingWrap: {
     borderTopWidth: StyleSheet.hairlineWidth,
@@ -1181,12 +1132,6 @@ const styles = StyleSheet.create({
     fontSize: 13.5,
     fontWeight: '700',
     marginBottom: 4,
-  },
-  pendingDropdownRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingVertical: 4,
   },
   leaveReqRow: {
     flexDirection: 'row',
@@ -1211,36 +1156,5 @@ const styles = StyleSheet.create({
   actionPillText: {
     fontSize: 12,
     fontWeight: '700',
-  },
-  modalBackdrop: {
-    flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.45)',
-    justifyContent: 'center',
-    padding: 18,
-  },
-  modalCard: {
-    borderWidth: 1,
-    borderRadius: 16,
-    padding: 16,
-    gap: 14,
-  },
-  modalHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-  },
-  modalFooter: {
-    flexDirection: 'row',
-    justifyContent: 'flex-end',
-    gap: 10,
-    paddingTop: 4,
-  },
-  modalBtn: {
-    borderWidth: 1,
-    borderRadius: 10,
-    paddingHorizontal: 14,
-    paddingVertical: 9,
-    alignItems: 'center',
-    justifyContent: 'center',
   },
 });

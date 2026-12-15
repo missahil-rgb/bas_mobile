@@ -470,6 +470,7 @@ export const LiquidGlassTabBar: React.FC<LiquidGlassTabBarProps> = ({
             {/* Tab Items Row with Animated Sliding Droplet & Swipe Gesture */}
             <View
               ref={tabsRowRef}
+              collapsable={false}
               style={styles.tabsRow}
               onLayout={(e) => {
                 const w = e.nativeEvent.layout.width;

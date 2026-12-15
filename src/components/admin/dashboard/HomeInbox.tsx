@@ -114,6 +114,7 @@ export function HomeInbox({ data, navigate, expanded = false, filter: controlled
           {available.length > 1 && (
             <ScrollView
               horizontal
+              nestedScrollEnabled
               showsHorizontalScrollIndicator={false}
               style={s.filtersScroll}
               contentContainerStyle={s.filters}

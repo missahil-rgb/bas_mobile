@@ -12,6 +12,7 @@ import {
 } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Brand, primaryAlpha } from '../../../constants/theme';
 import { useTheme } from '../../../hooks/useTheme';
 
@@ -79,6 +80,7 @@ export const StaffMetricsGrid: React.FC<StaffMetricsGridProps> = ({
 }) => {
   const router = useRouter();
   const { theme, isDark } = useTheme();
+  const insets = useSafeAreaInsets();
 
   // Modal & filter state for viewing tasks due today
   const [showTodayDueModal, setShowTodayDueModal] = useState(false);
@@ -811,6 +813,7 @@ export const StaffMetricsGrid: React.FC<StaffMetricsGridProps> = ({
       <Modal
         visible={showTodayDueModal}
         transparent
+        statusBarTranslucent
         animationType="slide"
         onRequestClose={() => setShowTodayDueModal(false)}
       >
@@ -823,7 +826,10 @@ export const StaffMetricsGrid: React.FC<StaffMetricsGridProps> = ({
           <View
             style={[
               styles.modalSheet,
-              { backgroundColor: isDark ? '#121212' : '#ffffff' },
+              {
+                backgroundColor: isDark ? '#121212' : '#ffffff',
+                paddingBottom: Math.max(insets.bottom, 16) + 12,
+              },
             ]}
           >
             {/* Drag Handle */}

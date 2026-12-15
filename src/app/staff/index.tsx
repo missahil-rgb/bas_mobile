@@ -10,7 +10,7 @@ import {
   AppState,
   AppStateStatus,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { useAuth } from '../../context/AuthContext';
 import { useTabBarScroll } from '../../context/TabBarScrollContext';
@@ -40,6 +40,7 @@ import { attendanceService } from '../../components/staff/attendance/attendanceS
 export default function StaffHomeScreen() {
   const { token, user, apiUrl, hasCapability } = useAuth();
   const { theme, isDark } = useTheme();
+  const insets = useSafeAreaInsets();
   const router = useRouter();
   const { onScroll: onTabBarScroll } = useTabBarScroll();
 
@@ -1133,7 +1134,10 @@ export default function StaffHomeScreen() {
       ) : (
         <ScrollView
           style={styles.container}
-          contentContainerStyle={styles.content}
+          contentContainerStyle={[
+            styles.content,
+            { paddingBottom: Math.max(insets.bottom, 12) + 84 },
+          ]}
           showsVerticalScrollIndicator={false}
           onScroll={onTabBarScroll}
           scrollEventThrottle={16}
