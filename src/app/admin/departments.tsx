@@ -1,6 +1,6 @@
 // Breadcrumb: bas_mobile/src/app/admin/departments.tsx
 
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import {
   View,
   Text,
@@ -14,7 +14,7 @@ import {
   Alert,
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useRouter, useFocusEffect } from 'expo-router';
+import { useRouter, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { Feather } from '@expo/vector-icons';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../hooks/useTheme';
@@ -39,6 +39,11 @@ import {
 export default function AdminDepartmentsScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
+  const { departmentId, departmentName } = useLocalSearchParams<{
+    departmentId?: string;
+    departmentName?: string;
+  }>();
+  const handledDeptParam = useRef<string>('');
   const { apiUrl, token } = useAuth();
   const { theme, isDark } = useTheme();
 
@@ -104,6 +109,23 @@ export default function AdminDepartmentsScreen() {
   useEffect(() => {
     loadAllData();
   }, [loadAllData]);
+
+  useEffect(() => {
+    const paramKey = `${departmentId || ''}::${departmentName || ''}`;
+    if ((!departmentId && !departmentName) || departments.length === 0) return;
+    if (handledDeptParam.current === paramKey) return;
+
+    const match = departments.find(
+      (d) =>
+        (departmentId && d.id === departmentId) ||
+        (departmentName && d.name.toLowerCase() === departmentName.toLowerCase()),
+    );
+    if (match) {
+      handledDeptParam.current = paramKey;
+      setViewingDepartment(match);
+      setViewSheetVisible(true);
+    }
+  }, [departments, departmentId, departmentName]);
 
   const handleBack = useCallback(() => {
     hapticFeedback.selection();

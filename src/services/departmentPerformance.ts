@@ -43,11 +43,17 @@ export function departmentResults(records: unknown, report: Report): DepartmentR
         percent: total ? Math.floor((completed * 100) / total) : 0,
       };
     })
-    .filter((row) => row.total > 0)
+    .filter(
+      (row) =>
+        row.id !== 'unassigned' &&
+        row.id !== 'UNASSIGNED_DEPARTMENT' &&
+        !/^(unassigned|no department)/i.test(row.name.trim()),
+    )
     .sort(
       (a, b) =>
         (b.overdue ?? 0) - (a.overdue ?? 0) ||
         b.pending - a.pending ||
+        b.total - a.total ||
         a.percent - b.percent ||
         a.name.localeCompare(b.name),
     );
@@ -71,10 +77,18 @@ export async function fetchDepartmentPerformance(
   if (period === 'week') day.setUTCDate(day.getUTCDate() - 6);
   else day.setUTCDate(1);
   const query = period === 'all' ? '' : '?fromDate=' + day.toISOString().slice(0, 10) + '&toDate=' + to;
-  const response = await authFetch(root + path + query, {
-    headers: { Authorization: 'Bearer ' + token },
-    signal,
-  });
+  const [response, deptResponse] = await Promise.all([
+    authFetch(root + path + query, {
+      headers: { Authorization: 'Bearer ' + token },
+      signal,
+    }),
+    authFetch(root + '/departments?limit=1000', {
+      headers: { Authorization: 'Bearer ' + token },
+      signal,
+    })
+      .then((r) => (r.ok ? r.json() : null))
+      .catch(() => null),
+  ]);
   if (!response.ok)
     throw new Error(
       response.status === 403
@@ -82,5 +96,44 @@ export async function fetchDepartmentPerformance(
         : 'Couldn’t load department performance.',
     );
   const body = await response.json();
-  return departmentResults(body.data, report);
+  const results = departmentResults(body.data, report);
+
+  if (deptResponse) {
+    const rawDepts: any[] = Array.isArray(deptResponse)
+      ? deptResponse
+      : deptResponse?.data?.data || deptResponse?.data || [];
+    const seenIds = new Set(results.map((r) => r.id));
+    const seenNames = new Set(results.map((r) => r.name.trim().toLowerCase()));
+
+    for (const dept of rawDepts) {
+      if (dept?.isActive === false || String(dept?.status || '').toUpperCase() === 'INACTIVE') {
+        continue;
+      }
+      const id = String(dept?.id || '');
+      const name = String(dept?.name || '').trim();
+      if (!id || !name) continue;
+      if (seenIds.has(id) || seenNames.has(name.toLowerCase())) continue;
+
+      results.push({
+        id,
+        name,
+        total: 0,
+        completed: 0,
+        pending: 0,
+        overdue: report === 'workflow' ? 0 : undefined,
+        percent: 0,
+      });
+    }
+
+    results.sort(
+      (a, b) =>
+        (b.overdue ?? 0) - (a.overdue ?? 0) ||
+        b.pending - a.pending ||
+        b.total - a.total ||
+        a.percent - b.percent ||
+        a.name.localeCompare(b.name),
+    );
+  }
+
+  return results;
 }

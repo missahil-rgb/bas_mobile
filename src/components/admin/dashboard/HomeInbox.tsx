@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { useTheme } from '../../../hooks/useTheme';
 import type { AdminHome } from '../../../services/adminHome';
@@ -97,10 +97,6 @@ export function HomeInbox({ data, navigate, expanded = false, filter: controlled
       : { borderTopWidth: 1, borderTopColor: t.border },
   ];
   const partial = missing.length > 0;
-  const summary =
-    counts[filter].toLocaleString('en-IN') +
-    (counts[filter] === 1 ? ' item' : ' items') +
-    (filter === 'All' ? ' needing attention' : ' for ' + filters[filter].toLowerCase());
   return (
     <View style={[...card, !expanded && s.homeCard]}>
       {!expanded && (
@@ -115,9 +111,13 @@ export function HomeInbox({ data, navigate, expanded = false, filter: controlled
       )}
       {visible.length > 0 ? (
         <>
-          <Text style={[s.note, { color: t.textSecondary }]}>{summary}</Text>
           {available.length > 1 && (
-            <View style={s.filters}>
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              style={s.filtersScroll}
+              contentContainerStyle={s.filters}
+            >
               {available.map((key) => {
                 const active = key === filter;
                 return (
@@ -143,7 +143,7 @@ export function HomeInbox({ data, navigate, expanded = false, filter: controlled
                   </Pressable>
                 );
               })}
-            </View>
+            </ScrollView>
           )}
           {visible.map((g) => {
             const web = g.route.startsWith('web:');
@@ -219,15 +219,14 @@ const s = StyleSheet.create({
     paddingBottom: 4,
     gap: 14,
   },
-  filters: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginBottom: 4 },
+  filtersScroll: { flexGrow: 0, marginBottom: 4 },
+  filters: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingRight: 4 },
   tab: {
-    flexGrow: 1,
-    maxWidth: '100%',
     borderWidth: 1,
-    borderRadius: 12,
-    minHeight: 42,
-    paddingHorizontal: 10,
-    paddingVertical: 9,
+    borderRadius: 999,
+    minHeight: 34,
+    paddingHorizontal: 13,
+    paddingVertical: 6,
     alignItems: 'center',
     justifyContent: 'center',
   },

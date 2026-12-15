@@ -83,7 +83,10 @@ const csvEscape = (val: unknown): string => {
 export default function AdminMemosScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
-  const { queue } = useLocalSearchParams<{ queue?: string }>();
+  const { queue, departmentId } = useLocalSearchParams<{
+    queue?: string;
+    departmentId?: string;
+  }>();
   const { apiUrl, token, user, hasCapability, workspaceConfig } = useAuth();
   const { theme, isDark } = useTheme();
 
@@ -134,7 +137,13 @@ export default function AdminMemosScreen() {
   const [priorityFilters, setPriorityFilters] = useState<string[]>([]);
   const [workTypeFilters, setWorkTypeFilters] = useState<string[]>([]);
   const [workflowFilters, setWorkflowFilters] = useState<string[]>([]);
-  const [departmentFilter, setDepartmentFilter] = useState('');
+  const [departmentFilter, setDepartmentFilter] = useState(departmentId || '');
+
+  useEffect(() => {
+    if (departmentId !== undefined) {
+      setDepartmentFilter(departmentId || '');
+    }
+  }, [departmentId]);
   const [primaryInChargeFilter, setPrimaryInChargeFilter] = useState('');
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
