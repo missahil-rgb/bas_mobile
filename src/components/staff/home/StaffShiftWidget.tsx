@@ -6,6 +6,7 @@ import {
   Text,
   StyleSheet,
   TouchableOpacity,
+  Pressable,
   Modal,
   Platform,
   ActivityIndicator,
@@ -193,6 +194,7 @@ export const StaffShiftWidget: React.FC<StaffShiftWidgetProps> = ({
       {/* 1. Direct Section Header: Title, Live Status Badge & Verification Mode Picker (horizontally slideable) */}
       <ScrollView
         horizontal
+        nestedScrollEnabled
         showsHorizontalScrollIndicator={false}
         contentContainerStyle={styles.sectionHeader}
         style={styles.sectionHeaderScroll}
@@ -436,6 +438,7 @@ export const StaffShiftWidget: React.FC<StaffShiftWidgetProps> = ({
       <Modal
         visible={showCheckoutConfirm}
         transparent
+        statusBarTranslucent
         animationType="fade"
         onRequestClose={onCancelCheckout}
       >
@@ -489,14 +492,16 @@ export const StaffShiftWidget: React.FC<StaffShiftWidgetProps> = ({
       <Modal
         visible={modeModalVisible}
         transparent
+        statusBarTranslucent
         animationType="fade"
         onRequestClose={() => setModeModalVisible(false)}
       >
-        <TouchableOpacity
-          style={styles.modalOverlay}
-          activeOpacity={1}
-          onPress={() => setModeModalVisible(false)}
-        >
+        <View style={styles.modalOverlay}>
+          <Pressable
+            accessibilityLabel="Close attendance mode picker"
+            style={StyleSheet.absoluteFill}
+            onPress={() => setModeModalVisible(false)}
+          />
           <View
             style={[
               styles.modeModalBox,
@@ -550,7 +555,7 @@ export const StaffShiftWidget: React.FC<StaffShiftWidgetProps> = ({
               </TouchableOpacity>
             ))}
           </View>
-        </TouchableOpacity>
+        </View>
       </Modal>
     </View>
   );

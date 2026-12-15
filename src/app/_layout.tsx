@@ -101,7 +101,7 @@ function AppContent() {
           headerShown: false,
           contentStyle: { backgroundColor: theme.background },
           gestureEnabled: Platform.OS === 'ios',
-          animation: Platform.OS === 'ios' ? 'default' : 'none',
+          animation: 'default',
           animationMatchesGesture: true,
         }}
       >

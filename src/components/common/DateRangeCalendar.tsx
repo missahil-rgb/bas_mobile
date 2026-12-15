@@ -1,6 +1,6 @@
 // Breadcrumb: bas_mobile/src/components/common/DateRangeCalendar.tsx
 
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useMemo } from 'react';
 import {
   View,
   Text,
@@ -8,7 +8,6 @@ import {
   TouchableOpacity,
   Modal,
   Platform,
-  ScrollView,
 } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { Brand, primaryAlpha } from '../../constants/theme';
@@ -45,6 +44,11 @@ const MONTH_NAMES = [
   'December',
 ];
 
+const SHORT_MONTH_NAMES = [
+  'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+  'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+];
+
 const WEEKDAY_NAMES = ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'];
 
 const formatDateStr = (d: Date): string => {
@@ -72,43 +76,55 @@ export const DateRangeCalendar: React.FC<DateRangeCalendarProps> = ({
   startDate = '',
   endDate = '',
   onApply,
-  minDate,
-  maxDate,
   title = 'Select Date Range',
-}) => {
-  const { theme, isDark } = useTheme();
+}) => (
+  <Modal
+    visible={visible}
+    transparent
+    animationType="fade"
+    statusBarTranslucent
+    onRequestClose={onClose}
+  >
+    {visible ? (
+      <DateRangeCalendarBody
+        onClose={onClose}
+        startDate={startDate}
+        endDate={endDate}
+        onApply={onApply}
+        title={title}
+      />
+    ) : null}
+  </Modal>
+);
+
+const DateRangeCalendarBody: React.FC<{
+  onClose: () => void;
+  startDate: string;
+  endDate: string;
+  onApply: (range: DateRange) => void;
+  title: string;
+}> = ({ onClose, startDate, endDate, onApply, title }) => {
+  const { isDark } = useTheme();
+
+  const initialTarget = startDate || endDate || formatDateStr(new Date());
+  const [initYearStr, initMonthStr] = initialTarget.split('-');
+  const initYear = Number(initYearStr) || new Date().getFullYear();
+  const initMonth =
+    Number(initMonthStr) >= 1 && Number(initMonthStr) <= 12
+      ? Number(initMonthStr) - 1
+      : new Date().getMonth();
 
   const [tempStart, setTempStart] = useState<string>(startDate);
   const [tempEnd, setTempEnd] = useState<string>(endDate);
+  const [pickerMode, setPickerMode] = useState<'days' | 'months' | 'years'>('days');
+  const [calYear, setCalYear] = useState<number>(initYear);
+  const [calMonth, setCalMonth] = useState<number>(initMonth);
+  const [yearPageStart, setYearPageStart] = useState<number>(Math.floor(initYear / 12) * 12);
 
-  const [calYear, setCalYear] = useState<number>(() => {
-    if (startDate) {
-      const [y] = startDate.split('-').map(Number);
-      if (!isNaN(y)) return y;
-    }
-    return new Date().getFullYear();
-  });
-
-  const [calMonth, setCalMonth] = useState<number>(() => {
-    if (startDate) {
-      const [, m] = startDate.split('-').map(Number);
-      if (!isNaN(m)) return m - 1;
-    }
-    return new Date().getMonth();
-  });
-
-  useEffect(() => {
-    if (visible) {
-      setTempStart(startDate);
-      setTempEnd(endDate);
-      const targetDate = startDate || endDate || formatDateStr(new Date());
-      const [y, m] = targetDate.split('-').map(Number);
-      if (!isNaN(y) && !isNaN(m)) {
-        setCalYear(y);
-        setCalMonth(m - 1);
-      }
-    }
-  }, [visible, startDate, endDate]);
+  const yearsList = useMemo(
+    () => Array.from({ length: 12 }, (_, i) => yearPageStart + i),
+    [yearPageStart],
+  );
 
   const calendarDays = useMemo(() => {
     const daysInMonth = new Date(calYear, calMonth + 1, 0).getDate();
@@ -125,20 +141,32 @@ export const DateRangeCalendar: React.FC<DateRangeCalendarProps> = ({
   }, [calYear, calMonth]);
 
   const handlePrev = () => {
-    if (calMonth === 0) {
-      setCalMonth(11);
+    if (pickerMode === 'days') {
+      if (calMonth === 0) {
+        setCalMonth(11);
+        setCalYear((y) => y - 1);
+      } else {
+        setCalMonth((m) => m - 1);
+      }
+    } else if (pickerMode === 'months') {
       setCalYear((y) => y - 1);
     } else {
-      setCalMonth((m) => m - 1);
+      setYearPageStart((y) => y - 12);
     }
   };
 
   const handleNext = () => {
-    if (calMonth === 11) {
-      setCalMonth(0);
+    if (pickerMode === 'days') {
+      if (calMonth === 11) {
+        setCalMonth(0);
+        setCalYear((y) => y + 1);
+      } else {
+        setCalMonth((m) => m + 1);
+      }
+    } else if (pickerMode === 'months') {
       setCalYear((y) => y + 1);
     } else {
-      setCalMonth((m) => m + 1);
+      setYearPageStart((y) => y + 12);
     }
   };
 
@@ -224,13 +252,6 @@ export const DateRangeCalendar: React.FC<DateRangeCalendarProps> = ({
   const todayStr = formatDateStr(new Date());
 
   return (
-    <Modal
-      visible={visible}
-      transparent
-      animationType="fade"
-      statusBarTranslucent
-      onRequestClose={onClose}
-    >
       <View style={styles.backdrop}>
         <TouchableOpacity
           style={StyleSheet.absoluteFill}
@@ -446,14 +467,84 @@ export const DateRangeCalendar: React.FC<DateRangeCalendarProps> = ({
               />
             </TouchableOpacity>
 
-            <Text
-              style={[
-                styles.navMonthTitle,
-                { color: isDark ? '#ffffff' : '#0f172a' },
-              ]}
-            >
-              {MONTH_NAMES[calMonth]} {calYear}
-            </Text>
+            <View style={styles.monthYearDropdownRow}>
+              <TouchableOpacity
+                style={[
+                  styles.dropdownTrigger,
+                  {
+                    backgroundColor:
+                      pickerMode === 'months'
+                        ? primaryAlpha(isDark ? 0.2 : 0.12)
+                        : isDark
+                        ? '#1f1f1f'
+                        : '#f8fafc',
+                    borderColor:
+                      pickerMode === 'months'
+                        ? Brand.orange
+                        : isDark
+                        ? '#2c2c2c'
+                        : '#e2e8f0',
+                  },
+                ]}
+                onPress={() => setPickerMode((m) => (m === 'months' ? 'days' : 'months'))}
+              >
+                <Text
+                  style={[
+                    styles.navMonthTitle,
+                    { color: pickerMode === 'months' ? Brand.orange : isDark ? '#ffffff' : '#0f172a' },
+                  ]}
+                >
+                  {pickerMode === 'years'
+                    ? `${yearPageStart} - ${yearPageStart + 11}`
+                    : MONTH_NAMES[calMonth]}
+                </Text>
+                {pickerMode !== 'years' && (
+                  <Feather
+                    name={pickerMode === 'months' ? 'chevron-up' : 'chevron-down'}
+                    size={13}
+                    color={pickerMode === 'months' ? Brand.orange : isDark ? '#a3a3a3' : '#64748b'}
+                  />
+                )}
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={[
+                  styles.dropdownTrigger,
+                  {
+                    backgroundColor:
+                      pickerMode === 'years'
+                        ? primaryAlpha(isDark ? 0.2 : 0.12)
+                        : isDark
+                        ? '#1f1f1f'
+                        : '#f8fafc',
+                    borderColor:
+                      pickerMode === 'years'
+                        ? Brand.orange
+                        : isDark
+                        ? '#2c2c2c'
+                        : '#e2e8f0',
+                  },
+                ]}
+                onPress={() => {
+                  setYearPageStart(Math.floor(calYear / 12) * 12);
+                  setPickerMode((m) => (m === 'years' ? 'days' : 'years'));
+                }}
+              >
+                <Text
+                  style={[
+                    styles.navMonthTitle,
+                    { color: pickerMode === 'years' ? Brand.orange : isDark ? '#ffffff' : '#0f172a' },
+                  ]}
+                >
+                  {calYear}
+                </Text>
+                <Feather
+                  name={pickerMode === 'years' ? 'chevron-up' : 'chevron-down'}
+                  size={13}
+                  color={pickerMode === 'years' ? Brand.orange : isDark ? '#a3a3a3' : '#64748b'}
+                />
+              </TouchableOpacity>
+            </View>
 
             <TouchableOpacity
               style={[
@@ -470,115 +561,197 @@ export const DateRangeCalendar: React.FC<DateRangeCalendarProps> = ({
             </TouchableOpacity>
           </View>
 
-          {/* Weekday Row */}
-          <View style={styles.weekdayRow}>
-            {WEEKDAY_NAMES.map((name, idx) => (
-              <Text
-                key={idx}
-                style={[
-                  styles.weekdayText,
-                  { color: isDark ? '#737373' : '#94a3b8' },
-                  idx === 0 && { color: '#ef4444' },
-                ]}
-              >
-                {name}
-              </Text>
-            ))}
-          </View>
-
-          {/* Days Grid */}
-          <View style={styles.daysGrid}>
-            {calendarDays.map((day, idx) => {
-              if (day === null) {
-                return <View key={`empty-${idx}`} style={styles.dayCell} />;
-              }
-
-              const mStr = String(calMonth + 1).padStart(2, '0');
-              const dStr = String(day).padStart(2, '0');
-              const currentCellDate = `${calYear}-${mStr}-${dStr}`;
-
-              const isStart = tempStart === currentCellDate;
-              const isEnd = tempEnd === currentCellDate;
-              const isBetween =
-                tempStart &&
-                tempEnd &&
-                new Date(currentCellDate) > new Date(tempStart) &&
-                new Date(currentCellDate) < new Date(tempEnd);
-              const isToday = currentCellDate === todayStr;
-
-              return (
-                <View
-                  key={`day-${day}`}
-                  style={[
-                    styles.dayCell,
-                    isBetween && [
-                      styles.dayCellBetween,
-                      {
-                        backgroundColor: isDark
-                          ? primaryAlpha(0.18)
-                          : Brand.orangeBorder,
-                      },
-                    ],
-                    isStart &&
-                      tempEnd && [
-                        styles.dayCellStartRange,
-                        {
-                          backgroundColor: isDark
-                            ? primaryAlpha(0.18)
-                            : Brand.orangeBorder,
-                        },
-                      ],
-                    isEnd &&
-                      tempStart && [
-                        styles.dayCellEndRange,
-                        {
-                          backgroundColor: isDark
-                            ? primaryAlpha(0.18)
-                            : Brand.orangeBorder,
-                        },
-                      ],
-                  ]}
-                >
+          {pickerMode === 'months' ? (
+            <View style={styles.pickerGrid}>
+              {SHORT_MONTH_NAMES.map((mName, idx) => {
+                const selected = idx === calMonth;
+                return (
                   <TouchableOpacity
+                    key={mName}
                     style={[
-                      styles.dayBtn,
-                      (isStart || isEnd) && {
-                        backgroundColor: Brand.orange,
-                        borderRadius: 16,
+                      styles.pickerCell,
+                      {
+                        backgroundColor: selected
+                          ? Brand.orange
+                          : isDark
+                          ? '#1f1f1f'
+                          : '#f8fafc',
+                        borderColor: selected
+                          ? Brand.orange
+                          : isDark
+                          ? '#2c2c2c'
+                          : '#e2e8f0',
                       },
-                      isToday &&
-                        !isStart &&
-                        !isEnd && {
-                          borderWidth: 1,
-                          borderColor: Brand.orange,
-                          borderRadius: 16,
-                        },
                     ]}
-                    onPress={() => handleDayPress(day)}
-                    activeOpacity={0.7}
+                    onPress={() => {
+                      setCalMonth(idx);
+                      setPickerMode('days');
+                    }}
                   >
                     <Text
                       style={[
-                        styles.dayText,
-                        {
-                          color:
-                            isStart || isEnd
-                              ? '#ffffff'
-                              : isDark
-                              ? '#d4d4d4'
-                              : '#334155',
-                          fontWeight:
-                            isStart || isEnd || isToday ? '800' : '500',
-                        },
+                        styles.pickerCellText,
+                        { color: selected ? '#ffffff' : isDark ? '#e5e5e5' : '#1e293b' },
                       ]}
                     >
-                      {day}
+                      {mName}
                     </Text>
                   </TouchableOpacity>
-                </View>
-              );
-            })}
-          </View>
+                );
+              })}
+            </View>
+          ) : pickerMode === 'years' ? (
+            <View style={styles.pickerGrid}>
+              {yearsList.map((yr) => {
+                const selected = yr === calYear;
+                return (
+                  <TouchableOpacity
+                    key={yr}
+                    style={[
+                      styles.pickerCell,
+                      {
+                        backgroundColor: selected
+                          ? Brand.orange
+                          : isDark
+                          ? '#1f1f1f'
+                          : '#f8fafc',
+                        borderColor: selected
+                          ? Brand.orange
+                          : isDark
+                          ? '#2c2c2c'
+                          : '#e2e8f0',
+                      },
+                    ]}
+                    onPress={() => {
+                      setCalYear(yr);
+                      setPickerMode('months');
+                    }}
+                  >
+                    <Text
+                      style={[
+                        styles.pickerCellText,
+                        { color: selected ? '#ffffff' : isDark ? '#e5e5e5' : '#1e293b' },
+                      ]}
+                    >
+                      {yr}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+          ) : (
+            <>
+              {/* Weekday Row */}
+              <View style={styles.weekdayRow}>
+                {WEEKDAY_NAMES.map((name, idx) => (
+                  <Text
+                    key={idx}
+                    style={[
+                      styles.weekdayText,
+                      { color: isDark ? '#737373' : '#94a3b8' },
+                      idx === 0 && { color: '#ef4444' },
+                    ]}
+                  >
+                    {name}
+                  </Text>
+                ))}
+              </View>
+
+              {/* Days Grid */}
+              <View style={styles.daysGrid}>
+                {calendarDays.map((day, idx) => {
+                  if (day === null) {
+                    return <View key={`empty-${idx}`} style={styles.dayCell} />;
+                  }
+
+                  const mStr = String(calMonth + 1).padStart(2, '0');
+                  const dStr = String(day).padStart(2, '0');
+                  const currentCellDate = `${calYear}-${mStr}-${dStr}`;
+
+                  const isStart = tempStart === currentCellDate;
+                  const isEnd = tempEnd === currentCellDate;
+                  const isBetween =
+                    tempStart &&
+                    tempEnd &&
+                    new Date(currentCellDate) > new Date(tempStart) &&
+                    new Date(currentCellDate) < new Date(tempEnd);
+                  const isToday = currentCellDate === todayStr;
+
+                  return (
+                    <View
+                      key={`day-${day}`}
+                      style={[
+                        styles.dayCell,
+                        isBetween && [
+                          styles.dayCellBetween,
+                          {
+                            backgroundColor: isDark
+                              ? primaryAlpha(0.18)
+                              : Brand.orangeBorder,
+                          },
+                        ],
+                        isStart &&
+                          tempEnd && [
+                            styles.dayCellStartRange,
+                            {
+                              backgroundColor: isDark
+                                ? primaryAlpha(0.18)
+                                : Brand.orangeBorder,
+                            },
+                          ],
+                        isEnd &&
+                          tempStart && [
+                            styles.dayCellEndRange,
+                            {
+                              backgroundColor: isDark
+                                ? primaryAlpha(0.18)
+                                : Brand.orangeBorder,
+                            },
+                          ],
+                      ]}
+                    >
+                      <TouchableOpacity
+                        style={[
+                          styles.dayBtn,
+                          (isStart || isEnd) && {
+                            backgroundColor: Brand.orange,
+                            borderRadius: 16,
+                          },
+                          isToday &&
+                            !isStart &&
+                            !isEnd && {
+                              borderWidth: 1,
+                              borderColor: Brand.orange,
+                              borderRadius: 16,
+                            },
+                        ]}
+                        onPress={() => handleDayPress(day)}
+                        activeOpacity={0.7}
+                      >
+                        <Text
+                          style={[
+                            styles.dayText,
+                            {
+                              color:
+                                isStart || isEnd
+                                  ? '#ffffff'
+                                  : isDark
+                                  ? '#d4d4d4'
+                                  : '#334155',
+                              fontWeight:
+                                isStart || isEnd || isToday ? '800' : '500',
+                            },
+                          ]}
+                        >
+                          {day}
+                        </Text>
+                      </TouchableOpacity>
+                    </View>
+                  );
+                })}
+              </View>
+            </>
+          )}
 
           {/* Bottom Actions */}
           <View style={styles.actionsRow}>
@@ -614,7 +787,6 @@ export const DateRangeCalendar: React.FC<DateRangeCalendarProps> = ({
           </View>
         </View>
       </View>
-    </Modal>
   );
 };
 
@@ -726,9 +898,41 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  monthYearDropdownRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  dropdownTrigger: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 8,
+    borderWidth: 1,
+  },
   navMonthTitle: {
-    fontSize: 14,
+    fontSize: 13.5,
     fontWeight: '800',
+  },
+  pickerGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+    paddingVertical: 8,
+  },
+  pickerCell: {
+    width: '31%',
+    paddingVertical: 11,
+    borderRadius: 10,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  pickerCellText: {
+    fontSize: 13,
+    fontWeight: '700',
   },
   weekdayRow: {
     flexDirection: 'row',

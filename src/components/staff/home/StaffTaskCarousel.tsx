@@ -472,7 +472,9 @@ export const StaffTaskCarousel: React.FC<StaffTaskCarouselProps> = ({
         data={slides}
         keyExtractor={(item) => item.id}
         horizontal
-        pagingEnabled={Platform.OS === 'ios'}
+        pagingEnabled
+        disableIntervalMomentum
+        nestedScrollEnabled
         snapToInterval={cardWidth}
         snapToAlignment="center"
         decelerationRate="fast"

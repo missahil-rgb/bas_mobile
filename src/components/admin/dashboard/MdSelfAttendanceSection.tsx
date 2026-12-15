@@ -1,8 +1,7 @@
 // Breadcrumb: bas_mobile/src/components/admin/dashboard/MdSelfAttendanceSection.tsx
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { useTheme } from '../../../hooks/useTheme';
-import { AppState, AppStateStatus, Platform, Pressable, Text, View } from 'react-native';
+import { AppState, AppStateStatus, Platform } from 'react-native';
 import { StaffShiftWidget } from '../../staff/home/StaffShiftWidget';
 import { attendanceService } from '../../staff/attendance/attendanceService';
 import { useAuth } from '../../../context/AuthContext';
@@ -27,8 +26,6 @@ export const MdSelfAttendanceSection: React.FC<MdSelfAttendanceSectionProps> = (
 }) => {
   const { user, token, apiUrl, hasCapability, isAdministrator } = useAuth();
 
-  const { theme } = useTheme();
-  const [expanded, setExpanded] = useState(false);
   const [isRequired, setIsRequired] = useState(false);
   const [allowedModes, setAllowedModes] = useState<string[]>(['IP_BASED', 'GEO_FENCE']);
   const [selectedMarkMode, setSelectedMarkMode] = useState<string>('IP_BASED');
@@ -329,55 +326,21 @@ export const MdSelfAttendanceSection: React.FC<MdSelfAttendanceSectionProps> = (
   });
 
   return (
-    <>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityState={{ expanded }}
-        onPress={() => setExpanded((value) => !value)}
-        style={{
-          minHeight: 44,
-          flexDirection: 'row',
-          alignItems: 'center',
-          gap: 8,
-          paddingHorizontal: 12,
-          borderRadius: 12,
-          backgroundColor: theme.card,
-        }}
-      >
-        <Text style={{ flex: 1, fontSize: 13, color: theme.text }}>
-          {hasCheckedOut ? 'Checked out' : hasCheckedIn ? 'Checked in' : 'Attendance not marked'}
-          {hasCheckedIn
-            ? ' · ' +
-              new Date(todaysAttendance.checkOutTime || todaysAttendance.checkInTime).toLocaleTimeString(
-                'en-IN',
-                { hour: '2-digit', minute: '2-digit' },
-              )
-            : ''}
-        </Text>
-        <Text style={{ fontWeight: '600', fontSize: 13, color: theme.primary }}>
-          {expanded ? 'Hide' : hasCheckedOut ? 'Details' : isCheckoutPending ? 'Check out ›' : 'Check in ›'}
-        </Text>
-      </Pressable>
-      {expanded && (
-        <View style={{ marginTop: 12 }}>
-          <StaffShiftWidget
-            userName={userName}
-            ipAddress={ipAddress}
-            onRefreshIp={refreshIpAddress}
-            currentDateDisplay={currentDateDisplay}
-            selectedMarkMode={selectedMarkMode}
-            allowedModes={allowedModes}
-            onSelectMode={(mode) => setSelectedMarkMode(mode)}
-            todaysAttendance={todaysAttendance}
-            actionLoading={actionLoading}
-            attendanceError={attendanceError}
-            onClockAction={triggerClockAction}
-            showCheckoutConfirm={showCheckoutConfirm}
-            onCancelCheckout={() => setShowCheckoutConfirm(false)}
-            onConfirmCheckout={executeClockAction}
-          />
-        </View>
-      )}
-    </>
+    <StaffShiftWidget
+      userName={userName}
+      ipAddress={ipAddress}
+      onRefreshIp={refreshIpAddress}
+      currentDateDisplay={currentDateDisplay}
+      selectedMarkMode={selectedMarkMode}
+      allowedModes={allowedModes}
+      onSelectMode={(mode) => setSelectedMarkMode(mode)}
+      todaysAttendance={todaysAttendance}
+      actionLoading={actionLoading}
+      attendanceError={attendanceError}
+      onClockAction={triggerClockAction}
+      showCheckoutConfirm={showCheckoutConfirm}
+      onCancelCheckout={() => setShowCheckoutConfirm(false)}
+      onConfirmCheckout={executeClockAction}
+    />
   );
 };

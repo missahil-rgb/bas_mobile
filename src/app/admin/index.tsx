@@ -1,6 +1,6 @@
 import React, { useCallback, useRef, useState } from 'react';
 import { Image, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { Feather } from '@expo/vector-icons';
 import { useAuth } from '../../context/AuthContext';
@@ -34,6 +34,7 @@ function Dashboard() {
   const { notifications, unreadCount, openNotificationModal } = useNotifications();
   const { onScroll } = useTabBarScroll();
   const { theme, isDark } = useTheme();
+  const insets = useSafeAreaInsets();
   const router = useRouter();
   const [home, setHome] = useState<AdminHome>();
   const [error, setError] = useState('');
@@ -112,7 +113,11 @@ function Dashboard() {
         scrollEventThrottle={16}
         showsVerticalScrollIndicator={false}
         style={{ flex: 1, backgroundColor: isDark ? '#0B0E14' : '#FFFAF0' }}
-        contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 8, paddingBottom: 115 }}
+        contentContainerStyle={{
+          paddingHorizontal: 16,
+          paddingTop: 8,
+          paddingBottom: Math.max(insets.bottom, 12) + 88,
+        }}
         refreshControl={
           <RefreshControl
             refreshing={pull}
