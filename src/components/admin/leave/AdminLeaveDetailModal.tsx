@@ -69,8 +69,8 @@ export const AdminLeaveDetailModal: React.FC<AdminLeaveDetailModalProps> = ({
 
   const employeeName = leave.employee
     ? `${leave.employee.firstName || ''} ${leave.employee.lastName || ''}`.trim() ||
-      leave.employee.username ||
-      'Staff Member'
+    leave.employee.username ||
+    'Staff Member'
     : 'Staff Member';
 
   const department = leave.employee?.department || 'General Staff';
@@ -101,10 +101,10 @@ export const AdminLeaveDetailModal: React.FC<AdminLeaveDetailModalProps> = ({
   const durationStr = leave.isHalfDay
     ? `Half Day (${leave.halfDayType === 'FIRST_HALF' ? 'First Half' : 'Second Half'})`
     : leave.isLateComing
-    ? 'Late Coming Permission'
-    : leave.isEarlyLeave
-    ? 'Early Leaving Permission'
-    : `${leave.totalDays} ${leave.totalDays === 1 ? 'Day' : 'Days'} Total`;
+      ? 'Late Coming Permission'
+      : leave.isEarlyLeave
+        ? 'Early Leaving Permission'
+        : `${leave.totalDays} ${leave.totalDays === 1 ? 'Day' : 'Days'} Total`;
 
   const handleDownloadDoc = async () => {
     if (!leave.documentUrl || !apiUrl) return;

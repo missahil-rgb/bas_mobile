@@ -210,7 +210,7 @@ export const WorkspaceSetupModal: React.FC<WorkspaceSetupModalProps> = ({
       visible={visible}
       animationType="slide"
       transparent={true}
-      onRequestClose={canDismiss ? onClose : () => {}}
+      onRequestClose={canDismiss ? onClose : () => { }}
     >
       <View style={styles.modalBackdrop}>
         {/* Hidden Decoder Component for Gallery Images */}
