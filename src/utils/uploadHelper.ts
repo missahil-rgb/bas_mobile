@@ -1,4 +1,7 @@
 import { Platform } from 'react-native';
+import { storage } from './storage';
+import { decodeJwt } from './jwt';
+import { refreshAccessToken } from '../services/authService';
 
 export interface FileAttachment {
   uri: string;
@@ -24,7 +27,7 @@ export interface UploadMultipartOptions {
  * Expo 52+ WinterCG fetch's "Unsupported FormDataPart implementation" error
  * when appending { uri, name, type } on native platforms (Android & iOS).
  */
-export function uploadMultipart<T = any>(options: UploadMultipartOptions): Promise<T> {
+export function uploadMultipart<T = any>(options: UploadMultipartOptions, _retried = false): Promise<T> {
   const {
     url,
     token,
@@ -35,6 +38,15 @@ export function uploadMultipart<T = any>(options: UploadMultipartOptions): Promi
 
   return new Promise(async (resolve, reject) => {
     try {
+      let activeToken = token || (await storage.getToken());
+      if (activeToken && !_retried) {
+        const decoded = decodeJwt(activeToken);
+        if (decoded?.exp && decoded.exp * 1000 - Date.now() < 10_000) {
+          const fresh = await refreshAccessToken();
+          if (fresh) activeToken = fresh;
+        }
+      }
+
       const formData = new FormData();
 
       // Append text fields
@@ -82,14 +94,29 @@ export function uploadMultipart<T = any>(options: UploadMultipartOptions): Promi
       const xhr = new XMLHttpRequest();
       xhr.open(method, url);
 
-      if (token) {
-        xhr.setRequestHeader('Authorization', `Bearer ${token}`);
+      if (activeToken) {
+        xhr.setRequestHeader('Authorization', `Bearer ${activeToken}`);
       }
+      xhr.setRequestHeader('x-client-platform', 'mobile');
 
       // Do NOT set Content-Type header so the networking layer
       // can automatically inject multipart boundary information.
 
-      xhr.onload = () => {
+      xhr.onload = async () => {
+        if (xhr.status === 401 && !_retried) {
+          const fresh = await refreshAccessToken();
+          if (fresh) {
+            try {
+              const retried = await uploadMultipart<T>({ ...options, token: fresh }, true);
+              resolve(retried);
+              return;
+            } catch (retryErr) {
+              reject(retryErr);
+              return;
+            }
+          }
+        }
+
         let resJson: any = null;
         try {
           resJson = JSON.parse(xhr.responseText);

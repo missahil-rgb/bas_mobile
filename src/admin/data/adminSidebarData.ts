@@ -173,6 +173,7 @@ export const IMPLEMENTED_ADMIN_ROUTES = new Set<string>([
   '/admin/appointments',
   '/admin/visitors',
   '/admin/video',
+  '/admin/whatsapp',
   '/admin/complaints',
   '/admin/help',
   '/admin/penalties',

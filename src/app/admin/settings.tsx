@@ -21,6 +21,14 @@ import { useAuth } from '../../context/AuthContext';
 import { useChat } from '../../context/ChatContext';
 import { useTabBarScroll } from '../../context/TabBarScrollContext';
 import { useTheme, ThemeMode } from '../../hooks/useTheme';
+import {
+  buildDockTabFromSettingsItem,
+  DockTabConfig,
+} from '../../context/DockCustomizationContext';
+import {
+  DockHoldOnboardingBanner,
+} from '../../components/navigation/DockDragAndHintUI';
+import { useSettingsDockDrag } from '../../hooks/useSettingsDockDrag';
 import { buildFileUrl, getProductionFileUrl } from '../../utils/fileHelper';
 import {
   extractHostname,
@@ -39,6 +47,7 @@ interface AdminSettingItem extends AdminMenuItem {
   value?: string;
   badgeDot?: boolean;
   destructive?: boolean;
+  dockCandidate?: DockTabConfig;
   onPress?: () => void;
 }
 
@@ -53,6 +62,7 @@ export default function AdminSettingsScreen() {
   const { totalUnreadCount: chatUnreadCount } = useChat();
   const { theme, isDark, themePreference, setThemePreference } = useTheme();
   const { onScroll: onTabBarScroll } = useTabBarScroll();
+  const dockDrag = useSettingsDockDrag('admin');
   const router = useRouter();
   const insets = useSafeAreaInsets();
 
@@ -177,15 +187,25 @@ export default function AdminSettingsScreen() {
       icon: cat.icon,
       items: cat.items
         .filter((it) => hasAdminMenuAccess(it, hasCapability))
-        .map((it) => ({
-          ...it,
-          badge:
-            it.id === 'chat' && chatUnreadCount > 0
-              ? `${chatUnreadCount > 99 ? '99+' : chatUnreadCount} New`
-              : it.badge,
-          badgeDot: it.id === 'chat' && chatUnreadCount > 0 ? true : undefined,
-          onPress: () => handleItemPress(it, cat.category),
-        })),
+        .map((it) => {
+          const pinnable =
+            Boolean(it.to) && it.to !== '/admin/settings' && isImplementedAdminRoute(it.to);
+          return {
+            ...it,
+            badge:
+              it.id === 'chat' && chatUnreadCount > 0
+                ? `${chatUnreadCount > 99 ? '99+' : chatUnreadCount} New`
+                : it.badge,
+            badgeDot: it.id === 'chat' && chatUnreadCount > 0 ? true : undefined,
+            dockCandidate: pinnable && it.to
+              ? buildDockTabFromSettingsItem(
+                  { id: it.id, label: it.label, icon: it.icon, to: it.to },
+                  'admin'
+                )
+              : undefined,
+            onPress: () => handleItemPress(it, cat.category),
+          };
+        }),
     })).filter((cat) => cat.items.length > 0);
 
     const systemPreferencesSection: AdminSettingCategory = {
@@ -208,6 +228,13 @@ export default function AdminSettingsScreen() {
           value: cleanApiHost,
           badgeDot: true,
           onPress: () => setShowApiModal(true),
+        },
+        {
+          id: 'reset-dock',
+          label: 'Reset Liquid Crystal Glass',
+          subtitle: 'Restore default 5 bottom navigation tabs',
+          icon: 'rotate-ccw',
+          onPress: dockDrag.handleResetDefaults,
         },
         {
           id: 'about',
@@ -251,6 +278,7 @@ export default function AdminSettingsScreen() {
     hasCapability,
     router,
     chatUnreadCount,
+    dockDrag.handleResetDefaults,
   ]);
 
   // Search filtering across categories, items, and subtitles
@@ -279,7 +307,11 @@ export default function AdminSettingsScreen() {
   const sectionBarColor = isDark ? '#1C1E21' : '#f1f5f9';
 
   return (
-    <SafeAreaView style={[styles.safeArea, { backgroundColor: pageBg }]} edges={['top']}>
+    <SafeAreaView
+      style={[styles.safeArea, { backgroundColor: pageBg }]}
+      edges={['top']}
+      {...dockDrag.containerTouchProps}
+    >
       {/* Header with Title (Clean Minimal Instagram / Staff Style) */}
       <View style={[styles.header, { backgroundColor: pageBg }]}>
         <Text style={[styles.headerTitle, { color: primaryTextColor }]}>Settings and controls</Text>
@@ -332,6 +364,7 @@ export default function AdminSettingsScreen() {
           styles.scrollContent,
           { paddingBottom: Math.max(130, insets.bottom + 95) },
         ]}
+        scrollEnabled={!dockDrag.isDragging}
         showsVerticalScrollIndicator={false}
         onScroll={onTabBarScroll}
         scrollEventThrottle={16}
@@ -344,6 +377,17 @@ export default function AdminSettingsScreen() {
           />
         }
       >
+        {/* 3-Time Onboarding Hint Banner for Liquid Crystal Glass Hold & Drop */}
+        {!search && (
+          <DockHoldOnboardingBanner
+            visible={dockDrag.bannerVisible}
+            tipNumber={dockDrag.bannerTipNumber}
+            portal="admin"
+            onDismiss={dockDrag.dismissBanner}
+            onResetDock={dockDrag.handleResetDefaults}
+          />
+        )}
+
         {/* Accounts Center Row (Pure Flat, no outer card box) */}
         {!search && (
           <View style={styles.accountsCenterSection}>
@@ -461,11 +505,24 @@ export default function AdminSettingsScreen() {
             </View>
 
             {/* List Rows - Completely Flat, No thin lines between rows */}
-            {section.items.map((item) => (
+            {section.items.map((item) => {
+              const isPinned = item.dockCandidate
+                ? dockDrag.isRoutePinned(item.dockCandidate)
+                : false;
+
+              return (
               <TouchableHighlight
                 key={item.id}
                 underlayColor={pressHighlightColor}
-                onPress={item.onPress}
+                delayLongPress={300}
+                onPress={() => {
+                  if (!dockDrag.isDragging) item.onPress?.();
+                }}
+                onLongPress={
+                  item.dockCandidate
+                    ? (evt) => dockDrag.beginHold(evt, item.dockCandidate!)
+                    : undefined
+                }
               >
                 <View style={styles.itemRow}>
                   {/* Monochrome Icon */}
@@ -490,8 +547,50 @@ export default function AdminSettingsScreen() {
                     </Text>
                   </View>
 
-                  {/* Right Side: Badge Pill, Value, Dot, Chevron */}
+                  {/* Right Side: Pinned / Hold Hint / Badge Pill, Value, Dot, Chevron */}
                   <View style={styles.rightCol}>
+                    {isPinned && item.dockCandidate ? (
+                      <TouchableOpacity
+                        onPress={() => dockDrag.handleUnpinCandidate(item.dockCandidate!)}
+                        hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+                        style={[
+                          styles.badgePill,
+                          {
+                            backgroundColor: isDark ? '#1C1E21' : Brand.orangeBg,
+                            borderColor: isDark ? primaryAlpha(0.35) : Brand.orangeBorder,
+                          },
+                        ]}
+                      >
+                        <Text
+                          style={[
+                            styles.badgePillText,
+                            { color: isDark ? Brand.lightOrange : Brand.orange },
+                          ]}
+                        >
+                          Pinned ×
+                        </Text>
+                      </TouchableOpacity>
+                    ) : dockDrag.showHoldPillOnRows && item.dockCandidate ? (
+                      <View
+                        style={[
+                          styles.badgePill,
+                          {
+                            backgroundColor: isDark ? '#18181b' : '#f8fafc',
+                            borderColor: isDark ? '#27272a' : '#e2e8f0',
+                          },
+                        ]}
+                      >
+                        <Text
+                          style={[
+                            styles.badgePillText,
+                            { color: isDark ? '#a1a1aa' : '#64748b' },
+                          ]}
+                        >
+                          Hold
+                        </Text>
+                      </View>
+                    ) : null}
+
                     {item.badge ? (
                       <View
                         style={[
@@ -532,7 +631,8 @@ export default function AdminSettingsScreen() {
                   </View>
                 </View>
               </TouchableHighlight>
-            ))}
+              );
+            })}
 
             {/* Section Partition Bar */}
             {sIdx < filteredSections.length - 1 && (
@@ -705,6 +805,28 @@ export default function AdminSettingsScreen() {
           </View>
         </Modal>
       )}
+
+      {/* Dock Customization Feedback Toast */}
+      {dockDrag.toastMessage ? (
+        <View style={styles.dockToastWrap} pointerEvents="none">
+          <View
+            style={[
+              styles.dockToastPill,
+              {
+                backgroundColor:
+                  dockDrag.toastType === 'warning' ? '#dc2626' : '#0f172a',
+              },
+            ]}
+          >
+            <Feather
+              name={dockDrag.toastType === 'warning' ? 'lock' : 'check-circle'}
+              size={14}
+              color={dockDrag.toastType === 'warning' ? '#ffffff' : Brand.orange}
+            />
+            <Text style={styles.dockToastText}>{dockDrag.toastMessage}</Text>
+          </View>
+        </View>
+      ) : null}
     </SafeAreaView>
   );
 }
@@ -1026,6 +1148,28 @@ const styles = StyleSheet.create({
   moduleActionBtnText: {
     color: '#ffffff',
     fontSize: 16,
+    fontWeight: '700',
+  },
+  dockToastWrap: {
+    position: 'absolute',
+    top: 64,
+    left: 20,
+    right: 20,
+    alignItems: 'center',
+    zIndex: 999,
+  },
+  dockToastPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingHorizontal: 14,
+    paddingVertical: 9,
+    borderRadius: 99,
+    elevation: 6,
+  },
+  dockToastText: {
+    color: '#ffffff',
+    fontSize: 12.5,
     fontWeight: '700',
   },
 });

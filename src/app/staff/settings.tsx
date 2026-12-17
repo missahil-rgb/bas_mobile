@@ -22,6 +22,14 @@ import { Brand, primaryAlpha } from '../../constants/theme';
 import { useAuth } from '../../context/AuthContext';
 import { useTabBarScroll } from '../../context/TabBarScrollContext';
 import { useTheme, ThemeMode } from '../../hooks/useTheme';
+import {
+  buildDockTabFromSettingsItem,
+  DockTabConfig,
+} from '../../context/DockCustomizationContext';
+import {
+  DockHoldOnboardingBanner,
+} from '../../components/navigation/DockDragAndHintUI';
+import { useSettingsDockDrag } from '../../hooks/useSettingsDockDrag';
 import { buildFileUrl, getProductionFileUrl } from '../../utils/fileHelper';
 import {
   extractHostname,
@@ -40,6 +48,7 @@ interface SettingItem {
   badgeDot?: boolean;
   isSwitch?: boolean;
   switchValue?: boolean;
+  dockCandidate?: DockTabConfig;
   onToggle?: (val: boolean) => void;
   onPress?: () => void;
   destructive?: boolean;
@@ -55,6 +64,7 @@ export default function StaffSettingsScreen() {
   const { user, portal, logout, apiUrl, updateApiUrl, hasCapability, refreshPermissions, refreshUser } = useAuth();
   const { theme, isDark, themePreference, setThemePreference } = useTheme();
   const { onScroll: onTabBarScroll } = useTabBarScroll();
+  const dockDrag = useSettingsDockDrag('staff');
   const router = useRouter();
   const insets = useSafeAreaInsets();
 
@@ -259,12 +269,20 @@ export default function StaffSettingsScreen() {
             id: 'overview',
             title: 'Overview',
             icon: 'grid',
+            dockCandidate: buildDockTabFromSettingsItem(
+              { id: 'overview', title: 'Overview', icon: 'home', to: '/staff' },
+              'staff'
+            ),
             onPress: () => router.push('/staff' as any),
           },
           {
             id: 'calendar',
             title: 'My Calendar',
             icon: 'calendar',
+            dockCandidate: buildDockTabFromSettingsItem(
+              { id: 'calendar', title: 'My Calendar', icon: 'calendar', to: '/staff/calendar' },
+              'staff'
+            ),
             onPress: () => router.push('/staff/calendar' as any),
           },
         ].filter((i) => (i.id === 'calendar' ? hasCap('view_calendar') : true)),
@@ -277,6 +295,16 @@ export default function StaffSettingsScreen() {
             id: 'checklists',
             title: 'Tasks / Checklist',
             icon: 'check-square',
+            dockCandidate: buildDockTabFromSettingsItem(
+              {
+                id: 'checklists',
+                title: 'Tasks / Checklist',
+                icon: 'check-square',
+                to: '/staff/tasks',
+                params: { tab: 'checklist' },
+              },
+              'staff'
+            ),
             onPress: () =>
               router.push({
                 pathname: '/staff/tasks',
@@ -287,6 +315,16 @@ export default function StaffSettingsScreen() {
             id: 'fms-tasks',
             title: 'FMS Tasks',
             icon: 'layers',
+            dockCandidate: buildDockTabFromSettingsItem(
+              {
+                id: 'fms-tasks',
+                title: 'FMS Tasks',
+                icon: 'layers',
+                to: '/staff/tasks',
+                params: { tab: 'fms' },
+              },
+              'staff'
+            ),
             onPress: () =>
               router.push({
                 pathname: '/staff/tasks',
@@ -297,12 +335,26 @@ export default function StaffSettingsScreen() {
             id: 'memos',
             title: 'Memos',
             icon: 'file-text',
+            dockCandidate: buildDockTabFromSettingsItem(
+              { id: 'memos', title: 'Memos', icon: 'file-text', to: '/staff/memo' },
+              'staff'
+            ),
             onPress: () => router.push('/staff/memo' as any),
           },
           {
             id: 'delegation',
             title: 'Delegation',
             icon: 'user-check',
+            dockCandidate: buildDockTabFromSettingsItem(
+              {
+                id: 'delegation',
+                title: 'Delegation',
+                icon: 'user-check',
+                to: '/staff/tasks',
+                params: { tab: 'delegation' },
+              },
+              'staff'
+            ),
             onPress: () =>
               router.push({
                 pathname: '/staff/tasks',
@@ -313,6 +365,15 @@ export default function StaffSettingsScreen() {
             id: 'consumer-delegation',
             title: 'Client Delegation',
             icon: 'users',
+            dockCandidate: buildDockTabFromSettingsItem(
+              {
+                id: 'consumer-delegation',
+                title: 'Client Delegation',
+                icon: 'users',
+                to: '/staff/client-delegation',
+              },
+              'staff'
+            ),
             onPress: () => router.push('/staff/client-delegation' as any),
           },
         ].filter((i) => {
@@ -332,36 +393,60 @@ export default function StaffSettingsScreen() {
             id: 'leads',
             title: 'Leads',
             icon: 'target',
+            dockCandidate: buildDockTabFromSettingsItem(
+              { id: 'leads', title: 'Leads', icon: 'target', to: '/staff/leads' },
+              'staff'
+            ),
             onPress: () => router.push('/staff/leads' as any),
           },
           {
             id: 'opportunities',
             title: 'Opportunities',
             icon: 'trending-up',
+            dockCandidate: buildDockTabFromSettingsItem(
+              { id: 'opportunities', title: 'Opportunities', icon: 'trending-up', to: '/staff/opportunities' },
+              'staff'
+            ),
             onPress: () => router.push('/staff/opportunities' as any),
           },
           {
             id: 'contacts',
             title: 'Contacts',
             icon: 'book-open',
+            dockCandidate: buildDockTabFromSettingsItem(
+              { id: 'contacts', title: 'Contacts', icon: 'book-open', to: '/staff/contacts' },
+              'staff'
+            ),
             onPress: () => router.push('/staff/contacts' as any),
           },
           {
             id: 'followups',
             title: 'Follow-ups',
             icon: 'phone-call',
+            dockCandidate: buildDockTabFromSettingsItem(
+              { id: 'followups', title: 'Follow-ups', icon: 'phone-call', to: '/staff/followups' },
+              'staff'
+            ),
             onPress: () => router.push('/staff/followups' as any),
           },
           {
             id: 'proposals',
             title: 'Proposals',
             icon: 'file-text',
+            dockCandidate: buildDockTabFromSettingsItem(
+              { id: 'proposals', title: 'Proposals', icon: 'file-text', to: '/staff/proposals' },
+              'staff'
+            ),
             onPress: () => router.push('/staff/proposals' as any),
           },
           {
             id: 'activities',
             title: 'Activities',
             icon: 'activity',
+            dockCandidate: buildDockTabFromSettingsItem(
+              { id: 'activities', title: 'Activities', icon: 'activity', to: '/staff/activities' },
+              'staff'
+            ),
             onPress: () => router.push('/staff/activities' as any),
           },
         ].filter((i) => {
@@ -383,18 +468,30 @@ export default function StaffSettingsScreen() {
             title: 'Attendance',
             icon: 'clock',
             value: 'Live',
+            dockCandidate: buildDockTabFromSettingsItem(
+              { id: 'attendance', title: 'Attendance', icon: 'clock', to: '/staff/attendance' },
+              'staff'
+            ),
             onPress: () => router.push('/staff/attendance' as any),
           },
           {
             id: 'leave',
             title: 'Leave Requests',
             icon: 'compass',
+            dockCandidate: buildDockTabFromSettingsItem(
+              { id: 'leave', title: 'Leave Requests', icon: 'compass', to: '/staff/leave' },
+              'staff'
+            ),
             onPress: () => router.push('/staff/leave' as any),
           },
           {
             id: 'penalties',
             title: 'My Penalties',
             icon: 'alert-triangle',
+            dockCandidate: buildDockTabFromSettingsItem(
+              { id: 'penalties', title: 'My Penalties', icon: 'alert-triangle', to: '/staff/penalty' },
+              'staff'
+            ),
             onPress: () => router.push('/staff/penalty' as any),
           },
         ].filter((i) => {
@@ -412,30 +509,50 @@ export default function StaffSettingsScreen() {
             id: 'chat',
             title: 'Messages',
             icon: 'message-square',
+            dockCandidate: buildDockTabFromSettingsItem(
+              { id: 'chat', title: 'Messages', icon: 'message-square', to: '/staff/chat' },
+              'staff'
+            ),
             onPress: () => router.push('/staff/chat' as any),
           },
           {
             id: 'referral',
             title: 'Referrals',
             icon: 'share-2',
+            dockCandidate: buildDockTabFromSettingsItem(
+              { id: 'referral', title: 'Referrals', icon: 'share-2', to: '/staff/referral' },
+              'staff'
+            ),
             onPress: () => router.push('/staff/referral' as any),
           },
           {
             id: 'grievance',
             title: 'Grievances',
             icon: 'flag',
+            dockCandidate: buildDockTabFromSettingsItem(
+              { id: 'grievance', title: 'Grievances', icon: 'flag', to: '/staff/grievance' },
+              'staff'
+            ),
             onPress: () => router.push('/staff/grievance' as any),
           },
           {
             id: 'complaints',
             title: 'Client Complaints',
             icon: 'alert-circle',
+            dockCandidate: buildDockTabFromSettingsItem(
+              { id: 'complaints', title: 'Client Complaints', icon: 'alert-circle', to: '/staff/complaints' },
+              'staff'
+            ),
             onPress: () => router.push('/staff/complaints' as any),
           },
           {
             id: 'help',
             title: 'Help Desk',
             icon: 'life-buoy',
+            dockCandidate: buildDockTabFromSettingsItem(
+              { id: 'help', title: 'Help Desk', icon: 'life-buoy', to: '/staff/help' },
+              'staff'
+            ),
             onPress: () => router.push('/staff/help' as any),
           },
         ].filter((i) => {
@@ -455,30 +572,50 @@ export default function StaffSettingsScreen() {
             id: 'payroll',
             title: 'My Payroll',
             icon: 'credit-card',
+            dockCandidate: buildDockTabFromSettingsItem(
+              { id: 'payroll', title: 'My Payroll', icon: 'credit-card', to: '/staff/payroll' },
+              'staff'
+            ),
             onPress: () => router.push('/staff/payroll' as any),
           },
           {
             id: 'appointments',
             title: 'Appointments',
             icon: 'calendar',
+            dockCandidate: buildDockTabFromSettingsItem(
+              { id: 'appointments', title: 'Appointments', icon: 'calendar', to: '/staff/appointment' },
+              'staff'
+            ),
             onPress: () => router.push('/staff/appointment' as any),
           },
           {
             id: 'payments',
             title: 'Payments',
             icon: 'dollar-sign',
+            dockCandidate: buildDockTabFromSettingsItem(
+              { id: 'payments', title: 'Payments', icon: 'dollar-sign', to: '/staff/payments' },
+              'staff'
+            ),
             onPress: () => router.push('/staff/payments' as any),
           },
           {
             id: 'reimbursement',
             title: 'Reimbursement',
             icon: 'file-text',
+            dockCandidate: buildDockTabFromSettingsItem(
+              { id: 'reimbursement', title: 'Reimbursement', icon: 'file-text', to: '/staff/reimbursement' },
+              'staff'
+            ),
             onPress: () => router.push('/staff/reimbursement' as any),
           },
           {
             id: 'assets',
             title: 'My Assets',
             icon: 'box',
+            dockCandidate: buildDockTabFromSettingsItem(
+              { id: 'assets', title: 'My Assets', icon: 'box', to: '/staff/assets' },
+              'staff'
+            ),
             onPress: () => router.push('/staff/assets' as any),
           },
         ].filter((i) => {
@@ -498,12 +635,20 @@ export default function StaffSettingsScreen() {
             id: 'office-docs',
             title: 'Office Docs',
             icon: 'folder',
+            dockCandidate: buildDockTabFromSettingsItem(
+              { id: 'office-docs', title: 'Office Docs', icon: 'folder', to: '/staff/office-docs' },
+              'staff'
+            ),
             onPress: () => router.push('/staff/office-docs' as any),
           },
           {
             id: 'challans',
             title: 'Tax Challans',
             icon: 'layers',
+            dockCandidate: buildDockTabFromSettingsItem(
+              { id: 'challans', title: 'Tax Challans', icon: 'layers', to: '/staff/challan' },
+              'staff'
+            ),
             onPress: () => router.push('/staff/challan' as any),
           },
         ].filter((i) => {
@@ -535,6 +680,12 @@ export default function StaffSettingsScreen() {
               setApiStatusMsg('');
               setShowApiModal(true);
             },
+          },
+          {
+            id: 'reset-dock',
+            title: 'Reset Liquid Crystal Glass',
+            icon: 'rotate-ccw',
+            onPress: dockDrag.handleResetDefaults,
           },
 
           {
@@ -578,6 +729,7 @@ export default function StaffSettingsScreen() {
     user?.capabilities,
     router,
     hasCapability,
+    dockDrag.handleResetDefaults,
   ]);
 
   // Search filtering
@@ -593,7 +745,11 @@ export default function StaffSettingsScreen() {
   }, [sections, search]);
 
   return (
-    <SafeAreaView style={[styles.safeArea, { backgroundColor: theme.background }]} edges={['top']}>
+    <SafeAreaView
+      style={[styles.safeArea, { backgroundColor: theme.background }]}
+      edges={['top']}
+      {...dockDrag.containerTouchProps}
+    >
       {/* Header with Title */}
       <View style={[styles.header, { backgroundColor: theme.background }]}>
         <Text style={[styles.headerTitle, { color: theme.text }]}>Settings and activity</Text>
@@ -635,6 +791,7 @@ export default function StaffSettingsScreen() {
           styles.scrollContent,
           { paddingBottom: Math.max(130, insets.bottom + 95) },
         ]}
+        scrollEnabled={!dockDrag.isDragging}
         showsVerticalScrollIndicator={false}
         onScroll={onTabBarScroll}
         scrollEventThrottle={16}
@@ -647,6 +804,17 @@ export default function StaffSettingsScreen() {
           />
         }
       >
+        {/* 3-Time Onboarding Hint Banner for Liquid Crystal Glass Hold & Drop */}
+        {!search && (
+          <DockHoldOnboardingBanner
+            visible={dockDrag.bannerVisible}
+            tipNumber={dockDrag.bannerTipNumber}
+            portal="staff"
+            onDismiss={dockDrag.dismissBanner}
+            onResetDock={dockDrag.handleResetDefaults}
+          />
+        )}
+
         {/* Instagram Accounts Center Row (Pure Flat, no outer card) */}
         {!search && (
           <View style={styles.accountsCenterSection}>
@@ -720,11 +888,24 @@ export default function StaffSettingsScreen() {
             </View>
 
             {/* List Rows - Completely Flat, NO outer card box */}
-            {section.items.map((item) => (
+            {section.items.map((item) => {
+              const isPinned = item.dockCandidate
+                ? dockDrag.isRoutePinned(item.dockCandidate)
+                : false;
+
+              return (
               <TouchableOpacity
                 key={item.id}
                 activeOpacity={item.isSwitch ? 1 : 0.65}
-                onPress={item.onPress}
+                delayLongPress={300}
+                onPress={() => {
+                  if (!dockDrag.isDragging) item.onPress?.();
+                }}
+                onLongPress={
+                  !item.isSwitch && item.dockCandidate
+                    ? (evt) => dockDrag.beginHold(evt, item.dockCandidate!)
+                    : undefined
+                }
                 disabled={item.isSwitch}
                 style={styles.itemRow}
               >
@@ -748,7 +929,7 @@ export default function StaffSettingsScreen() {
                   {item.title}
                 </Text>
 
-                {/* Right Side: Switch, Value, Blue Dot, Chevron */}
+                {/* Right Side: Pinned/Hold chip, Switch, Value, Dot, Chevron */}
                 <View style={styles.rightCol}>
                   {item.isSwitch ? (
                     <Switch
@@ -760,6 +941,48 @@ export default function StaffSettingsScreen() {
                     />
                   ) : (
                     <>
+                      {isPinned && item.dockCandidate ? (
+                        <TouchableOpacity
+                          onPress={() => dockDrag.handleUnpinCandidate(item.dockCandidate!)}
+                          hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+                          style={[
+                            styles.dockChipBadge,
+                            {
+                              backgroundColor: isDark ? '#1C1E21' : Brand.orangeBg,
+                              borderColor: isDark ? primaryAlpha(0.35) : Brand.orangeBorder,
+                            },
+                          ]}
+                        >
+                          <Text
+                            style={[
+                              styles.dockChipBadgeText,
+                              { color: isDark ? Brand.lightOrange : Brand.orange },
+                            ]}
+                          >
+                            Pinned ×
+                          </Text>
+                        </TouchableOpacity>
+                      ) : dockDrag.showHoldPillOnRows && item.dockCandidate ? (
+                        <View
+                          style={[
+                            styles.dockChipBadge,
+                            {
+                              backgroundColor: isDark ? '#18181b' : '#f8fafc',
+                              borderColor: isDark ? '#27272a' : '#e2e8f0',
+                            },
+                          ]}
+                        >
+                          <Text
+                            style={[
+                              styles.dockChipBadgeText,
+                              { color: isDark ? '#a1a1aa' : '#64748b' },
+                            ]}
+                          >
+                            Hold
+                          </Text>
+                        </View>
+                      ) : null}
+
                       {item.value ? (
                         <Text style={[styles.itemValueText, { color: theme.textSecondary }]}>
                           {item.value}
@@ -773,7 +996,8 @@ export default function StaffSettingsScreen() {
                   )}
                 </View>
               </TouchableOpacity>
-            ))}
+              );
+            })}
 
             {/* Thin Separation Line Between Sections */}
             {sIdx < filteredSections.length - 1 && (
@@ -927,6 +1151,28 @@ export default function StaffSettingsScreen() {
           </View>
         </Modal>
       )}
+
+      {/* Dock Customization Feedback Toast */}
+      {dockDrag.toastMessage ? (
+        <View style={styles.dockToastWrap} pointerEvents="none">
+          <View
+            style={[
+              styles.dockToastPill,
+              {
+                backgroundColor:
+                  dockDrag.toastType === 'warning' ? '#dc2626' : '#0f172a',
+              },
+            ]}
+          >
+            <Feather
+              name={dockDrag.toastType === 'warning' ? 'lock' : 'check-circle'}
+              size={14}
+              color={dockDrag.toastType === 'warning' ? '#ffffff' : Brand.orange}
+            />
+            <Text style={styles.dockToastText}>{dockDrag.toastMessage}</Text>
+          </View>
+        </View>
+      ) : null}
     </SafeAreaView>
   );
 }
@@ -1288,6 +1534,39 @@ const styles = StyleSheet.create({
   moduleActionBtnText: {
     color: '#ffffff',
     fontSize: 16,
+    fontWeight: '700',
+  },
+  dockChipBadge: {
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+    borderRadius: 7,
+    borderWidth: 1,
+    marginRight: 6,
+  },
+  dockChipBadgeText: {
+    fontSize: 10.5,
+    fontWeight: '700',
+  },
+  dockToastWrap: {
+    position: 'absolute',
+    top: 64,
+    left: 20,
+    right: 20,
+    alignItems: 'center',
+    zIndex: 999,
+  },
+  dockToastPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingHorizontal: 14,
+    paddingVertical: 9,
+    borderRadius: 99,
+    elevation: 6,
+  },
+  dockToastText: {
+    color: '#ffffff',
+    fontSize: 12.5,
     fontWeight: '700',
   },
 });

@@ -35,7 +35,7 @@ export const WorkspaceSetupModal: React.FC<WorkspaceSetupModalProps> = ({
   onClose,
   canDismiss = true,
 }) => {
-  const { apiUrl, updateApiUrl } = useAuth();
+  const { apiUrl, saveWorkspaceConfig } = useAuth();
   const { theme, isDark } = useTheme();
 
   const [pendingBase64, setPendingBase64] = useState<string | null>(null);
@@ -89,20 +89,26 @@ export const WorkspaceSetupModal: React.FC<WorkspaceSetupModalProps> = ({
     source: AppWorkspaceConfig['source'] = 'manual'
   ) => {
     let cleanUrl = targetUrl.trim().replace(/\/+$/, '');
-    if (!cleanUrl.startsWith('http://') && !cleanUrl.startsWith('https://')) {
-      cleanUrl = `https://${cleanUrl}`;
+    if (!/^https?:\/\//i.test(cleanUrl)) {
+      cleanUrl = isLocalNetworkUrl(cleanUrl) ? `http://${cleanUrl}` : `https://${cleanUrl}`;
     }
 
+    // Strip accidental full endpoint paths if scanned or pasted
+    cleanUrl = cleanUrl
+      .replace(/\/api\/auth\/(login|refresh|logout)$/i, '')
+      .replace(/\/auth\/(login|refresh|logout)$/i, '')
+      .replace(/\/+$/, '');
+
     // Auto-append /api if user gave raw host
-    if (!cleanUrl.endsWith('/api')) {
+    if (!cleanUrl.toLowerCase().endsWith('/api')) {
       cleanUrl = `${cleanUrl}/api`;
     }
 
     const config: AppWorkspaceConfig = {
       apiUrl: cleanUrl,
-      apiBaseUrl: metadata?.apiBaseUrl || cleanUrl.replace(/\/api$/, ''),
+      apiBaseUrl: metadata?.apiBaseUrl || cleanUrl.replace(/\/api$/i, ''),
       appName: metadata?.appName || 'Bizzomation',
-      companyName: metadata?.companyName || 'Finwell',
+      companyName: metadata?.companyName || extractHostname(cleanUrl) || 'Finwell',
       companyFullName: metadata?.companyFullName,
       supportEmail: metadata?.supportEmail,
       supportPhone: metadata?.supportPhone,
@@ -111,8 +117,7 @@ export const WorkspaceSetupModal: React.FC<WorkspaceSetupModalProps> = ({
       source,
     };
 
-    await storage.setWorkspaceConfig(config);
-    await updateApiUrl(cleanUrl);
+    await saveWorkspaceConfig(config);
 
     setSuccessMsg(`Successfully connected to ${config.companyName || extractHostname(cleanUrl)}!`);
     setIsDecoding(false);

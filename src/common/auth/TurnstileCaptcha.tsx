@@ -45,7 +45,6 @@ export const TurnstileCaptcha: React.FC<TurnstileCaptchaProps> = ({
   }
 
   const themeMode = isDark ? 'dark' : 'light';
-  const bgColor = isDark ? '#1e293b' : '#ffffff';
 
   const htmlContent = `
     <!DOCTYPE html>
@@ -60,7 +59,7 @@ export const TurnstileCaptcha: React.FC<TurnstileCaptchaProps> = ({
           body, html {
             margin: 0;
             padding: 0;
-            background: ${bgColor};
+            background: transparent;
             display: flex;
             align-items: center;
             justify-content: center;
@@ -142,14 +141,14 @@ export const TurnstileCaptcha: React.FC<TurnstileCaptchaProps> = ({
   return (
     <View style={styles.container}>
       {isVerified ? (
-        <View style={[styles.verifiedBox, { backgroundColor: isDark ? '#064e3b' : '#f0fdf4', borderColor: isDark ? '#059669' : '#bbf7d0' }]}>
-          <Feather name="check-circle" size={18} color={isDark ? '#34d399' : '#16a34a'} />
+        <View style={styles.verifiedBox}>
+          <Feather name="check-circle" size={16} color={isDark ? '#34d399' : '#16a34a'} />
           <Text style={[styles.verifiedText, { color: isDark ? '#a7f3d0' : '#15803d' }]}>
             Security verification complete
           </Text>
         </View>
       ) : hasError ? (
-        <View style={[styles.errorBox, { backgroundColor: isDark ? '#450a0a' : '#fef2f2', borderColor: isDark ? '#991b1b' : '#fecaca' }]}>
+        <View style={styles.errorBox}>
           <Feather name="alert-triangle" size={16} color="#ef4444" />
           <Text style={[styles.errorText, { color: isDark ? '#fca5a5' : '#b91c1c' }]}>
             Captcha failed {errorCode ? `(${errorCode})` : ''}
@@ -160,9 +159,9 @@ export const TurnstileCaptcha: React.FC<TurnstileCaptchaProps> = ({
           </TouchableOpacity>
         </View>
       ) : (
-        <View style={[styles.webviewWrapper, { backgroundColor: bgColor, borderColor: theme.border }]}>
+        <View style={styles.webviewWrapper}>
           {isLoading && (
-            <View style={[styles.loadingOverlay, { backgroundColor: bgColor }]}>
+            <View style={styles.loadingOverlay}>
               <ActivityIndicator size="small" color={Brand.orange} />
               <Text style={[styles.loadingText, { color: theme.textSecondary }]}>
                 Loading security verification...
@@ -185,7 +184,8 @@ export const TurnstileCaptcha: React.FC<TurnstileCaptchaProps> = ({
             scrollEnabled={false}
             showsVerticalScrollIndicator={false}
             showsHorizontalScrollIndicator={false}
-            style={[styles.webview, { backgroundColor: bgColor }]}
+            containerStyle={styles.webviewContainer}
+            style={styles.webview}
           />
         </View>
       )}
@@ -198,18 +198,21 @@ const styles = StyleSheet.create({
     width: '100%',
     alignItems: 'center',
     justifyContent: 'center',
-    marginVertical: 10,
+    marginVertical: 6,
   },
   webviewWrapper: {
     width: 304,
-    height: 72,
-    borderRadius: 14,
+    height: 70,
+    backgroundColor: 'transparent',
     overflow: 'hidden',
-    borderWidth: 1,
+  },
+  webviewContainer: {
+    backgroundColor: 'transparent',
   },
   webview: {
     width: 304,
-    height: 72,
+    height: 70,
+    backgroundColor: 'transparent',
   },
   loadingOverlay: {
     position: 'absolute',
@@ -217,6 +220,7 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     bottom: 0,
+    backgroundColor: 'transparent',
     alignItems: 'center',
     justifyContent: 'center',
     flexDirection: 'row',
@@ -231,10 +235,9 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    paddingVertical: 12,
-    paddingHorizontal: 16,
-    borderRadius: 12,
-    borderWidth: 1,
+    paddingVertical: 8,
+    paddingHorizontal: 8,
+    backgroundColor: 'transparent',
   },
   verifiedText: {
     fontSize: 13,
@@ -244,10 +247,9 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    paddingVertical: 10,
-    paddingHorizontal: 14,
-    borderRadius: 12,
-    borderWidth: 1,
+    paddingVertical: 8,
+    paddingHorizontal: 8,
+    backgroundColor: 'transparent',
   },
   errorText: {
     fontSize: 12,
