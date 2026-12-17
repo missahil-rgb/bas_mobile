@@ -1,38 +1,33 @@
 import React from 'react';
 import { Tabs, Redirect } from 'expo-router';
 import { Feather } from '@expo/vector-icons';
-import { Platform } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '../../context/AuthContext';
-import { useTheme } from '../../context/ThemeContext';
+import { useChat } from '../../context/ChatContext';
+import { Brand } from '../../constants/theme';
 import { LiquidGlassTabBar } from '../../components/navigation/LiquidGlassTabBar';
+
+const HIDDEN_TAB_OPTIONS = {
+  tabBarItemStyle: { display: 'none' as const },
+  tabBarButton: () => null,
+  tabBarStyle: { display: 'none' as const },
+};
 
 export default function ClientTabLayout() {
   const { isAuthenticated, isLoading, portal } = useAuth();
-  const { theme, isDark } = useTheme();
-  const insets = useSafeAreaInsets();
+  const { totalUnreadCount } = useChat();
 
   if (!isLoading && !isAuthenticated) {
     return <Redirect href="/" />;
   }
 
-  // Redirect if logged in as a different role
   if (!isLoading && portal && portal !== 'client') {
     if (portal === 'admin') return <Redirect href={'/admin' as any} />;
     return <Redirect href={'/staff' as any} />;
   }
 
-  // Detect whether on-screen navigation buttons or system gesture/home bar are present
-  const hasBottomNav = insets.bottom > 0;
-  const bottomPadding = hasBottomNav
-    ? insets.bottom + (Platform.OS === 'android' ? 6 : 2)
-    : Platform.OS === 'ios'
-      ? 8
-      : 10;
-  const tabHeight = (Platform.OS === 'ios' ? 52 : 54) + bottomPadding;
-
   return (
     <Tabs
+      backBehavior="history"
       tabBar={(props) => <LiquidGlassTabBar {...props} />}
       screenOptions={{
         headerShown: false,
@@ -42,36 +37,48 @@ export default function ClientTabLayout() {
       <Tabs.Screen
         name="index"
         options={{
-          title: 'Dashboard',
+          title: 'Home',
           tabBarIcon: ({ color }) => (
             <Feather name="home" size={20} color={color as string} />
           ),
         }}
       />
       <Tabs.Screen
-        name="services"
+        name="chat"
         options={{
-          title: 'Services',
-          tabBarIcon: ({ color }) => (
-            <Feather name="layers" size={20} color={color as string} />
+          title: 'Chat',
+          tabBarBadge:
+            totalUnreadCount > 0
+              ? totalUnreadCount > 99
+                ? '99+'
+                : totalUnreadCount
+              : undefined,
+          tabBarBadgeStyle: {
+            backgroundColor: Brand.orange,
+            color: '#ffffff',
+            fontSize: 10,
+            fontWeight: '800',
+          },
+          tabBarIcon: ({ color, size }) => (
+            <Feather name="message-square" size={size || 18} color={color as string} />
           ),
         }}
       />
       <Tabs.Screen
-        name="billing"
+        name="delegations"
         options={{
-          title: 'Billing',
+          title: 'Delegations',
           tabBarIcon: ({ color }) => (
-            <Feather name="credit-card" size={20} color={color as string} />
+            <Feather name="check-square" size={20} color={color as string} />
           ),
         }}
       />
       <Tabs.Screen
-        name="support"
+        name="challans"
         options={{
-          title: 'Support',
+          title: 'Tax Challans',
           tabBarIcon: ({ color }) => (
-            <Feather name="headphones" size={20} color={color as string} />
+            <Feather name="file-text" size={20} color={color as string} />
           ),
         }}
       />
@@ -79,9 +86,79 @@ export default function ClientTabLayout() {
         name="settings"
         options={{
           title: 'Settings',
-          tabBarIcon: ({ color }) => (
-            <Feather name="user" size={20} color={color as string} />
+          tabBarIcon: ({ color, size }) => (
+            <Feather name="sliders" size={size || 18} color={color as string} />
           ),
+        }}
+      />
+      <Tabs.Screen
+        name="memos"
+        options={{
+          title: 'Work Memos',
+          tabBarIcon: ({ color, size }) => (
+            <Feather name="file-text" size={size || 18} color={color as string} />
+          ),
+          ...HIDDEN_TAB_OPTIONS,
+        }}
+      />
+      <Tabs.Screen
+        name="calendar"
+        options={{
+          title: 'Calendar',
+          tabBarIcon: ({ color, size }) => (
+            <Feather name="calendar" size={size || 18} color={color as string} />
+          ),
+          ...HIDDEN_TAB_OPTIONS,
+        }}
+      />
+      <Tabs.Screen
+        name="appointments"
+        options={{
+          title: 'Appointments',
+          tabBarIcon: ({ color, size }) => (
+            <Feather name="clock" size={size || 18} color={color as string} />
+          ),
+          ...HIDDEN_TAB_OPTIONS,
+        }}
+      />
+      <Tabs.Screen
+        name="payments"
+        options={{
+          title: 'My Payments',
+          tabBarIcon: ({ color, size }) => (
+            <Feather name="credit-card" size={size || 18} color={color as string} />
+          ),
+          ...HIDDEN_TAB_OPTIONS,
+        }}
+      />
+      <Tabs.Screen
+        name="workflows"
+        options={{
+          title: 'My Workflows',
+          tabBarIcon: ({ color, size }) => (
+            <Feather name="git-branch" size={size || 18} color={color as string} />
+          ),
+          ...HIDDEN_TAB_OPTIONS,
+        }}
+      />
+      <Tabs.Screen
+        name="support"
+        options={{
+          title: 'Support Tickets',
+          tabBarIcon: ({ color, size }) => (
+            <Feather name="headphones" size={size || 18} color={color as string} />
+          ),
+          ...HIDDEN_TAB_OPTIONS,
+        }}
+      />
+      <Tabs.Screen
+        name="complaints"
+        options={{
+          title: 'Complaints',
+          tabBarIcon: ({ color, size }) => (
+            <Feather name="alert-circle" size={size || 18} color={color as string} />
+          ),
+          ...HIDDEN_TAB_OPTIONS,
         }}
       />
     </Tabs>

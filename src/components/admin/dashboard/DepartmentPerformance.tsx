@@ -128,63 +128,74 @@ export function DepartmentPerformance({
           </Text>
           <ScrollView
             nestedScrollEnabled
-            showsVerticalScrollIndicator={rows.length > 3}
-            style={rows.length > 3 ? s.listScroll : undefined}
+            showsVerticalScrollIndicator={rows.length > 6}
+            style={rows.length > 6 ? s.listScroll : undefined}
             contentContainerStyle={s.listContent}
           >
-            {rows.map((row) => {
-              const isClickable = report === 'memo';
-              const targetRoute =
-                row.id && row.id !== 'unassigned'
-                  ? `memos?departmentId=${encodeURIComponent(row.id)}`
-                  : 'memos';
-              const content = (
-                <>
-                  <View style={s.line}>
-                    <Text style={[s.name, { color: t.text }]}>{row.name}</Text>
-                    <Text style={[s.rate, { color: t.text }]}>{row.percent}%</Text>
-                    {isClickable && <Feather name="chevron-right" size={15} color={t.textSecondary} />}
-                  </View>
-                  <View
-                    accessible
-                    accessibilityRole="progressbar"
-                    accessibilityLabel={row.name + ' completed'}
-                    accessibilityValue={{ min: 0, max: row.total, now: row.completed }}
-                    style={[s.track, { backgroundColor: t.border }]}
-                  >
-                    <View
-                      style={[
-                        s.track,
-                        {
-                          width: `${row.percent}%`,
-                          backgroundColor: row.completed === row.total ? '#15976D' : t.primary,
-                        },
-                      ]}
-                    />
-                  </View>
-                  <Text style={muted}>
-                    {row.completed} of {row.total} completed · {row.pending} pending
-                    {!!row.overdue && (
-                      <Text style={{ color: danger, fontWeight: '600' }}>
-                        {', including ' + row.overdue + ' overdue'}
-                      </Text>
-                    )}
-                  </Text>
-                </>
-              );
-              return isClickable ? (
-                <Pressable
-                  key={row.id}
-                  accessibilityRole="button"
-                  accessibilityLabel={`${row.name}, ${row.percent}% completed`}
-                  onPress={() => navigate(targetRoute)}
-                  style={({ pressed }) => [s.record, pressed && { opacity: 0.7 }]}
-                >
-                  {content}
-                </Pressable>
-              ) : (
-                <View key={row.id} style={s.record}>
-                  {content}
+            {Array.from({ length: Math.ceil(rows.length / 2) }, (_, rowIdx) => {
+              const pair = rows.slice(rowIdx * 2, rowIdx * 2 + 2);
+              return (
+                <View key={rowIdx} style={s.gridRow}>
+                  {pair.map((row) => {
+                    const isClickable = report === 'memo';
+                    const targetRoute =
+                      row.id && row.id !== 'unassigned'
+                        ? `memos?departmentId=${encodeURIComponent(row.id)}`
+                        : 'memos';
+                    const content = (
+                      <>
+                        <View style={s.line}>
+                          <Text style={[s.name, { color: t.text }]} numberOfLines={1}>
+                            {row.name}
+                          </Text>
+                          <Text style={[s.rate, { color: t.text }]}>{row.percent}%</Text>
+                          {isClickable && <Feather name="chevron-right" size={14} color={t.textSecondary} />}
+                        </View>
+                        <View
+                          accessible
+                          accessibilityRole="progressbar"
+                          accessibilityLabel={row.name + ' completed'}
+                          accessibilityValue={{ min: 0, max: row.total, now: row.completed }}
+                          style={[s.track, { backgroundColor: t.border }]}
+                        >
+                          <View
+                            style={[
+                              s.track,
+                              {
+                                width: `${row.percent}%`,
+                                backgroundColor: row.completed === row.total ? '#15976D' : t.primary,
+                              },
+                            ]}
+                          />
+                        </View>
+                        <Text style={[muted, { fontSize: 11, lineHeight: 15 }]} numberOfLines={2}>
+                          {row.completed}/{row.total} done · {row.pending} pending
+                          {!!row.overdue && (
+                            <Text style={{ color: danger, fontWeight: '600' }}>
+                              {` · ${row.overdue} overdue`}
+                            </Text>
+                          )}
+                        </Text>
+                      </>
+                    );
+                    return isClickable ? (
+                      <View key={row.id} style={s.record}>
+                        <Pressable
+                          accessibilityRole="button"
+                          accessibilityLabel={`${row.name}, ${row.percent}% completed`}
+                          onPress={() => navigate(targetRoute)}
+                          style={({ pressed }) => [{ gap: 6 }, pressed && { opacity: 0.7 }]}
+                        >
+                          {content}
+                        </Pressable>
+                      </View>
+                    ) : (
+                      <View key={row.id} style={s.record}>
+                        {content}
+                      </View>
+                    );
+                  })}
+                  {pair.length === 1 && <View style={s.record} />}
                 </View>
               );
             })}
@@ -196,7 +207,7 @@ export function DepartmentPerformance({
 }
 const s = StyleSheet.create({
   card: { marginTop: 22, borderTopWidth: 1, paddingTop: 18, gap: 14 },
-  line: { flexDirection: 'row', alignItems: 'center', gap: 9 },
+  line: { flexDirection: 'row', alignItems: 'center', gap: 5 },
   secIconWrap: {
     width: 28,
     height: 28,
@@ -220,9 +231,14 @@ const s = StyleSheet.create({
   },
   alert: { flexDirection: 'row', alignItems: 'center', gap: 8, borderRadius: 10, padding: 10 },
   note: { fontSize: 12, lineHeight: 18 },
-  record: { gap: 7 },
-  name: { flex: 1, fontSize: 14, fontWeight: '600' },
-  rate: { fontSize: 15, fontWeight: '700', fontVariant: ['tabular-nums'] },
+  gridRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 12,
+  },
+  record: { flex: 1, minWidth: 0, gap: 6 },
+  name: { flex: 1, fontSize: 12.5, fontWeight: '600' },
+  rate: { fontSize: 13.5, fontWeight: '700', fontVariant: ['tabular-nums'] },
   track: { height: 7, borderRadius: 4, overflow: 'hidden' },
   listScroll: {
     maxHeight: 280,

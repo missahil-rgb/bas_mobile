@@ -16,6 +16,7 @@ import { ChatProvider } from '../context/ChatContext';
 import { TabBarScrollProvider } from '../context/TabBarScrollContext';
 import { DockCustomizationProvider } from '../context/DockCustomizationContext';
 import { DockFloatingDragOverlay } from '../components/navigation/DockDragAndHintUI';
+import { EdgeSwipeBackWrapper } from '../components/navigation/EdgeSwipeBackWrapper';
 import { AnimatedSplashScreen } from '../components/common/AnimatedSplashScreen';
 import { setupNotificationChannels } from '../components/staff/chat/chatNotificationHelper';
 import { Brand } from '@/constants/theme';
@@ -96,7 +97,7 @@ function AppContent() {
   const { isDark, theme } = useTheme();
 
   return (
-    <>
+    <EdgeSwipeBackWrapper>
       <StatusBar style={isDark ? 'light' : 'dark'} />
       <Stack
         screenOptions={{
@@ -138,7 +139,7 @@ function AppContent() {
           }}
         />
       </Stack>
-    </>
+    </EdgeSwipeBackWrapper>
   );
 }
 

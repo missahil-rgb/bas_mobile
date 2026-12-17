@@ -28,6 +28,7 @@ import {
 } from '../../context/DockCustomizationContext';
 import { useTabBarScroll } from '../../context/TabBarScrollContext';
 import { GlassView, isLiquidGlassAvailable } from 'expo-glass-effect';
+import { BlurView } from 'expo-blur';
 import { hapticFeedback } from '../../utils/haptics';
 
 const CRM_ROUTE_NAMES = [
@@ -105,7 +106,7 @@ export const LiquidGlassTabBar: React.FC<LiquidGlassTabBarProps> = ({
   const currentRoute = state.routes[state.index];
   const isCrmMode = CRM_ROUTE_NAMES.includes(currentRoute?.name);
   const activePortal: DockPortal | null =
-    portal === 'admin' || portal === 'staff' ? portal : null;
+    portal === 'admin' || portal === 'staff' || portal === 'client' ? portal : null;
   const isCustomDockMode = !isCrmMode && activePortal !== null;
 
   // Scroll-aware dock visibility animation
@@ -708,20 +709,24 @@ export const LiquidGlassTabBar: React.FC<LiquidGlassTabBarProps> = ({
             style={[
               styles.dockGlassContent,
               {
-                backgroundColor: isDark
-                  ? 'rgba(20, 20, 20, 0.94)'
-                  : 'rgba(255, 255, 255, 0.90)',
+                backgroundColor: liquidGlassSupported
+                  ? isDark
+                    ? 'rgba(18, 18, 22, 0.25)'
+                    : 'rgba(255, 255, 255, 0.28)'
+                  : isDark
+                    ? 'rgba(18, 18, 22, 0.72)'
+                    : 'rgba(255, 255, 255, 0.74)',
                 borderColor: isDragging
                   ? Brand.orange
                   : isDark
-                    ? '#262626'
-                    : 'rgba(255, 255, 255, 0.78)',
+                    ? 'rgba(255, 255, 255, 0.18)'
+                    : 'rgba(255, 255, 255, 0.65)',
                 borderTopColor: isDragging
                   ? Brand.orange
                   : isDark
-                    ? '#262626'
-                    : 'rgba(255, 255, 255, 0.98)',
-                borderTopWidth: isDragging ? 2 : isDark ? 1.2 : 1.6,
+                    ? 'rgba(255, 255, 255, 0.30)'
+                    : 'rgba(255, 255, 255, 0.90)',
+                borderTopWidth: isDragging ? 2 : isDark ? 1.2 : 1.5,
               },
               webGlassBackdropStyle,
             ]}
@@ -732,11 +737,18 @@ export const LiquidGlassTabBar: React.FC<LiquidGlassTabBarProps> = ({
                 glassEffectStyle="regular"
                 colorScheme={isDark ? 'dark' : 'light'}
               />
+            ) : Platform.OS !== 'web' ? (
+              <BlurView
+                intensity={isDark ? 68 : 75}
+                tint={isDark ? 'dark' : 'light'}
+                experimentalBlurMethod="dimezisBlurView"
+                style={StyleSheet.absoluteFill}
+              />
             ) : null}
 
             {!isDark && (
               <View
-                style={[styles.specularSheen, { backgroundColor: 'rgba(255, 255, 255, 0.95)' }]}
+                style={[styles.specularSheen, { backgroundColor: 'rgba(255, 255, 255, 0.60)' }]}
                 pointerEvents="none"
               />
             )}
@@ -795,14 +807,14 @@ export const LiquidGlassTabBar: React.FC<LiquidGlassTabBarProps> = ({
                           opacity: rowWidth > 0 ? 1 : 0,
                           transform: [{ translateX }, { scaleX }],
                           backgroundColor: isDark
-                            ? 'rgba(255, 255, 255, 0.08)'
-                            : 'rgba(255, 255, 255, 0.95)',
+                            ? 'rgba(255, 255, 255, 0.16)'
+                            : 'rgba(255, 255, 255, 0.78)',
                           borderColor: isDark
-                            ? '#333333'
-                            : 'rgba(255, 255, 255, 0.98)',
+                            ? 'rgba(255, 255, 255, 0.22)'
+                            : 'rgba(255, 255, 255, 0.75)',
                           borderTopColor: isDark
-                            ? '#333333'
-                            : 'rgba(255, 255, 255, 1)',
+                            ? 'rgba(255, 255, 255, 0.30)'
+                            : 'rgba(255, 255, 255, 0.92)',
                           borderTopWidth: isDark ? 1.2 : 1.5,
                         },
                         webDropletBackdropStyle,
@@ -855,9 +867,11 @@ export const LiquidGlassTabBar: React.FC<LiquidGlassTabBarProps> = ({
                         styles.activeSettingsDroplet,
                         {
                           backgroundColor: isDark
-                            ? 'rgba(255, 255, 255, 0.08)'
-                            : 'rgba(255, 255, 255, 0.95)',
-                          borderColor: isDark ? '#333333' : 'rgba(255, 255, 255, 0.98)',
+                            ? 'rgba(255, 255, 255, 0.16)'
+                            : 'rgba(255, 255, 255, 0.78)',
+                          borderColor: isDark
+                            ? 'rgba(255, 255, 255, 0.22)'
+                            : 'rgba(255, 255, 255, 0.75)',
                         },
                       ]}
                       pointerEvents="none"
