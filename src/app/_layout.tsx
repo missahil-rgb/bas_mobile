@@ -16,6 +16,7 @@ import { ChatProvider } from '../context/ChatContext';
 import { TabBarScrollProvider } from '../context/TabBarScrollContext';
 import { DockCustomizationProvider } from '../context/DockCustomizationContext';
 import { DockFloatingDragOverlay } from '../components/navigation/DockDragAndHintUI';
+import { InAppUpdateModal } from '../components/common/InAppUpdateModal';
 import { AnimatedSplashScreen } from '../components/common/AnimatedSplashScreen';
 import { setupNotificationChannels } from '../components/staff/chat/chatNotificationHelper';
 import { Brand } from '@/constants/theme';
@@ -168,6 +169,7 @@ export default function RootLayout() {
                   <DockCustomizationProvider>
                     <AppContent />
                     <DockFloatingDragOverlay />
+                    <InAppUpdateModal />
                     {!isSplashComplete && (
                       <AnimatedSplashScreen onFinish={handleSplashFinish} />
                     )}

@@ -243,16 +243,16 @@ export const LiquidGlassTabBar: React.FC<LiquidGlassTabBarProps> = ({
 
   const webGlassBackdropStyle: ViewStyle = Platform.OS === 'web'
     ? ({
-        backdropFilter: 'blur(24px) saturate(180%)',
-        WebkitBackdropFilter: 'blur(24px) saturate(180%)',
-      } as any)
+      backdropFilter: 'blur(24px) saturate(180%)',
+      WebkitBackdropFilter: 'blur(24px) saturate(180%)',
+    } as any)
     : {};
 
   const webDropletBackdropStyle: ViewStyle = Platform.OS === 'web'
     ? ({
-        backdropFilter: 'blur(16px)',
-        WebkitBackdropFilter: 'blur(16px)',
-      } as any)
+      backdropFilter: 'blur(16px)',
+      WebkitBackdropFilter: 'blur(16px)',
+    } as any)
     : {};
 
   // Layout Measurements
