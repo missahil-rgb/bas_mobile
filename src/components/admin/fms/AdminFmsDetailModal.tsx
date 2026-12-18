@@ -19,7 +19,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Feather } from '@expo/vector-icons';
 import { useTheme } from '../../../hooks/useTheme';
-import { Brand } from '../../../constants/theme';
+import { Brand, primaryAlpha } from '../../../constants/theme';
 import { hapticFeedback } from '../../../utils/haptics';
 import { buildFileUrl } from '../../../utils/fileHelper';
 import { FmsViewModal } from '../../staff/fms/FmsViewModal';
@@ -184,8 +184,8 @@ const getStatusBadgeColors = (status: string, isDark: boolean) => {
     };
   }
   return {
-    bg: isDark ? 'rgba(249, 115, 22, 0.16)' : '#fff7ed',
-    border: isDark ? 'rgba(249, 115, 22, 0.3)' : '#fed7aa',
+    bg: isDark ? primaryAlpha(0.16) : Brand.orangeBg,
+    border: isDark ? primaryAlpha(0.3) : '#fed7aa',
     color: Brand.orange,
   };
 };
@@ -452,8 +452,8 @@ export const AdminFmsDetailModal: React.FC<AdminFmsDetailModalProps> = ({
               styles.avatarBox,
               {
                 backgroundColor: isDark
-                  ? 'rgba(249, 115, 22, 0.15)'
-                  : '#fff7ed',
+                  ? primaryAlpha(0.15)
+                  : Brand.orangeBg,
               },
             ]}
           >
@@ -889,8 +889,8 @@ export const AdminFmsDetailModal: React.FC<AdminFmsDetailModalProps> = ({
                                         styles.fileViewBtn,
                                         {
                                           backgroundColor: isDark
-                                            ? 'rgba(249, 115, 22, 0.14)'
-                                            : '#fff7ed',
+                                            ? primaryAlpha(0.14)
+                                            : Brand.orangeBg,
                                         },
                                       ]}
                                       onPress={() => openAttachment(resolved.text)}
@@ -984,10 +984,10 @@ export const AdminFmsDetailModal: React.FC<AdminFmsDetailModalProps> = ({
                                 styles.entryOutlineBtn,
                                 {
                                   backgroundColor: isDark
-                                    ? 'rgba(249, 115, 22, 0.14)'
-                                    : '#fff7ed',
+                                    ? primaryAlpha(0.14)
+                                    : Brand.orangeBg,
                                   borderColor: isDark
-                                    ? 'rgba(249, 115, 22, 0.3)'
+                                    ? primaryAlpha(0.3)
                                     : '#fed7aa',
                                 },
                               ]}
@@ -1185,7 +1185,7 @@ export const AdminFmsDetailModal: React.FC<AdminFmsDetailModalProps> = ({
                         {
                           backgroundColor:
                             field.type === 'AUTO_ID'
-                              ? 'rgba(249, 115, 22, 0.14)'
+                              ? primaryAlpha(0.14)
                               : field.required
                                 ? 'rgba(239, 68, 68, 0.14)'
                                 : isDark
@@ -1355,8 +1355,8 @@ export const AdminFmsDetailModal: React.FC<AdminFmsDetailModalProps> = ({
                     styles.avatarBox,
                     {
                       backgroundColor: isDark
-                        ? 'rgba(249, 115, 22, 0.15)'
-                        : '#fff7ed',
+                        ? primaryAlpha(0.15)
+                        : Brand.orangeBg,
                     },
                   ]}
                 >
@@ -1551,8 +1551,8 @@ export const AdminFmsDetailModal: React.FC<AdminFmsDetailModalProps> = ({
                                   alignSelf: 'flex-start',
                                   marginTop: 4,
                                   backgroundColor: isDark
-                                    ? 'rgba(249, 115, 22, 0.14)'
-                                    : '#fff7ed',
+                                    ? primaryAlpha(0.14)
+                                    : Brand.orangeBg,
                                 },
                               ]}
                               onPress={() => openAttachment(resolved.text)}
@@ -1598,10 +1598,10 @@ export const AdminFmsDetailModal: React.FC<AdminFmsDetailModalProps> = ({
                     styles.fullFooterSecondaryBtn,
                     {
                       backgroundColor: isDark
-                        ? 'rgba(249, 115, 22, 0.14)'
-                        : '#fff7ed',
+                        ? primaryAlpha(0.14)
+                        : Brand.orangeBg,
                       borderColor: isDark
-                        ? 'rgba(249, 115, 22, 0.3)'
+                        ? primaryAlpha(0.3)
                         : '#fed7aa',
                     },
                   ]}
@@ -1706,7 +1706,7 @@ const styles = StyleSheet.create({
     flexShrink: 1,
   },
   verBadge: {
-    backgroundColor: 'rgba(249, 115, 22, 0.14)',
+    backgroundColor: primaryAlpha(0.14),
     paddingHorizontal: 7,
     paddingVertical: 2,
     borderRadius: 6,
@@ -2051,7 +2051,7 @@ const styles = StyleSheet.create({
     width: 26,
     height: 26,
     borderRadius: 8,
-    backgroundColor: 'rgba(249, 115, 22, 0.14)',
+    backgroundColor: primaryAlpha(0.14),
     alignItems: 'center',
     justifyContent: 'center',
   },

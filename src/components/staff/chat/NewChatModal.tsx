@@ -16,7 +16,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Feather } from '@expo/vector-icons';
-import { Brand } from '../../../constants/theme';
+import { Brand, primaryAlpha } from '../../../constants/theme';
 import { useTheme } from '../../../hooks/useTheme';
 import { chatService } from '../../../services/chatService';
 import { buildFileUrl } from '../../../utils/fileHelper';
@@ -212,8 +212,8 @@ export const NewChatModal: React.FC<NewChatModalProps> = ({
                       ? 'rgba(79,70,229,0.2)'
                       : '#e0e7ff'
                     : isDark
-                      ? 'rgba(249,115,22,0.2)'
-                      : '#ffedd5',
+                      ? primaryAlpha(0.2)
+                      : Brand.orangeBorder,
               },
             ]}
           >

@@ -11,6 +11,7 @@ import {
   TextInput,
   ActivityIndicator,
   Platform,
+  Keyboard,
   KeyboardAvoidingView,
   Animated,
   FlatList,
@@ -20,7 +21,7 @@ import { Feather } from '@expo/vector-icons';
 import * as DocumentPicker from 'expo-document-picker';
 import * as ImagePicker from 'expo-image-picker';
 import { useTheme } from '../../../hooks/useTheme';
-import { Brand } from '../../../constants/theme';
+import { Brand, primaryAlpha } from '../../../constants/theme';
 import { useBottomSheetDismiss } from '../../../hooks/useBottomSheetDismiss';
 import { useKeyboardOffset } from '../../../hooks/useKeyboardOffset';
 import { Calendar } from '../../common';
@@ -813,6 +814,7 @@ export const AdminMemoFormModal: React.FC<AdminMemoFormModalProps> = ({
                 <TouchableOpacity
                   activeOpacity={0.78}
                   onPress={() => {
+                    Keyboard.dismiss();
                     hapticFeedback.selection();
                     setShowCalendar(true);
                   }}
@@ -1092,10 +1094,10 @@ export const AdminMemoFormModal: React.FC<AdminMemoFormModalProps> = ({
                         styles.addPhotoBtn,
                         {
                           backgroundColor: isDark
-                            ? 'rgba(249, 115, 22, 0.14)'
-                            : '#fff7ed',
+                            ? primaryAlpha(0.14)
+                            : Brand.orangeBg,
                           borderColor: isDark
-                            ? 'rgba(249, 115, 22, 0.35)'
+                            ? primaryAlpha(0.35)
                             : '#fed7aa',
                         },
                       ]}
@@ -1163,7 +1165,7 @@ export const AdminMemoFormModal: React.FC<AdminMemoFormModalProps> = ({
                       style={[
                         styles.fileRow,
                         {
-                          backgroundColor: isDark ? '#141414' : '#fff7ed',
+                          backgroundColor: isDark ? '#141414' : Brand.orangeBg,
                           borderColor: isDark ? '#262626' : '#fed7aa',
                         },
                       ]}
@@ -1767,7 +1769,8 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     bottom: 0,
-    zIndex: 60,
+    zIndex: 100,
+    elevation: 24,
     justifyContent: 'center',
     paddingHorizontal: 16,
   },

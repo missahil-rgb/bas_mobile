@@ -10,6 +10,8 @@ import {
   fetchPermissionsApi,
   revokeSessionApi,
   refreshAccessToken,
+  refreshAccessTokenWithStatus,
+  installAuthFetchInterceptor,
   addTokenListener,
 } from '../services/authService';
 import { API_BASE, isLocalNetworkUrl, extractHostname } from '../config/api';
@@ -100,6 +102,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, []);
 
   useEffect(() => {
+    installAuthFetchInterceptor();
     let isMounted = true;
 
     const bootstrapAuth = async () => {
@@ -137,7 +140,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           setApiUrl(customUrl);
           setIsWorkspaceConfigured(true);
         } else {
-          setIsWorkspaceConfigured(isConfigured);
+          // On fresh Play Store installs where production HTTPS API_BASE is pre-configured,
+          // proceed directly to the Login screen instead of blocking with Workspace QR Setup.
+          const hasDefaultProdHttps =
+            Boolean(API_BASE) &&
+            API_BASE.startsWith('https://') &&
+            !isLocalNetworkUrl(API_BASE);
+          setIsWorkspaceConfigured(isConfigured || hasDefaultProdHttps);
         }
 
         let activeToken: string | null = savedToken;
@@ -148,20 +157,23 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           const isExpired = decoded?.exp && decoded.exp * 1000 < Date.now();
 
           if (isExpired) {
-            // 🔄 Access token expired, attempt automatic silent refresh using SecureStore refresh token (Requirement 11)
-            const refreshedToken = await refreshAccessToken();
-            if (refreshedToken) {
-              activeToken = refreshedToken;
-            } else {
+            // 🔄 Access token expired, attempt automatic silent refresh
+            const refreshRes = await refreshAccessTokenWithStatus();
+            if (refreshRes.token) {
+              activeToken = refreshRes.token;
+            } else if (refreshRes.shouldLogout) {
               activeToken = null;
               await storage.clearAuth();
+            } else {
+              // Transient offline/network error: keep user logged in and retry when back online
+              activeToken = savedToken;
             }
           }
         } else {
-          // If no access token in storage, check if a valid 30-day refresh token exists in SecureStore
-          const refreshedToken = await refreshAccessToken();
-          if (refreshedToken) {
-            activeToken = refreshedToken;
+          // If no access token in storage, check if a valid 30-day refresh token exists
+          const refreshRes = await refreshAccessTokenWithStatus();
+          if (refreshRes.token) {
+            activeToken = refreshRes.token;
           }
         }
 
@@ -220,9 +232,19 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         const curToken = await storage.getToken();
         if (curToken) {
           const decoded = decodeJwt(curToken);
-          // If token expires in less than 2 minutes, refresh it now
+          // If token expires in less than 2 minutes (or already expired), refresh it now
           if (decoded?.exp && decoded.exp * 1000 - Date.now() < 2 * 60 * 1000) {
-            await refreshAccessToken();
+            const refreshRes = await refreshAccessTokenWithStatus();
+            if (!refreshRes.token && refreshRes.shouldLogout) {
+              await storage.clearAuth();
+              setToken(null);
+              setUser(null);
+              setPortal(null);
+              disconnectSocket();
+              try {
+                router.replace('/');
+              } catch {}
+            }
           }
         }
       }
@@ -252,7 +274,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     password: string,
     captchaToken?: string
   ): Promise<void> => {
-    const data = await loginApi(identifier, password, captchaToken);
+    const data = await loginApi(identifier, password, captchaToken, apiUrl);
 
     const authToken = data.token;
     const authUser = data.user;
@@ -380,11 +402,16 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, []);
 
   const updateApiUrl = async (url: string) => {
-    const cleanUrl = url.trim().replace(/\/+$/, '');
-    const fullUrl = cleanUrl.endsWith('/api') ? cleanUrl : `${cleanUrl}/api`;
+    let cleanUrl = url.trim().replace(/\/+$/, '');
+    if (!/^https?:\/\//i.test(cleanUrl)) {
+      cleanUrl = isLocalNetworkUrl(cleanUrl) ? `http://${cleanUrl}` : `https://${cleanUrl}`;
+    }
+    cleanUrl = cleanUrl.replace(/\/api\/auth\/(login|refresh|logout)$/i, '');
+    cleanUrl = cleanUrl.replace(/\/auth\/(login|refresh|logout)$/i, '').replace(/\/+$/, '');
+    const fullUrl = cleanUrl.toLowerCase().endsWith('/api') ? cleanUrl : `${cleanUrl}/api`;
     const newConfig: AppWorkspaceConfig = {
       apiUrl: fullUrl,
-      apiBaseUrl: fullUrl.replace(/\/api$/, ''),
+      apiBaseUrl: fullUrl.replace(/\/api$/i, ''),
       configuredAt: new Date().toISOString(),
       source: 'manual',
     };

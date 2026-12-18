@@ -14,7 +14,7 @@ import {
 } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import * as WebBrowser from 'expo-web-browser';
-import { Brand } from '../../../constants/theme';
+import { Brand, primaryAlpha } from '../../../constants/theme';
 import { useTheme } from '../../../hooks/useTheme';
 import {
   ConsumerDelegation,
@@ -154,7 +154,7 @@ export const VerifyClientTaskModal: React.FC<VerifyClientTaskModalProps> = ({
               <View
                 style={[
                   styles.headerIconBox,
-                  { backgroundColor: isSubmitted ? 'rgba(14,165,233,0.15)' : 'rgba(249,115,22,0.15)' },
+                  { backgroundColor: isSubmitted ? 'rgba(14,165,233,0.15)' : primaryAlpha(0.15) },
                 ]}
               >
                 <Feather
@@ -198,7 +198,7 @@ export const VerifyClientTaskModal: React.FC<VerifyClientTaskModalProps> = ({
                     {
                       backgroundColor:
                         task.priority === 'CRITICAL' || task.priority === 'HIGH'
-                          ? isDark ? 'rgba(249,115,22,0.15)' : '#fff7ed'
+                          ? isDark ? primaryAlpha(0.15) : Brand.orangeBg
                           : isDark ? 'rgba(59,130,246,0.15)' : '#eff6ff',
                       borderColor:
                         task.priority === 'CRITICAL' || task.priority === 'HIGH'
@@ -231,7 +231,7 @@ export const VerifyClientTaskModal: React.FC<VerifyClientTaskModalProps> = ({
                           ? isDark ? 'rgba(16,185,129,0.15)' : '#ecfdf5'
                           : task.status === 'SUBMITTED'
                             ? isDark ? 'rgba(14,165,233,0.15)' : '#e0f2fe'
-                            : isDark ? 'rgba(249,115,22,0.15)' : '#fff7ed',
+                            : isDark ? primaryAlpha(0.15) : Brand.orangeBg,
                       borderColor:
                         task.status === 'COMPLETED'
                           ? '#10b981'
@@ -389,7 +389,7 @@ export const VerifyClientTaskModal: React.FC<VerifyClientTaskModalProps> = ({
 
             {/* Verification Action Section (When Status is SUBMITTED) */}
             {isSubmitted && (
-              <View style={[styles.verifyBox, { backgroundColor: isDark ? 'rgba(249,115,22,0.08)' : '#fff7ed' }]}>
+              <View style={[styles.verifyBox, { backgroundColor: isDark ? primaryAlpha(0.08) : Brand.orangeBg }]}>
                 <Text style={[styles.verifyBoxTitle, { color: theme.text }]}>Verification Decision</Text>
                 <Text style={[styles.verifyBoxSub, { color: theme.textSecondary }]}>
                   Review the client's submitted work. You can approve it as complete or return it with feedback.
@@ -602,7 +602,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    backgroundColor: 'rgba(249,115,22,0.12)',
+    backgroundColor: primaryAlpha(0.12),
     paddingHorizontal: 10,
     paddingVertical: 5,
     borderRadius: 8,
@@ -651,7 +651,7 @@ const styles = StyleSheet.create({
     padding: 16,
     marginTop: 10,
     borderWidth: 1,
-    borderColor: 'rgba(249,115,22,0.25)',
+    borderColor: primaryAlpha(0.25),
   },
   verifyBoxTitle: {
     fontSize: 15,

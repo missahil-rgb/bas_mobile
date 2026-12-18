@@ -22,7 +22,7 @@ import * as DocumentPicker from 'expo-document-picker';
 import * as ImagePicker from 'expo-image-picker';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../../../hooks/useTheme';
-import { Brand } from '../../../constants/theme';
+import { Brand, primaryAlpha } from '../../../constants/theme';
 import { useBottomSheetDismiss } from '../../../hooks/useBottomSheetDismiss';
 import { useKeyboardOffset } from '../../../hooks/useKeyboardOffset';
 import { Calendar } from '../../common/Calendar';
@@ -540,8 +540,8 @@ export const AdminHelpCreateModal: React.FC<AdminHelpCreateModalProps> = ({
                           borderBottomColor: isDark ? '#262626' : '#e2e8f0',
                           backgroundColor: selected
                             ? isDark
-                              ? 'rgba(249, 115, 22, 0.14)'
-                              : '#fff7ed'
+                              ? primaryAlpha(0.14)
+                              : Brand.orangeBg
                             : 'transparent',
                         },
                       ]}
@@ -839,8 +839,8 @@ export const AdminHelpCreateModal: React.FC<AdminHelpCreateModalProps> = ({
                             {
                               backgroundColor: active
                                 ? isDark
-                                  ? 'rgba(249, 115, 22, 0.18)'
-                                  : '#fff7ed'
+                                  ? primaryAlpha(0.18)
+                                  : Brand.orangeBg
                                 : isDark
                                   ? '#141414'
                                   : '#ffffff',

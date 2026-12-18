@@ -17,7 +17,7 @@ import {
 } from 'react-native';
 import { Feather, MaterialCommunityIcons } from '@expo/vector-icons';
 import { useTheme } from '../../../hooks/useTheme';
-import { Brand } from '../../../constants/theme';
+import { Brand, primaryAlpha } from '../../../constants/theme';
 import { useBottomSheetDismiss } from '../../../hooks/useBottomSheetDismiss';
 import { WorkMemo, memoService } from './memoService';
 import { buildFileUrl } from '../../../utils/fileHelper';
@@ -314,10 +314,10 @@ export const MemoDetailModal: React.FC<MemoDetailModalProps> = ({
                       styles.fileTag,
                       {
                         backgroundColor: isDark
-                          ? 'rgba(249, 115, 22, 0.12)'
-                          : '#fff7ed',
+                          ? primaryAlpha(0.12)
+                          : Brand.orangeBg,
                         borderColor: isDark
-                          ? 'rgba(249, 115, 22, 0.28)'
+                          ? primaryAlpha(0.28)
                           : '#fed7aa',
                       },
                     ]}

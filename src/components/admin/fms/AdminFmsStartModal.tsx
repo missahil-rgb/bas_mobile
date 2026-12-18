@@ -17,7 +17,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Feather } from '@expo/vector-icons';
 import * as DocumentPicker from 'expo-document-picker';
 import { useTheme } from '../../../hooks/useTheme';
-import { Brand } from '../../../constants/theme';
+import { Brand, primaryAlpha } from '../../../constants/theme';
 import { hapticFeedback } from '../../../utils/haptics';
 import { fmsService } from '../../../services/fmsService';
 import {
@@ -270,7 +270,7 @@ export const AdminFmsStartModal: React.FC<AdminFmsStartModalProps> = ({
           style={[
             styles.autoIdBox,
             {
-              backgroundColor: isDark ? '#1c1917' : '#fff7ed',
+              backgroundColor: isDark ? '#1c1917' : Brand.orangeBg,
               borderColor: isDark ? '#292524' : '#fed7aa',
             },
           ]}
@@ -679,8 +679,8 @@ export const AdminFmsStartModal: React.FC<AdminFmsStartModalProps> = ({
               styles.headerBadge,
               {
                 backgroundColor: isDark
-                  ? 'rgba(249, 115, 22, 0.15)'
-                  : '#fff7ed',
+                  ? primaryAlpha(0.15)
+                  : Brand.orangeBg,
               },
             ]}
           >
@@ -969,8 +969,8 @@ export const AdminFmsStartModal: React.FC<AdminFmsStartModalProps> = ({
                               borderBottomColor: isDark ? '#222222' : '#f1f5f9',
                               backgroundColor: selected
                                 ? isDark
-                                  ? 'rgba(249, 115, 22, 0.14)'
-                                  : '#fff7ed'
+                                  ? primaryAlpha(0.14)
+                                  : Brand.orangeBg
                                 : 'transparent',
                             },
                           ]}
@@ -1157,7 +1157,7 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   autoPill: {
-    backgroundColor: 'rgba(249, 115, 22, 0.16)',
+    backgroundColor: primaryAlpha(0.16),
     paddingHorizontal: 8,
     paddingVertical: 3,
     borderRadius: 6,
@@ -1177,7 +1177,7 @@ const styles = StyleSheet.create({
     borderRadius: 10,
     paddingHorizontal: 12,
     paddingVertical: 11,
-    backgroundColor: 'rgba(249, 115, 22, 0.1)',
+    backgroundColor: primaryAlpha(0.1),
   },
   todayBtnText: {
     color: Brand.orange,

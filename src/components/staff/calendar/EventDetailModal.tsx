@@ -14,7 +14,7 @@ import {
   Linking,
 } from 'react-native';
 import { Feather } from '@expo/vector-icons';
-import { Brand } from '../../../constants/theme';
+import { Brand, primaryAlpha } from '../../../constants/theme';
 import { useTheme } from '../../../hooks/useTheme';
 import {
   CalendarEventItem,
@@ -264,10 +264,10 @@ export const EventDetailModal: React.FC<EventDetailModalProps> = ({
                       styles.metaPill,
                       {
                         backgroundColor: isDark
-                          ? 'rgba(249,115,22,0.15)'
-                          : '#fff7ed',
+                          ? primaryAlpha(0.15)
+                          : Brand.orangeBg,
                         borderColor: isDark
-                          ? 'rgba(249,115,22,0.3)'
+                          ? primaryAlpha(0.3)
                           : '#fed7aa',
                       },
                     ]}
@@ -275,7 +275,7 @@ export const EventDetailModal: React.FC<EventDetailModalProps> = ({
                     <Text style={[styles.metaPillLabel, { color: theme.textSecondary }]}>
                       Priority:
                     </Text>
-                    <Text style={[styles.metaPillVal, { color: '#ea580c' }]}>
+                    <Text style={[styles.metaPillVal, { color: Brand.darkOrange }]}>
                       {event.meta.priority}
                     </Text>
                   </View>
@@ -525,7 +525,7 @@ const styles = StyleSheet.create({
     width: 34,
     height: 34,
     borderRadius: 10,
-    backgroundColor: 'rgba(249,115,22,0.1)',
+    backgroundColor: primaryAlpha(0.1),
     alignItems: 'center',
     justifyContent: 'center',
   },

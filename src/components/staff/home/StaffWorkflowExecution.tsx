@@ -47,7 +47,7 @@ export const StaffWorkflowExecution: React.FC<StaffWorkflowExecutionProps> = ({
     count: number;
     color: string;
   }> = [
-      { id: 'FMS', label: 'FMS', icon: 'target', count: fmsTasks.length, color: '#f97316' },
+      { id: 'FMS', label: 'FMS', icon: 'target', count: fmsTasks.length, color: Brand.orange },
       { id: 'DELEGATION', label: 'Delegation', icon: 'inbox', count: delegationTasks.length, color: '#6366f1' },
       { id: 'CHECKLIST', label: 'Checklist', icon: 'check-square', count: checklistTasks.length, color: '#10b981' },
       { id: 'HELP', label: 'Help', icon: 'help-circle', count: helpTasks.length, color: '#f43f5e' },
@@ -146,9 +146,9 @@ export const StaffWorkflowExecution: React.FC<StaffWorkflowExecutionProps> = ({
               <View style={styles.legendGrid}>
                 {stats.fms > 0 && (
                   <View style={styles.legendItem}>
-                    <View style={[styles.legendDot, { backgroundColor: '#f97316' }]} />
+                    <View style={[styles.legendDot, { backgroundColor: Brand.orange }]} />
                     <Text style={[styles.legendText, { color: theme.text }]}>
-                      FMS <Text style={{ color: '#f97316', fontWeight: '800' }}>({stats.fms})</Text>
+                      FMS <Text style={{ color: Brand.orange, fontWeight: '800' }}>({stats.fms})</Text>
                     </Text>
                   </View>
                 )}
@@ -194,7 +194,7 @@ export const StaffWorkflowExecution: React.FC<StaffWorkflowExecutionProps> = ({
               <View
                 style={{
                   flex: stats.fms,
-                  backgroundColor: '#f97316',
+                  backgroundColor: Brand.orange,
                   height: '100%',
                 }}
               />
@@ -315,14 +315,14 @@ export const StaffWorkflowExecution: React.FC<StaffWorkflowExecutionProps> = ({
             let taskTitle = 'Task';
             let taskSubtitle = '';
             let actionLabel = 'View';
-            let iconColor = '#f97316';
+            let iconColor = Brand.orange;
             let iconName: keyof typeof Feather.glyphMap = 'target';
 
             if (activeTab === 'FMS') {
               taskTitle = task.uiTitle || 'Pending Step';
               taskSubtitle = task.uiSubtitle || 'Workflow Instance';
               actionLabel = 'Start';
-              iconColor = '#f97316';
+              iconColor = Brand.orange;
               iconName = 'target';
             } else if (activeTab === 'DELEGATION') {
               taskTitle = task.title || 'Delegation Task';

@@ -16,7 +16,7 @@ import {
 } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { useTheme } from '../../../hooks/useTheme';
-import { Brand } from '../../../constants/theme';
+import { Brand, primaryAlpha } from '../../../constants/theme';
 import { useBottomSheetDismiss } from '../../../hooks/useBottomSheetDismiss';
 import { hapticFeedback } from '../../../utils/haptics';
 import { RoleDefinition, adminRoleService } from './adminRoleService';
@@ -180,8 +180,8 @@ export const AdminRoleFormModal: React.FC<AdminRoleFormModalProps> = ({
                     styles.headerIconBox,
                     {
                       backgroundColor: isDark
-                        ? 'rgba(249, 115, 22, 0.14)'
-                        : '#fff7ed',
+                        ? primaryAlpha(0.14)
+                        : Brand.orangeBg,
                     },
                   ]}
                 >

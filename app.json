@@ -29,7 +29,6 @@
         "foregroundImage": "./assets/images/adaptive-icon.png"
       },
       "predictiveBackGestureEnabled": false,
-      "usesCleartextTraffic": true,
       "permissions": [
         "android.permission.CAMERA",
         "android.permission.READ_EXTERNAL_STORAGE",
@@ -52,7 +51,7 @@
       [
         "expo-location",
         {
-          "locationAlwaysAndWhenInUsePermission": "Allow BAS to access your location to verify office geo-fence and field attendance."
+          "locationWhenInUsePermission": "Allow BAS to access your location to verify office geo-fence and field attendance."
         }
       ],
       [
@@ -92,7 +91,8 @@
           "defaultChannel": "action_notifications"
         }
       ],
-      "expo-secure-store"
+      "expo-secure-store",
+      "expo-asset"
     ],
     "experiments": {
       "typedRoutes": true,

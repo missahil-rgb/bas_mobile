@@ -1,6 +1,7 @@
 // Breadcrumb: bas_mobile/src/components/admin/calendar/adminCalendarService.ts
 
 import { authFetch } from '../../../utils/authFetch';
+import { Brand, primaryAlpha } from '@/constants/theme';
 
 export type AdminCalendarView = 'MONTH' | 'WEEK' | 'DAY';
 
@@ -67,7 +68,7 @@ export interface CalendarClientOption {
   lastName?: string | null;
   email?: string | null;
   phone?: string | null;
-  user?: { id?: string } | null;
+  user?: { id?: string; email?: string | null } | null;
 }
 
 export interface EventVisualStyle {
@@ -288,10 +289,10 @@ export const getEventVisuals = (
     case 'WORK':
       return {
         label: 'Work',
-        accent: '#f97316',
-        chipBg: isDark ? 'rgba(249, 115, 22, 0.18)' : '#ffedd5',
+        accent: Brand.orange,
+        chipBg: isDark ? primaryAlpha(0.18) : Brand.orangeBorder,
         chipText: isDark ? '#fed7aa' : '#9a3412',
-        badgeBg: isDark ? 'rgba(249, 115, 22, 0.26)' : 'rgba(249, 115, 22, 0.16)',
+        badgeBg: isDark ? primaryAlpha(0.26) : primaryAlpha(0.16),
         icon: 'globe',
       };
     case 'PERSONAL':
@@ -361,7 +362,7 @@ export const adminCalendarService = {
   },
 
   async getClients(apiUrl: string): Promise<CalendarClientOption[]> {
-    const res = await authFetch(`${apiUrl}/clients`);
+    const res = await authFetch(`${apiUrl}/clients?limit=1000`);
     if (!res.ok) return [];
     const json = await res.json().catch(() => []);
     const list = Array.isArray(json) ? json : Array.isArray(json?.data) ? json.data : [];

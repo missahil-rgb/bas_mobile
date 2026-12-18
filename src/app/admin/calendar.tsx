@@ -21,7 +21,7 @@ import { useFocusEffect, useRouter } from 'expo-router';
 import { Feather } from '@expo/vector-icons';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../hooks/useTheme';
-import { Brand } from '../../constants/theme';
+import { Brand, primaryAlpha } from '../../constants/theme';
 import { SkeletonLoader } from '../../components/common';
 import { hapticFeedback } from '../../utils/haptics';
 import {
@@ -737,8 +737,8 @@ export default function AdminCalendarScreen() {
                           styles.dayCell,
                           isSelected && {
                             backgroundColor: isDark
-                              ? 'rgba(249,115,22,0.12)'
-                              : '#fff7ed',
+                              ? primaryAlpha(0.12)
+                              : Brand.orangeBg,
                             borderColor: Brand.orange,
                           },
                         ]}
@@ -1112,8 +1112,8 @@ export default function AdminCalendarScreen() {
                   styles.manageDayBtn,
                   {
                     backgroundColor: isDark
-                      ? 'rgba(249,115,22,0.16)'
-                      : '#fff7ed',
+                      ? primaryAlpha(0.16)
+                      : Brand.orangeBg,
                   },
                 ]}
                 onPress={() => openModalForDate(selectedDate)}
@@ -1421,8 +1421,8 @@ export default function AdminCalendarScreen() {
                     styles.dropdownItem,
                     active && {
                       backgroundColor: isDark
-                        ? 'rgba(249,115,22,0.14)'
-                        : '#fff7ed',
+                        ? primaryAlpha(0.14)
+                        : Brand.orangeBg,
                     },
                   ]}
                   activeOpacity={0.8}
@@ -1486,8 +1486,8 @@ export default function AdminCalendarScreen() {
                     styles.pickerTodayBtn,
                     {
                       backgroundColor: isDark
-                        ? 'rgba(249,115,22,0.16)'
-                        : '#fff7ed',
+                        ? primaryAlpha(0.16)
+                        : Brand.orangeBg,
                     },
                   ]}
                   onPress={() => {
@@ -1532,8 +1532,8 @@ export default function AdminCalendarScreen() {
                   {
                     backgroundColor: showYearGrid
                       ? isDark
-                        ? 'rgba(249,115,22,0.14)'
-                        : '#fff7ed'
+                        ? primaryAlpha(0.14)
+                        : Brand.orangeBg
                       : 'transparent',
                   },
                 ]}

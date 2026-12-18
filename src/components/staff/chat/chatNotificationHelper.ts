@@ -6,6 +6,7 @@ import { isRunningInExpoGo as checkExpoGoRuntime } from 'expo';
 import * as Notifications from 'expo-notifications';
 import Constants from 'expo-constants';
 import * as Device from 'expo-device';
+import { Brand } from '@/constants/theme';
 
 const NOTIFICATION_SOUND_URL =
   'https://assets.mixkit.co/active_storage/sfx/2346/2346-preview.mp3';
@@ -136,7 +137,7 @@ export const setupNotificationChannels = async () => {
           const channelConfig = {
             importance: (Notifications as any).AndroidImportance?.MAX ?? 7,
             vibrationPattern: [0, 250, 250, 250],
-            lightColor: '#f97316',
+            lightColor: Brand.orange,
             enableLights: true,
             enableVibrate: true,
             showBadge: true,
@@ -364,7 +365,7 @@ export const triggerSystemShutterNotification = async (
         badge: 1,
         priority: (Notifications as any).AndroidNotificationPriority?.MAX ?? 'max',
         vibrate: [0, 250, 250, 250],
-        color: '#f97316',
+        color: Brand.orange,
         subtitle: isChat ? data?.senderName || undefined : 'Bizzomation',
       },
       trigger:

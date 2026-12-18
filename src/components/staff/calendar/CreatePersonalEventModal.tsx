@@ -16,7 +16,7 @@ import {
   Animated,
 } from 'react-native';
 import { Feather } from '@expo/vector-icons';
-import { Brand } from '../../../constants/theme';
+import { Brand, primaryAlpha } from '../../../constants/theme';
 import { useTheme } from '../../../hooks/useTheme';
 import { useBottomSheetDismiss } from '../../../hooks/useBottomSheetDismiss';
 import { calendarTabService } from './calendarTabService';
@@ -33,7 +33,7 @@ interface CreatePersonalEventModalProps {
 const EVENT_CATEGORIES = [
   { label: 'Personal', icon: 'user', color: '#8b5cf6', bg: '#f5f3ff' },
   { label: 'Meeting', icon: 'briefcase', color: '#3b82f6', bg: '#eff6ff' },
-  { label: 'Reminder', icon: 'bell', color: '#f97316', bg: '#fff7ed' },
+  { label: 'Reminder', icon: 'bell', color: Brand.orange, bg: Brand.orangeBg },
   { label: 'Task', icon: 'check-circle', color: '#10b981', bg: '#ecfdf5' },
 ];
 
@@ -265,8 +265,8 @@ export const CreatePersonalEventModal: React.FC<CreatePersonalEventModalProps> =
                         {
                           backgroundColor: isSelected
                             ? isDark
-                              ? 'rgba(249,115,22,0.18)'
-                              : '#fff7ed'
+                              ? primaryAlpha(0.18)
+                              : Brand.orangeBg
                             : theme.headerBg,
                           borderColor: isSelected
                             ? Brand.orange
@@ -427,8 +427,8 @@ export const CreatePersonalEventModal: React.FC<CreatePersonalEventModalProps> =
                           {
                             backgroundColor: isSelected
                               ? isDark
-                                ? 'rgba(249,115,22,0.2)'
-                                : '#fff7ed'
+                                ? primaryAlpha(0.2)
+                                : Brand.orangeBg
                               : theme.headerBg,
                             borderColor: isSelected
                               ? Brand.orange

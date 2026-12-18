@@ -5,6 +5,7 @@ import {
   AdminEmployee,
   adminEmployeeService,
 } from '../../../services/adminEmployeeService';
+import { Brand, primaryAlpha } from '@/constants/theme';
 
 export type ParcelFlow = 'INWARD' | 'OUTWARD';
 export type ParcelFlowFilter = 'ALL' | 'INWARD' | 'OUTWARD';
@@ -163,9 +164,9 @@ export const getParcelFlowTheme = (flow?: string) => {
   }
   return {
     label: 'Outward',
-    color: '#f97316',
-    bg: 'rgba(249, 115, 22, 0.12)',
-    border: 'rgba(249, 115, 22, 0.28)',
+    color: Brand.orange,
+    bg: primaryAlpha(0.12),
+    border: primaryAlpha(0.28),
     icon: 'arrow-up-right' as const,
   };
 };

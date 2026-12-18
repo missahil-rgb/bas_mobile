@@ -220,7 +220,7 @@ export const ActivityDetailModal: React.FC<ActivityDetailModalProps> = ({
                         activity.entityType === 'LEAD'
                           ? isDark
                             ? 'rgba(234, 88, 12, 0.15)'
-                            : '#fff7ed'
+                            : Brand.orangeBg
                           : isDark
                           ? 'rgba(99, 102, 241, 0.15)'
                           : '#eef2ff',

@@ -2,6 +2,7 @@ import React from 'react';
 import { View, Text, StyleSheet, Platform } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { useTheme } from '../../../hooks/useTheme';
+import { primaryAlpha } from '@/constants/theme';
 
 interface AppointmentStats {
   total: number;
@@ -156,7 +157,7 @@ const styles = StyleSheet.create({
     width: 140,
     height: 140,
     borderRadius: 70,
-    backgroundColor: 'rgba(249, 115, 22, 0.08)',
+    backgroundColor: primaryAlpha(0.08),
   },
   heroTopRow: {
     flexDirection: 'row',

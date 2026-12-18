@@ -12,7 +12,7 @@ import {
   ScrollView,
 } from 'react-native';
 import { Feather } from '@expo/vector-icons';
-import { Brand } from '../../../constants/theme';
+import { Brand, primaryAlpha } from '../../../constants/theme';
 import { SkeletonLoader } from '../../common';
 import { useTheme } from '../../../hooks/useTheme';
 import { Appointment } from './appointmentService';
@@ -757,7 +757,7 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   guestMiniTag: {
-    backgroundColor: 'rgba(249, 115, 22, 0.12)',
+    backgroundColor: primaryAlpha(0.12),
     paddingHorizontal: 5,
     paddingVertical: 1,
     borderRadius: 4,
@@ -765,7 +765,7 @@ const styles = StyleSheet.create({
   guestMiniTagText: {
     fontSize: 9,
     fontWeight: '700',
-    color: '#ea580c',
+    color: Brand.darkOrange,
   },
   timingMetaRow: {
     flexDirection: 'row',

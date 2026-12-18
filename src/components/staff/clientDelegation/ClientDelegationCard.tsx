@@ -2,7 +2,7 @@
 import React from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, Alert, Platform } from 'react-native';
 import { Feather } from '@expo/vector-icons';
-import { Brand } from '../../../constants/theme';
+import { Brand, primaryAlpha } from '../../../constants/theme';
 import { useTheme } from '../../../hooks/useTheme';
 import { ConsumerDelegation } from '../../../services/consumerDelegationService';
 
@@ -31,9 +31,9 @@ export const ClientDelegationCard: React.FC<ClientDelegationCardProps> = ({
         };
       case 'HIGH':
         return {
-          bg: isDark ? 'rgba(249, 115, 22, 0.15)' : '#ffedd5',
-          border: isDark ? 'rgba(249, 115, 22, 0.3)' : '#fed7aa',
-          text: isDark ? '#fb923c' : '#ea580c',
+          bg: isDark ? primaryAlpha(0.15) : Brand.orangeBorder,
+          border: isDark ? primaryAlpha(0.3) : '#fed7aa',
+          text: isDark ? Brand.lightOrange : Brand.darkOrange,
         };
       case 'MEDIUM':
         return {
@@ -95,9 +95,9 @@ export const ClientDelegationCard: React.FC<ClientDelegationCardProps> = ({
       case 'PENDING':
       default:
         return {
-          bg: isDark ? 'rgba(249, 115, 22, 0.15)' : '#fff7ed',
-          border: isDark ? 'rgba(249, 115, 22, 0.3)' : '#ffedd5',
-          text: isDark ? '#fb923c' : '#ea580c',
+          bg: isDark ? primaryAlpha(0.15) : Brand.orangeBg,
+          border: isDark ? primaryAlpha(0.3) : Brand.orangeBorder,
+          text: isDark ? Brand.lightOrange : Brand.darkOrange,
           label: 'Pending',
           icon: 'alert-circle',
         };

@@ -14,7 +14,7 @@ import {
 } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
-import { Brand } from '../../../constants/theme';
+import { Brand, primaryAlpha } from '../../../constants/theme';
 import { useTheme } from '../../../hooks/useTheme';
 import { useAuth } from '../../../context/AuthContext';
 import { EnhancedFmsTask } from '../../../staff/utils/staffHelpers';
@@ -329,7 +329,7 @@ export const StaffTaskCarousel: React.FC<StaffTaskCarouselProps> = ({
       bg: isDark ? 'rgba(255, 255, 255, 0.12)' : '#ffffff',
       border: isDark ? 'rgba(255, 255, 255, 0.2)' : '#fed7aa',
       accentColor: '#94a3b8',
-      dotColor: '#f97316',
+      dotColor: Brand.orange,
       isOverdue: false,
     };
   };
@@ -370,7 +370,7 @@ export const StaffTaskCarousel: React.FC<StaffTaskCarouselProps> = ({
     if (upper.length <= 2) {
       return (
         <Text style={styles.brandedTypeText}>
-          <Text style={{ color: isDark ? '#fb923c' : Brand.orange }}>{upper}</Text>
+          <Text style={{ color: isDark ? Brand.lightOrange : Brand.orange }}>{upper}</Text>
         </Text>
       );
     }
@@ -380,7 +380,7 @@ export const StaffTaskCarousel: React.FC<StaffTaskCarouselProps> = ({
     return (
       <Text style={styles.brandedTypeText}>
         <Text style={{ color: isDark ? '#ffffff' : '#0f172a' }}>{prefix}</Text>
-        <Text style={{ color: isDark ? '#fb923c' : Brand.orange }}>{suffix}</Text>
+        <Text style={{ color: isDark ? Brand.lightOrange : Brand.orange }}>{suffix}</Text>
       </Text>
     );
   };
@@ -392,8 +392,8 @@ export const StaffTaskCarousel: React.FC<StaffTaskCarouselProps> = ({
         style={[
           styles.emptyCard,
           {
-            backgroundColor: isDark ? '#1a1614' : '#fff7ed',
-            borderColor: isDark ? 'rgba(249, 115, 22, 0.28)' : '#fed7aa',
+            backgroundColor: isDark ? '#1a1614' : Brand.orangeBg,
+            borderColor: isDark ? primaryAlpha(0.28) : '#fed7aa',
           },
         ]}
       >
@@ -418,13 +418,13 @@ export const StaffTaskCarousel: React.FC<StaffTaskCarouselProps> = ({
             style={[
               styles.countBadge,
               {
-                backgroundColor: isDark ? 'rgba(249, 115, 22, 0.15)' : '#fff7ed',
-                borderColor: isDark ? 'rgba(249, 115, 22, 0.28)' : '#fed7aa',
+                backgroundColor: isDark ? primaryAlpha(0.15) : Brand.orangeBg,
+                borderColor: isDark ? primaryAlpha(0.28) : '#fed7aa',
                 borderWidth: 1,
               },
             ]}
           >
-            <Text style={[styles.countBadgeText, { color: isDark ? '#fb923c' : Brand.orange }]}>
+            <Text style={[styles.countBadgeText, { color: isDark ? Brand.lightOrange : Brand.orange }]}>
               {slides.length}
             </Text>
           </View>
@@ -436,8 +436,8 @@ export const StaffTaskCarousel: React.FC<StaffTaskCarouselProps> = ({
             style={[
               styles.pagerCapsule,
               {
-                backgroundColor: isDark ? '#1a1614' : '#fff7ed',
-                borderColor: isDark ? 'rgba(249, 115, 22, 0.28)' : '#fed7aa',
+                backgroundColor: isDark ? '#1a1614' : Brand.orangeBg,
+                borderColor: isDark ? primaryAlpha(0.28) : '#fed7aa',
               },
             ]}
           >
@@ -447,7 +447,7 @@ export const StaffTaskCarousel: React.FC<StaffTaskCarouselProps> = ({
               activeOpacity={0.65}
               style={styles.pagerArrowBtn}
             >
-              <Feather name="chevron-left" size={13} color={isDark ? '#fb923c' : Brand.orange} />
+              <Feather name="chevron-left" size={13} color={isDark ? Brand.lightOrange : Brand.orange} />
             </TouchableOpacity>
 
             <Text style={[styles.pagerText, { color: isDark ? '#ffffff' : '#0f172a' }]}>
@@ -460,7 +460,7 @@ export const StaffTaskCarousel: React.FC<StaffTaskCarouselProps> = ({
               activeOpacity={0.65}
               style={styles.pagerArrowBtn}
             >
-              <Feather name="chevron-right" size={13} color={isDark ? '#fb923c' : Brand.orange} />
+              <Feather name="chevron-right" size={13} color={isDark ? Brand.lightOrange : Brand.orange} />
             </TouchableOpacity>
           </View>
         )}
@@ -472,7 +472,9 @@ export const StaffTaskCarousel: React.FC<StaffTaskCarouselProps> = ({
         data={slides}
         keyExtractor={(item) => item.id}
         horizontal
-        pagingEnabled={Platform.OS === 'ios'}
+        pagingEnabled
+        disableIntervalMomentum
+        nestedScrollEnabled
         snapToInterval={cardWidth}
         snapToAlignment="center"
         decelerationRate="fast"
@@ -507,8 +509,8 @@ export const StaffTaskCarousel: React.FC<StaffTaskCarouselProps> = ({
                 styles.taskCard,
                 {
                   width: cardWidth,
-                  backgroundColor: isDark ? '#1a1614' : '#fff7ed',
-                  borderColor: isDark ? 'rgba(249, 115, 22, 0.28)' : '#fed7aa',
+                  backgroundColor: isDark ? '#1a1614' : Brand.orangeBg,
+                  borderColor: isDark ? primaryAlpha(0.28) : '#fed7aa',
                   borderLeftColor: urgency.accentColor,
                   borderLeftWidth: 3.5,
                 },
@@ -566,14 +568,14 @@ export const StaffTaskCarousel: React.FC<StaffTaskCarouselProps> = ({
                     styles.actionCircle,
                     {
                       backgroundColor: isDark ? 'rgba(255, 255, 255, 0.1)' : '#ffffff',
-                      borderColor: isDark ? 'rgba(249, 115, 22, 0.3)' : '#fed7aa',
+                      borderColor: isDark ? primaryAlpha(0.3) : '#fed7aa',
                     },
                   ]}
                 >
                   <Feather
                     name="arrow-up-right"
                     size={12}
-                    color={isDark ? '#fb923c' : '#ea580c'}
+                    color={isDark ? Brand.lightOrange : Brand.darkOrange}
                   />
                 </View>
               </View>
@@ -589,7 +591,7 @@ export const StaffTaskCarousel: React.FC<StaffTaskCarouselProps> = ({
                       : 'user'
                   }
                   size={12}
-                  color={isDark ? '#fb923c' : '#ea580c'}
+                  color={isDark ? Brand.lightOrange : Brand.darkOrange}
                   style={{ marginRight: 6 }}
                 />
                 <Text
@@ -671,7 +673,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     ...Platform.select({
       ios: {
-        shadowColor: '#ea580c',
+        shadowColor: Brand.darkOrange,
         shadowOffset: { width: 0, height: 3 },
         shadowOpacity: 0.08,
         shadowRadius: 8,

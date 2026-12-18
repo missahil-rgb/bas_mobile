@@ -15,7 +15,7 @@ import {
   Animated,
 } from 'react-native';
 import { Feather } from '@expo/vector-icons';
-import { Brand } from '../../../constants/theme';
+import { Brand, primaryAlpha } from '../../../constants/theme';
 import { useTheme } from '../../../hooks/useTheme';
 import { useBottomSheetDismiss } from '../../../hooks/useBottomSheetDismiss';
 import { AdminEmployee } from '../../../services/adminEmployeeService';
@@ -76,9 +76,9 @@ export const ViewEmployeeSheet: React.FC<ViewEmployeeSheetProps> = ({
   if (!activeEmp) return null;
 
   const orangeAccent = Brand.orange; // #F97316
-  const pillBg = isDark ? 'rgba(249, 115, 22, 0.12)' : '#fff7ed';
-  const pillBorder = isDark ? 'rgba(249, 115, 22, 0.25)' : '#ffedd5';
-  const pillText = isDark ? '#fb923c' : '#c2410c';
+  const pillBg = isDark ? primaryAlpha(0.12) : Brand.orangeBg;
+  const pillBorder = isDark ? primaryAlpha(0.25) : Brand.orangeBorder;
+  const pillText = isDark ? Brand.lightOrange : Brand.deepOrange;
 
   const fullName =
     `${activeEmp.firstName || ''} ${activeEmp.lastName || ''}`.trim() || activeEmp.name || 'Employee';
@@ -89,7 +89,10 @@ export const ViewEmployeeSheet: React.FC<ViewEmployeeSheetProps> = ({
   const email = activeEmp.email || activeEmp.user?.email || '';
   const phone = activeEmp.phoneNumber || '';
   const isActive = activeEmp.status === 'ACTIVE';
-  const empId = activeEmp.id ? String(activeEmp.id).substring(0, 8).toUpperCase() : 'EMP';
+  const empId =
+    (activeEmp as any).displayId ||
+    (activeEmp as any).employeeCode ||
+    (activeEmp.id ? String(activeEmp.id) : 'EMP');
 
   const initials = (
     String(activeEmp.firstName?.[0] || activeEmp.name?.[0] || 'E') +
@@ -168,7 +171,7 @@ export const ViewEmployeeSheet: React.FC<ViewEmployeeSheetProps> = ({
                 style={[
                   styles.navTag,
                   {
-                    backgroundColor: isDark ? 'rgba(249, 115, 22, 0.15)' : '#fff7ed',
+                    backgroundColor: isDark ? primaryAlpha(0.15) : Brand.orangeBg,
                   },
                 ]}
               >
@@ -219,8 +222,8 @@ export const ViewEmployeeSheet: React.FC<ViewEmployeeSheetProps> = ({
                     style={[
                       styles.initialsBox,
                       {
-                        backgroundColor: isDark ? 'rgba(249, 115, 22, 0.15)' : '#fff7ed',
-                        borderColor: isDark ? 'rgba(249, 115, 22, 0.3)' : '#ffedd5',
+                        backgroundColor: isDark ? primaryAlpha(0.15) : Brand.orangeBg,
+                        borderColor: isDark ? primaryAlpha(0.3) : Brand.orangeBorder,
                       },
                     ]}
                   >
@@ -343,7 +346,10 @@ export const ViewEmployeeSheet: React.FC<ViewEmployeeSheetProps> = ({
                     Staff ID
                   </Text>
                 </View>
-                <Text style={[styles.infoValue, { color: isDark ? '#ffffff' : '#0f172a' }]}>
+                <Text
+                  selectable
+                  style={[styles.infoValue, { color: isDark ? '#ffffff' : '#0f172a' }]}
+                >
                   #{empId}
                 </Text>
               </View>
@@ -664,10 +670,10 @@ const styles = StyleSheet.create({
     marginTop: 1,
   },
   profileTagRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    marginTop: 4,
+    flexDirection: 'column',
+    alignItems: 'flex-start',
+    gap: 5,
+    marginTop: 5,
   },
   tagPill: {
     paddingHorizontal: 7,
@@ -726,6 +732,9 @@ const styles = StyleSheet.create({
   infoValue: {
     fontSize: 12.5,
     fontWeight: '700',
+    flexShrink: 1,
+    textAlign: 'right',
+    marginLeft: 12,
   },
   rowDivider: {
     height: StyleSheet.hairlineWidth,

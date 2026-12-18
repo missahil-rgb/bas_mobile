@@ -14,7 +14,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Feather } from '@expo/vector-icons';
 import { useTheme } from '../../../hooks/useTheme';
-import { Brand } from '../../../constants/theme';
+import { Brand, primaryAlpha } from '../../../constants/theme';
 import { hapticFeedback } from '../../../utils/haptics';
 import {
   CalendarEmployeeOption,
@@ -216,8 +216,8 @@ export const AdminCalendarTargetModal: React.FC<
                 {
                   backgroundColor: isSelfSelected
                     ? isDark
-                      ? 'rgba(249,115,22,0.14)'
-                      : '#fff7ed'
+                      ? primaryAlpha(0.14)
+                      : Brand.orangeBg
                     : cardBg,
                   borderColor: isSelfSelected ? Brand.orange : borderColor,
                 },
@@ -286,8 +286,8 @@ export const AdminCalendarTargetModal: React.FC<
                     {
                       backgroundColor: selected
                         ? isDark
-                          ? 'rgba(249,115,22,0.14)'
-                          : '#fff7ed'
+                          ? primaryAlpha(0.14)
+                          : Brand.orangeBg
                         : cardBg,
                       borderColor: selected ? Brand.orange : borderColor,
                     },
@@ -354,8 +354,8 @@ export const AdminCalendarTargetModal: React.FC<
                   {
                     backgroundColor: selected
                       ? isDark
-                        ? 'rgba(249,115,22,0.14)'
-                        : '#fff7ed'
+                        ? primaryAlpha(0.14)
+                        : Brand.orangeBg
                       : cardBg,
                     borderColor: selected ? Brand.orange : borderColor,
                   },

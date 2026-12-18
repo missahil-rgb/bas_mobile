@@ -1,6 +1,7 @@
 // Breadcrumb: bas_mobile/src/components/staff/reimbursement/reimbursementService.ts
 
 import { uploadMultipart } from '../../../utils/uploadHelper';
+import { Brand, primaryAlpha } from '@/constants/theme';
 
 export type ReimbursementCategory =
   | 'TRAVEL'
@@ -273,9 +274,9 @@ export const reimbursementService = {
       default:
         return {
           label: 'Pending',
-          color: '#f97316',
-          bg: 'rgba(249, 115, 22, 0.12)',
-          border: 'rgba(249, 115, 22, 0.3)',
+          color: Brand.orange,
+          bg: primaryAlpha(0.12),
+          border: primaryAlpha(0.3),
           icon: 'clock',
         };
     }

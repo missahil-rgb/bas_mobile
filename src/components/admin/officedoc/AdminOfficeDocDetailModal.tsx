@@ -15,7 +15,7 @@ import {
 } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { useTheme } from '../../../hooks/useTheme';
-import { Brand } from '../../../constants/theme';
+import { Brand, primaryAlpha } from '../../../constants/theme';
 import { useBottomSheetDismiss } from '../../../hooks/useBottomSheetDismiss';
 import { hapticFeedback } from '../../../utils/haptics';
 import {
@@ -354,10 +354,10 @@ export const AdminOfficeDocDetailModal: React.FC<AdminOfficeDocDetailModalProps>
                     styles.staffInitialsBox,
                     {
                       backgroundColor: isDark
-                        ? 'rgba(249, 115, 22, 0.15)'
-                        : '#fff7ed',
+                        ? primaryAlpha(0.15)
+                        : Brand.orangeBg,
                       borderColor: isDark
-                        ? 'rgba(249, 115, 22, 0.3)'
+                        ? primaryAlpha(0.3)
                         : '#fed7aa',
                     },
                   ]}

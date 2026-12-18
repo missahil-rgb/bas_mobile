@@ -130,6 +130,7 @@ export default function AdminTabLayout() {
       <Tabs.Screen name="appointments" options={HIDDEN_TAB_OPTIONS} />
       <Tabs.Screen name="visitors" options={HIDDEN_TAB_OPTIONS} />
       <Tabs.Screen name="video" options={HIDDEN_TAB_OPTIONS} />
+      <Tabs.Screen name="whatsapp" options={HIDDEN_TAB_OPTIONS} />
       <Tabs.Screen name="clients" options={HIDDEN_TAB_OPTIONS} />
       <Tabs.Screen name="gst" options={HIDDEN_TAB_OPTIONS} />
       <Tabs.Screen name="memos" options={HIDDEN_TAB_OPTIONS} />

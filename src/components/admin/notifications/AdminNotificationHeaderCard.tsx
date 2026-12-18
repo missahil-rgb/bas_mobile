@@ -4,7 +4,7 @@ import React from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, ActivityIndicator } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { useTheme } from '../../../hooks/useTheme';
-import { Brand } from '../../../constants/theme';
+import { Brand, primaryAlpha } from '../../../constants/theme';
 import { hapticFeedback } from '../../../utils/haptics';
 import { NotificationControlStats } from './adminNotificationControlService';
 
@@ -87,8 +87,8 @@ export const AdminNotificationHeaderCard: React.FC<
           style={[
             styles.quickBtn,
             {
-              backgroundColor: isDark ? 'rgba(249, 115, 22, 0.14)' : '#fff7ed',
-              borderColor: isDark ? 'rgba(249, 115, 22, 0.3)' : '#fed7aa',
+              backgroundColor: isDark ? primaryAlpha(0.14) : Brand.orangeBg,
+              borderColor: isDark ? primaryAlpha(0.3) : '#fed7aa',
             },
           ]}
           onPress={() => {

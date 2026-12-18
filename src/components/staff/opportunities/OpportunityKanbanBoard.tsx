@@ -17,6 +17,7 @@ import {
   CrmStage,
   crmOpportunityService,
 } from '../../../services/crmOpportunityService';
+import { Brand } from '@/constants/theme';
 
 interface OpportunityKanbanBoardProps {
   pipelines: CrmPipeline[];
@@ -490,7 +491,7 @@ const styles = StyleSheet.create({
     marginBottom: 4,
   },
   cardTitleText: {
-    color: '#f97316',
+    color: Brand.orange,
     fontSize: 13.5,
     fontWeight: '800',
     flex: 1,

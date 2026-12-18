@@ -4,6 +4,7 @@ import { Feather } from '@expo/vector-icons';
 import { useTheme } from '../../hooks/useTheme';
 import { StatusBadge } from '../../common/ui/StatusBadge';
 import { PendingApprovalItem } from '../../admin/types';
+import { Brand, primaryAlpha } from '@/constants/theme';
 
 export const PendingApprovalsCard: React.FC = () => {
   const { theme, isDark } = useTheme();
@@ -73,10 +74,10 @@ export const PendingApprovalsCard: React.FC = () => {
           <View
             style={[
               styles.iconBox,
-              { backgroundColor: isDark ? 'rgba(249,115,22,0.18)' : '#fff7ed' },
+              { backgroundColor: isDark ? primaryAlpha(0.18) : Brand.orangeBg },
             ]}
           >
-            <Feather name="check-circle" size={16} color="#f97316" />
+            <Feather name="check-circle" size={16} color={Brand.orange} />
           </View>
           <Text style={[styles.title, { color: theme.text }]}>Pending Approvals</Text>
         </View>
@@ -110,7 +111,7 @@ export const PendingApprovalsCard: React.FC = () => {
                 <Feather
                   name={item.type === 'leave' ? 'calendar' : 'dollar-sign'}
                   size={12}
-                  color="#f97316"
+                  color={Brand.orange}
                 />
                 <Text style={[styles.itemValue, { color: theme.text }]}>
                   {item.amountOrDays}

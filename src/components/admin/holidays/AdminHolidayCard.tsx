@@ -4,7 +4,7 @@ import React from 'react';
 import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { useTheme } from '../../../hooks/useTheme';
-import { Brand } from '../../../constants/theme';
+import { Brand, primaryAlpha } from '../../../constants/theme';
 import { hapticFeedback } from '../../../utils/haptics';
 import {
   HolidayItem,
@@ -87,8 +87,8 @@ export const AdminHolidayCard: React.FC<AdminHolidayCardProps> = ({
                   : '#eef2ff'
                 : isMandatory
                 ? isDark
-                  ? 'rgba(249, 115, 22, 0.15)'
-                  : '#fff7ed'
+                  ? primaryAlpha(0.15)
+                  : Brand.orangeBg
                 : isDark
                 ? 'rgba(16, 185, 129, 0.14)'
                 : '#ecfdf5',
@@ -98,7 +98,7 @@ export const AdminHolidayCard: React.FC<AdminHolidayCardProps> = ({
                   : '#c7d2fe'
                 : isMandatory
                 ? isDark
-                  ? 'rgba(249, 115, 22, 0.28)'
+                  ? primaryAlpha(0.28)
                   : '#fed7aa'
                 : isDark
                 ? 'rgba(16, 185, 129, 0.28)'

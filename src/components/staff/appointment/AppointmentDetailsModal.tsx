@@ -11,7 +11,7 @@ import {
   Platform,
 } from 'react-native';
 import { Feather } from '@expo/vector-icons';
-import { Brand } from '../../../constants/theme';
+import { Brand, primaryAlpha } from '../../../constants/theme';
 import { useTheme } from '../../../hooks/useTheme';
 import { Appointment } from './appointmentService';
 import {
@@ -338,7 +338,7 @@ export const AppointmentDetailsModal: React.FC<AppointmentDetailsModalProps> = (
               {/* Time Row (comes directly under the date inside the box) */}
               <View style={styles.scheduleRow}>
                 <View style={[styles.scheduleIconWrap, { backgroundColor: 'rgba(234, 88, 12, 0.12)' }]}>
-                  <Feather name="clock" size={15} color="#ea580c" />
+                  <Feather name="clock" size={15} color={Brand.darkOrange} />
                 </View>
                 <View style={styles.scheduleInfoCol}>
                   <Text style={[styles.scheduleLabel, { color: theme.textMuted }]}>TIME</Text>
@@ -604,7 +604,7 @@ const styles = StyleSheet.create({
     letterSpacing: 0.8,
   },
   guestBadge: {
-    backgroundColor: 'rgba(249, 115, 22, 0.15)',
+    backgroundColor: primaryAlpha(0.15),
     paddingHorizontal: 6,
     paddingVertical: 1,
     borderRadius: 6,
@@ -612,7 +612,7 @@ const styles = StyleSheet.create({
   guestBadgeText: {
     fontSize: 9,
     fontWeight: '700',
-    color: '#ea580c',
+    color: Brand.darkOrange,
   },
   attendeeMainRow: {
     flexDirection: 'row',
@@ -704,7 +704,7 @@ const styles = StyleSheet.create({
   durationBadgeText: {
     fontSize: 10,
     fontWeight: '800',
-    color: '#ea580c',
+    color: Brand.darkOrange,
   },
   onlineMeetingBtn: {
     flexDirection: 'row',

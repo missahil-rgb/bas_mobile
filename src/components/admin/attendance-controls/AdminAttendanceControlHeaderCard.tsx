@@ -4,7 +4,7 @@ import React from 'react';
 import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { useTheme } from '../../../hooks/useTheme';
-import { Brand } from '../../../constants/theme';
+import { Brand, primaryAlpha } from '../../../constants/theme';
 import { hapticFeedback } from '../../../utils/haptics';
 import {
   AttendanceControlStats,
@@ -70,14 +70,14 @@ export const AdminAttendanceControlHeaderCard: React.FC<
                   ? 'rgba(16, 185, 129, 0.1)'
                   : '#ecfdf5'
                 : isDark
-                ? 'rgba(249, 115, 22, 0.1)'
-                : '#fff7ed',
+                ? primaryAlpha(0.1)
+                : Brand.orangeBg,
               borderColor: stats.isCurrentIpWhitelisted
                 ? isDark
                   ? 'rgba(16, 185, 129, 0.3)'
                   : '#a7f3d0'
                 : isDark
-                ? 'rgba(249, 115, 22, 0.3)'
+                ? primaryAlpha(0.3)
                 : '#fed7aa',
             },
           ]}

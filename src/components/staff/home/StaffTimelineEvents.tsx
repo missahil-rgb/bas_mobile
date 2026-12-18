@@ -7,7 +7,7 @@ import {
   ScrollView,
 } from 'react-native';
 import { Feather, MaterialCommunityIcons } from '@expo/vector-icons';
-import { Brand } from '../../../constants/theme';
+import { Brand, primaryAlpha } from '../../../constants/theme';
 import { useTheme } from '../../../hooks/useTheme';
 
 export interface TimelineEventItem {
@@ -68,7 +68,7 @@ export const StaffTimelineEvents: React.FC<StaffTimelineEventsProps> = ({
         return {
           icon: 'briefcase' as keyof typeof Feather.glyphMap,
           color: Brand.orange,
-          bg: isDark ? 'rgba(249,115,22,0.15)' : '#fff7ed',
+          bg: isDark ? primaryAlpha(0.15) : Brand.orangeBg,
         };
       default:
         return {
@@ -95,7 +95,7 @@ export const StaffTimelineEvents: React.FC<StaffTimelineEventsProps> = ({
           <Text style={[styles.headerTitle, { color: theme.text }]}>Timeline</Text>
           <Text style={[styles.headerSub, { color: theme.textMuted }]}>Upcoming Events</Text>
         </View>
-        <Feather name="calendar" size={15} color="#f97316" />
+        <Feather name="calendar" size={15} color={Brand.orange} />
       </View>
 
       {/* Category Filter Chips */}
@@ -165,13 +165,13 @@ export const StaffTimelineEvents: React.FC<StaffTimelineEventsProps> = ({
                   {
                     backgroundColor: eventIsToday
                       ? isDark
-                        ? 'rgba(249,115,22,0.1)'
-                        : '#fff7ed'
+                        ? primaryAlpha(0.1)
+                        : Brand.orangeBg
                       : isDark
                       ? '#181818'
                       : '#f8fafc',
                     borderColor: eventIsToday
-                      ? 'rgba(249,115,22,0.3)'
+                      ? primaryAlpha(0.3)
                       : isDark
                       ? '#262626'
                       : '#f1f5f9',

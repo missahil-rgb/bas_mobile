@@ -1,7 +1,7 @@
 import React from 'react';
 import { View, Text, StyleSheet, Platform } from 'react-native';
 import { Feather } from '@expo/vector-icons';
-import { Brand } from '../../../constants/theme';
+import { Brand, primaryAlpha } from '../../../constants/theme';
 import { useTheme } from '../../../hooks/useTheme';
 
 export const StatsGrid: React.FC = () => {
@@ -13,7 +13,7 @@ export const StatsGrid: React.FC = () => {
       value: '12',
       change: '4 due today',
       icon: 'check-circle',
-      iconBg: isDark ? 'rgba(249,115,22,0.18)' : '#ffedd5',
+      iconBg: isDark ? primaryAlpha(0.18) : Brand.orangeBorder,
       iconColor: Brand.orange,
     },
     {

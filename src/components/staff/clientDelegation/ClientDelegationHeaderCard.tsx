@@ -4,7 +4,7 @@ import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { useTheme } from '../../../hooks/useTheme';
-import { Brand } from '../../../constants/theme';
+import { Brand, primaryAlpha } from '../../../constants/theme';
 
 export interface ClientDelegationStats {
   total: number;
@@ -37,8 +37,8 @@ export const ClientDelegationHeaderCard: React.FC<ClientDelegationHeaderCardProp
           style={[
             styles.tagPill,
             {
-              backgroundColor: isDark ? 'rgba(249, 115, 22, 0.15)' : '#fff7ed',
-              borderColor: isDark ? 'rgba(249, 115, 22, 0.3)' : '#fed7aa',
+              backgroundColor: isDark ? primaryAlpha(0.15) : Brand.orangeBg,
+              borderColor: isDark ? primaryAlpha(0.3) : '#fed7aa',
             },
           ]}
         >

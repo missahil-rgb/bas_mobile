@@ -17,7 +17,7 @@ import {
 } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { useTheme } from '../../../hooks/useTheme';
-import { Brand } from '../../../constants/theme';
+import { Brand, primaryAlpha } from '../../../constants/theme';
 import { useBottomSheetDismiss } from '../../../hooks/useBottomSheetDismiss';
 import { CrmLead, crmLeadService } from '../../../services/crmLeadService';
 import { Calendar } from '../../common/Calendar';
@@ -417,7 +417,7 @@ export const LeadConvertModal: React.FC<LeadConvertModalProps> = ({
               <View
                 style={[
                   styles.iconBox,
-                  { backgroundColor: isDark ? 'rgba(249, 115, 22, 0.15)' : '#fff7ed' },
+                  { backgroundColor: isDark ? primaryAlpha(0.15) : Brand.orangeBg },
                 ]}
               >
                 <Feather name="trending-up" size={17} color={Brand.orange} />
@@ -493,8 +493,8 @@ export const LeadConvertModal: React.FC<LeadConvertModalProps> = ({
                             {
                               backgroundColor: isSelected
                                 ? isDark
-                                  ? 'rgba(249, 115, 22, 0.12)'
-                                  : '#fff7ed'
+                                  ? primaryAlpha(0.12)
+                                  : Brand.orangeBg
                                 : isDark
                                 ? '#181818'
                                 : '#f8fafc',
@@ -1492,8 +1492,8 @@ export const LeadConvertModal: React.FC<LeadConvertModalProps> = ({
                         {
                           backgroundColor: isSelected
                             ? isDark
-                              ? 'rgba(249, 115, 22, 0.12)'
-                              : '#fff7ed'
+                              ? primaryAlpha(0.12)
+                              : Brand.orangeBg
                             : 'transparent',
                           borderBottomColor: isDark ? '#1f1f1f' : '#f8fafc',
                         },

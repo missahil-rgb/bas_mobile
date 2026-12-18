@@ -437,6 +437,86 @@ export const leaveService = {
   },
 
   /**
+   * Fetch leave requests with backend pagination (page & limit)
+   */
+  async getLeaveRequestsPaginated(
+    apiUrl: string,
+    token: string | null,
+    filters?: {
+      status?: string;
+      startDate?: string;
+      endDate?: string;
+      employeeId?: string;
+      page?: number;
+      limit?: number;
+    }
+  ): Promise<{
+    items: LeaveRequest[];
+    total: number;
+    page: number;
+    limit: number;
+    totalPages: number;
+    hasMore: boolean;
+  }> {
+    const page = filters?.page || 1;
+    const limit = filters?.limit || 20;
+    try {
+      const params = new URLSearchParams();
+      params.append('page', String(page));
+      params.append('limit', String(limit));
+      if (filters?.status && filters.status !== 'ALL') {
+        params.append('status', filters.status);
+      }
+      if (filters?.startDate) params.append('startDate', filters.startDate);
+      if (filters?.endDate) params.append('endDate', filters.endDate);
+      if (filters?.employeeId) params.append('employeeId', filters.employeeId);
+
+      const url = `${apiUrl}/leave-requests?${params.toString()}`;
+      const res = await fetch(url, {
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+      });
+
+      if (!res.ok) {
+        throw new Error(`Failed to fetch leave requests: HTTP ${res.status}`);
+      }
+
+      const json = await res.json();
+      const items: LeaveRequest[] = Array.isArray(json) ? json : json.data || [];
+      const total = typeof json.total === 'number' ? json.total : items.length;
+      const totalPages =
+        typeof json.totalPages === 'number'
+          ? json.totalPages
+          : Math.max(1, Math.ceil(total / limit));
+      const hasMore =
+        typeof json.hasMore === 'boolean'
+          ? json.hasMore
+          : page < totalPages && items.length >= limit;
+
+      return {
+        items,
+        total,
+        page: typeof json.page === 'number' ? json.page : page,
+        limit: typeof json.limit === 'number' ? json.limit : limit,
+        totalPages,
+        hasMore,
+      };
+    } catch (e: any) {
+      console.warn('Error in getLeaveRequestsPaginated:', e.message || e);
+      return {
+        items: [],
+        total: 0,
+        page,
+        limit,
+        totalPages: 1,
+        hasMore: false,
+      };
+    }
+  },
+
+  /**
    * Submit a new leave request (supporting document attachments via uploadMultipart)
    */
   async applyLeave(

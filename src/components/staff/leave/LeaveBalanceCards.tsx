@@ -1,7 +1,7 @@
 import React from 'react';
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Platform } from 'react-native';
 import { Feather } from '@expo/vector-icons';
-import { Brand } from '../../../constants/theme';
+import { Brand, primaryAlpha } from '../../../constants/theme';
 import { useTheme } from '../../../hooks/useTheme';
 import { LeaveBalance } from './leaveService';
 
@@ -33,8 +33,8 @@ export const LeaveBalanceCards: React.FC<LeaveBalanceCardsProps> = ({
     if (lower.includes('casual')) {
       return {
         accent: Brand.orange,
-        iconBg: isDark ? 'rgba(249, 115, 22, 0.16)' : '#fff7ed',
-        cardBorder: isDark ? 'rgba(249, 115, 22, 0.28)' : '#fed7aa',
+        iconBg: isDark ? primaryAlpha(0.16) : Brand.orangeBg,
+        cardBorder: isDark ? primaryAlpha(0.28) : '#fed7aa',
         barColor: Brand.orange,
         icon: 'coffee' as const,
         label: name || 'Casual Leave',

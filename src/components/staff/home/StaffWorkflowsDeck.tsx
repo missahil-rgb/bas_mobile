@@ -9,7 +9,7 @@ import {
 } from 'react-native';
 import { Feather, MaterialCommunityIcons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
-import { Brand } from '../../../constants/theme';
+import { Brand, primaryAlpha } from '../../../constants/theme';
 import { useTheme } from '../../../hooks/useTheme';
 import { EnhancedFmsTask, TaskStats } from '../../../staff/utils/staffHelpers';
 
@@ -54,7 +54,7 @@ export const StaffWorkflowsDeck: React.FC<StaffWorkflowsDeckProps> = ({
     color: string;
   }> = [
     { id: 'ALL', label: 'All Tasks', count: totalTasks, color: Brand.orange },
-    { id: 'FMS', label: 'FMS Flow', count: fmsTasks.length, color: '#f97316' },
+    { id: 'FMS', label: 'FMS Flow', count: fmsTasks.length, color: Brand.orange },
     { id: 'DELEGATION', label: 'Delegation', count: delegationTasks.length, color: '#6366f1' },
     { id: 'CHECKLIST', label: 'Checklists', count: checklistTasks.length, color: '#10b981' },
     { id: 'HELP', label: 'Help Desk', count: helpTasks.length, color: '#f43f5e' },
@@ -82,7 +82,7 @@ export const StaffWorkflowsDeck: React.FC<StaffWorkflowsDeckProps> = ({
         title: t.uiTitle || t.name || 'FMS Step',
         subtitle: t.uiSubtitle || 'Workflow step awaiting execution',
         date: t.plannedDate ? new Date(t.plannedDate).toLocaleDateString([], { month: 'short', day: 'numeric' }) : 'Pending',
-        color: '#f97316',
+        color: Brand.orange,
         raw: t,
         route: `/staff/fms`,
         actionLabel: 'Execute Step',
@@ -181,7 +181,7 @@ export const StaffWorkflowsDeck: React.FC<StaffWorkflowsDeckProps> = ({
           <View
             style={[
               styles.countBadge,
-              { backgroundColor: isDark ? 'rgba(249,115,22,0.18)' : '#fff7ed' },
+              { backgroundColor: isDark ? primaryAlpha(0.18) : Brand.orangeBg },
             ]}
           >
             <Text style={[styles.countBadgeText, { color: Brand.orange }]}>
@@ -325,10 +325,10 @@ export const StaffWorkflowsDeck: React.FC<StaffWorkflowsDeckProps> = ({
                     styles.actionBtn,
                     {
                       backgroundColor: isDark
-                        ? 'rgba(249,115,22,0.15)'
-                        : '#fff7ed',
+                        ? primaryAlpha(0.15)
+                        : Brand.orangeBg,
                       borderColor: isDark
-                        ? 'rgba(249,115,22,0.3)'
+                        ? primaryAlpha(0.3)
                         : '#fed7aa',
                     },
                   ]}

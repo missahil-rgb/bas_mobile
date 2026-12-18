@@ -1214,7 +1214,7 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   headerBanner: {
-    backgroundColor: '#ea580c',
+    backgroundColor: Brand.darkOrange,
     paddingHorizontal: 16,
     paddingTop: 14,
     paddingBottom: 16,
@@ -1584,10 +1584,10 @@ const styles = StyleSheet.create({
     color: '#b91c1c',
   },
   badgeActive: {
-    backgroundColor: '#fff7ed',
+    backgroundColor: Brand.orangeBg,
   },
   textActive: {
-    color: '#c2410c',
+    color: Brand.deepOrange,
   },
   badgeUpcoming: {
     backgroundColor: '#f1f5f9',

@@ -16,7 +16,7 @@ import {
 } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { useTheme } from '../../../hooks/useTheme';
-import { Brand } from '../../../constants/theme';
+import { Brand, primaryAlpha } from '../../../constants/theme';
 import { useBottomSheetDismiss } from '../../../hooks/useBottomSheetDismiss';
 import {
   PayrollRun,
@@ -242,7 +242,7 @@ export const AdminPayrollRunDetailModal: React.FC<AdminPayrollRunDetailModalProp
 
   const getLedgerTagStyle = (day: DayLedgerEntry) => {
     if (day.lateFlag) return { text: 'LATE', color: '#d97706', bg: 'rgba(245,158,11,0.14)' };
-    if (day.earlyLeaveFlag) return { text: 'EARLY', color: '#ea580c', bg: 'rgba(249,115,22,0.14)' };
+    if (day.earlyLeaveFlag) return { text: 'EARLY', color: Brand.darkOrange, bg: primaryAlpha(0.14) };
     if (day.overtimeHours > 0)
       return { text: `${day.overtimeHours.toFixed(1)}h OT`, color: '#6366f1', bg: 'rgba(99,102,241,0.14)' };
     if (day.finalPayrollStatus === 'PRESENT')
@@ -250,7 +250,7 @@ export const AdminPayrollRunDetailModal: React.FC<AdminPayrollRunDetailModalProp
     if (day.finalPayrollStatus === 'ABSENT')
       return { text: 'ABSENT', color: '#ef4444', bg: 'rgba(239,68,68,0.14)' };
     if (day.finalPayrollStatus === 'HALF_DAY')
-      return { text: 'HALF DAY', color: '#f97316', bg: 'rgba(249,115,22,0.14)' };
+      return { text: 'HALF DAY', color: Brand.orange, bg: primaryAlpha(0.14) };
     if (day.finalPayrollStatus === 'HOLIDAY')
       return { text: 'HOLIDAY', color: '#8b5cf6', bg: 'rgba(139,92,246,0.14)' };
     if (day.finalPayrollStatus === 'WEEKEND')
@@ -653,7 +653,7 @@ export const AdminPayrollRunDetailModal: React.FC<AdminPayrollRunDetailModalProp
                       )}`
                     : 'Partial shifts'
                 }
-                accent={metrics.halfDays > 0 ? '#f97316' : undefined}
+                accent={metrics.halfDays > 0 ? Brand.orange : undefined}
                 isDark={isDark}
                 onPress={ledger.length ? () => openLedgerForFilter('HALF_DAY') : undefined}
               />

@@ -15,7 +15,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Feather } from '@expo/vector-icons';
-import { Brand } from '../../constants/theme';
+import { Brand, primaryAlpha } from '../../constants/theme';
 import { useAuth } from '../../context/AuthContext';
 import { useTabBarScroll } from '../../context/TabBarScrollContext';
 import { useTheme, ThemeMode } from '../../hooks/useTheme';
@@ -118,14 +118,14 @@ export default function ClientSettingsScreen() {
       >
         {/* Profile Card */}
         <View style={[styles.profileCard, { backgroundColor: theme.card, borderColor: theme.cardBorder }]}>
-          <View style={[styles.avatarBox, { backgroundColor: isDark ? 'rgba(249,115,22,0.2)' : '#fff7ed' }]}>
+          <View style={[styles.avatarBox, { backgroundColor: isDark ? primaryAlpha(0.2) : Brand.orangeBg }]}>
             <Feather name="briefcase" size={26} color={Brand.orange} />
           </View>
 
           <View style={styles.profileInfo}>
             <View style={styles.nameRow}>
               <Text style={[styles.profileName, { color: theme.text }]}>{clientName}</Text>
-              <View style={[styles.badge, { backgroundColor: isDark ? 'rgba(249,115,22,0.2)' : '#fff7ed' }]}>
+              <View style={[styles.badge, { backgroundColor: isDark ? primaryAlpha(0.2) : Brand.orangeBg }]}>
                 <Text style={[styles.badgeText, { color: Brand.orange }]}>CLIENT</Text>
               </View>
             </View>
@@ -141,7 +141,7 @@ export default function ClientSettingsScreen() {
             <SettingsRow
               icon="layers"
               iconColor={Brand.orange}
-              iconBg={isDark ? 'rgba(249,115,22,0.18)' : '#fff7ed'}
+              iconBg={isDark ? primaryAlpha(0.18) : Brand.orangeBg}
               title="Active Retainers & FMS"
               subtitle="View service scope and timeline milestones"
               onPress={() => router.push('/client/services' as any)}
@@ -184,7 +184,7 @@ export default function ClientSettingsScreen() {
             <SettingsRow
               icon="server"
               iconColor={Brand.orange}
-              iconBg={isDark ? 'rgba(249,115,22,0.18)' : '#fff7ed'}
+              iconBg={isDark ? primaryAlpha(0.18) : Brand.orangeBg}
               title="Backend API Server"
               subtitle={apiUrl}
               onPress={() => {

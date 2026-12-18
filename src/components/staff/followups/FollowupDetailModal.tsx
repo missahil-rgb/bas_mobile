@@ -14,7 +14,7 @@ import {
 } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { useTheme } from '../../../hooks/useTheme';
-import { Brand } from '../../../constants/theme';
+import { Brand, primaryAlpha } from '../../../constants/theme';
 import { useBottomSheetDismiss } from '../../../hooks/useBottomSheetDismiss';
 import { CrmFollowup } from '../../../services/crmFollowupService';
 
@@ -115,15 +115,15 @@ export const FollowupDetailModal: React.FC<FollowupDetailModalProps> = ({
                           ? 'rgba(99, 102, 241, 0.2)'
                           : '#e0e7ff'
                         : isDark
-                        ? 'rgba(249, 115, 22, 0.2)'
-                        : '#ffedd5',
+                        ? primaryAlpha(0.2)
+                        : Brand.orangeBorder,
                     },
                   ]}
                 >
                   <Text
                     style={[
                       styles.typeChipText,
-                      { color: isOpportunity ? '#6366f1' : '#ea580c' },
+                      { color: isOpportunity ? '#6366f1' : Brand.darkOrange },
                     ]}
                   >
                     {isOpportunity ? 'Opportunity' : 'Lead'}

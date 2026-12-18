@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import { View, Text, Image, StyleSheet } from 'react-native';
-import { Brand } from '../../../constants/theme';
+import { Brand, primaryAlpha } from '../../../constants/theme';
 import { useTheme } from '../../../hooks/useTheme';
 import { buildFileUrl, getProductionFileUrl } from '../../../utils/fileHelper';
 
@@ -75,8 +75,8 @@ export const RoleUserAvatar: React.FC<RoleUserAvatarProps> = ({
           width: size,
           height: size,
           borderRadius: radius,
-          backgroundColor: isDark ? 'rgba(249, 115, 22, 0.15)' : '#fff7ed',
-          borderColor: isDark ? 'rgba(249, 115, 22, 0.25)' : '#fed7aa',
+          backgroundColor: isDark ? primaryAlpha(0.15) : Brand.orangeBg,
+          borderColor: isDark ? primaryAlpha(0.25) : '#fed7aa',
         },
       ]}
     >

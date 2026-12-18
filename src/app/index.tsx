@@ -33,19 +33,17 @@ export default function AppIndex() {
   }
 
   return (
-    <SafeAreaView style={[styles.safeArea, { backgroundColor: theme.background }]} edges={['top', 'left', 'right', 'bottom']}>
-      <View style={[styles.container, { backgroundColor: theme.background }]}>
-        <LoginForm />
+    <View style={[styles.container, { backgroundColor: theme.background }]}>
+      <LoginForm />
 
-        {/* First-time Launch: Prompt user to upload/scan Workspace QR */}
-        {!isWorkspaceConfigured && (
-          <WorkspaceSetupModal
-            visible={true}
-            canDismiss={false}
-          />
-        )}
-      </View>
-    </SafeAreaView>
+      {/* First-time Launch: Prompt user to upload/scan Workspace QR */}
+      {!isWorkspaceConfigured && (
+        <WorkspaceSetupModal
+          visible={true}
+          canDismiss={false}
+        />
+      )}
+    </View>
   );
 }
 

@@ -12,7 +12,7 @@ import {
 } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { useTheme } from '../../../hooks/useTheme';
-import { Brand } from '../../../constants/theme';
+import { Brand, primaryAlpha } from '../../../constants/theme';
 import { hapticFeedback } from '../../../utils/haptics';
 import {
   AdminCalendarEvent,
@@ -39,7 +39,7 @@ const FILTER_ROWS: {
 }[] = [
   { key: 'holidays', label: 'Holidays / Weekends', color: '#22c55e' },
   { key: 'leaves', label: 'Leaves', color: '#ef4444' },
-  { key: 'office', label: 'Office', color: '#f97316' },
+  { key: 'office', label: 'Office', color: Brand.orange },
   { key: 'personal', label: 'Personal', color: '#6366f1' },
   { key: 'birthday', label: 'Birthdays', color: '#ec4899' },
 ];
@@ -192,8 +192,8 @@ export const AdminCalendarFiltersModal: React.FC<
                             {
                               backgroundColor: active
                                 ? isDark
-                                  ? 'rgba(249,115,22,0.16)'
-                                  : '#fff7ed'
+                                  ? primaryAlpha(0.16)
+                                  : Brand.orangeBg
                                 : isDark
                                   ? '#1e1e1e'
                                   : '#f1f5f9',
@@ -246,10 +246,10 @@ export const AdminCalendarFiltersModal: React.FC<
                     styles.nextUpBox,
                     {
                       backgroundColor: isDark
-                        ? 'rgba(249,115,22,0.1)'
-                        : '#fff7ed',
+                        ? primaryAlpha(0.1)
+                        : Brand.orangeBg,
                       borderColor: isDark
-                        ? 'rgba(249,115,22,0.28)'
+                        ? primaryAlpha(0.28)
                         : '#fed7aa',
                     },
                   ]}

@@ -27,8 +27,15 @@ function getSecureStore(): any {
     return null;
   }
   try {
+    const { requireOptionalNativeModule } = require('expo-modules-core');
+    const nativeMod = requireOptionalNativeModule?.('ExpoSecureStore');
+    if (nativeMod?.__isPolyfill) {
+      // Do not use in-memory SecureStore polyfill for persistent tokens; use AsyncStorage instead.
+      _secureStore = null;
+      return null;
+    }
     const store = require('expo-secure-store');
-    if (store && typeof store.setItemAsync === 'function') {
+    if (store && typeof store.setItemAsync === 'function' && !(store as any).__isPolyfill) {
       _secureStore = store;
     }
   } catch (err) {
@@ -247,7 +254,11 @@ export const storage = {
   async setRefreshToken(refreshToken: string): Promise<void> {
     try {
       if (Platform.OS === 'web') {
-        sessionStorage.setItem(REFRESH_TOKEN_KEY, refreshToken);
+        try {
+          localStorage.setItem(REFRESH_TOKEN_KEY, refreshToken);
+        } catch {
+          sessionStorage.setItem(REFRESH_TOKEN_KEY, refreshToken);
+        }
         return;
       }
       const secureStore = getSecureStore();
@@ -256,8 +267,13 @@ export const storage = {
           await secureStore.setItemAsync(REFRESH_TOKEN_KEY, refreshToken, {
             keychainAccessible: secureStore.AFTER_FIRST_UNLOCK,
           });
+          // Keep AsyncStorage clean so we never read a stale fallback value
+          await AsyncStorage.removeItem('__sec_' + REFRESH_TOKEN_KEY).catch(() => {});
           return;
-        } catch {}
+        } catch {
+          // Delete stale SecureStore entry so getRefreshToken won't read an old rotated token
+          await secureStore.deleteItemAsync(REFRESH_TOKEN_KEY).catch(() => {});
+        }
       }
       // Fallback to AsyncStorage if native SecureStore throws or is unavailable
       await AsyncStorage.setItem('__sec_' + REFRESH_TOKEN_KEY, refreshToken);
@@ -272,7 +288,11 @@ export const storage = {
   async getRefreshToken(): Promise<string | null> {
     try {
       if (Platform.OS === 'web') {
-        return sessionStorage.getItem(REFRESH_TOKEN_KEY);
+        try {
+          return localStorage.getItem(REFRESH_TOKEN_KEY) || sessionStorage.getItem(REFRESH_TOKEN_KEY);
+        } catch {
+          return sessionStorage.getItem(REFRESH_TOKEN_KEY);
+        }
       }
       const secureStore = getSecureStore();
       if (secureStore) {
@@ -296,6 +316,9 @@ export const storage = {
   async removeRefreshToken(): Promise<void> {
     try {
       if (Platform.OS === 'web') {
+        try {
+          localStorage.removeItem(REFRESH_TOKEN_KEY);
+        } catch {}
         sessionStorage.removeItem(REFRESH_TOKEN_KEY);
         return;
       }

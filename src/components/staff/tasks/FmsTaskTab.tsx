@@ -12,7 +12,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Feather } from '@expo/vector-icons';
-import { Brand } from '../../../constants/theme';
+import { Brand, primaryAlpha } from '../../../constants/theme';
 import { useTheme } from '../../../hooks/useTheme';
 import { useTabBarScroll } from '../../../context/TabBarScrollContext';
 import { SkeletonLoader } from '../../common';
@@ -384,7 +384,7 @@ export const FmsTaskTab: React.FC<FmsTaskTabProps> = ({
     return rawId ? String(rawId) : `fms_${index}`;
   }, []);
 
-  const pillBg = isDark ? 'rgba(249, 115, 22, 0.12)' : '#fff7ed';
+  const pillBg = isDark ? primaryAlpha(0.12) : Brand.orangeBg;
   const hasDateRange = !!dateRange && !!dateRange.startDate && !!dateRange.endDate;
 
   return (
@@ -469,8 +469,8 @@ export const FmsTaskTab: React.FC<FmsTaskTabProps> = ({
             {
               backgroundColor: hasDateRange
                 ? isDark
-                  ? 'rgba(249, 115, 22, 0.18)'
-                  : '#fff7ed'
+                  ? primaryAlpha(0.18)
+                  : Brand.orangeBg
                 : isDark
                   ? '#1a1a1a'
                   : '#f1f5f9',
@@ -497,7 +497,7 @@ export const FmsTaskTab: React.FC<FmsTaskTabProps> = ({
             style={[
               styles.activeDateTag,
               {
-                backgroundColor: isDark ? 'rgba(249, 115, 22, 0.15)' : '#fff7ed',
+                backgroundColor: isDark ? primaryAlpha(0.15) : Brand.orangeBg,
                 borderColor: Brand.orange,
               },
             ]}

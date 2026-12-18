@@ -20,6 +20,7 @@ import {
   formatTimeLabel,
 } from './adminDashboardService';
 import { hapticFeedback } from '../../../utils/haptics';
+import { Brand } from '@/constants/theme';
 
 interface MdApprovalsAndFeedSectionProps {
   approvals: MdApprovalsInbox;
@@ -42,7 +43,7 @@ const QUICK_ACTIONS: {
   route: string;
   color: string;
 }[] = [
-  { label: 'Work Memos', icon: 'clipboard', route: '/admin/memos', color: '#F97316' },
+  { label: 'Work Memos', icon: 'clipboard', route: '/admin/memos', color: Brand.orange },
   { label: 'Clients', icon: 'briefcase', route: '/admin/clients', color: '#0284C7' },
   { label: 'GST Portal', icon: 'file-text', route: '/admin/gst', color: '#059669' },
   { label: 'Payments', icon: 'credit-card', route: '/admin/payments', color: '#7C3AED' },
@@ -170,7 +171,7 @@ export const MdApprovalsAndFeedSection: React.FC<MdApprovalsAndFeedSectionProps>
                       backgroundColor:
                         count > 0
                           ? isSelected
-                            ? '#F97316'
+                            ? Brand.orange
                             : '#EF4444'
                           : isDark
                             ? '#334155'
@@ -369,7 +370,7 @@ export const MdApprovalsAndFeedSection: React.FC<MdApprovalsAndFeedSectionProps>
                 <View
                   style={[
                     styles.eventDatePill,
-                    { backgroundColor: ev.isToday ? '#F97316' : '#0F172A' },
+                    { backgroundColor: ev.isToday ? Brand.orange : '#0F172A' },
                   ]}
                 >
                   <Text style={styles.eventDateText}>
@@ -488,7 +489,7 @@ const styles = StyleSheet.create({
   linkText: {
     fontSize: 12,
     fontWeight: '800',
-    color: '#F97316',
+    color: Brand.orange,
   },
   tabsScroll: {
     gap: 8,

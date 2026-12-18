@@ -20,7 +20,7 @@ import { Feather } from '@expo/vector-icons';
 import * as DocumentPicker from 'expo-document-picker';
 import * as FileSystem from 'expo-file-system/legacy';
 import { useTheme } from '../../../hooks/useTheme';
-import { Brand } from '../../../constants/theme';
+import { Brand, primaryAlpha } from '../../../constants/theme';
 import { useBottomSheetDismiss } from '../../../hooks/useBottomSheetDismiss';
 import { useKeyboardOffset } from '../../../hooks/useKeyboardOffset';
 import { hapticFeedback } from '../../../utils/haptics';
@@ -606,8 +606,8 @@ export const AdminManualBroadcastModal: React.FC<
                     styles.headerIconBox,
                     {
                       backgroundColor: isDark
-                        ? 'rgba(249, 115, 22, 0.14)'
-                        : '#fff7ed',
+                        ? primaryAlpha(0.14)
+                        : Brand.orangeBg,
                     },
                   ]}
                 >
@@ -688,9 +688,9 @@ export const AdminManualBroadcastModal: React.FC<
                 style={[
                   styles.reportCard,
                   {
-                    backgroundColor: isDark ? '#1a1a1a' : '#fff7ed',
+                    backgroundColor: isDark ? '#1a1a1a' : Brand.orangeBg,
                     borderColor: isDark
-                      ? 'rgba(249, 115, 22, 0.3)'
+                      ? primaryAlpha(0.3)
                       : '#fed7aa',
                   },
                 ]}
@@ -1438,9 +1438,9 @@ export const AdminManualBroadcastModal: React.FC<
                       style={[
                         styles.tagChip,
                         {
-                          backgroundColor: isDark ? '#1e1e1e' : '#fff7ed',
+                          backgroundColor: isDark ? '#1e1e1e' : Brand.orangeBg,
                           borderColor: isDark
-                            ? 'rgba(249, 115, 22, 0.35)'
+                            ? primaryAlpha(0.35)
                             : '#fed7aa',
                         },
                       ]}
@@ -1710,8 +1710,8 @@ export const AdminManualBroadcastModal: React.FC<
                         {
                           backgroundColor: selected
                             ? isDark
-                              ? 'rgba(249,115,22,0.14)'
-                              : '#fff7ed'
+                              ? primaryAlpha(0.14)
+                              : Brand.orangeBg
                             : isDark
                               ? '#1a1a1a'
                               : '#ffffff',
@@ -1965,9 +1965,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: 9,
     paddingVertical: 5,
     borderRadius: 8,
-    backgroundColor: 'rgba(249, 115, 22, 0.14)',
+    backgroundColor: primaryAlpha(0.14),
     borderWidth: 1,
-    borderColor: 'rgba(249, 115, 22, 0.35)',
+    borderColor: primaryAlpha(0.35),
   },
   selectedChipText: {
     fontSize: 11,

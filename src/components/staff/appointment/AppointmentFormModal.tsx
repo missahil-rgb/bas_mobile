@@ -13,7 +13,7 @@ import {
   Animated,
 } from 'react-native';
 import { Feather } from '@expo/vector-icons';
-import { Brand } from '../../../constants/theme';
+import { Brand, primaryAlpha } from '../../../constants/theme';
 import { useTheme } from '../../../hooks/useTheme';
 import { useBottomSheetDismiss } from '../../../hooks/useBottomSheetDismiss';
 import { Calendar } from '../../common/Calendar';
@@ -492,8 +492,8 @@ export const AppointmentFormModal: React.FC<AppointmentFormModalProps> = ({
                   style={[
                     styles.statusBox,
                     {
-                      backgroundColor: isDark ? 'rgba(249, 115, 22, 0.12)' : '#fff7ed',
-                      borderColor: isDark ? 'rgba(249, 115, 22, 0.3)' : '#ffedd5',
+                      backgroundColor: isDark ? primaryAlpha(0.12) : Brand.orangeBg,
+                      borderColor: isDark ? primaryAlpha(0.3) : Brand.orangeBorder,
                     },
                   ]}
                 >
@@ -1465,7 +1465,7 @@ const styles = StyleSheet.create({
   statusBoxLabel: {
     fontSize: 9,
     fontWeight: '800',
-    color: '#ea580c',
+    color: Brand.darkOrange,
     letterSpacing: 0.6,
     marginBottom: 6,
   },
@@ -1837,7 +1837,7 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
   },
   optionItemActive: {
-    backgroundColor: 'rgba(249, 115, 22, 0.08)',
+    backgroundColor: primaryAlpha(0.08),
   },
   optionItemText: {
     fontSize: 13,

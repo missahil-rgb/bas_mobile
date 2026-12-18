@@ -6,6 +6,7 @@ import {
   AdminDepartment,
   adminEmployeeService,
 } from '../../../services/adminEmployeeService';
+import { Brand, primaryAlpha } from '@/constants/theme';
 
 export type { AdminDepartment };
 
@@ -282,11 +283,11 @@ export const getAppointmentPriorityTheme = (priority?: string) => {
     case 'HIGH':
       return {
         label: 'High',
-        color: '#f97316',
-        bgColorLight: '#fff7ed',
-        bgColorDark: 'rgba(249, 115, 22, 0.15)',
+        color: Brand.orange,
+        bgColorLight: Brand.orangeBg,
+        bgColorDark: primaryAlpha(0.15),
         borderColorLight: '#fed7aa',
-        borderColorDark: 'rgba(249, 115, 22, 0.35)',
+        borderColorDark: primaryAlpha(0.35),
       };
     case 'MEDIUM':
       return {

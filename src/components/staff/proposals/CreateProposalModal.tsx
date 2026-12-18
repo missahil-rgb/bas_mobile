@@ -718,7 +718,7 @@ export const CreateProposalModal: React.FC<CreateProposalModalProps> = ({
                         isSelected && {
                           backgroundColor: isDark
                             ? 'rgba(234, 88, 12, 0.15)'
-                            : '#fff7ed',
+                            : Brand.orangeBg,
                         },
                       ]}
                       onPress={() => handleSelectEntity(item)}

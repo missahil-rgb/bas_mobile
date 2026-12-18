@@ -27,10 +27,7 @@ export const MdSelfAttendanceSection: React.FC<MdSelfAttendanceSectionProps> = (
   const { user, token, apiUrl, hasCapability, isAdministrator } = useAuth();
 
   const [isRequired, setIsRequired] = useState(false);
-  const [allowedModes, setAllowedModes] = useState<string[]>([
-    'IP_BASED',
-    'GEO_FENCE',
-  ]);
+  const [allowedModes, setAllowedModes] = useState<string[]>(['IP_BASED', 'GEO_FENCE']);
   const [selectedMarkMode, setSelectedMarkMode] = useState<string>('IP_BASED');
   const [todaysAttendance, setTodaysAttendance] = useState<any>(null);
   const [ipAddress, setIpAddress] = useState('Detecting...');
@@ -72,10 +69,9 @@ export const MdSelfAttendanceSection: React.FC<MdSelfAttendanceSectionProps> = (
 
     try {
       // 1. Check employee-specific attendance configuration
-      const cfgRes = await authFetch(
-        `${apiRoot}/attendance/config/employees/${employeeId}`,
-        { headers: { Authorization: `Bearer ${token}` } }
-      );
+      const cfgRes = await authFetch(`${apiRoot}/attendance/config/employees/${employeeId}`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
 
       if (!cfgRes.ok) {
         setIsRequired(false);
@@ -109,8 +105,7 @@ export const MdSelfAttendanceSection: React.FC<MdSelfAttendanceSectionProps> = (
       if (rawCfg.allowGeoFence) modes.push('GEO_FENCE');
       if (rawCfg.allowFieldLocation) modes.push('FIELD_LOCATION');
 
-      const resolvedModes =
-        modes.length > 0 ? modes : ['IP_BASED', 'GEO_FENCE'];
+      const resolvedModes = modes.length > 0 ? modes : ['IP_BASED', 'GEO_FENCE'];
       setAllowedModes(resolvedModes);
 
       setSelectedMarkMode((prev) => {
@@ -127,25 +122,19 @@ export const MdSelfAttendanceSection: React.FC<MdSelfAttendanceSectionProps> = (
       const todayKey = toLocalYmd(new Date());
       const attRes = await authFetch(
         `${apiRoot}/attendance?employeeId=${encodeURIComponent(employeeId)}&date=${todayKey}&limit=10`,
-        { headers: { Authorization: `Bearer ${token}` } }
+        { headers: { Authorization: `Bearer ${token}` } },
       );
 
       if (attRes.ok) {
         const attJson = await attRes.json();
-        const list = Array.isArray(attJson)
-          ? attJson
-          : Array.isArray(attJson?.data)
-            ? attJson.data
-            : [];
+        const list = Array.isArray(attJson) ? attJson : Array.isArray(attJson?.data) ? attJson.data : [];
 
         const todayMatch = list.find((r: any) => {
           if (r.employeeId && String(r.employeeId) !== String(employeeId)) {
             return false;
           }
           if (!r.date) return false;
-          const recordKey = String(r.date).includes('T')
-            ? toLocalYmd(new Date(r.date))
-            : String(r.date);
+          const recordKey = String(r.date).includes('T') ? toLocalYmd(new Date(r.date)) : String(r.date);
           return recordKey === todayKey;
         });
 
@@ -190,11 +179,7 @@ export const MdSelfAttendanceSection: React.FC<MdSelfAttendanceSectionProps> = (
   const requiresFaceVerification = useMemo(() => {
     if (!selectedMarkMode || selectedMarkMode === 'NOT_SELECTED') return false;
     const norm = String(selectedMarkMode).toUpperCase();
-    return (
-      norm.includes('FACE') ||
-      norm === 'FACE_RECOGNITION' ||
-      norm === 'FACE_VERIFICATION'
-    );
+    return norm.includes('FACE') || norm === 'FACE_RECOGNITION' || norm === 'FACE_VERIFICATION';
   }, [selectedMarkMode]);
 
   const executeClockAction = async () => {
@@ -215,9 +200,7 @@ export const MdSelfAttendanceSection: React.FC<MdSelfAttendanceSectionProps> = (
 
     if (requiresFaceVerification) {
       hapticFeedback.error();
-      setAttendanceError(
-        'Face verification is required. Please use web attendance.'
-      );
+      setAttendanceError('Face verification is required. Please use web attendance.');
       return;
     }
 
@@ -252,22 +235,14 @@ export const MdSelfAttendanceSection: React.FC<MdSelfAttendanceSectionProps> = (
         } catch {}
       }
     } else {
-      activeIp =
-        ipAddress && ipAddress !== 'Detecting...' && ipAddress !== 'Offline'
-          ? ipAddress
-          : '';
+      activeIp = ipAddress && ipAddress !== 'Detecting...' && ipAddress !== 'Offline' ? ipAddress : '';
     }
 
-    const url = isOut
-      ? `${apiRoot}/attendance/${todaysAttendance.id}/checkout`
-      : `${apiRoot}/attendance`;
+    const url = isOut ? `${apiRoot}/attendance/${todaysAttendance.id}/checkout` : `${apiRoot}/attendance`;
 
     try {
       let locationPayload: Record<string, any> = {};
-      if (
-        selectedMarkMode === 'GEO_FENCE' ||
-        selectedMarkMode === 'FIELD_LOCATION'
-      ) {
+      if (selectedMarkMode === 'GEO_FENCE' || selectedMarkMode === 'FIELD_LOCATION') {
         const loc = await getCurrentLocation();
         locationPayload = {
           latitude: Number(loc.latitude),
@@ -275,10 +250,7 @@ export const MdSelfAttendanceSection: React.FC<MdSelfAttendanceSectionProps> = (
           accuracy: loc.accuracy !== null ? Number(loc.accuracy) : null,
           address: loc.address?.trim() || '',
         };
-        if (
-          Number.isNaN(locationPayload.latitude) ||
-          Number.isNaN(locationPayload.longitude)
-        ) {
+        if (Number.isNaN(locationPayload.latitude) || Number.isNaN(locationPayload.longitude)) {
           throw new Error('Latitude and longitude are required.');
         }
       }
@@ -288,16 +260,14 @@ export const MdSelfAttendanceSection: React.FC<MdSelfAttendanceSectionProps> = (
             checkOutTime: new Date().toISOString(),
             markMode: selectedMarkMode,
             clientIp: activeIp || undefined,
-            deviceInfo:
-              Platform.OS === 'ios' ? 'iOS BAS App' : 'Android BAS App',
+            deviceInfo: Platform.OS === 'ios' ? 'iOS BAS App' : 'Android BAS App',
             ...locationPayload,
           }
         : {
             checkInTime: new Date().toISOString(),
             markMode: selectedMarkMode,
             clientIp: activeIp || undefined,
-            deviceInfo:
-              Platform.OS === 'ios' ? 'iOS BAS App' : 'Android BAS App',
+            deviceInfo: Platform.OS === 'ios' ? 'iOS BAS App' : 'Android BAS App',
             status: 'PRESENT',
             ...locationPayload,
           };
@@ -313,9 +283,7 @@ export const MdSelfAttendanceSection: React.FC<MdSelfAttendanceSectionProps> = (
 
       const resData = await res.json().catch(() => null);
       if (!res.ok) {
-        throw new Error(
-          resData?.error || resData?.message || 'Attendance update failed.'
-        );
+        throw new Error(resData?.error || resData?.message || 'Attendance update failed.');
       }
 
       hapticFeedback.success();
@@ -376,4 +344,3 @@ export const MdSelfAttendanceSection: React.FC<MdSelfAttendanceSectionProps> = (
     />
   );
 };
-

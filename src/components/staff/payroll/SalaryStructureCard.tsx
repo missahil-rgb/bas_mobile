@@ -4,7 +4,7 @@ import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { useTheme } from '../../../hooks/useTheme';
-import { Brand } from '../../../constants/theme';
+import { Brand, primaryAlpha } from '../../../constants/theme';
 import { SalaryMaster, payrollService } from './payrollService';
 
 export interface SalaryStructureCardProps {
@@ -439,7 +439,7 @@ const styles = StyleSheet.create({
     width: 36,
     height: 36,
     borderRadius: 18,
-    backgroundColor: 'rgba(249, 115, 22, 0.1)',
+    backgroundColor: primaryAlpha(0.1),
     alignItems: 'center',
     justifyContent: 'center',
   },

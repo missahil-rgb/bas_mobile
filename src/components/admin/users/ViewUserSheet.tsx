@@ -14,7 +14,7 @@ import {
 } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { useTheme } from '../../../hooks/useTheme';
-import { Brand } from '../../../constants/theme';
+import { Brand, primaryAlpha } from '../../../constants/theme';
 import { useBottomSheetDismiss } from '../../../hooks/useBottomSheetDismiss';
 import { AdminUser, RoleDefinition } from './adminUserService';
 import { hapticFeedback } from '../../../utils/haptics';
@@ -179,11 +179,11 @@ export const ViewUserSheet: React.FC<ViewUserSheetProps> = ({
                       styles.initialsBox,
                       {
                         backgroundColor: isDark
-                          ? 'rgba(249, 115, 22, 0.15)'
-                          : '#fff7ed',
+                          ? primaryAlpha(0.15)
+                          : Brand.orangeBg,
                         borderColor: isDark
-                          ? 'rgba(249, 115, 22, 0.3)'
-                          : '#ffedd5',
+                          ? primaryAlpha(0.3)
+                          : Brand.orangeBorder,
                       },
                     ]}
                   >

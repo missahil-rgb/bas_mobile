@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, Platform } from 'react-native';
 import { Feather } from '@expo/vector-icons';
-import { Brand } from '../../../constants/theme';
+import { Brand, primaryAlpha } from '../../../constants/theme';
 import { useTheme } from '../../../hooks/useTheme';
 
 export const AttendanceCard: React.FC = () => {
@@ -31,7 +31,7 @@ export const AttendanceCard: React.FC = () => {
   return (
     <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.cardBorder }]}>
       <View style={styles.topRow}>
-        <View style={[styles.dateBadge, { backgroundColor: isDark ? 'rgba(249,115,22,0.15)' : '#fff7ed' }]}>
+        <View style={[styles.dateBadge, { backgroundColor: isDark ? primaryAlpha(0.15) : Brand.orangeBg }]}>
           <Feather name="clock" size={12} color={Brand.orange} />
           <Text style={styles.dateText}>{todayFormatted}</Text>
         </View>
@@ -102,7 +102,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    backgroundColor: '#fff7ed',
+    backgroundColor: Brand.orangeBg,
     paddingHorizontal: 8,
     paddingVertical: 4,
     borderRadius: 8,

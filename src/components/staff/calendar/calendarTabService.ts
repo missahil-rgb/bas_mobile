@@ -1,3 +1,4 @@
+import { Brand, primaryAlpha } from '@/constants/theme';
 // Breadcrumb: bas_mobile/src/components/calendarTab/calendarTabService.ts
 
 export type CalendarEventType =
@@ -183,8 +184,8 @@ export const getEventTypeInfo = (
     case 'DELEGATION':
       return {
         label: 'Delegation',
-        color: '#f97316',
-        bg: isDark ? 'rgba(249,115,22,0.18)' : '#fff7ed',
+        color: Brand.orange,
+        bg: isDark ? primaryAlpha(0.18) : Brand.orangeBg,
         icon: 'check-square',
       };
     case 'FMS_TASK':

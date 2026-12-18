@@ -18,14 +18,15 @@ import {
   Animated,
   NativeSyntheticEvent,
   NativeScrollEvent,
+  ActivityIndicator,
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useRouter, useFocusEffect } from 'expo-router';
+import { useRouter, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useTabBarScroll } from '../../context/TabBarScrollContext';
 import { Feather } from '@expo/vector-icons';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../hooks/useTheme';
-import { Brand } from '../../constants/theme';
+import { Brand, primaryAlpha } from '../../constants/theme';
 import { SkeletonLoader } from '../../components/common';
 import {
   LeaveRequest,
@@ -50,6 +51,7 @@ import { hapticFeedback } from '../../utils/haptics';
 
 export default function AdminLeavesScreen() {
   const router = useRouter();
+  const {status: homeStatus} = useLocalSearchParams<{status?:string}>();
   const { onScroll: onTabBarScroll, resetTabBar } = useTabBarScroll();
   const insets = useSafeAreaInsets();
   const fabBottomOffset = Math.max(insets.bottom + 14, 22);
@@ -77,12 +79,17 @@ export default function AdminLeavesScreen() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [leaves, setLeaves] = useState<LeaveRequest[]>([]);
+  const [page, setPage] = useState(1);
+  const [hasMore, setHasMore] = useState(true);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [totalLeavesCount, setTotalLeavesCount] = useState(0);
+  const loadingMoreRef = useRef(false);
   const [leaveTypes, setLeaveTypes] = useState<LeaveType[]>([]);
   const [balances, setBalances] = useState<LeaveBalance[]>([]);
 
   // Request filter states
   const [searchTerm, setSearchTerm] = useState('');
-  const [statusFilter, setStatusFilter] = useState('ALL');
+  const [statusFilter, setStatusFilter] = useState<string>(homeStatus && ['OPEN','PENDING','APPROVED'].includes(homeStatus) ? homeStatus : 'ALL');
   const [employeeFilter, setEmployeeFilter] = useState('');
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
@@ -155,13 +162,23 @@ export default function AdminLeavesScreen() {
       }
 
       try {
-        const [requestsList, typesList, balancesList] = await Promise.all([
-          leaveService.getLeaveRequests(apiUrl, token, undefined, true),
+        const [paginatedRequests, typesList, balancesList] = await Promise.all([
+          leaveService.getLeaveRequestsPaginated(apiUrl, token, {
+            page: 1,
+            limit: 20,
+            status: statusFilter !== 'ALL' ? statusFilter : undefined,
+            employeeId: employeeFilter || undefined,
+            startDate: startDate || undefined,
+            endDate: endDate || undefined,
+          }),
           leaveService.getLeaveTypes(apiUrl, token, true).catch(() => []),
           leaveService.getLeaveBalances(apiUrl, token, undefined, true).catch(() => []),
         ]);
 
-        setLeaves(requestsList || []);
+        setLeaves(paginatedRequests.items || []);
+        setPage(paginatedRequests.page || 1);
+        setHasMore(Boolean(paginatedRequests.hasMore));
+        setTotalLeavesCount(paginatedRequests.total || 0);
         setLeaveTypes(typesList || []);
         setBalances(balancesList || []);
       } catch (err: any) {
@@ -171,8 +188,50 @@ export default function AdminLeavesScreen() {
         setRefreshing(false);
       }
     },
-    [apiUrl, token]
+    [apiUrl, token, statusFilter, employeeFilter, startDate, endDate]
   );
+
+  const loadMoreLeaves = useCallback(async () => {
+    if (
+      !apiUrl ||
+      !token ||
+      loading ||
+      refreshing ||
+      loadingMoreRef.current ||
+      !hasMore
+    ) {
+      return;
+    }
+
+    loadingMoreRef.current = true;
+    setLoadingMore(true);
+    const nextPage = page + 1;
+
+    try {
+      const res = await leaveService.getLeaveRequestsPaginated(apiUrl, token, {
+        page: nextPage,
+        limit: 20,
+        status: statusFilter !== 'ALL' ? statusFilter : undefined,
+        employeeId: employeeFilter || undefined,
+        startDate: startDate || undefined,
+        endDate: endDate || undefined,
+      });
+
+      setLeaves((prev) => {
+        const existingIds = new Set(prev.map((item) => item.id));
+        const uniqueNew = (res.items || []).filter((item) => !existingIds.has(item.id));
+        return [...prev, ...uniqueNew];
+      });
+      setPage(res.page || nextPage);
+      setHasMore(Boolean(res.hasMore));
+      setTotalLeavesCount(res.total || 0);
+    } catch (err: any) {
+      console.warn('Failed to load more leave records:', err?.message || err);
+    } finally {
+      setLoadingMore(false);
+      loadingMoreRef.current = false;
+    }
+  }, [apiUrl, token, loading, refreshing, hasMore, page, statusFilter, employeeFilter, startDate, endDate]);
 
   useEffect(() => {
     loadLeaves(false);
@@ -502,8 +561,8 @@ export default function AdminLeavesScreen() {
             styles.emptyIconCircle,
             {
               backgroundColor: isDark
-                ? 'rgba(249, 115, 22, 0.15)'
-                : '#fff7ed',
+                ? primaryAlpha(0.15)
+                : Brand.orangeBg,
             },
           ]}
         >
@@ -754,8 +813,8 @@ export default function AdminLeavesScreen() {
                   backgroundColor:
                     activeMainTab === 'requests'
                       ? isDark
-                        ? 'rgba(249, 115, 22, 0.18)'
-                        : '#fff7ed'
+                        ? primaryAlpha(0.18)
+                        : Brand.orangeBg
                       : isDark
                         ? '#222222'
                         : '#f1f5f9',
@@ -819,8 +878,8 @@ export default function AdminLeavesScreen() {
                   backgroundColor:
                     activeMainTab === 'policies'
                       ? isDark
-                        ? 'rgba(249, 115, 22, 0.18)'
-                        : '#fff7ed'
+                        ? primaryAlpha(0.18)
+                        : Brand.orangeBg
                       : isDark
                         ? '#222222'
                         : '#f1f5f9',
@@ -904,7 +963,7 @@ export default function AdminLeavesScreen() {
                   {/* Executive Stats Card */}
                   <AdminLeaveHeaderCard
                     stats={stats}
-                    totalCount={leaves.length}
+                    totalCount={totalLeavesCount || leaves.length}
                   />
 
                   {/* Filter & Search Bar */}
@@ -928,7 +987,17 @@ export default function AdminLeavesScreen() {
                 </>
               }
               ListEmptyComponent={renderRequestsEmpty}
-              ListFooterComponent={<View style={{ height: fabBottomOffset + 68 }} />}
+              onEndReached={loadMoreLeaves}
+              onEndReachedThreshold={0.4}
+              ListFooterComponent={
+                <View style={{ paddingBottom: fabBottomOffset + 68 }}>
+                  {loadingMore ? (
+                    <View style={{ paddingVertical: 16, alignItems: 'center' }}>
+                      <ActivityIndicator size="small" color={Brand.orange} />
+                    </View>
+                  ) : null}
+                </View>
+              }
               showsVerticalScrollIndicator={false}
               refreshControl={
                 <RefreshControl
@@ -1016,8 +1085,8 @@ export default function AdminLeavesScreen() {
                             backgroundColor:
                               activePolicyFilterCount > 0
                                 ? isDark
-                                  ? 'rgba(249, 115, 22, 0.16)'
-                                  : '#fff7ed'
+                                  ? primaryAlpha(0.16)
+                                  : Brand.orangeBg
                                 : isDark
                                 ? '#141414'
                                 : '#ffffff',
@@ -1065,8 +1134,8 @@ export default function AdminLeavesScreen() {
                             styles.policyResetBtn,
                             {
                               backgroundColor: isDark
-                                ? 'rgba(249, 115, 22, 0.16)'
-                                : '#fff7ed',
+                                ? primaryAlpha(0.16)
+                                : Brand.orangeBg,
                               borderColor: Brand.orange,
                             },
                           ]}

@@ -35,7 +35,7 @@ export const WorkspaceSetupModal: React.FC<WorkspaceSetupModalProps> = ({
   onClose,
   canDismiss = true,
 }) => {
-  const { apiUrl, updateApiUrl } = useAuth();
+  const { apiUrl, saveWorkspaceConfig } = useAuth();
   const { theme, isDark } = useTheme();
 
   const [pendingBase64, setPendingBase64] = useState<string | null>(null);
@@ -89,20 +89,26 @@ export const WorkspaceSetupModal: React.FC<WorkspaceSetupModalProps> = ({
     source: AppWorkspaceConfig['source'] = 'manual'
   ) => {
     let cleanUrl = targetUrl.trim().replace(/\/+$/, '');
-    if (!cleanUrl.startsWith('http://') && !cleanUrl.startsWith('https://')) {
-      cleanUrl = `https://${cleanUrl}`;
+    if (!/^https?:\/\//i.test(cleanUrl)) {
+      cleanUrl = isLocalNetworkUrl(cleanUrl) ? `http://${cleanUrl}` : `https://${cleanUrl}`;
     }
 
+    // Strip accidental full endpoint paths if scanned or pasted
+    cleanUrl = cleanUrl
+      .replace(/\/api\/auth\/(login|refresh|logout)$/i, '')
+      .replace(/\/auth\/(login|refresh|logout)$/i, '')
+      .replace(/\/+$/, '');
+
     // Auto-append /api if user gave raw host
-    if (!cleanUrl.endsWith('/api')) {
+    if (!cleanUrl.toLowerCase().endsWith('/api')) {
       cleanUrl = `${cleanUrl}/api`;
     }
 
     const config: AppWorkspaceConfig = {
       apiUrl: cleanUrl,
-      apiBaseUrl: metadata?.apiBaseUrl || cleanUrl.replace(/\/api$/, ''),
+      apiBaseUrl: metadata?.apiBaseUrl || cleanUrl.replace(/\/api$/i, ''),
       appName: metadata?.appName || 'Bizzomation',
-      companyName: metadata?.companyName || 'Finwell',
+      companyName: metadata?.companyName || extractHostname(cleanUrl) || 'Finwell',
       companyFullName: metadata?.companyFullName,
       supportEmail: metadata?.supportEmail,
       supportPhone: metadata?.supportPhone,
@@ -111,8 +117,7 @@ export const WorkspaceSetupModal: React.FC<WorkspaceSetupModalProps> = ({
       source,
     };
 
-    await storage.setWorkspaceConfig(config);
-    await updateApiUrl(cleanUrl);
+    await saveWorkspaceConfig(config);
 
     setSuccessMsg(`Successfully connected to ${config.companyName || extractHostname(cleanUrl)}!`);
     setIsDecoding(false);
@@ -172,17 +177,7 @@ export const WorkspaceSetupModal: React.FC<WorkspaceSetupModalProps> = ({
     }, 'preset');
   };
 
-  // 4. Quick Connect to Hostinger VPS Direct IP (Port 8000 HTTP)
-  const handleQuickConnectVps = () => {
-    applyConfig('http://72.61.242.10:8000/api', {
-      apiBaseUrl: 'http://72.61.242.10:8000',
-      companyName: 'Finwell (VPS)',
-      companyFullName: 'Finwell Growth Solutions Pvt. Ltd',
-      enableTurnstile: true,
-    }, 'preset');
-  };
-
-  // 5. Submit Manual Input
+  // 4. Submit Manual Input
   const handleManualSubmit = () => {
     if (!manualInput.trim()) {
       setErrorMsg('Please enter a server endpoint URL or paste config JSON');
@@ -343,25 +338,6 @@ export const WorkspaceSetupModal: React.FC<WorkspaceSetupModalProps> = ({
                   </Text>
                 </View>
                 <Feather name="arrow-right" size={16} color="#10b981" />
-              </TouchableOpacity>
-
-              {/* Option 4: Quick Connect to Hostinger VPS Direct IP */}
-              <TouchableOpacity
-                activeOpacity={0.8}
-                onPress={handleQuickConnectVps}
-                disabled={isDecoding}
-                style={[styles.cloudPresetBtn, { backgroundColor: isDark ? '#1e293b' : '#f8fafc', borderColor: theme.border }]}
-              >
-                <Feather name="server" size={18} color="#0284c7" />
-                <View style={styles.btnContent}>
-                  <Text style={[styles.presetTitle, { color: theme.text }]}>
-                    Connect to Hostinger VPS IP
-                  </Text>
-                  <Text style={[styles.presetSub, { color: theme.textSecondary }]} numberOfLines={1}>
-                    http://72.61.242.10:8000/api
-                  </Text>
-                </View>
-                <Feather name="arrow-right" size={16} color="#0284c7" />
               </TouchableOpacity>
             </View>
 
@@ -531,7 +507,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
-    backgroundColor: '#fff7ed',
+    backgroundColor: Brand.orangeBg,
     padding: 12,
     borderRadius: 12,
     marginBottom: 14,

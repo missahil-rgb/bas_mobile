@@ -16,7 +16,7 @@ import {
 } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { useTheme } from '../../../hooks/useTheme';
-import { Brand } from '../../../constants/theme';
+import { Brand, primaryAlpha } from '../../../constants/theme';
 import { useBottomSheetDismiss } from '../../../hooks/useBottomSheetDismiss';
 import { useKeyboardOffset } from '../../../hooks/useKeyboardOffset';
 import { hapticFeedback } from '../../../utils/haptics';
@@ -431,8 +431,8 @@ export const AdminRuleConfigModal: React.FC<AdminRuleConfigModalProps> = ({
                     {
                       backgroundColor: active
                         ? isDark
-                          ? 'rgba(249, 115, 22, 0.14)'
-                          : '#fff7ed'
+                          ? primaryAlpha(0.14)
+                          : Brand.orangeBg
                         : 'transparent',
                     },
                   ]}
@@ -526,8 +526,8 @@ export const AdminRuleConfigModal: React.FC<AdminRuleConfigModalProps> = ({
                     styles.headerIconBox,
                     {
                       backgroundColor: isDark
-                        ? 'rgba(249, 115, 22, 0.14)'
-                        : '#fff7ed',
+                        ? primaryAlpha(0.14)
+                        : Brand.orangeBg,
                     },
                   ]}
                 >
@@ -617,10 +617,10 @@ export const AdminRuleConfigModal: React.FC<AdminRuleConfigModalProps> = ({
                   styles.addTargetBtn,
                   {
                     backgroundColor: isDark
-                      ? 'rgba(249, 115, 22, 0.14)'
-                      : '#fff7ed',
+                      ? primaryAlpha(0.14)
+                      : Brand.orangeBg,
                     borderColor: isDark
-                      ? 'rgba(249, 115, 22, 0.3)'
+                      ? primaryAlpha(0.3)
                       : '#fed7aa',
                   },
                 ]}

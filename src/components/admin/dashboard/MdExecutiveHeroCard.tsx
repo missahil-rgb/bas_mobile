@@ -10,6 +10,7 @@ import {
   formatInrFull,
 } from './adminDashboardService';
 import { hapticFeedback } from '../../../utils/haptics';
+import { Brand } from '@/constants/theme';
 
 interface MdExecutiveHeroCardProps {
   executiveName: string;
@@ -340,7 +341,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   tfBtnActive: {
-    backgroundColor: '#F97316',
+    backgroundColor: Brand.orange,
   },
   tfText: {
     fontSize: 12,

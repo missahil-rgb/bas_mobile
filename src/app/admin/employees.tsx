@@ -15,10 +15,11 @@ import {
   Modal,
   FlatList,
   ActivityIndicator,
+  Switch,
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Feather } from '@expo/vector-icons';
-import { Brand } from '../../constants/theme';
+import { Brand, primaryAlpha } from '../../constants/theme';
 import { useTheme } from '../../hooks/useTheme';
 import { useAuth } from '../../context/AuthContext';
 import { useTabBarScroll } from '../../context/TabBarScrollContext';
@@ -92,14 +93,14 @@ const EmployeeDirectoryAvatar: React.FC<EmployeeDirectoryAvatarProps> = ({
         {
           backgroundColor: isActive
             ? isDark
-              ? 'rgba(249, 115, 22, 0.12)'
-              : '#fff7ed'
+              ? primaryAlpha(0.12)
+              : Brand.orangeBg
             : isDark
               ? 'rgba(239, 68, 68, 0.12)'
               : '#fef2f2',
           borderColor: isActive
             ? isDark
-              ? 'rgba(249, 115, 22, 0.35)'
+              ? primaryAlpha(0.35)
               : '#fed7aa'
             : '#fca5a5',
         },
@@ -159,10 +160,10 @@ export default function AdminEmployeesScreen() {
 
   // Tokens matching Staff Portal
   const orangeAccent = Brand.orange;
-  const orangeIconColor = isDark ? '#fb923c' : '#ea580c';
-  const pillBg = isDark ? 'rgba(249, 115, 22, 0.10)' : '#fff7ed';
-  const pillBorder = isDark ? 'rgba(249, 115, 22, 0.22)' : '#ffedd5';
-  const pillText = isDark ? '#fb923c' : '#c2410c';
+  const orangeIconColor = isDark ? Brand.lightOrange : Brand.darkOrange;
+  const pillBg = isDark ? primaryAlpha(0.10) : Brand.orangeBg;
+  const pillBorder = isDark ? primaryAlpha(0.22) : Brand.orangeBorder;
+  const pillText = isDark ? Brand.lightOrange : Brand.deepOrange;
   const iconColor = isDark ? '#ffffff' : '#000000';
 
   // 1. Fetch Employees & Departments
@@ -376,31 +377,29 @@ export default function AdminEmployeesScreen() {
   };
 
   // Confirm Deactivation from DeactivationModal
-  const handleConfirmDeactivation = async (emp: AdminEmployee, reason?: string) => {
-    if (!apiUrl || !token) return;
-    try {
-      await adminEmployeeService
-        .processDeactivation(apiUrl, token, emp.id, {
-          isForced: true,
-          forceReason: reason || 'Admin portal deactivation',
-        })
-        .catch(async () => {
-          await adminEmployeeService.updateEmployee(apiUrl, token, emp.id, {
-            status: 'INACTIVE',
-          });
-        });
-
-      setEmployees((prev) =>
-        prev.map((e) => (e.id === emp.id ? { ...e, status: 'INACTIVE' } : e))
-      );
-      if (selectedViewEmp?.id === emp.id) {
-        setSelectedViewEmp({ ...selectedViewEmp, status: 'INACTIVE' });
-      }
-      setDeactivationEmp(null);
-      Alert.alert('Deactivated', `${emp.firstName} ${emp.lastName} has been deactivated.`);
-    } catch (err: any) {
-      throw err;
+  const handleConfirmDeactivation = async (
+    emp: AdminEmployee,
+    options?: {
+      isForced?: boolean;
+      forceReason?: string;
+      reassignments?: Record<string, Record<string, string>>;
     }
+  ) => {
+    if (!apiUrl || !token) return;
+    await adminEmployeeService.processDeactivation(apiUrl, token, emp.id, {
+      isForced: Boolean(options?.isForced),
+      forceReason: options?.forceReason || 'Admin portal deactivation',
+      reassignments: options?.reassignments,
+    });
+
+    setEmployees((prev) =>
+      prev.map((e) => (e.id === emp.id ? { ...e, status: 'INACTIVE' } : e))
+    );
+    if (selectedViewEmp?.id === emp.id) {
+      setSelectedViewEmp({ ...selectedViewEmp, status: 'INACTIVE' });
+    }
+    setDeactivationEmp(null);
+    Alert.alert('Deactivated', `${emp.firstName} ${emp.lastName} has been deactivated.`);
   };
 
   // Submit Add or Edit Employee
@@ -462,7 +461,7 @@ export default function AdminEmployeesScreen() {
           <View
             style={[
               styles.headerIconBox,
-              { backgroundColor: isDark ? 'rgba(249, 115, 22, 0.15)' : '#fff7ed' },
+              { backgroundColor: isDark ? primaryAlpha(0.15) : Brand.orangeBg },
             ]}
           >
             <Feather name="users" size={18} color={orangeIconColor} />
@@ -475,7 +474,7 @@ export default function AdminEmployeesScreen() {
               <View
                 style={[
                   styles.adminBadge,
-                  { backgroundColor: isDark ? 'rgba(249, 115, 22, 0.18)' : '#fff7ed' },
+                  { backgroundColor: isDark ? primaryAlpha(0.18) : Brand.orangeBg },
                 ]}
               >
                 <Text style={[styles.adminBadgeText, { color: orangeAccent }]}>ADMIN</Text>
@@ -525,8 +524,8 @@ export default function AdminEmployeesScreen() {
           style={[
             styles.splitBorderCard,
             {
-              backgroundColor: isDark ? '#1a1614' : '#fff7ed',
-              borderColor: isDark ? 'rgba(249, 115, 22, 0.28)' : '#fed7aa',
+              backgroundColor: isDark ? '#1a1614' : Brand.orangeBg,
+              borderColor: isDark ? primaryAlpha(0.28) : '#fed7aa',
             },
           ]}
         >
@@ -535,7 +534,7 @@ export default function AdminEmployeesScreen() {
             <View
               style={[
                 styles.titleIconWrap,
-                { backgroundColor: isDark ? 'rgba(249, 115, 22, 0.16)' : '#ffedd5' },
+                { backgroundColor: isDark ? primaryAlpha(0.16) : Brand.orangeBorder },
               ]}
             >
               <Feather name="grid" size={12} color={orangeAccent} />
@@ -553,7 +552,7 @@ export default function AdminEmployeesScreen() {
                 <View
                   style={[
                     styles.metricIconWrap,
-                    { backgroundColor: isDark ? 'rgba(249, 115, 22, 0.12)' : '#ffedd5' },
+                    { backgroundColor: isDark ? primaryAlpha(0.12) : Brand.orangeBorder },
                   ]}
                 >
                   <Feather name="users" size={14} color={iconColor} />
@@ -595,7 +594,7 @@ export default function AdminEmployeesScreen() {
             <View
               style={[
                 styles.orangeStraightDivider,
-                { backgroundColor: isDark ? 'rgba(249, 115, 22, 0.3)' : '#fed7aa' },
+                { backgroundColor: isDark ? primaryAlpha(0.3) : '#fed7aa' },
               ]}
             />
 
@@ -690,14 +689,14 @@ export default function AdminEmployeesScreen() {
                   {
                     backgroundColor: activeTab === 'ACTIVE'
                       ? isDark
-                        ? 'rgba(249, 115, 22, 0.20)'
-                        : '#fff7ed'
+                        ? primaryAlpha(0.20)
+                        : Brand.orangeBg
                       : isDark
                         ? '#262626'
                         : '#f1f5f9',
                     borderColor: activeTab === 'ACTIVE'
                       ? isDark
-                        ? 'rgba(249, 115, 22, 0.40)'
+                        ? primaryAlpha(0.40)
                         : '#fed7aa'
                       : 'transparent',
                   },
@@ -984,7 +983,10 @@ export default function AdminEmployeesScreen() {
                   `${emp.firstName || ''} ${emp.lastName || ''}`.trim() || emp.name || 'Employee';
                 const deptName = getEmpDeptName(emp.department) || 'General';
                 const isActive = emp.status === 'ACTIVE';
-                const empId = emp.id ? String(emp.id).substring(0, 8).toUpperCase() : 'EMP';
+                const empId =
+                  (emp as any).displayId ||
+                  (emp as any).employeeCode ||
+                  (emp.id ? String(emp.id) : 'EMP');
                 const initials = (
                   String(emp.firstName?.[0] || emp.name?.[0] || 'E') +
                   String(emp.lastName?.[0] || '')
@@ -1101,40 +1103,30 @@ export default function AdminEmployeesScreen() {
                         <Text style={[styles.cardEditCleanText, { color: orangeAccent }]}>Edit</Text>
                       </TouchableOpacity>
 
-                      {/* Deactivate / Status Action Button */}
+                      {/* Status Toggle Switch */}
                       <View style={styles.cardFooterRight}>
-                        <TouchableOpacity
+                        <Text
                           style={[
-                            styles.cardDeactivateBtn,
-                            {
-                              borderColor: isActive ? 'rgba(239, 68, 68, 0.4)' : '#10b981',
-                              backgroundColor: isActive
-                                ? isDark
-                                  ? 'rgba(239, 68, 68, 0.12)'
-                                  : '#fef2f2'
-                                : isDark
-                                  ? 'rgba(16, 185, 129, 0.12)'
-                                  : '#ecfdf5',
-                            },
+                            styles.cardDeactivateText,
+                            { color: isActive ? '#10b981' : '#94a3b8', marginRight: 6 },
                           ]}
-                          onPress={() => handleToggleStatus(emp)}
-                          activeOpacity={0.7}
                         >
-                          <Feather
-                            name={isActive ? 'user-x' : 'user-check'}
-                            size={12}
-                            color={isActive ? '#ef4444' : '#10b981'}
-                            style={{ marginRight: 4 }}
-                          />
-                          <Text
-                            style={[
-                              styles.cardDeactivateText,
-                              { color: isActive ? '#ef4444' : '#10b981' },
-                            ]}
-                          >
-                            {isActive ? 'Deactivate' : 'Activate'}
-                          </Text>
-                        </TouchableOpacity>
+                          {isActive ? 'Active' : 'Inactive'}
+                        </Text>
+                        <Switch
+                          value={isActive}
+                          onValueChange={() => {
+                            hapticFeedback.selection();
+                            handleToggleStatus(emp);
+                          }}
+                          trackColor={{
+                            false: isDark ? '#334155' : '#cbd5e1',
+                            true: '#10b981',
+                          }}
+                          thumbColor="#ffffff"
+                          ios_backgroundColor={isDark ? '#334155' : '#cbd5e1'}
+                          style={{ transform: [{ scaleX: 0.85 }, { scaleY: 0.85 }] }}
+                        />
                       </View>
                     </View>
                   </View>

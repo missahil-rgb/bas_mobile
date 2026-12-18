@@ -3,6 +3,7 @@
 import { Platform } from 'react-native';
 import { authFetch } from '../../../utils/authFetch';
 import { uploadMultipart, FileAttachment } from '../../../utils/uploadHelper';
+import { Brand, primaryAlpha } from '@/constants/theme';
 
 export type HelpFieldType =
   | 'TEXT'
@@ -149,7 +150,7 @@ export const HELP_CATEGORIES = [
 export const HELP_PRIORITIES = [
   { key: 'LOW', label: 'Low', color: '#10b981' },
   { key: 'MEDIUM', label: 'Medium', color: '#3b82f6' },
-  { key: 'HIGH', label: 'High', color: '#f97316' },
+  { key: 'HIGH', label: 'High', color: Brand.orange },
   { key: 'CRITICAL', label: 'Critical', color: '#ef4444' },
 ];
 
@@ -325,10 +326,10 @@ export const getPriorityTheme = (priority: string, isDark: boolean) => {
     case 'HIGH':
       return {
         label: 'HIGH',
-        bg: isDark ? 'rgba(249, 115, 22, 0.14)' : '#fff7ed',
-        text: isDark ? '#fb923c' : '#ea580c',
-        border: isDark ? 'rgba(249, 115, 22, 0.3)' : '#fed7aa',
-        dot: '#f97316',
+        bg: isDark ? primaryAlpha(0.14) : Brand.orangeBg,
+        text: isDark ? Brand.lightOrange : Brand.darkOrange,
+        border: isDark ? primaryAlpha(0.3) : '#fed7aa',
+        dot: Brand.orange,
       };
     case 'MEDIUM':
       return {

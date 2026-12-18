@@ -15,7 +15,7 @@ import {
 } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { useTheme } from '../../../hooks/useTheme';
-import { Brand } from '../../../constants/theme';
+import { Brand, primaryAlpha } from '../../../constants/theme';
 import { useBottomSheetDismiss } from '../../../hooks/useBottomSheetDismiss';
 import { AdminDepartment, adminDepartmentService } from './adminDepartmentService';
 import { hapticFeedback } from '../../../utils/haptics';
@@ -169,7 +169,7 @@ export const ViewDepartmentSheet: React.FC<ViewDepartmentSheetProps> = ({
                 style={[
                   styles.headerIconBox,
                   {
-                    backgroundColor: isDark ? 'rgba(249, 115, 22, 0.15)' : '#fff7ed',
+                    backgroundColor: isDark ? primaryAlpha(0.15) : Brand.orangeBg,
                   },
                 ]}
               >

@@ -17,7 +17,7 @@ import {
   Keyboard,
 } from 'react-native';
 import { Feather } from '@expo/vector-icons';
-import { Brand } from '../../../constants/theme';
+import { Brand, primaryAlpha } from '../../../constants/theme';
 import { useTheme } from '../../../hooks/useTheme';
 import { useBottomSheetDismiss } from '../../../hooks/useBottomSheetDismiss';
 import { useKeyboardOffset } from '../../../hooks/useKeyboardOffset';
@@ -1327,13 +1327,13 @@ export const EmployeeFormModal: React.FC<EmployeeFormModalProps> = ({
                     style={[
                       styles.infoAlertBanner,
                       {
-                        backgroundColor: isDark ? 'rgba(249, 115, 22, 0.1)' : '#fff7ed',
-                        borderColor: isDark ? 'rgba(249, 115, 22, 0.3)' : '#fed7aa',
+                        backgroundColor: isDark ? primaryAlpha(0.1) : Brand.orangeBg,
+                        borderColor: isDark ? primaryAlpha(0.3) : '#fed7aa',
                       },
                     ]}
                   >
                     <Feather name="info" size={14} color={orangeAccent} style={{ marginRight: 8, marginTop: 1 }} />
-                    <Text style={[styles.infoAlertText, { color: isDark ? '#fdba74' : '#c2410c' }]}>
+                    <Text style={[styles.infoAlertText, { color: isDark ? '#fdba74' : Brand.deepOrange }]}>
                       These values override the default payroll shift only for this employee.
                     </Text>
                   </View>
@@ -1445,8 +1445,8 @@ export const EmployeeFormModal: React.FC<EmployeeFormModalProps> = ({
                               {
                                 backgroundColor: isSelected
                                   ? isDark
-                                    ? 'rgba(249, 115, 22, 0.12)'
-                                    : '#fff7ed'
+                                    ? primaryAlpha(0.12)
+                                    : Brand.orangeBg
                                   : inputBg,
                                 borderColor: isSelected ? orangeAccent : dividerColor,
                               },
@@ -1606,8 +1606,8 @@ export const EmployeeFormModal: React.FC<EmployeeFormModalProps> = ({
                                       styles.deptOptionRow,
                                       isSel && {
                                         backgroundColor: isDark
-                                          ? 'rgba(249,115,22,0.15)'
-                                          : '#fff7ed',
+                                          ? primaryAlpha(0.15)
+                                          : Brand.orangeBg,
                                       },
                                     ]}
                                     onPress={() => {
@@ -1921,8 +1921,8 @@ export const EmployeeFormModal: React.FC<EmployeeFormModalProps> = ({
                           borderBottomColor: dividerColor,
                           backgroundColor: isSelected
                             ? isDark
-                              ? 'rgba(249, 115, 22, 0.12)'
-                              : '#fff7ed'
+                              ? primaryAlpha(0.12)
+                              : Brand.orangeBg
                             : 'transparent',
                         },
                       ]}

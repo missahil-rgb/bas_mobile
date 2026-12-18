@@ -17,7 +17,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Feather } from '@expo/vector-icons';
-import { Brand } from '../../../constants/theme';
+import { Brand, primaryAlpha } from '../../../constants/theme';
 import { useTheme } from '../../../hooks/useTheme';
 
 export interface ChatNotificationData {
@@ -299,7 +299,7 @@ export const ChatShutterBanner: React.FC<ChatShutterBannerProps> = ({
                   <View
                     style={[
                       styles.tagBadge,
-                      { backgroundColor: 'rgba(249,115,22,0.15)' },
+                      { backgroundColor: primaryAlpha(0.15) },
                     ]}
                   >
                     <Text style={[styles.tagBadgeText, { color: Brand.orange }]}>
@@ -494,8 +494,8 @@ export const ChatShutterBanner: React.FC<ChatShutterBannerProps> = ({
                   styles.actionButton,
                   styles.replyBtn,
                   {
-                    backgroundColor: 'rgba(249,115,22,0.12)',
-                    borderColor: 'rgba(249,115,22,0.25)',
+                    backgroundColor: primaryAlpha(0.12),
+                    borderColor: primaryAlpha(0.25),
                   },
                 ]}
                 onPress={handleStartReply}
@@ -664,7 +664,7 @@ const styles = StyleSheet.create({
     marginTop: 10,
     paddingTop: 8,
     borderTopWidth: 1,
-    borderTopColor: 'rgba(249,115,22,0.18)',
+    borderTopColor: primaryAlpha(0.18),
   },
   replyHeaderRow: {
     flexDirection: 'row',

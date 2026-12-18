@@ -20,7 +20,7 @@ import { Feather } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Country, State, City } from 'country-state-city';
 import { useTheme } from '../../../hooks/useTheme';
-import { Brand } from '../../../constants/theme';
+import { Brand, primaryAlpha } from '../../../constants/theme';
 import { useBottomSheetDismiss } from '../../../hooks/useBottomSheetDismiss';
 import { useKeyboardOffset } from '../../../hooks/useKeyboardOffset';
 import {
@@ -2134,8 +2134,8 @@ export const UserFormModal: React.FC<UserFormModalProps> = ({
                             borderBottomColor: isDark ? '#1f1f1f' : '#f1f5f9',
                             backgroundColor: isSelected
                               ? isDark
-                                ? 'rgba(249, 115, 22, 0.12)'
-                                : '#fff7ed'
+                                ? primaryAlpha(0.12)
+                                : Brand.orangeBg
                               : 'transparent',
                           },
                         ]}

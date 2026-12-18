@@ -26,6 +26,15 @@
       "android": {
         "buildType": "apk"
       }
+    },
+    "playstore": {
+      "distribution": "store",
+      "channel": "production",
+      "environment": "production",
+      "autoIncrement": true,
+      "android": {
+        "buildType": "app-bundle"
+      }
     }
   },
   "submit": {

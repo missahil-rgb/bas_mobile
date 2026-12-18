@@ -8,4 +8,6 @@ export { MdOperationsAndDeptCard } from './MdOperationsAndDeptCard';
 export { MdGrowthAndPortfolioCard } from './MdGrowthAndPortfolioCard';
 export { MdApprovalsAndFeedSection } from './MdApprovalsAndFeedSection';
 export { MdSelfAttendanceSection } from './MdSelfAttendanceSection';
+export { MdDeskAndModulesSection } from './MdDeskAndModulesSection';
+export { AdminCommandHome } from './AdminCommandHome';
 

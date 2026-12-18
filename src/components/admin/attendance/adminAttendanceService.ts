@@ -1,3 +1,4 @@
+import { Brand, primaryAlpha } from '@/constants/theme';
 // Breadcrumb: bas_mobile/src/components/admin/attendance/adminAttendanceService.ts
 
 export type AttendanceStatus =
@@ -731,11 +732,11 @@ export const adminAttendanceService = {
         };
       case 'EARLY_LEAVE':
         return {
-          bg: '#fff7ed',
-          darkBg: 'rgba(249, 115, 22, 0.15)',
-          text: '#ea580c',
-          border: '#ffedd5',
-          darkBorder: 'rgba(249, 115, 22, 0.3)',
+          bg: Brand.orangeBg,
+          darkBg: primaryAlpha(0.15),
+          text: Brand.darkOrange,
+          border: Brand.orangeBorder,
+          darkBorder: primaryAlpha(0.3),
           icon: 'log-out',
           label: 'Early Leave',
         };

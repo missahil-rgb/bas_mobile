@@ -7,7 +7,7 @@ import {
   Platform,
 } from 'react-native';
 import { Feather } from '@expo/vector-icons';
-import { Brand } from '../../constants/theme';
+import { Brand, primaryAlpha } from '../../constants/theme';
 import { useTheme } from '../../hooks/useTheme';
 
 export interface CalendarProps {
@@ -192,8 +192,8 @@ export const Calendar: React.FC<CalendarProps> = ({
                 backgroundColor:
                   viewMode === 'months'
                     ? isDark
-                      ? 'rgba(249,115,22,0.18)'
-                      : '#fff7ed'
+                      ? primaryAlpha(0.18)
+                      : Brand.orangeBg
                     : isDark
                     ? 'rgba(255,255,255,0.06)'
                     : '#f1f5f9',
@@ -229,8 +229,8 @@ export const Calendar: React.FC<CalendarProps> = ({
                 backgroundColor:
                   viewMode === 'years'
                     ? isDark
-                      ? 'rgba(249,115,22,0.18)'
-                      : '#fff7ed'
+                      ? primaryAlpha(0.18)
+                      : Brand.orangeBg
                     : isDark
                     ? 'rgba(255,255,255,0.06)'
                     : '#f1f5f9',

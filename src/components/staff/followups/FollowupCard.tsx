@@ -5,6 +5,7 @@ import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { useTheme } from '../../../hooks/useTheme';
 import { CrmFollowup } from '../../../services/crmFollowupService';
+import { Brand, primaryAlpha } from '@/constants/theme';
 
 export interface FollowupCardProps {
   followup: CrmFollowup;
@@ -97,27 +98,27 @@ export const FollowupCard: React.FC<FollowupCardProps> = ({
                     ? 'rgba(99, 102, 241, 0.15)'
                     : '#e0e7ff'
                   : isDark
-                  ? 'rgba(249, 115, 22, 0.15)'
-                  : '#ffedd5',
+                  ? primaryAlpha(0.15)
+                  : Brand.orangeBorder,
                 borderColor: isOpportunity
                   ? isDark
                     ? '#6366f1'
                     : '#818cf8'
                   : isDark
-                  ? '#ea580c'
-                  : '#fb923c',
+                  ? Brand.darkOrange
+                  : Brand.lightOrange,
               },
             ]}
           >
             <Feather
               name={isOpportunity ? 'trending-up' : 'target'}
               size={10.5}
-              color={isOpportunity ? '#6366f1' : '#ea580c'}
+              color={isOpportunity ? '#6366f1' : Brand.darkOrange}
             />
             <Text
               style={[
                 styles.tagBadgeText,
-                { color: isOpportunity ? '#6366f1' : '#ea580c' },
+                { color: isOpportunity ? '#6366f1' : Brand.darkOrange },
               ]}
             >
               {isOpportunity ? 'Opportunity' : 'Lead'}
@@ -419,9 +420,9 @@ export const FollowupCard: React.FC<FollowupCardProps> = ({
                   styles.secondaryActionBtn,
                   {
                     backgroundColor: isDark
-                      ? 'rgba(249, 115, 22, 0.12)'
-                      : '#fff7ed',
-                    borderColor: isDark ? '#ea580c' : '#fed7aa',
+                      ? primaryAlpha(0.12)
+                      : Brand.orangeBg,
+                    borderColor: isDark ? Brand.darkOrange : '#fed7aa',
                   },
                 ]}
                 onPress={() => onCloseDeal(followup)}
@@ -430,12 +431,12 @@ export const FollowupCard: React.FC<FollowupCardProps> = ({
                 <Feather
                   name="target"
                   size={12.5}
-                  color={isDark ? '#fb923c' : '#ea580c'}
+                  color={isDark ? Brand.lightOrange : Brand.darkOrange}
                 />
                 <Text
                   style={[
                     styles.secondaryActionText,
-                    { color: isDark ? '#fb923c' : '#ea580c' },
+                    { color: isDark ? Brand.lightOrange : Brand.darkOrange },
                   ]}
                 >
                   Close Deal

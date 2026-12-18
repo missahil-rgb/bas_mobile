@@ -1,7 +1,7 @@
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { Feather, MaterialCommunityIcons } from '@expo/vector-icons';
-import { Brand } from '../../../constants/theme';
+import { Brand, primaryAlpha } from '../../../constants/theme';
 import { useTheme } from '../../../hooks/useTheme';
 import { maskIp } from '../../../staff/utils/staffHelpers';
 
@@ -204,8 +204,8 @@ const styles = StyleSheet.create({
     borderColor: 'rgba(255,255,255,0.06)',
   },
   itemRowActive: {
-    backgroundColor: 'rgba(249,115,22,0.12)',
-    borderColor: 'rgba(249,115,22,0.3)',
+    backgroundColor: primaryAlpha(0.12),
+    borderColor: primaryAlpha(0.3),
   },
   itemLabel: {
     color: '#cbd5e1',
@@ -218,7 +218,7 @@ const styles = StyleSheet.create({
     borderRadius: 4,
   },
   badgeActive: {
-    backgroundColor: 'rgba(249,115,22,0.2)',
+    backgroundColor: primaryAlpha(0.2),
   },
   badgeInactive: {
     backgroundColor: 'rgba(255,255,255,0.06)',

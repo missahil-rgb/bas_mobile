@@ -18,7 +18,7 @@ import { useRouter, useFocusEffect } from 'expo-router';
 import { Feather } from '@expo/vector-icons';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../hooks/useTheme';
-import { Brand } from '../../constants/theme';
+import { Brand, primaryAlpha } from '../../constants/theme';
 import { SkeletonLoader } from '../../components/common';
 import { connectSocket } from '../../utils/socketClient';
 import { hapticFeedback } from '../../utils/haptics';
@@ -599,8 +599,8 @@ export default function AdminDelegationScreen() {
             styles.emptyIconCircle,
             {
               backgroundColor: isDark
-                ? 'rgba(249, 115, 22, 0.12)'
-                : '#fff7ed',
+                ? primaryAlpha(0.12)
+                : Brand.orangeBg,
             },
           ]}
         >
@@ -1057,7 +1057,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 8,
     borderRadius: 10,
-    backgroundColor: 'rgba(249, 115, 22, 0.12)',
+    backgroundColor: primaryAlpha(0.12),
   },
   emptyActionText: {
     fontSize: 12,

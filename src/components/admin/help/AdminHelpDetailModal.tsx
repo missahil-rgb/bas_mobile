@@ -20,7 +20,7 @@ import * as DocumentPicker from 'expo-document-picker';
 import * as ImagePicker from 'expo-image-picker';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../../../hooks/useTheme';
-import { Brand } from '../../../constants/theme';
+import { Brand, primaryAlpha } from '../../../constants/theme';
 import { useBottomSheetDismiss } from '../../../hooks/useBottomSheetDismiss';
 import { useKeyboardOffset } from '../../../hooks/useKeyboardOffset';
 import { downloadFileToDevice } from '../../../utils/fileDownloadHelper';
@@ -479,8 +479,8 @@ export const AdminHelpDetailModal: React.FC<AdminHelpDetailModalProps> = ({
                 styles.attachmentBtn,
                 {
                   backgroundColor: isDark
-                    ? 'rgba(249, 115, 22, 0.14)'
-                    : '#fff7ed',
+                    ? primaryAlpha(0.14)
+                    : Brand.orangeBg,
                   borderColor: Brand.orange,
                 },
               ]}
@@ -1066,8 +1066,8 @@ export const AdminHelpDetailModal: React.FC<AdminHelpDetailModalProps> = ({
                   styles.tabBtn,
                   activeTab === 'overview' && {
                     backgroundColor: isDark
-                      ? 'rgba(249, 115, 22, 0.14)'
-                      : '#fff7ed',
+                      ? primaryAlpha(0.14)
+                      : Brand.orangeBg,
                     borderColor: Brand.orange,
                   },
                 ]}

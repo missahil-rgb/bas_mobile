@@ -15,7 +15,7 @@ import {
 } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { useTheme } from '../../../hooks/useTheme';
-import { Brand } from '../../../constants/theme';
+import { Brand, primaryAlpha } from '../../../constants/theme';
 import { useBottomSheetDismiss } from '../../../hooks/useBottomSheetDismiss';
 import {
   ReimbursementClaim,
@@ -191,10 +191,10 @@ export const AdminReimbursementDetailModal: React.FC<AdminReimbursementDetailMod
                     styles.avatarBox,
                     {
                       backgroundColor: isDark
-                        ? 'rgba(249, 115, 22, 0.15)'
-                        : '#fff7ed',
+                        ? primaryAlpha(0.15)
+                        : Brand.orangeBg,
                       borderColor: isDark
-                        ? 'rgba(249, 115, 22, 0.3)'
+                        ? primaryAlpha(0.3)
                         : '#fed7aa',
                     },
                   ]}

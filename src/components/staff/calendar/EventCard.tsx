@@ -1,7 +1,7 @@
 import React from 'react';
 import { View, Text, StyleSheet, Platform } from 'react-native';
 import { Feather } from '@expo/vector-icons';
-import { Brand } from '../../../constants/theme';
+import { Brand, primaryAlpha } from '../../../constants/theme';
 import { useTheme } from '../../../hooks/useTheme';
 
 export interface CalendarEvent {
@@ -31,7 +31,7 @@ export const EventCard: React.FC<EventCardProps> = ({ event }) => {
         return { color: '#ef4444', bg: isDark ? 'rgba(239,68,68,0.18)' : '#fee2e2', label: 'Deadline' };
       case 'MEETING':
       default:
-        return { color: Brand.orange, bg: isDark ? 'rgba(249,115,22,0.18)' : '#fff7ed', label: 'Meeting' };
+        return { color: Brand.orange, bg: isDark ? primaryAlpha(0.18) : Brand.orangeBg, label: 'Meeting' };
     }
   };
 

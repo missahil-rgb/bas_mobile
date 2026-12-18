@@ -1,7 +1,7 @@
 import React from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, ScrollView, Platform } from 'react-native';
 import { Feather } from '@expo/vector-icons';
-import { Brand } from '../../../constants/theme';
+import { Brand, primaryAlpha } from '../../../constants/theme';
 import { useTheme } from '../../../hooks/useTheme';
 import { LeaveBalance } from './leaveService';
 
@@ -290,7 +290,7 @@ export const LeaveHeader: React.FC<LeaveHeaderProps> = ({
                 styles.quickChip,
                 {
                   backgroundColor: isDark ? '#1a1a1a' : '#ffffff',
-                  borderColor: isDark ? 'rgba(249, 115, 22, 0.3)' : '#ffedd5',
+                  borderColor: isDark ? primaryAlpha(0.3) : Brand.orangeBorder,
                 },
               ]}
               activeOpacity={0.75}
@@ -302,7 +302,7 @@ export const LeaveHeader: React.FC<LeaveHeaderProps> = ({
                 })
               }
             >
-              <View style={[styles.quickChipIcon, { backgroundColor: isDark ? 'rgba(249, 115, 22, 0.2)' : '#fff7ed' }]}>
+              <View style={[styles.quickChipIcon, { backgroundColor: isDark ? primaryAlpha(0.2) : Brand.orangeBg }]}>
                 <Feather name="sun" size={13} color={Brand.orange} />
               </View>
               <Text style={[styles.quickChipText, { color: theme.text }]}>
@@ -391,7 +391,7 @@ const styles = StyleSheet.create({
     width: 140,
     height: 140,
     borderRadius: 70,
-    backgroundColor: 'rgba(249, 115, 22, 0.12)',
+    backgroundColor: primaryAlpha(0.12),
   },
   heroTopRow: {
     flexDirection: 'row',

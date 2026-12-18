@@ -14,7 +14,7 @@ import {
 } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { useTheme } from '../../../hooks/useTheme';
-import { Brand } from '../../../constants/theme';
+import { Brand, primaryAlpha } from '../../../constants/theme';
 import {
   ReimbursementClaim,
   CATEGORY_LABELS,
@@ -204,8 +204,8 @@ export const ReimbursementDetailModal: React.FC<ReimbursementDetailModalProps> =
                               ? 'rgba(239, 68, 68, 0.2)'
                               : '#fee2e2'
                             : isDark
-                              ? 'rgba(249, 115, 22, 0.2)'
-                              : '#ffedd5',
+                              ? primaryAlpha(0.2)
+                              : Brand.orangeBorder,
                     },
                   ]}
                 >

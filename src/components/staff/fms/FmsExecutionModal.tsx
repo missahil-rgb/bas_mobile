@@ -21,7 +21,7 @@ import * as ImagePicker from 'expo-image-picker';
 import * as FileSystem from 'expo-file-system/legacy';
 import { downloadFileToDevice } from '../../../utils/fileDownloadHelper';
 import { WebView } from 'react-native-webview';
-import { Brand } from '../../../constants/theme';
+import { Brand, primaryAlpha } from '../../../constants/theme';
 import { useTheme } from '../../../hooks/useTheme';
 import {
   fmsService,
@@ -1041,7 +1041,7 @@ export const FmsExecutionModal: React.FC<FmsExecutionModalProps> = ({
                   style={[
                     styles.checklistItem,
                     isChecked && {
-                      backgroundColor: isDark ? 'rgba(249, 115, 22, 0.15)' : '#fff7ed',
+                      backgroundColor: isDark ? primaryAlpha(0.15) : Brand.orangeBg,
                       borderColor: Brand.orange,
                     },
                   ]}
@@ -1097,7 +1097,7 @@ export const FmsExecutionModal: React.FC<FmsExecutionModalProps> = ({
                 style={[
                   styles.fileUploadedBox,
                   {
-                    backgroundColor: isDark ? 'rgba(249, 115, 22, 0.12)' : '#fff7ed',
+                    backgroundColor: isDark ? primaryAlpha(0.12) : Brand.orangeBg,
                     borderColor: Brand.orange,
                   },
                 ]}
@@ -2323,8 +2323,8 @@ export const FmsExecutionModal: React.FC<FmsExecutionModalProps> = ({
                           styles.pickerOptionRow,
                           isSelected && {
                             backgroundColor: isDark
-                              ? 'rgba(249, 115, 22, 0.15)'
-                              : '#fff7ed',
+                              ? primaryAlpha(0.15)
+                              : Brand.orangeBg,
                           },
                         ]}
                         onPress={() => {
@@ -2740,7 +2740,7 @@ const styles = StyleSheet.create({
     marginBottom: 2,
   },
   stepBadge: {
-    backgroundColor: 'rgba(249, 115, 22, 0.12)',
+    backgroundColor: primaryAlpha(0.12),
     paddingHorizontal: 7,
     paddingVertical: 2,
     borderRadius: 6,
@@ -2780,7 +2780,7 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
   },
   taskHeroBadge: {
-    backgroundColor: 'rgba(249, 115, 22, 0.12)',
+    backgroundColor: primaryAlpha(0.12),
     paddingHorizontal: 8,
     paddingVertical: 3,
     borderRadius: 6,
@@ -2888,9 +2888,9 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'flex-start',
     gap: 8,
-    backgroundColor: 'rgba(249, 115, 22, 0.12)',
+    backgroundColor: primaryAlpha(0.12),
     borderWidth: 1,
-    borderColor: 'rgba(249, 115, 22, 0.3)',
+    borderColor: primaryAlpha(0.3),
     borderRadius: 12,
     padding: 12,
     marginBottom: 16,

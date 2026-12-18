@@ -9,7 +9,7 @@ import {
   ScrollView,
 } from 'react-native';
 import { Feather } from '@expo/vector-icons';
-import { Brand } from '../../../constants/theme';
+import { Brand, primaryAlpha } from '../../../constants/theme';
 import { useTheme } from '../../../hooks/useTheme';
 import { ConsumerSheet } from '../../../services/consumerDelegationService';
 
@@ -85,7 +85,7 @@ export const ClientDelegationFilterModal: React.FC<ClientDelegationFilterModalPr
                       styles.chip,
                       {
                         backgroundColor: isSelected
-                          ? isDark ? 'rgba(249,115,22,0.2)' : '#fff7ed'
+                          ? isDark ? primaryAlpha(0.2) : Brand.orangeBg
                           : isDark ? '#141414' : '#f8fafc',
                         borderColor: isSelected ? Brand.orange : theme.border,
                       },
@@ -122,7 +122,7 @@ export const ClientDelegationFilterModal: React.FC<ClientDelegationFilterModalPr
                       styles.chip,
                       {
                         backgroundColor: isSelected
-                          ? isDark ? 'rgba(249,115,22,0.2)' : '#fff7ed'
+                          ? isDark ? primaryAlpha(0.2) : Brand.orangeBg
                           : isDark ? '#141414' : '#f8fafc',
                         borderColor: isSelected ? Brand.orange : theme.border,
                       },
@@ -157,7 +157,7 @@ export const ClientDelegationFilterModal: React.FC<ClientDelegationFilterModalPr
                       styles.chip,
                       {
                         backgroundColor: !templateFilter
-                          ? isDark ? 'rgba(249,115,22,0.2)' : '#fff7ed'
+                          ? isDark ? primaryAlpha(0.2) : Brand.orangeBg
                           : isDark ? '#141414' : '#f8fafc',
                         borderColor: !templateFilter ? Brand.orange : theme.border,
                       },
@@ -186,7 +186,7 @@ export const ClientDelegationFilterModal: React.FC<ClientDelegationFilterModalPr
                           styles.chip,
                           {
                             backgroundColor: isSelected
-                              ? isDark ? 'rgba(249,115,22,0.2)' : '#fff7ed'
+                              ? isDark ? primaryAlpha(0.2) : Brand.orangeBg
                               : isDark ? '#141414' : '#f8fafc',
                             borderColor: isSelected ? Brand.orange : theme.border,
                           },

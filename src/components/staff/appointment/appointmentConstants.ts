@@ -1,3 +1,4 @@
+import { Brand, primaryAlpha } from '@/constants/theme';
 export const APPOINTMENT_STATUS = {
   SCHEDULED: 'SCHEDULED',
   CONFIRMED: 'CONFIRMED',
@@ -77,9 +78,9 @@ export const STATUS_CONFIG: Record<string, StatusStyleConfig> = {
   },
   NO_SHOW: {
     label: 'No Show',
-    color: '#f97316',
-    bgColor: 'rgba(249, 115, 22, 0.1)',
-    borderColor: 'rgba(249, 115, 22, 0.25)',
+    color: Brand.orange,
+    bgColor: primaryAlpha(0.1),
+    borderColor: primaryAlpha(0.25),
     icon: 'user-x',
   },
   RESCHEDULED: {
@@ -95,7 +96,7 @@ export const TYPE_CONFIG: Record<string, { label: string; color: string; bgColor
   CONSULTATION: { label: 'Consultation', color: '#9333ea', bgColor: 'rgba(147, 51, 234, 0.1)' },
   MEETING: { label: 'Meeting', color: '#2563eb', bgColor: 'rgba(37, 99, 235, 0.1)' },
   SERVICE: { label: 'Service', color: '#ec4899', bgColor: 'rgba(236, 72, 153, 0.1)' },
-  TRAINING: { label: 'Training', color: '#ea580c', bgColor: 'rgba(234, 88, 12, 0.1)' },
+  TRAINING: { label: 'Training', color: Brand.darkOrange, bgColor: 'rgba(234, 88, 12, 0.1)' },
   CLIENT_VISIT: { label: 'Client Visit', color: '#059669', bgColor: 'rgba(5, 150, 105, 0.1)' },
   INTERNAL: { label: 'Internal', color: '#64748b', bgColor: 'rgba(100, 116, 139, 0.1)' },
   OTHER: { label: 'Other', color: '#71717a', bgColor: 'rgba(113, 113, 122, 0.1)' },

@@ -6,10 +6,11 @@ import {
   Text,
   StyleSheet,
   TouchableOpacity,
+  Switch,
 } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { useTheme } from '../../../hooks/useTheme';
-import { Brand } from '../../../constants/theme';
+import { Brand, primaryAlpha } from '../../../constants/theme';
 import { hapticFeedback } from '../../../utils/haptics';
 import {
   ClientRecord,
@@ -66,8 +67,8 @@ export const AdminClientCard: React.FC<AdminClientCardProps> = ({
               styles.avatarBox,
               {
                 backgroundColor: isDark
-                  ? 'rgba(249, 115, 22, 0.15)'
-                  : '#fff7ed',
+                  ? primaryAlpha(0.15)
+                  : Brand.orangeBg,
               },
             ]}
           >
@@ -218,11 +219,11 @@ export const AdminClientCard: React.FC<AdminClientCardProps> = ({
                 styles.editPillBtn,
                 {
                   backgroundColor: isDark
-                    ? 'rgba(249, 115, 22, 0.12)'
-                    : '#fff7ed',
+                    ? primaryAlpha(0.12)
+                    : Brand.orangeBg,
                   borderColor: isDark
-                    ? 'rgba(249, 115, 22, 0.30)'
-                    : '#ffedd5',
+                    ? primaryAlpha(0.30)
+                    : Brand.orangeBorder,
                 },
               ]}
               onPress={() => {
@@ -242,42 +243,30 @@ export const AdminClientCard: React.FC<AdminClientCardProps> = ({
           )}
 
           {onToggleStatus ? (
-            <TouchableOpacity
-              style={[
-                styles.statusActionBtn,
-                {
-                  borderColor: isActive
-                    ? 'rgba(239, 68, 68, 0.4)'
-                    : '#10b981',
-                  backgroundColor: isActive
-                    ? isDark
-                      ? 'rgba(239, 68, 68, 0.12)'
-                      : '#fef2f2'
-                    : isDark
-                      ? 'rgba(16, 185, 129, 0.12)'
-                      : '#ecfdf5',
-                },
-              ]}
-              onPress={() => {
-                hapticFeedback.selection();
-                onToggleStatus();
-              }}
-              activeOpacity={0.7}
-            >
-              <Feather
-                name={isActive ? 'user-x' : 'user-check'}
-                size={12}
-                color={isActive ? '#ef4444' : '#10b981'}
-              />
+            <View style={styles.toggleWrap}>
               <Text
                 style={[
                   styles.statusActionText,
-                  { color: isActive ? '#ef4444' : '#10b981' },
+                  { color: isActive ? '#10b981' : '#94a3b8' },
                 ]}
               >
-                {isActive ? 'Deactivate' : 'Activate'}
+                {isActive ? 'Active' : 'Inactive'}
               </Text>
-            </TouchableOpacity>
+              <Switch
+                value={isActive}
+                onValueChange={() => {
+                  hapticFeedback.selection();
+                  onToggleStatus();
+                }}
+                trackColor={{
+                  false: isDark ? '#334155' : '#cbd5e1',
+                  true: '#10b981',
+                }}
+                thumbColor="#ffffff"
+                ios_backgroundColor={isDark ? '#334155' : '#cbd5e1'}
+                style={{ transform: [{ scaleX: 0.85 }, { scaleY: 0.85 }] }}
+              />
+            </View>
           ) : null}
         </View>
       ) : null}
@@ -438,6 +427,11 @@ const styles = StyleSheet.create({
   statusActionText: {
     fontSize: 11,
     fontWeight: '700',
+  },
+  toggleWrap: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
   },
 });
 

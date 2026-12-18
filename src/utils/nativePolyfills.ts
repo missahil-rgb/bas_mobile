@@ -29,6 +29,7 @@ const setupNativePolyfills = () => {
 
     if (moduleName === 'ExpoSecureStore') {
       return {
+        __isPolyfill: true,
         AFTER_FIRST_UNLOCK: 0,
         AFTER_FIRST_UNLOCK_THIS_DEVICE_ONLY: 1,
         ALWAYS: 2,

@@ -22,7 +22,7 @@ import {
   ActivityIndicator,
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useRouter, useFocusEffect } from 'expo-router';
+import { useRouter, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { Feather } from '@expo/vector-icons';
 import * as FileSystem from 'expo-file-system/legacy';
 import {
@@ -31,7 +31,7 @@ import {
 } from '../../components/staff/attendance/attendanceExportHelper';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../hooks/useTheme';
-import { Brand } from '../../constants/theme';
+import { Brand, primaryAlpha } from '../../constants/theme';
 import { SkeletonLoader } from '../../components/common';
 import { connectSocket } from '../../utils/socketClient';
 import { hapticFeedback } from '../../utils/haptics';
@@ -83,6 +83,10 @@ const csvEscape = (val: unknown): string => {
 export default function AdminMemosScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
+  const { queue, departmentId } = useLocalSearchParams<{
+    queue?: string;
+    departmentId?: string;
+  }>();
   const { apiUrl, token, user, hasCapability, workspaceConfig } = useAuth();
   const { theme, isDark } = useTheme();
 
@@ -125,15 +129,21 @@ export default function AdminMemosScreen() {
   const [workflows, setWorkflows] = useState<AdminFmsTemplateOption[]>([]);
 
   // Filters
-  const [activeTab, setActiveTab] = useState<AdminMemoTab>('ALL');
+  const [activeTab, setActiveTab] = useState<AdminMemoTab>(queue === 'transfer' ? 'NOT_TRANSFERRED' : 'ALL');
   const [searchTerm, setSearchTerm] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
   const [statusFilter, setStatusFilter] =
-    useState<AdminMemoStatusFilter>('ALL');
+    useState<AdminMemoStatusFilter>(queue === 'overdue' ? 'OVERDUE' : 'ALL');
   const [priorityFilters, setPriorityFilters] = useState<string[]>([]);
   const [workTypeFilters, setWorkTypeFilters] = useState<string[]>([]);
   const [workflowFilters, setWorkflowFilters] = useState<string[]>([]);
-  const [departmentFilter, setDepartmentFilter] = useState('');
+  const [departmentFilter, setDepartmentFilter] = useState(departmentId || '');
+
+  useEffect(() => {
+    if (departmentId !== undefined) {
+      setDepartmentFilter(departmentId || '');
+    }
+  }, [departmentId]);
   const [primaryInChargeFilter, setPrimaryInChargeFilter] = useState('');
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
@@ -506,8 +516,8 @@ export default function AdminMemosScreen() {
             styles.emptyIconCircle,
             {
               backgroundColor: isDark
-                ? 'rgba(249, 115, 22, 0.12)'
-                : '#fff7ed',
+                ? primaryAlpha(0.12)
+                : Brand.orangeBg,
             },
           ]}
         >
@@ -630,7 +640,6 @@ export default function AdminMemosScreen() {
 
   const handleDownloadReceipt = useCallback(
     async (memo: AdminMemoRecord) => {
-      if ((memo.status || '').toUpperCase() !== 'COMPLETED') return;
       if (downloadingMemoId) return;
       setDownloadingMemoId(memo.id);
       try {

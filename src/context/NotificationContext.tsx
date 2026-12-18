@@ -102,6 +102,9 @@ export const NotificationProvider: React.FC<{ children: ReactNode }> = ({
     setIsShutterVisible(false);
   }, []);
 
+  const lastFetchAtRef = useRef<number>(0);
+  const backoffUntilRef = useRef<number>(0);
+
   const fetchNotifications = useCallback(
     async (showLoader = false) => {
       if (!token || !apiUrl || !isAuthenticated) {
@@ -110,6 +113,13 @@ export const NotificationProvider: React.FC<{ children: ReactNode }> = ({
         return;
       }
 
+      const now = Date.now();
+      if (!showLoader) {
+        if (now < backoffUntilRef.current) return;
+        if (now - lastFetchAtRef.current < 15000) return;
+      }
+      lastFetchAtRef.current = now;
+
       if (showLoader) setIsLoading(true);
 
       try {
@@ -117,6 +127,10 @@ export const NotificationProvider: React.FC<{ children: ReactNode }> = ({
           apiUrl,
           token
         );
+        if (result.rateLimited) {
+          backoffUntilRef.current = Date.now() + 120000;
+          return;
+        }
         const fetchedList = result.notifications || [];
         setNotifications(fetchedList);
         setUnreadCount(result.unreadCount);
@@ -403,10 +417,10 @@ export const NotificationProvider: React.FC<{ children: ReactNode }> = ({
     if (isAuthenticated && token) {
       fetchNotifications(true);
 
-      // Periodic safety check every 30s to catch any missed updates
+      // Periodic safety check every 2 minutes (socket handles real-time updates)
       const timer = setInterval(() => {
         fetchNotifications(false);
-      }, 30000);
+      }, 120000);
 
       const appStateSub = AppState.addEventListener('change', (nextState) => {
         if (nextState === 'active') {

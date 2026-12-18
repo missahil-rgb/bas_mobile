@@ -126,7 +126,7 @@ export const AdminParcelHeaderCard: React.FC<AdminParcelHeaderCardProps> = ({
 
         <View style={[styles.gridRow, { marginTop: 8 }]}>
           <View style={styles.statCol}>
-            <View style={[styles.dot, { backgroundColor: '#f97316' }]} />
+            <View style={[styles.dot, { backgroundColor: Brand.orange }]} />
             <Text
               style={[
                 styles.statLabel,
@@ -134,7 +134,7 @@ export const AdminParcelHeaderCard: React.FC<AdminParcelHeaderCardProps> = ({
               ]}
             >
               Outward:{' '}
-              <Text style={[styles.statValue, { color: '#f97316' }]}>
+              <Text style={[styles.statValue, { color: Brand.orange }]}>
                 {stats.outward}
               </Text>
             </Text>

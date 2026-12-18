@@ -13,7 +13,7 @@ import {
 } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { useTheme } from '../../../hooks/useTheme';
-import { Brand } from '../../../constants/theme';
+import { Brand, primaryAlpha } from '../../../constants/theme';
 import { Calendar } from '../../common/Calendar';
 import {
   CustomReminderRule,
@@ -233,10 +233,10 @@ export const AdminCustomRemindersSection: React.FC<
             styles.rulesWrap,
             {
               backgroundColor: isDark
-                ? 'rgba(249,115,22,0.08)'
+                ? primaryAlpha(0.08)
                 : 'rgba(255,247,237,0.85)',
               borderColor: isDark
-                ? 'rgba(249,115,22,0.25)'
+                ? primaryAlpha(0.25)
                 : '#fed7aa',
             },
           ]}

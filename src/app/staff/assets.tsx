@@ -19,7 +19,7 @@ import { useRouter, useFocusEffect } from 'expo-router';
 import { Feather } from '@expo/vector-icons';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../hooks/useTheme';
-import { Brand } from '../../constants/theme';
+import { Brand, primaryAlpha } from '../../constants/theme';
 import { SkeletonLoader } from '../../components/common';
 import {
   Asset,
@@ -231,8 +231,8 @@ export default function AssetsScreen() {
         };
       }
       return {
-        bg: isDark ? 'rgba(249, 115, 22, 0.15)' : '#fff7ed',
-        border: isDark ? 'rgba(249, 115, 22, 0.3)' : '#ffedd5',
+        bg: isDark ? primaryAlpha(0.15) : Brand.orangeBg,
+        border: isDark ? primaryAlpha(0.3) : Brand.orangeBorder,
         text: Brand.orange,
         label: 'Pending Review',
       };
@@ -397,8 +397,8 @@ export default function AssetsScreen() {
             styles.emptyIconCircle,
             {
               backgroundColor: isDark
-                ? 'rgba(249, 115, 22, 0.12)'
-                : '#fff7ed',
+                ? primaryAlpha(0.12)
+                : Brand.orangeBg,
             },
           ]}
         >
@@ -816,7 +816,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 6,
     paddingVertical: 2,
     borderRadius: 4,
-    backgroundColor: 'rgba(249, 115, 22, 0.12)',
+    backgroundColor: primaryAlpha(0.12),
   },
   reqPriorityText: {
     fontSize: 10,

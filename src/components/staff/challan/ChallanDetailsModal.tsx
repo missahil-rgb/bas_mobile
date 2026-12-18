@@ -40,7 +40,7 @@ export const ChallanDetailsModal: React.FC<ChallanDetailsModalProps> = ({
 
   const isPaid = challan.balance === 0;
   const isDue = challan.balance > 0;
-  const balanceColor = isPaid ? '#10b981' : isDue ? '#ea580c' : '#ef4444';
+  const balanceColor = isPaid ? '#10b981' : isDue ? Brand.darkOrange : '#ef4444';
 
   const typeConfig = TYPE_CONFIG[challan.challanType] || {
     label: challan.challanType || 'General',

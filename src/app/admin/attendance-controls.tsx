@@ -30,7 +30,7 @@ import { useRouter, useFocusEffect } from 'expo-router';
 import { Feather } from '@expo/vector-icons';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../hooks/useTheme';
-import { Brand } from '../../constants/theme';
+import { Brand, primaryAlpha } from '../../constants/theme';
 import { SkeletonLoader } from '../../components/common';
 import { hapticFeedback } from '../../utils/haptics';
 import { copyTextToClipboard } from '../../utils/clipboardHelper';
@@ -412,7 +412,7 @@ export default function AdminAttendanceControlsScreen() {
     return renderStatusCard({
       icon: 'wifi',
       color: Brand.orange,
-      bg: isDark ? 'rgba(249, 115, 22, 0.12)' : '#fff7ed',
+      bg: isDark ? primaryAlpha(0.12) : Brand.orangeBg,
       title: searchTerm ? 'No Matching IPs' : 'No Allowed IPs Configured',
       subtitle: searchTerm
         ? `No IP entries matched "${searchTerm}".`
@@ -454,7 +454,7 @@ export default function AdminAttendanceControlsScreen() {
     return renderStatusCard({
       icon: 'map-pin',
       color: Brand.orange,
-      bg: isDark ? 'rgba(249, 115, 22, 0.12)' : '#fff7ed',
+      bg: isDark ? primaryAlpha(0.12) : Brand.orangeBg,
       title: locSearchTerm ? 'No Matching Zones' : 'No Office Locations Found',
       subtitle: locSearchTerm
         ? `No geofence zones matched "${locSearchTerm}".`
@@ -576,8 +576,8 @@ export default function AdminAttendanceControlsScreen() {
                   backgroundColor:
                     activeTab === 'ip'
                       ? isDark
-                        ? 'rgba(249, 115, 22, 0.18)'
-                        : '#fff7ed'
+                        ? primaryAlpha(0.18)
+                        : Brand.orangeBg
                       : isDark
                       ? '#222222'
                       : '#f1f5f9',
@@ -646,8 +646,8 @@ export default function AdminAttendanceControlsScreen() {
                   backgroundColor:
                     activeTab === 'locations'
                       ? isDark
-                        ? 'rgba(249, 115, 22, 0.18)'
-                        : '#fff7ed'
+                        ? primaryAlpha(0.18)
+                        : Brand.orangeBg
                       : isDark
                       ? '#222222'
                       : '#f1f5f9',

@@ -18,7 +18,7 @@ import { useRouter, useFocusEffect } from 'expo-router';
 import { Feather } from '@expo/vector-icons';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../hooks/useTheme';
-import { Brand } from '../../constants/theme';
+import { Brand, primaryAlpha } from '../../constants/theme';
 import { SkeletonLoader } from '../../components/common';
 import {
   DateRangeCalendar,
@@ -515,8 +515,8 @@ export default function AdminOfficeDocsScreen() {
                   styles.emptyIconCircle,
                   {
                     backgroundColor: isDark
-                      ? 'rgba(249, 115, 22, 0.12)'
-                      : '#fff7ed',
+                      ? primaryAlpha(0.12)
+                      : Brand.orangeBg,
                   },
                 ]}
               >

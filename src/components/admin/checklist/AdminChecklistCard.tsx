@@ -4,7 +4,7 @@ import React from 'react';
 import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { useTheme } from '../../../hooks/useTheme';
-import { Brand } from '../../../constants/theme';
+import { Brand, primaryAlpha } from '../../../constants/theme';
 import {
   ChecklistMaster,
   ChecklistTaskInstance,
@@ -46,8 +46,8 @@ const getFreqTheme = (freq: string, isDark: boolean) => {
       };
     case 'MONTHLY':
       return {
-        bg: isDark ? 'rgba(249, 115, 22, 0.14)' : '#fff7ed',
-        border: isDark ? 'rgba(249, 115, 22, 0.35)' : '#fed7aa',
+        bg: isDark ? primaryAlpha(0.14) : Brand.orangeBg,
+        border: isDark ? primaryAlpha(0.35) : '#fed7aa',
         color: Brand.orange,
         icon: 'repeat' as const,
       };
@@ -136,8 +136,8 @@ export const AdminChecklistMasterCard: React.FC<AdminChecklistMasterCardProps> =
                 styles.avatarBox,
                 {
                   backgroundColor: isDark
-                    ? 'rgba(249, 115, 22, 0.15)'
-                    : '#fff7ed',
+                    ? primaryAlpha(0.15)
+                    : Brand.orangeBg,
                 },
               ]}
             >
@@ -397,8 +397,8 @@ export const AdminChecklistTaskRowCard: React.FC<AdminChecklistTaskRowCardProps>
               icon: 'x-circle' as const,
             }
           : {
-              bg: isDark ? 'rgba(249, 115, 22, 0.14)' : '#fff7ed',
-              border: isDark ? 'rgba(249, 115, 22, 0.35)' : '#fed7aa',
+              bg: isDark ? primaryAlpha(0.14) : Brand.orangeBg,
+              border: isDark ? primaryAlpha(0.35) : '#fed7aa',
               color: Brand.orange,
               icon: 'clock' as const,
             };
@@ -420,8 +420,8 @@ export const AdminChecklistTaskRowCard: React.FC<AdminChecklistTaskRowCardProps>
               styles.avatarBox,
               {
                 backgroundColor: isDark
-                  ? 'rgba(249, 115, 22, 0.15)'
-                  : '#fff7ed',
+                  ? primaryAlpha(0.15)
+                  : Brand.orangeBg,
               },
             ]}
           >

@@ -1,6 +1,7 @@
 // Breadcrumb: bas_mobile/src/components/staff/help/helpService.ts
 
 import { uploadMultipart } from '../../../utils/uploadHelper';
+import { Brand, primaryAlpha } from '@/constants/theme';
 
 export type HelpCategory =
   | 'GENERAL'
@@ -493,9 +494,9 @@ export const helpService = {
 
     return {
       label: 'PENDING',
-      color: '#f97316',
-      bg: 'rgba(249, 115, 22, 0.12)',
-      border: 'rgba(249, 115, 22, 0.3)',
+      color: Brand.orange,
+      bg: primaryAlpha(0.12),
+      border: primaryAlpha(0.3),
       icon: 'clock' as const,
     };
   },

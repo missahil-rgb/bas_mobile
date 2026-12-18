@@ -4,6 +4,7 @@ import { Feather } from '@expo/vector-icons';
 import { useTheme } from '../../hooks/useTheme';
 import { StatusBadge } from '../../common/ui/StatusBadge';
 import { ClientInvoiceItem } from '../../client/types';
+import { Brand, primaryAlpha } from '@/constants/theme';
 
 export const ClientInvoicesCard: React.FC = () => {
   const { theme, isDark } = useTheme();
@@ -53,14 +54,14 @@ export const ClientInvoicesCard: React.FC = () => {
           <View
             style={[
               styles.iconBox,
-              { backgroundColor: isDark ? 'rgba(249,115,22,0.18)' : '#fff7ed' },
+              { backgroundColor: isDark ? primaryAlpha(0.18) : Brand.orangeBg },
             ]}
           >
-            <Feather name="credit-card" size={16} color="#f97316" />
+            <Feather name="credit-card" size={16} color={Brand.orange} />
           </View>
           <Text style={[styles.title, { color: theme.text }]}>Billing & Invoices</Text>
         </View>
-        <Text style={[styles.payNow, { color: '#f97316' }]}>Pay Online</Text>
+        <Text style={[styles.payNow, { color: Brand.orange }]}>Pay Online</Text>
       </View>
 
       <View style={styles.list}>

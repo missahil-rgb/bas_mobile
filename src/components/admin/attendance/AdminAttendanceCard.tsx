@@ -10,7 +10,7 @@ import {
 } from 'react-native';
 import { Feather, FontAwesome5, MaterialCommunityIcons } from '@expo/vector-icons';
 import { useTheme } from '../../../hooks/useTheme';
-import { Brand } from '../../../constants/theme';
+import { Brand, primaryAlpha } from '../../../constants/theme';
 import {
   AttendanceRecord,
   adminAttendanceService,
@@ -72,8 +72,8 @@ export const AdminAttendanceCard: React.FC<AdminAttendanceCardProps> = ({
                 styles.avatarFallback,
                 {
                   backgroundColor: isDark
-                    ? 'rgba(249, 115, 22, 0.18)'
-                    : '#ffedd5',
+                    ? primaryAlpha(0.18)
+                    : Brand.orangeBorder,
                 },
               ]}
             >

@@ -12,7 +12,7 @@ import {
 } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { useTheme } from '../../../hooks/useTheme';
-import { Brand } from '../../../constants/theme';
+import { Brand, primaryAlpha } from '../../../constants/theme';
 import { MemoStatus } from './memoService';
 
 export interface MemoFilterBarProps {
@@ -60,7 +60,7 @@ export const MemoFilterBar: React.FC<MemoFilterBarProps> = ({
       key: 'PENDING',
       label: 'Pending',
       count: statusCounts.pending,
-      activeColor: '#f97316',
+      activeColor: Brand.orange,
     },
     {
       key: 'COMPLETED',
@@ -153,8 +153,8 @@ export const MemoFilterBar: React.FC<MemoFilterBarProps> = ({
               {
                 backgroundColor: activeRange
                   ? isDark
-                    ? 'rgba(249, 115, 22, 0.18)'
-                    : '#fff7ed'
+                    ? primaryAlpha(0.18)
+                    : Brand.orangeBg
                   : isDark
                   ? '#141414'
                   : '#ffffff',
@@ -184,10 +184,10 @@ export const MemoFilterBar: React.FC<MemoFilterBarProps> = ({
             styles.activeRangeBanner,
             {
               backgroundColor: isDark
-                ? 'rgba(249, 115, 22, 0.12)'
-                : '#fff7ed',
+                ? primaryAlpha(0.12)
+                : Brand.orangeBg,
               borderColor: isDark
-                ? 'rgba(249, 115, 22, 0.28)'
+                ? primaryAlpha(0.28)
                 : '#fed7aa',
             },
           ]}
@@ -211,7 +211,7 @@ export const MemoFilterBar: React.FC<MemoFilterBarProps> = ({
               <Feather
                 name="x"
                 size={13}
-                color={isDark ? '#fdba74' : '#c2410c'}
+                color={isDark ? '#fdba74' : Brand.deepOrange}
               />
             </TouchableOpacity>
           )}

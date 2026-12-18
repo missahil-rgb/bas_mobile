@@ -1,337 +1,300 @@
-// Breadcrumb: bas_mobile/src/app/admin/index.tsx
-
-import React, { useState, useCallback, useEffect, useRef } from 'react';
-import {
-  View,
-  ScrollView,
-  StyleSheet,
-  RefreshControl,
-  Text,
-  TouchableOpacity,
-} from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { useRouter, useFocusEffect } from 'expo-router';
+import React, { useCallback, useRef, useState } from 'react';
+import { Image, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useFocusEffect, useRouter } from 'expo-router';
 import { Feather } from '@expo/vector-icons';
-import { AdminHeader } from '../../components/admin';
-import { HomeGradientBackground } from '../../components/staff/home/HomeGradientBackground';
-import {
-  MdTimeframe,
-  MdDashboardSnapshot,
-  fetchMdDashboardSnapshot,
-  MdExecutiveHeroCard,
-  MdRiskRadarStrip,
-  MdWorkforcePulseCard,
-  MdOperationsAndDeptCard,
-  MdGrowthAndPortfolioCard,
-  MdApprovalsAndFeedSection,
-  MdSelfAttendanceSection,
-} from '../../components/admin/dashboard';
-import { SkeletonBox } from '../../components/common/Skeleton';
-import { useTheme } from '../../hooks/useTheme';
 import { useAuth } from '../../context/AuthContext';
-import { useChat } from '../../context/ChatContext';
 import { useNotifications } from '../../context/NotificationContext';
 import { useTabBarScroll } from '../../context/TabBarScrollContext';
-import { Brand } from '../../constants/theme';
-import { hapticFeedback } from '../../utils/haptics';
+import { useTheme } from '../../hooks/useTheme';
+import { buildFileUrl, getProductionFileUrl } from '../../utils/fileHelper';
+import { SkeletonBox } from '../../components/common/Skeleton';
+import { MdSelfAttendanceSection } from '../../components/admin/dashboard/MdSelfAttendanceSection';
+import { HomeOverview } from '../../components/admin/dashboard/HomeOverview';
+import { AdminHome, fetchAdminHome, openHomeItem } from '../../services/adminHome';
+import { Brand } from '@/constants/theme';
 
 export default function AdminDashboardScreen() {
-  const router = useRouter();
-  const { theme, isDark } = useTheme();
+  const { apiUrl, user } = useAuth();
+  // Remount on account or server changes, so old figures never cross sessions.
+  return <Dashboard key={JSON.stringify([apiUrl, user?.userId, user?.username])} />;
+}
+
+function Dashboard() {
   const {
     user,
     apiUrl,
     token,
-    isAdministrator,
     hasCapability,
-    refreshUser,
+    availablePortals,
+    switchPortal,
     refreshPermissions,
+    refreshUser,
   } = useAuth();
-  const { totalUnreadCount: unreadChatCount } = useChat();
-  const { notifications } = useNotifications();
-  const { onScroll: onTabBarScroll } = useTabBarScroll();
+  const { notifications, unreadCount, openNotificationModal } = useNotifications();
+  const { onScroll } = useTabBarScroll();
+  const { theme, isDark } = useTheme();
+  const insets = useSafeAreaInsets();
+  const router = useRouter();
+  const [home, setHome] = useState<AdminHome>();
+  const [error, setError] = useState('');
+  const [pull, setPull] = useState(false);
+  const [tick, setTick] = useState(0);
+  const [attempt, setAttempt] = useState(0);
+  const current = useRef<AbortController | null>(null);
+  const scroll = useRef<React.ComponentRef<typeof ScrollView>>(null);
 
-  const [timeframe, setTimeframe] = useState<MdTimeframe>('MONTH');
-  const [snapshot, setSnapshot] = useState<MdDashboardSnapshot | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [refreshing, setRefreshing] = useState(false);
-  const [errorMsg, setErrorMsg] = useState<string | null>(null);
-  const [attendanceRefreshTick, setAttendanceRefreshTick] = useState(0);
-
-  const hasMountedRef = useRef(false);
-  const notifCountRef = useRef(notifications.length);
-
-  const hasCap = useCallback(
-    (cap: string) => {
-      if (isAdministrator) return true;
-      if (!user?.capabilities || user.capabilities.length === 0) return true;
-      return hasCapability ? hasCapability(cap) : true;
-    },
-    [isAdministrator, user?.capabilities, hasCapability]
-  );
-
-  const loadSnapshot = useCallback(
-    async (opts?: { tf?: MdTimeframe; silent?: boolean; isPull?: boolean }) => {
-      if (!apiUrl || !token) return;
-      const targetTf = opts?.tf ?? timeframe;
-
-      if (opts?.isPull) {
-        setRefreshing(true);
-      } else if (!opts?.silent && !snapshot) {
-        setLoading(true);
+  const inboxY = useRef(0);
+  const load = useCallback(async () => {
+    if (!apiUrl || !token) {
+      setError(!apiUrl ? 'Connect to a BAS server to load Home.' : 'Sign in to load your dashboard.');
+      return;
+    }
+    current.current?.abort();
+    const request = new AbortController();
+    current.current = request;
+    setError('');
+    const timer = setTimeout(() => request.abort(), 25000);
+    try {
+      const next = await fetchAdminHome(apiUrl, token, request.signal, hasCapability);
+      if (current.current === request) setHome(next);
+    } catch (e) {
+      if (current.current === request) {
+        setHome(undefined);
+        setError(
+          request.signal.aborted
+            ? 'The request timed out.'
+            : e instanceof Error
+              ? e.message
+              : 'Unable to refresh.',
+        );
       }
-
-      try {
-        const data = await fetchMdDashboardSnapshot(apiUrl, token, {
-          timeframe: targetTf,
-          hasCap,
-        });
-        setSnapshot(data);
-        setErrorMsg(null);
-      } catch (err: any) {
-        console.warn('MD Executive Dashboard load failed:', err?.message || err);
-        if (!snapshot) {
-          setErrorMsg(err?.message || 'Unable to load executive telemetry.');
-        }
-      } finally {
-        setLoading(false);
-        setRefreshing(false);
-      }
-    },
-    [apiUrl, token, timeframe, hasCap, snapshot]
-  );
-
-  useEffect(() => {
-    loadSnapshot({ tf: timeframe });
-    hasMountedRef.current = true;
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [apiUrl, token, timeframe]);
-
+    } finally {
+      clearTimeout(timer);
+      if (current.current === request) setPull(false);
+    }
+  }, [apiUrl, token, hasCapability]);
+  const latest = notifications[0]?.id;
   useFocusEffect(
     useCallback(() => {
-      if (hasMountedRef.current) {
-        loadSnapshot({ silent: true });
-      }
-      // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [timeframe])
+      // Coalesce bursts of socket notifications into one summary request.
+      const timer = setTimeout(load, latest ? 200 : 0);
+      return () => {
+        clearTimeout(timer);
+        current.current?.abort();
+        current.current = null;
+      };
+    }, [load, latest]),
   );
-
-  useEffect(() => {
-    if (notifications.length !== notifCountRef.current) {
-      notifCountRef.current = notifications.length;
-      if (hasMountedRef.current) {
-        loadSnapshot({ silent: true });
-      }
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [notifications.length]);
-
-  const onRefresh = useCallback(async () => {
-    hapticFeedback.selection();
-    setRefreshing(true);
-    try {
-      if (refreshUser) await refreshUser();
-      if (refreshPermissions) await refreshPermissions();
-      setAttendanceRefreshTick((t) => t + 1);
-      await loadSnapshot({ isPull: true });
-    } catch (e) {
-      console.warn('Admin dashboard refresh error:', e);
-    } finally {
-      setRefreshing(false);
-    }
-  }, [refreshUser, refreshPermissions, loadSnapshot]);
-
-  const handleNavigate = useCallback(
-    (route: string) => {
-      router.push(route as any);
-    },
-    [router]
-  );
-
-  const handleTimeframeChange = useCallback(
-    (tf: MdTimeframe) => {
-      setTimeframe(tf);
-    },
-    []
-  );
-
-  const executiveName =
-    user?.firstName && user?.lastName
-      ? `${user.firstName} ${user.lastName}`
-      : user?.firstName || user?.username || 'Director';
-
-  const lastSyncedLabel = snapshot?.fetchedAt
-    ? new Date(snapshot.fetchedAt).toLocaleTimeString('en-IN', {
-      hour: '2-digit',
-      minute: '2-digit',
-      hour12: true,
-    })
-    : undefined;
+  const refresh = async () => {
+    setPull(true);
+    setTick((t) => t + 1);
+    await Promise.allSettled([refreshUser?.(), refreshPermissions?.(), load()]);
+    setPull(false);
+  };
+  const name = user?.firstName || user?.username || 'Admin';
+  const photo = user?.profilePicture;
+  const uri =
+    photo && attempt < 2 ? (attempt ? getProductionFileUrl(photo) : buildFileUrl(photo, apiUrl)) : null;
+  const now = new Date();
+  const hour = now.getHours();
+  const greet = hour < 12 ? 'morning' : hour < 17 ? 'afternoon' : 'evening';
+  const staff = availablePortals.includes('staff') || availablePortals.includes('employee');
+  const route = (path: string) => openHomeItem(router, path);
 
   return (
     <SafeAreaView
-      style={[
-        styles.safeArea,
-        { backgroundColor: isDark ? theme.background : 'transparent' },
-      ]}
       edges={['top', 'left', 'right']}
+      style={{ flex: 1, backgroundColor: isDark ? '#0B0E14' : '#FFFAF0' }}
     >
-      <HomeGradientBackground isDark={isDark} />
-      <AdminHeader
-        transparentBg={true}
-        pendingCount={snapshot?.approvals.totalPending ?? 0}
-      />
-
       <ScrollView
-        style={[
-          styles.container,
-          { backgroundColor: isDark ? theme.background : 'transparent' },
-        ]}
-        contentContainerStyle={styles.content}
-        showsVerticalScrollIndicator={false}
-        onScroll={onTabBarScroll}
+        ref={scroll}
+        onScroll={onScroll}
         scrollEventThrottle={16}
+        showsVerticalScrollIndicator={false}
+        style={{ flex: 1, backgroundColor: isDark ? '#0B0E14' : '#FFFAF0' }}
+        contentContainerStyle={{
+          paddingHorizontal: 16,
+          paddingTop: 8,
+          paddingBottom: Math.max(insets.bottom, 12) + 88,
+        }}
         refreshControl={
           <RefreshControl
-            refreshing={refreshing}
-            onRefresh={onRefresh}
-            tintColor={Brand.orange}
-            colors={[Brand.orange]}
+            refreshing={pull}
+            onRefresh={refresh}
+            tintColor={theme.primary}
+            colors={[theme.primary]}
           />
         }
       >
-        {loading && !snapshot ? (
-          <View style={styles.skeletonWrap}>
-            <SkeletonBox width="100%" height={240} borderRadius={24} />
-            <View style={styles.skeletonRow}>
-              <SkeletonBox width="48%" height={92} borderRadius={16} />
-              <SkeletonBox width="48%" height={92} borderRadius={16} />
+        <View style={styles.row}>
+          <View style={styles.brandPill}>
+            <View style={styles.logo}>
+              <Feather name="layers" color="#fff" size={15} />
             </View>
-            <SkeletonBox width="100%" height={160} borderRadius={20} />
-            <SkeletonBox width="100%" height={200} borderRadius={20} />
+            <Text style={[styles.brandText, { color: theme.text }]}>Admin</Text>
           </View>
-        ) : errorMsg && !snapshot ? (
-          <View
+          <View style={{ flex: 1 }} />
+          {staff && (
+            <Pressable
+              accessibilityLabel="Switch to staff portal"
+              style={[
+                styles.iconAction,
+                {
+                  backgroundColor: isDark ? 'rgba(255,255,255,0.07)' : 'rgba(18,22,31,0.05)',
+                  borderColor: isDark ? 'rgba(255,255,255,0.08)' : 'rgba(18,22,31,0.06)',
+                },
+              ]}
+              onPress={async () => {
+                await switchPortal('staff');
+                router.replace('/staff');
+              }}
+            >
+              <Feather name="repeat" size={17} color={theme.text} />
+            </Pressable>
+          )}
+          <Pressable
+            accessibilityLabel={unreadCount + ' unread notifications'}
+            onPress={openNotificationModal}
             style={[
-              styles.errorCard,
-              { backgroundColor: theme.card, borderColor: theme.cardBorder },
+              styles.iconAction,
+              {
+                backgroundColor: isDark ? 'rgba(255,255,255,0.07)' : 'rgba(18,22,31,0.05)',
+                borderColor: isDark ? 'rgba(255,255,255,0.08)' : 'rgba(18,22,31,0.06)',
+              },
             ]}
           >
-            <Feather name="wifi-off" size={28} color="#EF4444" />
-            <Text style={[styles.errorTitle, { color: theme.text }]}>
-              Executive Feed Unavailable
-            </Text>
-            <Text style={[styles.errorBody, { color: theme.textSecondary }]}>
-              {errorMsg}
-            </Text>
-            <TouchableOpacity
-              style={styles.retryBtn}
-              onPress={() => loadSnapshot()}
-              activeOpacity={0.8}
-            >
-              <Text style={styles.retryText}>Retry Sync</Text>
-            </TouchableOpacity>
+            <Feather name="bell" size={18} color={theme.text} />
+            {unreadCount > 0 && <Text style={styles.badge}>{unreadCount > 99 ? '99+' : unreadCount}</Text>}
+          </Pressable>
+          <Pressable
+            accessibilityLabel="My profile"
+            onPress={() => router.push('/profile')}
+            style={styles.avatarWrap}
+          >
+            {uri ? (
+              <Image source={{ uri }} style={styles.avatarImg} onError={() => setAttempt((a) => a + 1)} />
+            ) : (
+              <View style={[styles.avatarInitial, { backgroundColor: Brand.orange }]}>
+                <Text style={styles.avatarInitialText}>
+                  {name.slice(0, 2).toUpperCase()}
+                </Text>
+              </View>
+            )}
+            <View style={[styles.onlineDot, { borderColor: isDark ? '#0B0E14' : '#ffffff' }]} />
+          </Pressable>
+        </View>
+        <Text style={[styles.title, { color: theme.text }]}>
+          Good {greet}, {name}
+        </Text>
+        <Text style={[styles.dateSubhead, { color: theme.textSecondary }]}>
+          {now.toLocaleDateString('en-IN', {
+            weekday: 'long',
+            day: 'numeric',
+            month: 'long',
+            year: 'numeric',
+          })}
+        </Text>
+        <MdSelfAttendanceSection refreshSignal={tick} onAttendanceChanged={load} />
+        {error ? (
+          <Pressable
+            onPress={load}
+            style={{ backgroundColor: theme.card, padding: 18, borderRadius: 16, marginTop: 16 }}
+          >
+            <Text style={{ color: theme.text }}>{error}</Text>
+            <Text style={{ color: theme.primary, fontWeight: '700', marginTop: 12 }}>Retry</Text>
+          </Pressable>
+        ) : home ? (
+          <HomeOverview
+            data={home}
+            navigate={route}
+            retry={load}
+            onInboxLayout={(y) => {
+              inboxY.current = y;
+            }}
+            showInbox={() => scroll.current?.scrollTo({ y: inboxY.current, animated: true })}
+          />
+        ) : (
+          <View style={{ gap: 16, marginTop: 16 }}>
+            {[150, 240, 160].map((h) => (
+              <SkeletonBox key={h} width="100%" height={h} borderRadius={16} />
+            ))}
           </View>
-        ) : snapshot ? (
-          <>
-            <MdSelfAttendanceSection
-              refreshSignal={attendanceRefreshTick}
-              onAttendanceChanged={() => loadSnapshot({ silent: true })}
-            />
-
-            <MdExecutiveHeroCard
-              executiveName={executiveName}
-              timeframe={timeframe}
-              onTimeframeChange={handleTimeframeChange}
-              financial={snapshot.financial}
-              pendingApprovalsCount={snapshot.approvals.totalPending}
-              onOpenPayments={() => handleNavigate('/admin/payments')}
-              onOpenMemos={() => handleNavigate('/admin/memos')}
-              lastSyncedAt={lastSyncedLabel}
-            />
-
-            <MdRiskRadarStrip
-              signals={snapshot.riskSignals}
-              onNavigate={handleNavigate}
-            />
-
-            <MdWorkforcePulseCard
-              workforce={snapshot.workforce}
-              onNavigate={handleNavigate}
-            />
-
-            <MdOperationsAndDeptCard
-              operations={snapshot.operations}
-              departments={snapshot.departments}
-              onNavigate={handleNavigate}
-            />
-
-            <MdGrowthAndPortfolioCard
-              growth={snapshot.growth}
-              unreadChatCount={unreadChatCount}
-              onNavigate={handleNavigate}
-            />
-
-            <MdApprovalsAndFeedSection
-              approvals={snapshot.approvals}
-              schedule={snapshot.schedule}
-              recentPayments={snapshot.recentPayments}
-              onNavigate={handleNavigate}
-            />
-          </>
-        ) : null}
+        )}
       </ScrollView>
     </SafeAreaView>
   );
 }
-
 const styles = StyleSheet.create({
-  safeArea: {
-    flex: 1,
-    backgroundColor: '#ffffff',
-  },
-  container: {
-    flex: 1,
-  },
-  content: {
-    paddingHorizontal: 14,
-    paddingTop: 14,
-    paddingBottom: 96,
-  },
-  skeletonWrap: {
-    gap: 14,
-  },
-  skeletonRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-  },
-  errorCard: {
-    borderRadius: 20,
-    padding: 28,
+  title: { fontSize: 25, fontWeight: '800', letterSpacing: -0.7, marginTop: 16, marginBottom: 3 },
+  dateSubhead: { fontSize: 12.5, fontWeight: '600', letterSpacing: 0.1, marginBottom: 16 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingTop: 4 },
+  brandPill: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  brandText: { fontSize: 18, fontWeight: '800', letterSpacing: -0.3 },
+  logo: {
+    backgroundColor: Brand.darkOrange,
+    width: 30,
+    height: 30,
+    borderRadius: 10,
     alignItems: 'center',
+    justifyContent: 'center',
+  },
+  iconAction: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
     borderWidth: 1,
-    gap: 10,
-    marginTop: 24,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  errorTitle: {
-    fontSize: 16,
+  avatarWrap: {
+    position: 'relative',
+  },
+  avatarImg: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    borderWidth: 2,
+    borderColor: Brand.orange,
+  },
+  avatarInitial: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 2,
+    borderColor: Brand.orange,
+  },
+  avatarInitialText: {
+    color: '#ffffff',
+    fontSize: 15,
+    fontWeight: '900',
+  },
+  onlineDot: {
+    width: 10,
+    height: 10,
+    borderRadius: 5,
+    backgroundColor: '#10b981',
+    position: 'absolute',
+    bottom: 0,
+    right: 0,
+    borderWidth: 1.5,
+    borderColor: '#ffffff',
+  },
+  badge: {
+    position: 'absolute',
+    top: -3,
+    right: -3,
+    backgroundColor: '#DC2626',
+    color: 'white',
+    fontSize: 9.5,
     fontWeight: '800',
-  },
-  errorBody: {
-    fontSize: 12,
+    minWidth: 17,
+    paddingHorizontal: 4,
     textAlign: 'center',
-    lineHeight: 18,
-  },
-  retryBtn: {
-    marginTop: 6,
-    backgroundColor: '#F97316',
-    paddingHorizontal: 18,
-    paddingVertical: 10,
-    borderRadius: 12,
-  },
-  retryText: {
-    color: '#FFFFFF',
-    fontSize: 13,
-    fontWeight: '800',
+    lineHeight: 16,
+    borderRadius: 9,
+    overflow: 'hidden',
   },
 });

@@ -20,7 +20,7 @@ import {
 import { Feather } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
 import * as DocumentPicker from 'expo-document-picker';
-import { Brand } from '../../../constants/theme';
+import { Brand, primaryAlpha } from '../../../constants/theme';
 import { useTheme } from '../../../hooks/useTheme';
 import { SkeletonLoader } from '../../common';
 import {
@@ -80,9 +80,9 @@ export const ChecklistTab: React.FC<ChecklistTabProps> = ({
   const fieldLayouts = useRef<Record<string, { y: number; height: number }>>({});
 
   // Professional Orange Accent Tokens
-  const orangeIconColor = isDark ? '#fb923c' : '#ea580c';
-  const pillBg = isDark ? 'rgba(249, 115, 22, 0.10)' : '#fff7ed';
-  const pillBorder = isDark ? 'rgba(249, 115, 22, 0.22)' : '#ffedd5';
+  const orangeIconColor = isDark ? Brand.lightOrange : Brand.darkOrange;
+  const pillBg = isDark ? primaryAlpha(0.10) : Brand.orangeBg;
+  const pillBorder = isDark ? primaryAlpha(0.22) : Brand.orangeBorder;
 
   // Smooth scroll positioning helper: places focused input comfortably right above keyboard
   const scrollToRemarks = () => {
@@ -580,8 +580,8 @@ export const ChecklistTab: React.FC<ChecklistTabProps> = ({
       color = isDark ? '#c084fc' : '#7e22ce';
       label = 'Review';
     } else if (status === 'PENDING') {
-      bg = isDark ? 'rgba(249, 115, 22, 0.12)' : '#fff7ed';
-      color = isDark ? '#fb923c' : '#c2410c';
+      bg = isDark ? primaryAlpha(0.12) : Brand.orangeBg;
+      color = isDark ? Brand.lightOrange : Brand.deepOrange;
       label = 'Pending';
     } else if (status === 'MISSED') {
       bg = isDark ? 'rgba(239, 68, 68, 0.15)' : '#fee2e2';
@@ -767,7 +767,7 @@ export const ChecklistTab: React.FC<ChecklistTabProps> = ({
 
                       {/* Required Proof Badge */}
                       {requiresProof && (
-                        <View style={[styles.metaChip, { backgroundColor: isDark ? 'rgba(249, 115, 22, 0.12)' : '#fff7ed' }]}>
+                        <View style={[styles.metaChip, { backgroundColor: isDark ? primaryAlpha(0.12) : Brand.orangeBg }]}>
                           <Feather name="camera" size={11} color={Brand.orange} />
                           <Text style={[styles.metaChipText, { color: Brand.orange, fontWeight: '600' }]}>
                             Proof Req
@@ -1194,7 +1194,7 @@ export const ChecklistTab: React.FC<ChecklistTabProps> = ({
                             <View
                               style={[
                                 styles.uploadIconCircle,
-                                { backgroundColor: isDark ? 'rgba(249, 115, 22, 0.15)' : '#fff7ed' },
+                                { backgroundColor: isDark ? primaryAlpha(0.15) : Brand.orangeBg },
                               ]}
                             >
                               <Feather name="upload-cloud" size={20} color={Brand.orange} />

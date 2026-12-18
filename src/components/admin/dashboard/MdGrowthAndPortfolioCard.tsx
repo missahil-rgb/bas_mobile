@@ -6,6 +6,7 @@ import { Feather } from '@expo/vector-icons';
 import { useTheme } from '../../../hooks/useTheme';
 import { MdGrowthAndPortfolio, formatInrCompact } from './adminDashboardService';
 import { hapticFeedback } from '../../../utils/haptics';
+import { Brand, primaryAlpha } from '@/constants/theme';
 
 interface MdGrowthAndPortfolioCardProps {
   growth: MdGrowthAndPortfolio;
@@ -119,7 +120,7 @@ export const MdGrowthAndPortfolioCard: React.FC<MdGrowthAndPortfolioCardProps> =
             <View style={styles.funnelList}>
               {growth.funnel.map((step, i) => {
                 const widthPct = Math.max(8, Math.round((step.value / funnelMax) * 100));
-                const barColors = ['#64748B', '#4F46E5', '#F97316', '#10B981'];
+                const barColors = ['#64748B', '#4F46E5', Brand.orange, '#10B981'];
                 return (
                   <View key={`${step.label}-${i}`} style={styles.funnelRow}>
                     <Text
@@ -234,8 +235,8 @@ export const MdGrowthAndPortfolioCard: React.FC<MdGrowthAndPortfolioCardProps> =
                 backgroundColor:
                   unreadChatCount > 0
                     ? isDark
-                      ? 'rgba(249,115,22,0.2)'
-                      : '#FFF7ED'
+                      ? primaryAlpha(0.2)
+                      : Brand.orangeBg
                     : theme.cardAlt,
               },
             ]}
@@ -243,13 +244,13 @@ export const MdGrowthAndPortfolioCard: React.FC<MdGrowthAndPortfolioCardProps> =
             <Feather
               name="message-circle"
               size={15}
-              color={unreadChatCount > 0 ? '#F97316' : theme.textSecondary}
+              color={unreadChatCount > 0 ? Brand.orange : theme.textSecondary}
             />
           </View>
           <Text
             style={[
               styles.pNum,
-              { color: unreadChatCount > 0 ? '#F97316' : theme.text },
+              { color: unreadChatCount > 0 ? Brand.orange : theme.text },
             ]}
           >
             {unreadChatCount}
@@ -310,7 +311,7 @@ const styles = StyleSheet.create({
   linkText: {
     fontSize: 12,
     fontWeight: '800',
-    color: '#F97316',
+    color: Brand.orange,
   },
   crmKpiRow: {
     flexDirection: 'row',
