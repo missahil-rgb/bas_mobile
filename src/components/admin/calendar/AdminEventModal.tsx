@@ -58,10 +58,10 @@ const EVENT_TYPE_OPTIONS: {
   color: string;
   icon: keyof typeof Feather.glyphMap;
 }[] = [
-  { label: 'Personal', color: '#A855F7', icon: 'user' },
-  { label: 'Meeting', color: '#3B82F6', icon: 'briefcase' },
-  { label: 'Work', color: Brand.orange, icon: 'globe' },
-];
+    { label: 'Personal', color: '#A855F7', icon: 'user' },
+    { label: 'Meeting', color: '#3B82F6', icon: 'briefcase' },
+    { label: 'Work', color: '#F97316', icon: 'globe' },
+  ];
 
 const ASSIGNEE_TYPES: { key: AdminEventAssigneeType; label: string }[] = [
   { key: 'SELF', label: 'SELF' },
@@ -783,7 +783,7 @@ export const AdminEventModal: React.FC<AdminEventModalProps> = ({
                           {
                             color:
                               (assigneeType === 'EMPLOYEE' && selectedEmployee) ||
-                              (assigneeType === 'CLIENT' && selectedClient)
+                                (assigneeType === 'CLIENT' && selectedClient)
                                 ? textColor
                                 : mutedColor,
                           },

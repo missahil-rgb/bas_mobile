@@ -161,8 +161,8 @@ export const EditMessageModal: React.FC<EditMessageModalProps> = ({
                           content.trim() && content.trim() !== message.content
                             ? Brand.orange
                             : isDark
-                            ? '#262626'
-                            : '#cbd5e1',
+                              ? '#262626'
+                              : '#cbd5e1',
                       },
                     ]}
                     disabled={
