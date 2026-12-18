@@ -16,7 +16,7 @@ import { useAuth } from './AuthContext';
 import { useTabBarScroll } from './TabBarScrollContext';
 import { hapticFeedback } from '../utils/haptics';
 
-export type DockPortal = 'admin' | 'staff';
+export type DockPortal = 'admin' | 'staff' | 'client';
 
 export interface DockTabConfig {
   id: string;
@@ -63,6 +63,13 @@ export const STAFF_DEFAULT_DOCK_SLOTS: DockTabConfig[] = [
   { id: 'tasks', routeName: 'tasks', label: 'Tasks', icon: 'check-square', to: '/staff/tasks' },
   { id: 'calendar', routeName: 'calendar', label: 'Calendar', icon: 'calendar', to: '/staff/calendar' },
   { id: 'chat', routeName: 'chat', label: 'Chat', icon: 'message-square', to: '/staff/chat' },
+];
+
+export const CLIENT_DEFAULT_DOCK_SLOTS: DockTabConfig[] = [
+  { id: 'home', routeName: 'index', label: 'Home', icon: 'home', to: '/client' },
+  { id: 'chat', routeName: 'chat', label: 'Chat', icon: 'message-square', to: '/client/chat' },
+  { id: 'delegations', routeName: 'delegations', label: 'Delegations', icon: 'check-square', to: '/client/delegations' },
+  { id: 'challans', routeName: 'challans', label: 'Challans', icon: 'file-text', to: '/client/challans' },
 ];
 
 export const MAX_NEW_USER_HOLD_HINTS = 3;
@@ -138,7 +145,7 @@ export function buildDockTabFromSettingsItem(
   portal: DockPortal
 ): DockTabConfig {
   const cleanPath = (item.to || '').split('?')[0].replace(/\/+$/, '');
-  const prefix = portal === 'admin' ? '/admin' : '/staff';
+  const prefix = portal === 'admin' ? '/admin' : portal === 'client' ? '/client' : '/staff';
   let routeName = cleanPath === prefix ? 'index' : cleanPath.replace(`${prefix}/`, '');
   if (!routeName || routeName === prefix) routeName = 'index';
 
@@ -160,6 +167,7 @@ export function isSameDockItem(a: DockTabConfig, b: DockTabConfig): boolean {
 interface DockCustomizationContextValue {
   adminSlots: DockTabConfig[];
   staffSlots: DockTabConfig[];
+  clientSlots: DockTabConfig[];
   getSlotsForPortal: (p: DockPortal) => DockTabConfig[];
   addOrMoveDockTab: (p: DockPortal, item: DockTabConfig, insertIndex?: number) => Promise<number | null>;
   removeDockTab: (p: DockPortal, item: DockTabConfig) => Promise<boolean>;
@@ -188,6 +196,7 @@ interface DockCustomizationContextValue {
 const DockCustomizationContext = createContext<DockCustomizationContextValue>({
   adminSlots: ADMIN_DEFAULT_DOCK_SLOTS,
   staffSlots: STAFF_DEFAULT_DOCK_SLOTS,
+  clientSlots: CLIENT_DEFAULT_DOCK_SLOTS,
   getSlotsForPortal: () => ADMIN_DEFAULT_DOCK_SLOTS,
   addOrMoveDockTab: async () => null,
   removeDockTab: async () => false,
@@ -204,7 +213,11 @@ const DockCustomizationContext = createContext<DockCustomizationContextValue>({
   moveDrag: () => {},
   endDrag: async () => ({ status: 'cancelled' }),
   cancelDrag: () => {},
-  hintCounts: { admin: MAX_NEW_USER_HOLD_HINTS, staff: MAX_NEW_USER_HOLD_HINTS },
+  hintCounts: {
+    admin: MAX_NEW_USER_HOLD_HINTS,
+    staff: MAX_NEW_USER_HOLD_HINTS,
+    client: MAX_NEW_USER_HOLD_HINTS,
+  },
   hintsLoaded: false,
   consumeHintImpression: async () => MAX_NEW_USER_HOLD_HINTS,
 });
@@ -218,6 +231,7 @@ export const DockCustomizationProvider: React.FC<{ children: React.ReactNode }> 
 
   const [adminSlots, setAdminSlots] = useState<DockTabConfig[]>(ADMIN_DEFAULT_DOCK_SLOTS);
   const [staffSlots, setStaffSlots] = useState<DockTabConfig[]>(STAFF_DEFAULT_DOCK_SLOTS);
+  const [clientSlots, setClientSlots] = useState<DockTabConfig[]>(CLIENT_DEFAULT_DOCK_SLOTS);
   const [lastPlacedEvent, setLastPlacedEvent] = useState<{
     portal: DockPortal;
     index: number;
@@ -227,6 +241,7 @@ export const DockCustomizationProvider: React.FC<{ children: React.ReactNode }> 
   const [hintCounts, setHintCounts] = useState<Record<DockPortal, number>>({
     admin: MAX_NEW_USER_HOLD_HINTS,
     staff: MAX_NEW_USER_HOLD_HINTS,
+    client: MAX_NEW_USER_HOLD_HINTS,
   });
   const [hintsLoaded, setHintsLoaded] = useState(false);
 
@@ -240,6 +255,7 @@ export const DockCustomizationProvider: React.FC<{ children: React.ReactNode }> 
   const metricsRef = useRef<DockZonesMetrics | null>(null);
   const adminSlotsRef = useRef(adminSlots);
   const staffSlotsRef = useRef(staffSlots);
+  const clientSlotsRef = useRef(clientSlots);
   const dragItemRef = useRef<DockTabConfig | null>(null);
   const dragPortalRef = useRef<DockPortal | null>(null);
   const dropPreviewRef = useRef<DropPreviewState>(null);
@@ -252,6 +268,10 @@ export const DockCustomizationProvider: React.FC<{ children: React.ReactNode }> 
     staffSlotsRef.current = staffSlots;
   }, [staffSlots]);
 
+  useEffect(() => {
+    clientSlotsRef.current = clientSlots;
+  }, [clientSlots]);
+
   // Load persisted custom dock tabs & onboarding hint counts for current user
   useEffect(() => {
     let cancelled = false;
@@ -259,11 +279,13 @@ export const DockCustomizationProvider: React.FC<{ children: React.ReactNode }> 
 
     (async () => {
       try {
-        const [aRaw, sRaw, ahRaw, shRaw] = await Promise.all([
+        const [aRaw, sRaw, cRaw, ahRaw, shRaw, chRaw] = await Promise.all([
           AsyncStorage.getItem(slotsStorageKey('admin', userId)),
           AsyncStorage.getItem(slotsStorageKey('staff', userId)),
+          AsyncStorage.getItem(slotsStorageKey('client', userId)),
           AsyncStorage.getItem(hintStorageKey('admin', userId)),
           AsyncStorage.getItem(hintStorageKey('staff', userId)),
+          AsyncStorage.getItem(hintStorageKey('client', userId)),
         ]);
 
         if (cancelled) return;
@@ -290,14 +312,27 @@ export const DockCustomizationProvider: React.FC<{ children: React.ReactNode }> 
           setStaffSlots(STAFF_DEFAULT_DOCK_SLOTS);
         }
 
+        if (cRaw) {
+          const parsed = JSON.parse(cRaw);
+          if (Array.isArray(parsed) && parsed.length >= 1) {
+            setClientSlots(parsed.filter((x: any) => x?.routeName !== 'settings'));
+          } else {
+            setClientSlots(CLIENT_DEFAULT_DOCK_SLOTS);
+          }
+        } else {
+          setClientSlots(CLIENT_DEFAULT_DOCK_SLOTS);
+        }
+
         const aHint = ahRaw !== null ? Math.max(0, parseInt(ahRaw, 10) || 0) : 0;
         const sHint = shRaw !== null ? Math.max(0, parseInt(shRaw, 10) || 0) : 0;
-        setHintCounts({ admin: aHint, staff: sHint });
+        const cHint = chRaw !== null ? Math.max(0, parseInt(chRaw, 10) || 0) : 0;
+        setHintCounts({ admin: aHint, staff: sHint, client: cHint });
       } catch {
         if (!cancelled) {
           setAdminSlots(ADMIN_DEFAULT_DOCK_SLOTS);
           setStaffSlots(STAFF_DEFAULT_DOCK_SLOTS);
-          setHintCounts({ admin: 0, staff: 0 });
+          setClientSlots(CLIENT_DEFAULT_DOCK_SLOTS);
+          setHintCounts({ admin: 0, staff: 0, client: 0 });
         }
       } finally {
         if (!cancelled) setHintsLoaded(true);
@@ -310,8 +345,9 @@ export const DockCustomizationProvider: React.FC<{ children: React.ReactNode }> 
   }, [userId]);
 
   const getSlotsForPortal = useCallback(
-    (p: DockPortal) => (p === 'admin' ? adminSlots : staffSlots),
-    [adminSlots, staffSlots]
+    (p: DockPortal) =>
+      p === 'admin' ? adminSlots : p === 'client' ? clientSlots : staffSlots,
+    [adminSlots, staffSlots, clientSlots]
   );
 
   /**
@@ -329,7 +365,12 @@ export const DockCustomizationProvider: React.FC<{ children: React.ReactNode }> 
         return null;
       }
 
-      const currentList = p === 'admin' ? adminSlotsRef.current : staffSlotsRef.current;
+      const currentList =
+        p === 'admin'
+          ? adminSlotsRef.current
+          : p === 'client'
+            ? clientSlotsRef.current
+            : staffSlotsRef.current;
       const existingIdx = currentList.findIndex((s) => isSameDockItem(s, item));
       const withoutItem = currentList.filter((s) => !isSameDockItem(s, item));
 
@@ -348,6 +389,8 @@ export const DockCustomizationProvider: React.FC<{ children: React.ReactNode }> 
 
       if (p === 'admin') {
         setAdminSlots(nextList);
+      } else if (p === 'client') {
+        setClientSlots(nextList);
       } else {
         setStaffSlots(nextList);
       }
@@ -367,7 +410,12 @@ export const DockCustomizationProvider: React.FC<{ children: React.ReactNode }> 
         hapticFeedback.error();
         return false;
       }
-      const currentList = p === 'admin' ? adminSlotsRef.current : staffSlotsRef.current;
+      const currentList =
+        p === 'admin'
+          ? adminSlotsRef.current
+          : p === 'client'
+            ? clientSlotsRef.current
+            : staffSlotsRef.current;
       if (currentList.length <= 1) {
         // Always retain at least 1 quick tab beside Settings
         hapticFeedback.error();
@@ -376,6 +424,8 @@ export const DockCustomizationProvider: React.FC<{ children: React.ReactNode }> 
       const nextList = currentList.filter((s) => !isSameDockItem(s, item));
       if (p === 'admin') {
         setAdminSlots(nextList);
+      } else if (p === 'client') {
+        setClientSlots(nextList);
       } else {
         setStaffSlots(nextList);
       }
@@ -390,9 +440,16 @@ export const DockCustomizationProvider: React.FC<{ children: React.ReactNode }> 
 
   const resetDockToDefaults = useCallback(
     async (p: DockPortal) => {
-      const defaults = p === 'admin' ? ADMIN_DEFAULT_DOCK_SLOTS : STAFF_DEFAULT_DOCK_SLOTS;
+      const defaults =
+        p === 'admin'
+          ? ADMIN_DEFAULT_DOCK_SLOTS
+          : p === 'client'
+            ? CLIENT_DEFAULT_DOCK_SLOTS
+            : STAFF_DEFAULT_DOCK_SLOTS;
       if (p === 'admin') {
         setAdminSlots(defaults);
+      } else if (p === 'client') {
+        setClientSlots(defaults);
       } else {
         setStaffSlots(defaults);
       }
@@ -459,7 +516,13 @@ export const DockCustomizationProvider: React.FC<{ children: React.ReactNode }> 
         pageX >= scrollAreaRect.x - 16 &&
         pageX <= scrollAreaRect.x + scrollAreaRect.width + 8
       ) {
-        const listLen = (p === 'admin' ? adminSlotsRef.current : staffSlotsRef.current).length;
+        const listLen = (
+          p === 'admin'
+            ? adminSlotsRef.current
+            : p === 'client'
+              ? clientSlotsRef.current
+              : staffSlotsRef.current
+        ).length;
         const safeSlotW = Math.max(48, slotWidth);
         const contentX = Math.max(0, pageX - scrollAreaRect.x) + Math.max(0, scrollOffset);
         const insertIdx = Math.max(0, Math.min(listLen, Math.round(contentX / safeSlotW)));
@@ -552,6 +615,7 @@ export const DockCustomizationProvider: React.FC<{ children: React.ReactNode }> 
     () => ({
       adminSlots,
       staffSlots,
+      clientSlots,
       getSlotsForPortal,
       addOrMoveDockTab,
       removeDockTab,
@@ -575,6 +639,7 @@ export const DockCustomizationProvider: React.FC<{ children: React.ReactNode }> 
     [
       adminSlots,
       staffSlots,
+      clientSlots,
       getSlotsForPortal,
       addOrMoveDockTab,
       removeDockTab,

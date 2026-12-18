@@ -214,7 +214,12 @@ export const ChatProvider: React.FC<{ children: ReactNode }> = ({
     (conversationId: string) => {
       setActiveChatId(conversationId);
       setIsShutterVisible(false);
-      const chatPath = portal === 'admin' ? '/admin/chat' : '/staff/chat';
+      const chatPath =
+        portal === 'admin'
+          ? '/admin/chat'
+          : portal === 'client'
+            ? '/client/chat'
+            : '/staff/chat';
       router.push({
         pathname: chatPath as any,
         params: { chatId: conversationId },

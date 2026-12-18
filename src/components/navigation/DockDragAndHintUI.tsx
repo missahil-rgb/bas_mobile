@@ -297,7 +297,7 @@ export const DockHoldOnboardingBanner: React.FC<{
         <View style={styles.bannerGestureHint}>
           <Feather name="lock" size={11} color={theme.textMuted} />
           <Text style={[styles.bannerFootText, { color: theme.textMuted }]}>
-            {portal === 'admin' ? 'Admin' : 'Staff'} Dock · Scrollable Menu
+            {portal === 'admin' ? 'Admin' : portal === 'client' ? 'Client' : 'Staff'} Dock · Scrollable Menu
           </Text>
         </View>
 

@@ -3771,7 +3771,7 @@ const styles = StyleSheet.create({
     lineHeight: 19,
   },
   textContentWrap: {
-    width: '100%',
+    maxWidth: '100%',
   },
   viewMoreBtn: {
     flexDirection: 'row',

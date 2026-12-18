@@ -39,7 +39,7 @@ type ChatFilterTab = 'CHATS' | 'GROUPS';
 
 export default function AdminChatScreen() {
   const { theme, isDark } = useTheme();
-  const { token, user, apiUrl } = useAuth();
+  const { token, user, apiUrl, portal } = useAuth();
   const { onScroll: onTabBarScroll, resetTabBar } = useTabBarScroll();
   const navigation = useNavigation();
   const router = useRouter();
@@ -224,9 +224,9 @@ export default function AdminChatScreen() {
     if (router.canGoBack()) {
       router.back();
     } else {
-      router.replace('/admin');
+      router.replace((portal === 'client' ? '/client' : '/admin') as any);
     }
-  }, [router]);
+  }, [router, portal]);
 
   // Hardware BackHandler for conversation list & modals (ActiveChatScreen handles its own when open)
   useEffect(() => {
@@ -311,15 +311,22 @@ export default function AdminChatScreen() {
               onPress={handleBackFromList}
               style={[
                 styles.backIconBtn,
-                { backgroundColor: isDark ? '#1a1a1a' : '#F3F4F6' },
+                {
+                  width: 38,
+                  height: 38,
+                  borderRadius: 12,
+                  borderWidth: 1,
+                  backgroundColor: isDark ? '#141414' : '#ffffff',
+                  borderColor: isDark ? '#262626' : '#e2e8f0',
+                },
               ]}
-              activeOpacity={0.7}
+              activeOpacity={0.78}
               accessibilityLabel="Go back"
             >
               <Feather
-                name="chevron-left"
-                size={20}
-                color={isDark ? theme.text : '#0F172A'}
+                name="arrow-left"
+                size={18}
+                color={theme.text}
               />
             </TouchableOpacity>
 

@@ -550,20 +550,20 @@ export function MonthlyAttendanceOverview({
         pillBgDark: 'rgba(16, 185, 129, 0.14)',
       },
       {
-        key: 'late',
-        label: 'Late Arrivals',
-        count: lateList.length,
-        color: Brand.orange,
-        pillBg: '#fff7ed',
-        pillBgDark: 'rgba(249, 115, 22, 0.14)',
-      },
-      {
         key: 'leave',
         label: 'On Leave',
         count: leaveList.length,
         color: '#3b82f6',
         pillBg: '#eff6ff',
         pillBgDark: 'rgba(59, 130, 246, 0.14)',
+      },
+      {
+        key: 'late',
+        label: 'Late',
+        count: lateList.length,
+        color: Brand.orange,
+        pillBg: '#fff7ed',
+        pillBgDark: 'rgba(249, 115, 22, 0.14)',
       },
       {
         key: 'absent',
@@ -762,10 +762,12 @@ export function MonthlyAttendanceOverview({
                   style={styles.barChartRow}
                 >
                   <View style={styles.barLabelRow}>
-                    <Text style={[styles.barCatName, { color: t.text }]}>{cat.label}</Text>
+                    <Text style={[styles.barCatName, { color: t.text }]} numberOfLines={1}>
+                      {cat.label}
+                    </Text>
                     <View style={styles.barStatsRight}>
                       <Text style={[styles.barUsedText, { color: t.textSecondary }]}>
-                        {cat.count} staff
+                        {cat.count}
                       </Text>
                       <View
                         style={[
@@ -858,7 +860,12 @@ export function MonthlyAttendanceOverview({
               <Text style={[styles.pendingHeader, { color: t.text }]}>
                 Leave Requests ({pendingLeaves.length})
               </Text>
-              {pendingLeaves.map((item, idx) => {
+              <ScrollView
+                nestedScrollEnabled
+                showsVerticalScrollIndicator={pendingLeaves.length > 3}
+                style={pendingLeaves.length > 3 ? styles.empListScroll : undefined}
+              >
+                {pendingLeaves.map((item, idx) => {
                 const isRowBusy = leaveActionState?.id === item.id;
                 const isRejecting = isRowBusy && leaveActionState?.action === 'REJECT';
                 const isApproving = isRowBusy && leaveActionState?.action === 'APPROVE';
@@ -941,6 +948,7 @@ export function MonthlyAttendanceOverview({
                   </View>
                 );
               })}
+              </ScrollView>
             </View>
           )}
         </>
@@ -1046,24 +1054,30 @@ const styles = StyleSheet.create({
     fontVariant: ['tabular-nums'],
   },
   barChartContainer: {
-    gap: 10,
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'space-between',
+    rowGap: 12,
   },
   barChartRow: {
+    width: '48%',
     gap: 5,
   },
   barLabelRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    gap: 4,
   },
   barCatName: {
-    fontSize: 13.5,
+    fontSize: 12.5,
     fontWeight: '600',
+    flexShrink: 1,
   },
   barStatsRight: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    gap: 5,
   },
   barUsedText: {
     fontSize: 12,
