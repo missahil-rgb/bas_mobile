@@ -145,8 +145,8 @@ export const AssetDetailModal: React.FC<AssetDetailModalProps> = ({
                           ? 'rgba(245, 158, 11, 0.2)'
                           : '#fef3c7'
                         : isDark
-                        ? 'rgba(16, 185, 129, 0.2)'
-                        : '#dcfce7',
+                          ? 'rgba(16, 185, 129, 0.2)'
+                          : '#dcfce7',
                     },
                   ]}
                 >
