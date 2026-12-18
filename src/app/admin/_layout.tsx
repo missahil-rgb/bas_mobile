@@ -131,6 +131,19 @@ export default function AdminTabLayout() {
       <Tabs.Screen name="visitors" options={HIDDEN_TAB_OPTIONS} />
       <Tabs.Screen name="video" options={HIDDEN_TAB_OPTIONS} />
       <Tabs.Screen name="whatsapp" options={HIDDEN_TAB_OPTIONS} />
+      <Tabs.Screen name="debtors-recovery" options={HIDDEN_TAB_OPTIONS} />
+      <Tabs.Screen name="creditors-analysis" options={HIDDEN_TAB_OPTIONS} />
+      <Tabs.Screen name="stock-analytics" options={HIDDEN_TAB_OPTIONS} />
+      <Tabs.Screen name="gp-sheet" options={HIDDEN_TAB_OPTIONS} />
+      <Tabs.Screen name="cash-flow" options={HIDDEN_TAB_OPTIONS} />
+      <Tabs.Screen name="funds-flow" options={HIDDEN_TAB_OPTIONS} />
+      <Tabs.Screen name="net-worth" options={HIDDEN_TAB_OPTIONS} />
+      <Tabs.Screen name="fss" options={HIDDEN_TAB_OPTIONS} />
+      <Tabs.Screen name="tally-auto-entry" options={HIDDEN_TAB_OPTIONS} />
+      <Tabs.Screen name="tally-agent" options={HIDDEN_TAB_OPTIONS} />
+      <Tabs.Screen name="tally-ledgers" options={HIDDEN_TAB_OPTIONS} />
+      <Tabs.Screen name="tally-vouchers" options={HIDDEN_TAB_OPTIONS} />
+      <Tabs.Screen name="tally-memo-verification" options={HIDDEN_TAB_OPTIONS} />
       <Tabs.Screen name="clients" options={HIDDEN_TAB_OPTIONS} />
       <Tabs.Screen name="gst" options={HIDDEN_TAB_OPTIONS} />
       <Tabs.Screen name="memos" options={HIDDEN_TAB_OPTIONS} />

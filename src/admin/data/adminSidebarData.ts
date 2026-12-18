@@ -132,6 +132,25 @@ export const ADMIN_MENU_STRUCTURE: AdminMenuCategory[] = [
       { id: 'holidays', label: 'Holidays', subtitle: 'Company declared gazetted calendar', icon: 'sun', to: '/admin/holidays', capability: 'view_holidays' },
     ],
   },
+  {
+    category: 'Finance · Tally',
+    icon: 'trending-up',
+    items: [
+      { id: 'debtors-recovery', label: 'Debtors Recovery', subtitle: 'Sundry debtors outstandings, follow-ups & analytics', icon: 'dollar-sign', to: '/admin/debtors-recovery', capability: 'view_debtors_recovery' },
+      { id: 'creditors-analysis', label: 'Creditors Analysis', subtitle: 'Payables aging, cash outflow forecast & 360° profile', icon: 'credit-card', to: '/admin/creditors-analysis', capability: 'view_creditors_analysis' },
+      { id: 'stock-analytics', label: 'Stock Analytics', subtitle: 'Inventory valuation, FSND, ABC, ROP & SKU 360°', icon: 'box', to: '/admin/stock-analytics', capability: 'view_stock_analytics' },
+      { id: 'gp-sheet', label: 'GP Sheet', subtitle: 'Gross profit, COGS & ledger drilldowns', icon: 'file-text', to: '/admin/gp-sheet', capability: 'view_gp_sheet' },
+      { id: 'cash-flow', label: 'Cash Flow', subtitle: 'Operating, investing, financing & bank balances', icon: 'activity', to: '/admin/cash-flow', capability: 'view_cash_flow' },
+      { id: 'funds-flow', label: 'Funds Flow', subtitle: 'Sources, applications & working capital changes', icon: 'repeat', to: '/admin/funds-flow', capability: 'view_funds_flow' },
+      { id: 'net-worth', label: 'Net Worth Analysis', subtitle: 'Enterprise asset & equity dual reconciliation', icon: 'shield', to: '/admin/net-worth', capability: 'view_net_worth' },
+      { id: 'fss', label: 'FSS Analysis', subtitle: 'Schedule III BS, P&L, notes, ratios & Form 3CB', icon: 'bar-chart-2', to: '/admin/fss', capability: 'view_fss_analysis' },
+      { id: 'tally-auto-entry', label: 'Bank Auto Entry', subtitle: 'Parse bank statements, rules & post to Tally', icon: 'upload-cloud', to: '/admin/tally-auto-entry', capability: 'view_tally_auto_entry' },
+      { id: 'tally-agent', label: 'Tally Agent Mode', subtitle: 'Conversational AI queries on live Tally Prime', icon: 'cpu', to: '/admin/tally-agent', capability: 'view_tally_agent_mode' },
+      { id: 'tally-ledgers', label: 'Tally Ledgers (Sync)', subtitle: 'All synced ledgers, GST history & JSON import', icon: 'folder', to: '/admin/tally-ledgers', anyCapabilities: ['view_finance_gst_audit', 'view_2a_vs_tally', 'view_2b_vs_tally', 'view_3b_vs_tally'] },
+      { id: 'tally-vouchers', label: 'Tally Vouchers (All)', subtitle: 'Synced vouchers, inventory, E-Way, bills & XML', icon: 'list', to: '/admin/tally-vouchers', anyCapabilities: ['view_finance_gst_audit', 'view_2a_vs_tally', 'view_2b_vs_tally', 'view_3b_vs_tally'] },
+      { id: 'tally-memo-verification', label: 'Memo Tally Verify', subtitle: 'Memo queue verification, bulk send & training', icon: 'user-check', to: '/admin/tally-memo-verification', anyCapabilities: ['list_memos', 'view_finance_gst_audit', 'view_debtors_recovery', 'view_tally_auto_entry', 'tally_sync'] },
+    ],
+  },
 ];
 
 /**
@@ -193,6 +212,19 @@ export const IMPLEMENTED_ADMIN_ROUTES = new Set<string>([
   '/admin/notifications',
   '/admin/tally',
   '/admin/holidays',
+  '/admin/debtors-recovery',
+  '/admin/creditors-analysis',
+  '/admin/stock-analytics',
+  '/admin/gp-sheet',
+  '/admin/cash-flow',
+  '/admin/funds-flow',
+  '/admin/net-worth',
+  '/admin/fss',
+  '/admin/tally-auto-entry',
+  '/admin/tally-agent',
+  '/admin/tally-ledgers',
+  '/admin/tally-vouchers',
+  '/admin/tally-memo-verification',
 ]);
 
 export const isImplementedAdminRoute = (route?: string): boolean => {
