@@ -132,7 +132,10 @@ export function uploadMultipart<T = any>(options: UploadMultipartOptions, _retri
             resJson?.message ||
             (resJson?.errors && Array.isArray(resJson.errors) ? resJson.errors.join(', ') : null) ||
             `Upload failed (Status ${xhr.status})`;
-          reject(new Error(errMsg));
+          const err: any = new Error(errMsg);
+          err.status = xhr.status;
+          err.data = resJson;
+          reject(err);
         }
       };
 

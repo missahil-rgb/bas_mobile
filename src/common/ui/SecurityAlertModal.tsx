@@ -283,15 +283,15 @@ export const SecurityAlertModal: React.FC<SecurityAlertModalProps> = ({
                     ? '#052e16'
                     : '#dcfce7'
                   : isDark
-                  ? '#450a0a'
-                  : '#fee2e2',
+                    ? '#450a0a'
+                    : '#fee2e2',
                 borderColor: isSuccess
                   ? isDark
                     ? '#166534'
                     : '#86efac'
                   : isDark
-                  ? '#7f1d1d'
-                  : '#fca5a5',
+                    ? '#7f1d1d'
+                    : '#fca5a5',
               },
             ]}
           >

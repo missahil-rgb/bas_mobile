@@ -189,7 +189,7 @@ export const ChecklistTab: React.FC<ChecklistTabProps> = ({
       try {
         const parsed = JSON.parse(raw);
         if (Array.isArray(parsed)) return parsed;
-      } catch {}
+      } catch { }
     }
     return [];
   }, []);
@@ -417,11 +417,11 @@ export const ChecklistTab: React.FC<ChecklistTabProps> = ({
         prev.map((t) =>
           t.id === task.id
             ? {
-                ...t,
-                status: updatedStatus,
-                completedAt: new Date().toISOString(),
-                remarks: t.remarks || 'Completed via BAS Mobile',
-              }
+              ...t,
+              status: updatedStatus,
+              completedAt: new Date().toISOString(),
+              remarks: t.remarks || 'Completed via BAS Mobile',
+            }
             : t
         )
       );
@@ -514,13 +514,13 @@ export const ChecklistTab: React.FC<ChecklistTabProps> = ({
         prev.map((t) =>
           t.id === selectedTask.id
             ? {
-                ...t,
-                status: updatedStatus,
-                completedAt: new Date().toISOString(),
-                remarks: remarks || t.remarks,
-                proofUrl: finalProofUrl || t.proofUrl,
-                submittedData: Object.keys(dynamicData).length > 0 ? dynamicData : t.submittedData,
-              }
+              ...t,
+              status: updatedStatus,
+              completedAt: new Date().toISOString(),
+              remarks: remarks || t.remarks,
+              proofUrl: finalProofUrl || t.proofUrl,
+              submittedData: Object.keys(dynamicData).length > 0 ? dynamicData : t.submittedData,
+            }
             : t
         )
       );
