@@ -146,6 +146,24 @@ export default function AdminTabLayout() {
       <Tabs.Screen name="tally-memo-verification" options={HIDDEN_TAB_OPTIONS} />
       <Tabs.Screen name="clients" options={HIDDEN_TAB_OPTIONS} />
       <Tabs.Screen name="gst" options={HIDDEN_TAB_OPTIONS} />
+      <Tabs.Screen name="gst-compliance" options={HIDDEN_TAB_OPTIONS} />
+      <Tabs.Screen name="gst-hub" options={HIDDEN_TAB_OPTIONS} />
+      <Tabs.Screen name="gst-public-search" options={HIDDEN_TAB_OPTIONS} />
+      <Tabs.Screen name="gst-api-usage" options={HIDDEN_TAB_OPTIONS} />
+      <Tabs.Screen name="gst-gstr1-summary" options={HIDDEN_TAB_OPTIONS} />
+      <Tabs.Screen name="gst-returns-track" options={HIDDEN_TAB_OPTIONS} />
+      <Tabs.Screen name="gst-outward-summary" options={HIDDEN_TAB_OPTIONS} />
+      <Tabs.Screen name="gst-comparison" options={HIDDEN_TAB_OPTIONS} />
+      <Tabs.Screen name="gst-gstr2a" options={HIDDEN_TAB_OPTIONS} />
+      <Tabs.Screen name="gst-gstr2b" options={HIDDEN_TAB_OPTIONS} />
+      <Tabs.Screen name="gst-gstr2a-vs-2b" options={HIDDEN_TAB_OPTIONS} />
+      <Tabs.Screen name="gst-gstr3b" options={HIDDEN_TAB_OPTIONS} />
+      <Tabs.Screen name="gst-gstr3b-auto" options={HIDDEN_TAB_OPTIONS} />
+      <Tabs.Screen name="gst-ledger" options={HIDDEN_TAB_OPTIONS} />
+      <Tabs.Screen name="gst-notices" options={HIDDEN_TAB_OPTIONS} />
+      <Tabs.Screen name="gst-gstr9" options={HIDDEN_TAB_OPTIONS} />
+      <Tabs.Screen name="gst-gstr9-table8a" options={HIDDEN_TAB_OPTIONS} />
+      <Tabs.Screen name="training" options={HIDDEN_TAB_OPTIONS} />
       <Tabs.Screen name="memos" options={HIDDEN_TAB_OPTIONS} />
       <Tabs.Screen name="checklists" options={HIDDEN_TAB_OPTIONS} />
       <Tabs.Screen name="delegation" options={HIDDEN_TAB_OPTIONS} />

@@ -146,7 +146,29 @@ export default function ClientWorkflowsScreen() {
         );
       });
     }
-    return list;
+    const statusRank = (status?: string) => {
+      switch ((status || '').toUpperCase()) {
+        case 'IN_PROGRESS':
+        case 'ACTIVE':
+          return 4;
+        case 'PENDING':
+          return 3;
+        case 'COMPLETED':
+          return 2;
+        case 'ON_HOLD':
+          return 1;
+        default:
+          return 0;
+      }
+    };
+
+    return [...list].sort((a, b) => {
+      const pctDiff = computeWorkflowProgress(b) - computeWorkflowProgress(a);
+      if (pctDiff !== 0) return pctDiff;
+      const rankDiff = statusRank(b.status) - statusRank(a.status);
+      if (rankDiff !== 0) return rankDiff;
+      return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
+    });
   }, [instances, statusFilter, templateFilter, searchTerm]);
 
   const isFiltered = Boolean(

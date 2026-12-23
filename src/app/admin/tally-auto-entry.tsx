@@ -54,11 +54,11 @@ type PageTab = 'workspace' | 'results' | 'register' | 'rules';
 
 export default function AdminTallyAutoEntryScreen() {
   const router = useRouter();
-  const { apiUrl, token, hasCapability } = useAuth();
+  const { apiUrl, token, portal, hasCapability } = useAuth();
   const { theme } = useTheme();
   const { onScroll } = useTabBarScroll();
 
-  const canView = hasCapability('view_tally_auto_entry');
+  const canView = portal === 'client' || hasCapability('view_tally_auto_entry');
 
   const [pageTab, setPageTab] = useState<PageTab>('workspace');
   const [masters, setMasters] = useState<ITallyMastersSnapshot | null>(null);

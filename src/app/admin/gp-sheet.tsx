@@ -43,11 +43,11 @@ type DrillKey = keyof IGpSheetStatement['ledgerDetails'];
 
 export default function AdminGpSheetScreen() {
   const router = useRouter();
-  const { apiUrl, token, hasCapability } = useAuth();
+  const { apiUrl, token, portal, hasCapability } = useAuth();
   const { theme } = useTheme();
   const { onScroll } = useTabBarScroll();
 
-  const canView = hasCapability('view_gp_sheet');
+  const canView = portal === 'client' || hasCapability('view_gp_sheet');
 
   const [companies, setCompanies] = useState<string[]>([]);
   const [selectedCompany, setSelectedCompany] = useState('');

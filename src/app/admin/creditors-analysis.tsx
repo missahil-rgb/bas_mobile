@@ -72,11 +72,11 @@ const RISK_COLOR: Record<string, string> = {
 
 export default function AdminCreditorsAnalysisScreen() {
   const router = useRouter();
-  const { apiUrl, token, hasCapability } = useAuth();
+  const { apiUrl, token, portal, hasCapability } = useAuth();
   const { theme, isDark } = useTheme();
   const { onScroll } = useTabBarScroll();
 
-  const canView = hasCapability('view_creditors_analysis');
+  const canView = portal === 'client' || hasCapability('view_creditors_analysis');
 
   const [viewMode, setViewMode] = useState<'DIRECTORY' | 'ANALYSIS'>('DIRECTORY');
   const [companies, setCompanies] = useState<string[]>([]);

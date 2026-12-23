@@ -39,11 +39,11 @@ type CashFlowTab = 'analytics' | 'statement' | 'accounts';
 
 export default function AdminCashFlowScreen() {
   const router = useRouter();
-  const { apiUrl, token, hasCapability } = useAuth();
+  const { apiUrl, token, portal, hasCapability } = useAuth();
   const { theme } = useTheme();
   const { onScroll } = useTabBarScroll();
 
-  const canView = hasCapability('view_cash_flow');
+  const canView = portal === 'client' || hasCapability('view_cash_flow');
 
   const [companies, setCompanies] = useState<string[]>([]);
   const [selectedCompany, setSelectedCompany] = useState('');
