@@ -5,21 +5,29 @@ import {
   ActivityIndicator,
   Animated,
   KeyboardAvoidingView,
+  LayoutAnimation,
   Modal,
   Platform,
   ScrollView,
+  StatusBar,
   StyleSheet,
   Text,
   TouchableOpacity,
   TouchableWithoutFeedback,
+  UIManager,
   View,
 } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { Brand, primaryAlpha } from '../../../constants/theme';
 import { useTheme } from '../../../hooks/useTheme';
 import { useBottomSheetDismiss } from '../../../hooks/useBottomSheetDismiss';
+import { hapticFeedback } from '../../../utils/haptics';
 import { DateRangeCalendar } from '../../common/DateRangeCalendar';
 import { formatDateIn, formatDateTimeIn } from './tallySuiteUtils';
+
+if (Platform.OS === 'android' && UIManager.setLayoutAnimationEnabledExperimental) {
+  UIManager.setLayoutAnimationEnabledExperimental(true);
+}
 
 /* -------------------------------------------------------------------------- */
 /* 1. TALLY TOP NAVBAR + ADMIN HEADER CARD (Matches bas_mobile UI)            */
@@ -41,6 +49,8 @@ interface TallyHeaderBarProps {
   isExporting?: boolean;
   onExport?: () => void;
   extraAction?: React.ReactNode;
+  compactNavbarOnly?: boolean;
+  badgeLabel?: string;
 }
 
 export const TallyHeaderBar: React.FC<TallyHeaderBarProps> = ({
@@ -59,6 +69,8 @@ export const TallyHeaderBar: React.FC<TallyHeaderBarProps> = ({
   isExporting,
   onExport,
   extraAction,
+  compactNavbarOnly = false,
+  badgeLabel = 'Tally Finance',
 }) => {
   const { theme, isDark } = useTheme();
   const [companyModal, setCompanyModal] = useState(false);
@@ -78,7 +90,8 @@ export const TallyHeaderBar: React.FC<TallyHeaderBarProps> = ({
 
   return (
     <View style={styles.headerOuter}>
-      {/* Sticky Top Navbar matching Grievances / Tally screens */}
+      <StatusBar barStyle={isDark ? 'light-content' : 'dark-content'} />
+      {/* Sticky Top Navbar matching Admin Portal screens */}
       <View
         style={[
           styles.topNavbar,
@@ -88,7 +101,14 @@ export const TallyHeaderBar: React.FC<TallyHeaderBarProps> = ({
           },
         ]}
       >
-        <TouchableOpacity onPress={onBack} style={styles.backBtn} activeOpacity={0.7}>
+        <TouchableOpacity
+          onPress={() => {
+            hapticFeedback.selection();
+            onBack();
+          }}
+          style={styles.backBtn}
+          activeOpacity={0.7}
+        >
           <Feather name="chevron-left" size={20} color={theme.text} />
           <Text style={[styles.backBtnText, { color: subColor }]}>Back</Text>
         </TouchableOpacity>
@@ -135,37 +155,38 @@ export const TallyHeaderBar: React.FC<TallyHeaderBarProps> = ({
       </View>
 
       {/* Rounded Header Summary Card matching AdminTallyHeaderCard */}
-      <View
-        style={[
-          styles.summaryCard,
-          {
-            backgroundColor: cardBg,
-            borderColor: cardBorder,
-          },
-        ]}
-      >
-        <View style={styles.cardTopMeta}>
-          {isAgentOnline !== undefined ? (
-            <View
-              style={[
-                styles.statusBadge,
-                {
-                  backgroundColor: `${agentColor}18`,
-                  borderColor: `${agentColor}40`,
-                },
-              ]}
-            >
-              <View style={[styles.statusDot, { backgroundColor: agentColor }]} />
-              <Text style={[styles.statusText, { color: agentColor }]}>{agentText}</Text>
-            </View>
-          ) : (
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
-              <Feather name="layers" size={12} color={Brand.orange} />
-              <Text style={{ fontSize: 11, fontWeight: '700', color: Brand.orange }}>
-                Tally Finance
-              </Text>
-            </View>
-          )}
+      {!compactNavbarOnly && (
+        <View
+          style={[
+            styles.summaryCard,
+            {
+              backgroundColor: cardBg,
+              borderColor: cardBorder,
+            },
+          ]}
+        >
+          <View style={styles.cardTopMeta}>
+            {isAgentOnline !== undefined ? (
+              <View
+                style={[
+                  styles.statusBadge,
+                  {
+                    backgroundColor: `${agentColor}18`,
+                    borderColor: `${agentColor}40`,
+                  },
+                ]}
+              >
+                <View style={[styles.statusDot, { backgroundColor: agentColor }]} />
+                <Text style={[styles.statusText, { color: agentColor }]}>{agentText}</Text>
+              </View>
+            ) : (
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+                <Feather name="layers" size={12} color={Brand.orange} />
+                <Text style={{ fontSize: 11, fontWeight: '700', color: Brand.orange }}>
+                  {badgeLabel}
+                </Text>
+              </View>
+            )}
 
           <Text style={[styles.headerSub, { color: subColor }]} numberOfLines={1}>
             {subtitle ||
@@ -206,7 +227,8 @@ export const TallyHeaderBar: React.FC<TallyHeaderBarProps> = ({
             <Feather name="chevron-down" size={15} color={subColor} />
           </TouchableOpacity>
         )}
-      </View>
+        </View>
+      )}
 
       <Modal
         visible={companyModal}
@@ -392,7 +414,11 @@ export function TallySegmentedTabs<T extends string>({
         return (
           <TouchableOpacity
             key={t.key}
-            onPress={() => onChange(t.key)}
+            onPress={() => {
+              hapticFeedback.selection();
+              LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+              onChange(t.key);
+            }}
             style={[
               styles.tabPill,
               {

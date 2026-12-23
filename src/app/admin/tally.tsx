@@ -38,7 +38,8 @@ type StatusFilter = 'all' | 'active' | 'inactive';
 export default function AdminTallyScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
-  const { apiUrl, token, user } = useAuth();
+  const { apiUrl, token, user, portal } = useAuth();
+  const isClient = portal === 'client';
   const { theme, isDark } = useTheme();
 
   const [connections, setConnections] = useState<TallyConnection[]>([]);
@@ -88,18 +89,18 @@ export default function AdminTallyScreen() {
     if (router.canGoBack()) {
       router.back();
     } else {
-      router.replace('/admin/settings' as any);
+      router.replace((isClient ? '/client/settings' : '/admin/settings') as any);
     }
-  }, [router]);
+  }, [router, isClient]);
 
   useFocusEffect(
     useCallback(() => {
-    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
-      handleBack();
-      return true;
-    });
-    return () => sub.remove();
-  }, [handleBack])
+      const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+        handleBack();
+        return true;
+      });
+      return () => sub.remove();
+    }, [handleBack])
   );
 
   const clientsById = useMemo(() => {
@@ -486,13 +487,13 @@ export default function AdminTallyScreen() {
                             backgroundColor: isSelected
                               ? Brand.orange
                               : isDark
-                              ? '#1a1a1a'
-                              : '#ffffff',
+                                ? '#1a1a1a'
+                                : '#ffffff',
                             borderColor: isSelected
                               ? Brand.orange
                               : isDark
-                              ? '#262626'
-                              : '#e2e8f0',
+                                ? '#262626'
+                                : '#e2e8f0',
                           },
                         ]}
                         onPress={() => {
@@ -508,8 +509,8 @@ export default function AdminTallyScreen() {
                               color: isSelected
                                 ? '#ffffff'
                                 : isDark
-                                ? '#a3a3a3'
-                                : '#64748b',
+                                  ? '#a3a3a3'
+                                  : '#64748b',
                               fontWeight: isSelected ? '700' : '600',
                             },
                           ]}
@@ -524,8 +525,8 @@ export default function AdminTallyScreen() {
                                 backgroundColor: isSelected
                                   ? 'rgba(255, 255, 255, 0.25)'
                                   : isDark
-                                  ? '#262626'
-                                  : '#f1f5f9',
+                                    ? '#262626'
+                                    : '#f1f5f9',
                               },
                             ]}
                           >
@@ -536,8 +537,8 @@ export default function AdminTallyScreen() {
                                   color: isSelected
                                     ? '#ffffff'
                                     : isDark
-                                    ? '#737373'
-                                    : '#94a3b8',
+                                      ? '#737373'
+                                      : '#94a3b8',
                                 },
                               ]}
                             >

@@ -37,11 +37,11 @@ type FundsTab = 'analytics' | 'statement' | 'schedule';
 
 export default function AdminFundsFlowScreen() {
   const router = useRouter();
-  const { apiUrl, token, hasCapability } = useAuth();
+  const { apiUrl, token, portal, hasCapability } = useAuth();
   const { theme } = useTheme();
   const { onScroll } = useTabBarScroll();
 
-  const canView = hasCapability('view_funds_flow');
+  const canView = portal === 'client' || hasCapability('view_funds_flow');
 
   const [companies, setCompanies] = useState<string[]>([]);
   const [selectedCompany, setSelectedCompany] = useState('');

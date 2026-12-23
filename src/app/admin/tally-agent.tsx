@@ -64,11 +64,11 @@ const STARTER_PROMPTS = [
 
 export default function AdminTallyAgentModeScreen() {
   const router = useRouter();
-  const { apiUrl, token, hasCapability } = useAuth();
+  const { apiUrl, token, portal, hasCapability } = useAuth();
   const { theme } = useTheme();
   const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
 
-  const canView = hasCapability('view_tally_agent_mode');
+  const canView = portal === 'client' || hasCapability('view_tally_agent_mode');
 
   const [context, setContext] = useState<ITallyAgentContextResponse | null>(null);
   const [selectedCompany, setSelectedCompany] = useState('');

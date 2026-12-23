@@ -41,11 +41,11 @@ type NetWorthTab = 'overview' | 'dual' | 'asset' | 'equity' | 'ledgers';
 
 export default function AdminNetWorthScreen() {
   const router = useRouter();
-  const { apiUrl, token, hasCapability } = useAuth();
+  const { apiUrl, token, portal, hasCapability } = useAuth();
   const { theme } = useTheme();
   const { onScroll } = useTabBarScroll();
 
-  const canView = hasCapability('view_net_worth');
+  const canView = portal === 'client' || hasCapability('view_net_worth');
 
   const [companies, setCompanies] = useState<string[]>([]);
   const [selectedCompany, setSelectedCompany] = useState('');

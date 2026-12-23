@@ -44,11 +44,12 @@ import { TallyLedgerDetailModal } from '../../components/admin/tally-sync/TallyS
 
 export default function AdminTallyLedgersSyncScreen() {
   const router = useRouter();
-  const { apiUrl, token, hasCapability } = useAuth();
+  const { apiUrl, token, portal, hasCapability } = useAuth();
   const { theme } = useTheme();
   const { onScroll } = useTabBarScroll();
 
   const canView =
+    portal === 'client' ||
     hasCapability('view_finance_gst_audit') ||
     hasCapability('view_2a_vs_tally') ||
     hasCapability('view_2b_vs_tally') ||

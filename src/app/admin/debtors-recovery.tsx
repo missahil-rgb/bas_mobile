@@ -54,11 +54,11 @@ const DEBTOR_TALLY_TABLES = new Set([
 
 export default function AdminDebtorsRecoveryScreen() {
   const router = useRouter();
-  const { apiUrl, token, user, hasCapability } = useAuth();
+  const { apiUrl, token, user, portal, hasCapability } = useAuth();
   const { theme } = useTheme();
   const { onScroll } = useTabBarScroll();
 
-  const canViewDebtors = hasCapability('view_debtors_recovery');
+  const canViewDebtors = portal === 'client' || hasCapability('view_debtors_recovery');
   const canSyncTally = hasCapability('tally_sync') || canViewDebtors;
 
   // View Switcher

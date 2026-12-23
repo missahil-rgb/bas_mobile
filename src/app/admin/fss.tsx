@@ -67,11 +67,11 @@ const SCALE_UNITS: { key: FssDisplayUnit; label: string }[] = [
 
 export default function AdminFssScreen() {
   const router = useRouter();
-  const { apiUrl, token, hasCapability } = useAuth();
+  const { apiUrl, token, portal, hasCapability } = useAuth();
   const { theme } = useTheme();
   const { onScroll } = useTabBarScroll();
 
-  const canView = hasCapability('view_fss_analysis');
+  const canView = portal === 'client' || hasCapability('view_fss_analysis');
 
   const [companies, setCompanies] = useState<string[]>([]);
   const [selectedCompany, setSelectedCompany] = useState('');

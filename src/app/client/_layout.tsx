@@ -161,6 +161,136 @@ export default function ClientTabLayout() {
           ...HIDDEN_TAB_OPTIONS,
         }}
       />
+      <Tabs.Screen
+        name="tally"
+        options={{
+          title: 'Tally Connections',
+          tabBarIcon: ({ color, size }) => (
+            <Feather name="server" size={size || 18} color={color as string} />
+          ),
+          ...HIDDEN_TAB_OPTIONS,
+        }}
+      />
+      <Tabs.Screen
+        name="tally-ledgers"
+        options={{
+          title: 'Tally Ledgers',
+          tabBarIcon: ({ color, size }) => (
+            <Feather name="folder" size={size || 18} color={color as string} />
+          ),
+          ...HIDDEN_TAB_OPTIONS,
+        }}
+      />
+      <Tabs.Screen
+        name="tally-vouchers"
+        options={{
+          title: 'Tally Vouchers',
+          tabBarIcon: ({ color, size }) => (
+            <Feather name="list" size={size || 18} color={color as string} />
+          ),
+          ...HIDDEN_TAB_OPTIONS,
+        }}
+      />
+      <Tabs.Screen
+        name="fss"
+        options={{
+          title: 'FSS Analysis',
+          tabBarIcon: ({ color, size }) => (
+            <Feather name="bar-chart-2" size={size || 18} color={color as string} />
+          ),
+          ...HIDDEN_TAB_OPTIONS,
+        }}
+      />
+      <Tabs.Screen
+        name="gp-sheet"
+        options={{
+          title: 'GP Sheet',
+          tabBarIcon: ({ color, size }) => (
+            <Feather name="file-text" size={size || 18} color={color as string} />
+          ),
+          ...HIDDEN_TAB_OPTIONS,
+        }}
+      />
+      <Tabs.Screen
+        name="cash-flow"
+        options={{
+          title: 'Cash Flow',
+          tabBarIcon: ({ color, size }) => (
+            <Feather name="activity" size={size || 18} color={color as string} />
+          ),
+          ...HIDDEN_TAB_OPTIONS,
+        }}
+      />
+      <Tabs.Screen
+        name="funds-flow"
+        options={{
+          title: 'Funds Flow',
+          tabBarIcon: ({ color, size }) => (
+            <Feather name="repeat" size={size || 18} color={color as string} />
+          ),
+          ...HIDDEN_TAB_OPTIONS,
+        }}
+      />
+      <Tabs.Screen
+        name="net-worth"
+        options={{
+          title: 'Net Worth Analysis',
+          tabBarIcon: ({ color, size }) => (
+            <Feather name="shield" size={size || 18} color={color as string} />
+          ),
+          ...HIDDEN_TAB_OPTIONS,
+        }}
+      />
+      <Tabs.Screen
+        name="debtors-recovery"
+        options={{
+          title: 'Debtors Recovery',
+          tabBarIcon: ({ color, size }) => (
+            <Feather name="dollar-sign" size={size || 18} color={color as string} />
+          ),
+          ...HIDDEN_TAB_OPTIONS,
+        }}
+      />
+      <Tabs.Screen
+        name="creditors-analysis"
+        options={{
+          title: 'Creditors Analysis',
+          tabBarIcon: ({ color, size }) => (
+            <Feather name="credit-card" size={size || 18} color={color as string} />
+          ),
+          ...HIDDEN_TAB_OPTIONS,
+        }}
+      />
+      <Tabs.Screen
+        name="stock-analytics"
+        options={{
+          title: 'Stock Analytics',
+          tabBarIcon: ({ color, size }) => (
+            <Feather name="box" size={size || 18} color={color as string} />
+          ),
+          ...HIDDEN_TAB_OPTIONS,
+        }}
+      />
+      <Tabs.Screen
+        name="tally-auto-entry"
+        options={{
+          title: 'Bank Auto Entry',
+          tabBarIcon: ({ color, size }) => (
+            <Feather name="upload-cloud" size={size || 18} color={color as string} />
+          ),
+          ...HIDDEN_TAB_OPTIONS,
+        }}
+      />
+      <Tabs.Screen
+        name="tally-agent"
+        options={{
+          title: 'Tally Agent Mode',
+          tabBarIcon: ({ color, size }) => (
+            <Feather name="cpu" size={size || 18} color={color as string} />
+          ),
+          ...HIDDEN_TAB_OPTIONS,
+        }}
+      />
     </Tabs>
   );
 }

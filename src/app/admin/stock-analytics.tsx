@@ -65,11 +65,11 @@ const FSND_META: Record<string, { label: string; color: string }> = {
 
 export default function AdminStockAnalyticsScreen() {
   const router = useRouter();
-  const { apiUrl, token, hasCapability } = useAuth();
+  const { apiUrl, token, portal, hasCapability } = useAuth();
   const { theme } = useTheme();
   const { onScroll } = useTabBarScroll();
 
-  const canView = hasCapability('view_stock_analytics');
+  const canView = portal === 'client' || hasCapability('view_stock_analytics');
 
   const [viewMode, setViewMode] = useState<StockViewMode>('overview');
   const [companies, setCompanies] = useState<string[]>([]);
